@@ -4,7 +4,7 @@
 # 2) 저장소 시크릿 BUTLER_API_KEY 가 있을 때만 itch.io 에 butler 로 올린다.
 #    올릴 곳은 저장소 변수 ITCH_USER (itch.io 사용자 이름), ITCH_GAME (기본 second-korean-wars).
 #    자세한 설명: desktop/README-itch.md
-# 버전: 파일 이름 · itch.io 버전 · Releases 이름은 desktop/package.json 의 skwLabel (보이는 번호, 예 0.13),
+# 버전: 파일 이름 (포터블 exe 는 빼고 — 늘 SecondKoreanWars-win-x64-portable.exe) · itch.io 버전 · Releases 이름은 desktop/package.json 의 skwLabel (보이는 번호, 예 0.13),
 #       Releases 태그는 version (내부 번호, 예 1.3.0 — 릴리스마다 올라가 겹치지 않음). 규칙: README-itch.md "버전 번호"
 name: Desktop builds
 
@@ -99,7 +99,7 @@ jobs:
           body: |
             Second Korean Wars (제 2차 한국전쟁) ${{ steps.v.outputs.l }}
 
-            - Windows: SecondKoreanWars-${{ steps.v.outputs.l }}-win-x64.zip (압축을 풀고 Second Korean Wars.exe 실행) 또는 -win-x64-portable.exe (바로 실행)
+            - Windows: SecondKoreanWars-${{ steps.v.outputs.l }}-win-x64.zip (압축을 풀고 Second Korean Wars.exe 실행) 또는 SecondKoreanWars-win-x64-portable.exe (설치 없이 바로 실행 · 버전이 바뀌어도 파일 이름이 같음)
             - macOS: -mac-arm64.zip (Apple 실리콘) / -mac-x64.zip (인텔). 처음 열 때 우클릭 → 열기
             - Linux: .AppImage 또는 .tar.gz (안 켜지면 --no-sandbox)
             - Android: SecondKoreanWars-${{ steps.v.outputs.l }}-android.apk (Android 12 이상. '출처를 알 수 없는 앱' 설치 허용 후 설치. 시험판 서명이라 새 버전은 앱을 지우고 설치)
@@ -107,6 +107,17 @@ jobs:
             - 브라우저 (아이폰 · 안드로이드 · PC, 설치 없이): https://korean568.github.io/SKW/play/ (아이폰은 iOS 26 이상 Safari)
 
             WebGPU 를 지원하는 그래픽 카드와 최신 드라이버가 필요합니다 (Windows 10/11 DX12, macOS 13+, Linux Vulkan, Android 12+, iOS · iPadOS 26+).
+
+      # 포터블 exe 이름에서 버전을 뺐으므로 (0.17 부터), 같은 Release 에 남은 옛 이름 (SecondKoreanWars-<버전>-win-x64-portable.exe) 은 지운다
+      - name: Remove old versioned portable exe
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: desktop-v${{ steps.v.outputs.v }}
+        run: |
+          set -e
+          OLD=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets -q '.assets[].name' | grep -E '^SecondKoreanWars-[0-9][0-9.]*-win-x64-portable\.exe$' || true)
+          for a in $OLD; do echo "옛 이름 지움: $a"; gh release delete-asset "$TAG" "$a" --repo "$GITHUB_REPOSITORY" -y; done
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets -q '.assets[].name'
 
   itch:
     needs: build
@@ -161,7 +172,7 @@ jobs:
           B=butler/butler
           $B push artifacts/SecondKoreanWars-$V-win-x64.zip      "$ITCH_TARGET:windows"   --userversion "$V"
           # 압축 풀 필요 없는 exe 한 파일 (포터블). butler 가 파일 하나를 받지 않으면 exe 만 든 폴더로 올린다
-          EXE=artifacts/SecondKoreanWars-$V-win-x64-portable.exe
+          EXE=artifacts/SecondKoreanWars-win-x64-portable.exe   # 포터블 exe 이름에는 버전이 없다 (늘 같은 이름)
           $B push "$EXE" "$ITCH_TARGET:windows-portable" --userversion "$V" || { mkdir -p portable && cp "$EXE" portable/ && $B push portable "$ITCH_TARGET:windows-portable" --userversion "$V"; }
           $B push artifacts/SecondKoreanWars-$V-mac-arm64.zip    "$ITCH_TARGET:mac-arm64" --userversion "$V"
           $B push artifacts/SecondKoreanWars-$V-mac-x64.zip      "$ITCH_TARGET:mac-x64"   --userversion "$V"

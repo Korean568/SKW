@@ -29,7 +29,7 @@ npm install            # 처음 한 번 (또는 package.json 이 바뀌었을 �
 npm start              # 빌드 없이 바로 실행해 보기 (개발자 도구: npx electron . --devtools)
 
 npm run dist:win       # Windows  → dist/SecondKoreanWars-0.13-win-x64.zip
-                       #            dist/SecondKoreanWars-0.13-win-x64-portable.exe (설치 없는 단일 exe)
+                       #            dist/SecondKoreanWars-win-x64-portable.exe (설치 없는 단일 exe · 이름에 버전 없음)
 npm run dist:mac       # macOS    → dist/SecondKoreanWars-0.13-mac-x64.zip, dist/SecondKoreanWars-0.13-mac-arm64.zip
 npm run dist:linux     # Linux    → dist/SecondKoreanWars-0.13-linux-x86_64.AppImage, dist/SecondKoreanWars-0.13-linux-x64.tar.gz
 ```
@@ -107,7 +107,7 @@ SHA-256 을 확인한 뒤 사용자 폴더에 저장하고 그 게임을 띄웁�
    - `SecondKoreanWars-0.13-win-x64.zip` → 체크 **Windows**
    - `SecondKoreanWars-0.13-mac-arm64.zip` (Apple Silicon M1~) · `...-mac-x64.zip` (Intel Mac) → 체크 **macOS**, 이름을 "macOS (Apple Silicon)" / "macOS (Intel)" 로
    - `SecondKoreanWars-0.13-linux-x64.tar.gz` 또는 `.AppImage` → 체크 **Linux**
-   - (선택) `...-win-x64-portable.exe` → 체크 **Windows** ("설치 없는 단일 실행 파일" 로 표시)
+   - (선택) `SecondKoreanWars-win-x64-portable.exe` → 체크 **Windows** ("설치 없는 단일 실행 파일" 로 표시)
 6. **Description**: 줄거리 · 조작법(저장소 `README.md` 의 표) · 아래 **최소 사양** 을 붙여 넣기.
 7. **Genre** Action / Shooter, **Tags** `fps`, `story-rich`, `korean`, `singleplayer` 등.
 8. **Cover image** (630×500 권장) · **Screenshots** 3~5장 — 직접 게임을 캡처해 올리세요 (전투 · 컷신 · 각 스토리).
