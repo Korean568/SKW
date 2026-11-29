@@ -20,5 +20,6 @@ Config/Version.xcconfig
 *.keychain-db
 ExportOptions.plist
 AuthKey_*.p8
-# 저장소 루트의 .gitignore 가 *.txt 를 무시하므로, 스토어 설명 글은 예외로 둔다
+# 저장소 루트의 .gitignore 가 *.txt 를 무시하므로, 스토어 설명 글과 itch.io 설치 안내(itch/readme.txt)는 예외로 둔다
 !/store/**/*.txt
+!/itch/*.txt

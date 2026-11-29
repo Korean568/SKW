@@ -10,7 +10,7 @@
 
 > **꼭 알아 두세요.**
 > - 이 앱은 아직 **실제 iPhone 에서 시험해 보지 못했습니다.** 만드는 컴퓨터(Linux)에는 Mac · Xcode 가 없어서, GitHub 의 Mac 컴퓨터(Actions)에서 **빌드 · 자동 시험 · iPhone Simulator(가상 아이폰) 시험**까지만 했습니다 (아래 2번에 결과).
-> - **Apple Developer Program(연 99달러)에 가입하기 전에는 iPhone 에 설치할 방법이 거의 없습니다.** Android 의 APK 처럼 파일을 받아 설치하는 방식이 iPhone 에는 없습니다. (Mac 이 있으면 무료 Apple ID 로 내 iPhone 에 7일짜리 시험 설치는 됩니다 — 3번)
+> - **App Store 에 올라가기 전에는 사이드로딩으로만 설치할 수 있습니다.** GitHub Releases · itch.io 에 **서명 없는 IPA**(`SecondKoreanWars-<버전>-ios.ipa`)가 있고, Windows · Mac 컴퓨터의 AltStore · SideStore · Sideloadly 가 **내 Apple ID 로 서명**해 설치합니다 (무료 Apple ID 는 7일마다 다시 서명 · 앱 3개까지 — 3-1). Android 의 APK 처럼 눌러서 바로 설치되지는 않습니다. (Mac 이 있으면 Xcode 로 직접 빌드해 설치해도 됩니다 — 3-2)
 > - 그동안 iPhone 에서는 **브라우저판**을 Safari 로 할 수 있습니다: https://korean568.github.io/SKW/play/ (iOS 26 이상).
 
 ## 1. 필요한 기기
@@ -30,10 +30,12 @@ GitHub 저장소 → **Actions** → 왼쪽 **iOS build**. `ios/` 를 고쳐 `cl
 1. 게임을 소스에서 빌드해 앱에 넣고 (`ios/scripts/prepare-resources.js` — PC판 · Android 와 똑같은 게임 파일), 앱 아이콘 · 버전 번호를 만들고, XcodeGen 으로 Xcode 프로젝트를 만듭니다.
 2. **자동 업데이트 단위 시험** (XCTest, 가짜 서버): 새 버전 → 받아서 준비됨 · 가장 높은 버전을 고름 · 막히거나 실패하거나 옛것을 주는 주소가 있어도 늦어지지 않음 · sha256 이 틀리면 아무것도 저장하지 않음 · 앱이 너무 옛것(minShell)이면 받지 않음 · 낮은 버전으로 내려가지 않음 · 확인은 한 번에 하나 · 기록 200줄 · 버전 비교(1.10.0 > 1.9.0) · Node 가 만든 gzip 과 저장소의 진짜 `desktop/update/game.gz` 풀기.
 3. **Simulator 연기 시험** (`ios/scripts/smoke.sh`): 가상 iPhone 17 Pro 에 설치해 다섯 번 켜 보고(`--skw-selftest` — 보통 실행에서는 아무 일도 안 함), 가상 iPad Pro 13형에서도 한 번 켜서 결과를 판정합니다 (`ios/scripts/check-selftest.js`) — 아래 표. 처음 세 번(main · relaunch · nogpu)은 `--skw-selftest-bundled` 로 켜서, 피드에 더 새 게임이 있어도 **이 가지에서 빌드해 앱에 넣은 게임**을 시험합니다 (받아서 바꾸는 길은 네 번째 update 가 봅니다). 화면 사진은 실행 기록 맨 끝에 작은 JPEG(base64)로 찍히고, 요약(단위 시험 · 판정 · WebGPU 진단)이 그 뒤에 나옵니다.
-4. **실제 기기용(iphoneos) 빌드** — 서명 없이 컴파일만 (서명이 없어서 설치는 안 됩니다). 앱 안에 게임 · 다리 스크립트 · 개인정보 보호 매니페스트(`PrivacyInfo.xcprivacy`)가 있는지, 매니페스트에 없는 "이유가 필요한 API"(systemUptime · 파일 시각)를 쓰지 않는지 확인하고, 하나라도 틀리면 실패합니다.
+4. **실제 기기용(iphoneos) 빌드** — 서명 없이 (`CODE_SIGNING_ALLOWED=NO`). 앱 안에 게임 · 다리 스크립트 · 개인정보 보호 매니페스트(`PrivacyInfo.xcprivacy`)가 있는지, 매니페스트에 없는 "이유가 필요한 API"(systemUptime · 파일 시각)를 쓰지 않는지 확인하고, 하나라도 틀리면 실패합니다.
    (`source/` · `desktop/package.json` · 게임 빌드 도구를 고쳐도 돕니다 — 앱에 게임 전체가 들어가므로)
+5. **사이드로딩용 IPA** — 그 앱을 `Payload/SecondKoreanWars.app` 으로 묶어 `SecondKoreanWars-<보이는 번호>-ios.ipa` 를 만들고(권한 · 심볼릭 링크 그대로), **IPA check** 단계가 zip 이 온전한지 · 맨 위가 `Payload/SecondKoreanWars.app` 하나뿐인지 · `Info.plist` · 실행 파일(실행 권한) · `Game/index.html` 이 들어 있는지 · Info.plist 값(번들 ID · 버전 = skwLabel · 최소 iOS 26.0 · iPhone/iPad) · 풀어 본 앱이 빌드한 앱과 파일 하나하나까지 같은지 확인합니다. 하나라도 틀리면 실패합니다.
+   이 IPA 를 GitHub Releases · itch.io 에 올리는 것은 수동 실행에서 고를 때만입니다 (3-3).
 
-결과 파일: 실행 기록 맨 아래 **Artifacts → second-korean-wars-ios** (서명 없는 앱 zip · 시험 결과 JSON · 화면 사진 · 콘솔 기록).
+결과 파일: 실행 기록 맨 아래 **Artifacts → second-korean-wars-ios** (IPA · 서명 없는 앱 zip · 시험 결과 JSON · 화면 사진 · 콘솔 기록).
 
 ### Simulator 에서 확인한 것
 
@@ -70,7 +72,49 @@ PC판 · Android 와 같은 `desktop/package.json` 을 씁니다 (규칙은 `des
 
 같은 버전을 TestFlight 에 다시 올려야 하면 **Run workflow** 의 `build_number` 칸에 더 큰 숫자(예: 10601)를 넣습니다.
 
-## 3. 내 iPhone 에 시험 설치하기 (Mac 이 있을 때 · 무료)
+## 3. 내 iPhone 에 설치하기 (App Store 없이 · 무료 Apple ID)
+
+<a name="sideload"></a>
+### 3-1. 서명 없는 IPA 로 설치하기 (사이드로딩 · Windows 또는 Mac 컴퓨터)
+
+CI 가 만든 **서명 없는 IPA**(`SecondKoreanWars-<버전>-ios.ipa`)를 받아, 컴퓨터의 사이드로딩 도구가 **내 Apple ID 로 서명**해 설치하는 방법입니다. Apple Developer Program 없이 되지만, App Store 앱이 아니어서 아래의 제약이 있습니다.
+(저는 실제 iPhone 이 없어 이 방법을 직접 해 보지 못했습니다. 도구 이름 · 메뉴는 2026-11 에 알고 있는 것이고 도구가 자주 바뀌므로, 막히면 각 도구의 안내를 따르시고 화면을 캡처해 보내 주세요.)
+
+**받는 곳**
+- GitHub: https://github.com/Korean568/SKW/releases/latest → `SecondKoreanWars-<버전>-ios.ipa` (iPhone 의 Safari 로 받아도 됨)
+- itch.io: https://whgkwns.itch.io/second-korean-wars → iPhone · iPad 파일 (zip). 풀면 `.ipa` 와 설치 안내 `readme.txt`(한국어 · 영어 — 저장소의 `ios/itch/readme.txt`)가 나옵니다. iPhone 의 **파일** 앱에서는 zip 을 누르면 풀립니다.
+
+**도구** — 하나만 고르고, Apple ID 를 넣는 프로그램이므로 **공식 누리집에서만** 받습니다. 걱정되면 게임용 Apple ID 를 새로 만들어 써도 됩니다.
+
+| 도구 | 필요한 컴퓨터 | 설치 · 7일마다 다시 서명 |
+|---|---|---|
+| **Sideloadly** — https://sideloadly.io | Windows · Mac | 가장 간단: IPA 를 창에 끌어다 놓고 Apple ID 를 넣고 **Start**. 7일이 지나면 컴퓨터에서 다시 Start |
+| **AltStore** (컴퓨터에는 AltServer) — https://altstore.io | Windows · Mac | AltServer 로 iPhone 에 AltStore 앱을 먼저 설치 → AltStore 의 **My Apps › +** 에서 IPA 를 고름. 같은 Wi-Fi 의 컴퓨터에 AltServer 가 켜져 있으면 7일이 되기 전에 저절로 새로 고침 |
+| **SideStore** — https://sidestore.io | 처음 한 번만 | AltStore 를 바탕으로 만든 것. 처음 설치 · 짝 맺기(pairing file)에만 컴퓨터가 필요하고, 그 뒤로는 iPhone 혼자 새로 고침 (SideStore 안내대로 VPN 앱을 켜 둠). IPA 는 AltStore 처럼 **My Apps › +** |
+
+Windows 에서는 보통 **Apple 누리집에서 받은 iTunes · iCloud** 가 필요합니다 (Microsoft Store 판이 아닌 것 — 도구마다 안내가 다르니 그 누리집의 설명을 따르세요). 도구가 iOS 26 을 지원하는 최신 판인지도 확인하세요.
+
+**순서**
+1. iPhone · iPad 를 **iOS · iPadOS 26 이상**으로 업데이트 (설정 › 일반 › 소프트웨어 업데이트).
+2. 컴퓨터에 도구를 설치하고 iPhone 을 USB 로 연결 → iPhone 에 "이 컴퓨터를 신뢰하겠습니까?" 가 나오면 **신뢰**.
+3. 도구에 IPA 를 넣고 내 Apple ID 로 로그인해 설치합니다. 도구가 번들 ID 를 바꾸자고 하거나 스스로 끝에 글자를 붙여도 괜찮습니다 (앱은 번들 ID 에 기대지 않음. 다시 서명할 때는 같은 도구 · 같은 Apple ID 로).
+4. **개발자 모드**: iPhone 의 **설정 › 개인정보 보호 및 보안 › 개발자 모드** 켜기 → 재시동 → "켜기" (암호 입력). 이 메뉴는 사이드로딩한 앱이 처음 생긴 뒤에 나타나고, 꺼져 있으면 내 Apple ID 로 서명한 앱이 켜지지 않습니다.
+5. **신뢰**: 켤 때 "신뢰하지 않는 개발자" 가 나오면 **설정 › 일반 › VPN 및 기기 관리** → 내 Apple ID → **신뢰**. Sideloadly 로 설치한 앱, 그리고 AltStore · SideStore 앱 자신을 처음 설치했을 때 필요합니다 (AltStore · SideStore 안에서 설치한 앱은 같은 인증서라 보통 다시 안 해도 됨).
+
+**무료 Apple ID 의 제약** (Apple 이 정한 것)
+- **7일**: 서명이 7일 뒤 끝나 앱이 켜지지 않습니다. 같은 도구 · 같은 Apple ID 로 다시 서명(새로 고침)하면 다시 켜지고 **진행 · 설정은 남습니다**. 앱을 지우면 진행도 지워집니다. (유료 Apple Developer 계정으로 서명하면 1년)
+- **앱 3개**: 사이드로딩한 앱은 한 번에 3개까지입니다 (AltStore · SideStore 앱 자신도 하나로 셈). 또 새 App ID 는 7일에 10개까지.
+- 다른 사람에게 설치해 줄 수 없습니다 — 각자 자기 Apple ID 로 설치합니다.
+
+**업데이트**
+- **게임 내용**(스토리 · 무기 · 고침)은 사이드로딩한 앱에서도 그대로 **자동 업데이트**(5번)됩니다 — 새 IPA 가 필요 없습니다.
+- **앱(껍데기)** 이 바뀌어 게임이 "새 버전 0.xx 은 App Store 에서 앱을 업데이트해야 합니다"(minShell) 라고 하면, 새 IPA 를 받아 **지우지 말고** 같은 도구 · 같은 Apple ID 로 덮어 설치합니다 (진행이 남음). 사이드로딩한 앱에서는 그 안내의 "App Store" 를 "새 IPA" 로 읽어 주세요.
+
+**잘 안 되면** Safari 로 브라우저판을 하면 됩니다 (설치 없음, iOS 26 이상): https://korean568.github.io/SKW/play/
+
+> 소유자 메모: 원래 번들 ID(`com.secondkoreanwars.game`)를 그대로 쓰는 도구로 다른 사람이 설치하면, 그 사람의 무료 Apple ID 팀에 같은 App ID 가 잠시 등록될 수 있습니다. App Store 에 올리기로 하면 4-2 의 번들 ID 등록을 일찍 해 두는 것이 안전합니다 (Apple 문서로 확인하지 못한 걱정입니다 — 등록할 때 "쓸 수 없다" 고 나오면 며칠 뒤 다시 해 보세요).
+
+### 3-2. Mac + Xcode 로 직접 빌드해 설치하기
 
 Apple Developer Program 없이도 **Mac + 무료 Apple ID** 로 내 iPhone 에 설치할 수 있습니다 (7일 뒤 다시 설치해야 함 · 다른 사람에게 줄 수는 없음).
 
@@ -85,6 +129,19 @@ Apple Developer Program 없이도 **Mac + 무료 Apple ID** 로 내 iPhone 에 �
 2. Xcode 왼쪽 **SecondKoreanWars** → **Signing & Capabilities** → **Team** 에서 내 Apple ID(**Personal Team**)를 고릅니다. "번들 ID 를 쓸 수 없다" 고 나오면 `com.secondkoreanwars.game` 끝에 `.test` 처럼 붙여 바꿉니다 (시험용일 때만).
 3. iPhone 을 USB 로 연결 → iPhone 의 **설정 › 개인정보 보호 및 보안 › 개발자 모드** 켜기 → Xcode 위쪽에서 내 iPhone 을 고르고 ▶ (Run).
 4. 처음 켤 때 "신뢰하지 않는 개발자" 가 나오면 iPhone 의 **설정 › 일반 › VPN 및 기기 관리** 에서 내 Apple ID 를 신뢰합니다.
+
+### 3-3. IPA 를 GitHub Releases · itch.io 에 올리기 (소유자)
+
+1. GitHub 저장소 → **Actions** → 왼쪽 **iOS build** → **Run workflow** → 가지(보통 `main`)를 고르고:
+   - **`release`** 체크 — PC판 · Android 와 같은 최신 GitHub Release(태그 `desktop-v<내부 버전>`, 예 `desktop-v1.7.0`)에 `SecondKoreanWars-<보이는 번호>-ios.ipa` 를 붙입니다 (같은 이름이 있으면 새것으로 바꿈). Release 설명 글은 PC판 · Android 워크플로와 **똑같은 글**(모든 판의 줄 + iPhone · iPad 줄)로 다시 씁니다 — 어느 워크플로가 마지막에 돌아도 다른 판의 줄이 사라지지 않게.
+   - **`push_to_itch`** 체크 — 시크릿 `BUTLER_API_KEY`(PC판 · Android 와 같은 키)가 있으면 itch.io 의 **`ios` 채널**에 IPA 와 `readme.txt` 를 한 폴더로 올립니다 → itch 에서는 zip 하나로 받습니다. itch 의 버전 = 보이는 번호.
+   - `testflight` 는 App Store Connect 시크릿이 없으면 저절로 건너뜁니다 (꺼도 됩니다).
+
+   → **Run workflow**. Mac 의 빌드 · 단위 시험 · Simulator 시험 · IPA check 가 모두 통과해야 올립니다.
+2. 처음 itch 에 올린 뒤 한 번만: itch.io → **Edit game** → **Uploads** 에서 새 `ios` 파일을 확인합니다. itch.io 의 플랫폼 표시(Windows · macOS · Linux · Android)에는 iOS 가 없으니 고르지 않습니다. 표시 이름을 "iPhone · iPad (IPA · 사이드로딩)" 처럼 바꿔 두고, 게임 설명에 3-1 의 짧은 안내(또는 GitHub 의 이 문서 링크)를 넣어 두면 좋습니다.
+3. `claude/…` 가지에 올려(push) 저절로 도는 실행은 빌드 · 시험만 하고 **아무 데도 올리지 않습니다**.
+
+왜 itch 에는 폴더(zip)로 올리나: butler 는 이름이 `.zip` 인 파일만 압축으로 보고 풀어서 올리고(`.ipa` 는 zip 이지만 파일 하나 그대로), 파일 하나짜리 빌드는 itch 가 그 파일을 그대로 내줍니다 (butler 소스 `lake/tlc/walk.go` 의 `WalkAny` · 문서 `docs/single-files.md`). IPA 만 받으면 무엇인지 · 어떻게 설치하는지 알 수 없어서, 설치 안내를 함께 넣은 zip 으로 받게 했습니다. GitHub Release 에는 IPA 한 파일만 붙이고, 설명 글에 이 문서 링크를 둡니다.
 
 ## 4. 소유자만 할 수 있는 일 — TestFlight · App Store 에 올리기
 
@@ -197,7 +254,8 @@ PC판 · Android 와 **같은 업데이트 파일**(`desktop/update/latest.json`
 | `scripts/prepare-resources.js` · `make-icon.js` | 게임 빌드(PC판 · Android 와 같은 `desktop/scripts/build-story.js`) · 아이콘 1024x1024(알파 없음) · 버전 |
 | `scripts/smoke.sh` · `check-selftest.js` | Simulator 연기 시험과 판정 |
 | `store/` | App Store 설명 글(한국어 · 영어) · 심사 메모 |
-| `../.github/workflows/ios.yml` | 자동 빌드 · 시험 · (선택) TestFlight |
+| `itch/readme.txt` | itch.io `ios` 채널에 IPA 와 함께 올리는 설치 안내 (한국어 · 영어, `@VERSION@` 은 올릴 때 보이는 번호로) |
+| `../.github/workflows/ios.yml` | 자동 빌드 · 시험 · 사이드로딩용 IPA · (수동 실행에서 고를 때) GitHub Release · itch.io `ios` 채널 · TestFlight |
 | `../privacy.html` | 개인정보처리방침 (iPhone 앱 포함 — 앱 설정의 **개인정보처리방침 ↗** 가 여는 곳) |
 | `../support.html` | App Store 의 지원 URL (문의 = GitHub 이슈) |
 

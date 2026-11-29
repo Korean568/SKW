@@ -5,11 +5,20 @@
 #   2) Simulator 연기 시험 (ios/scripts/smoke.sh): 앱을 설치해 켜고 보안 출처 · WebGPU · 다리 · 자동 업데이트 · localStorage 유지 ·
 #      WebGPU 가 없을 때의 안내 화면을 확인
 #      + iPad Simulator 에서도 한 번 켜 봄 (quick) · 러너 Mac 자체의 Metal · WebKit WebGPU 진단 (Simulator 의 WebGPU 결과를 해석하려고)
-#   3) 실제 기기(iphoneos)용 Release 빌드 — 서명 없이 (CODE_SIGNING_ALLOWED=NO, 컴파일되는지 확인용 · 설치는 안 됨)
+#   3) 실제 기기(iphoneos)용 Release 빌드 — 서명 없이 (CODE_SIGNING_ALLOWED=NO)
+#   4) 사이드로딩용 IPA: 그 앱을 Payload/SecondKoreanWars.app 으로 묶은 SecondKoreanWars-<skwLabel>-ios.ipa (서명 없음 —
+#      AltStore · SideStore · Sideloadly 가 내 Apple ID 로 서명해 설치) · IPA 확인 단계 (모양 · Info.plist 값 · 앱과 같은지)
 #   로그 맨 끝: 화면 사진(base64 JPEG) · 요약(단위 시험 결과 · 연기 시험 판정 · WebGPU 진단)
+#   결과 파일(Artifacts → second-korean-wars-ios): IPA · 서명 없는 앱 zip · 시험 결과 · 화면 사진
+# 아래 셋은 수동 실행(Actions → iOS build → Run workflow)에서 고른 것만 돈다. 가지에 올려서(push) 돌 때는 build 만 (올리지 않음)
+# release (선택, 기본 끔): PC판 · Android 와 같은 GitHub Release (태그 desktop-v<내부 버전>) 에 IPA 를 붙인다
+#   (Release 설명 글은 desktop.yml · android.yml 과 똑같게 — 마지막에 돈 워크플로가 다른 판의 줄을 지우지 않도록)
+# itch (선택, 기본 끔): 저장소 시크릿 BUTLER_API_KEY 가 있으면 itch.io 의 ios 채널에 IPA + 설치 안내(ios/itch/readme.txt)를
+#   한 폴더로 올린다 → itch 에서는 zip 하나로 받음. 올릴 곳: 변수 ITCH_USER (없으면 API 키로 알아냄) · ITCH_GAME (기본 second-korean-wars)
 # testflight (선택): 수동 실행(Run workflow)이고, 시크릿 네 개(APPSTORE_KEY_ID · APPSTORE_ISSUER_ID · APPSTORE_KEY_P8_BASE64 ·
 #   APPLE_TEAM_ID)가 모두 있을 때만 — 자동 서명으로 보관(archive)해 TestFlight 에 올린다. 시크릿이 없으면 깨끗이 건너뜀.
 #   (Apple Developer 계정이 생기기 전에 쓴 것이라 아직 한 번도 돌려 보지 못했다)
+# 버전: IPA 이름 · itch.io 버전 = desktop/package.json 의 skwLabel (보이는 번호, 예 0.17), Release 태그 = version (내부 번호, 예 1.7.0)
 #
 # 러너: macos-26 (macOS 26 · Xcode 26.6 기본 · iOS 26.5 SDK · Simulator iOS 26.2/26.4/26.5 — 2026-11 확인). 앱의 최소 iOS 는 26.0 (WebGPU).
 name: iOS build
@@ -17,6 +26,14 @@ name: iOS build
 on:
   workflow_dispatch:
     inputs:
+      release:
+        description: "GitHub Releases 에도 올리기 (PC판 · Android 와 같은 최신 Release 에 SecondKoreanWars-<버전>-ios.ipa 로 붙임)"
+        type: boolean
+        default: false
+      push_to_itch:
+        description: "BUTLER_API_KEY 시크릿이 있으면 itch.io (ios 채널)에도 올리기 (IPA + 설치 안내 readme.txt)"
+        type: boolean
+        default: false
       testflight:
         description: "TestFlight 에 올리기 (App Store Connect 시크릿 네 개가 모두 있을 때만)"
         type: boolean
@@ -38,9 +55,10 @@ on:
 permissions:
   contents: read
 
+# push 로 돈 것은 같은 가지의 새 push 가 끊는다. 수동 실행(올리기)은 따로 줄을 서서 push 에 끊기지 않는다
 concurrency:
-  group: ios-${{ github.ref }}
-  cancel-in-progress: true
+  group: ios-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: ${{ github.event_name == 'push' }}
 
 defaults:
   run:
@@ -78,6 +96,11 @@ jobs:
 
       - name: Prepare resources (story game · icon · version)
         run: node ios/scripts/prepare-resources.js
+
+      # 보이는 번호 (skwLabel, 예 0.17) — IPA 이름 · Info.plist 의 CFBundleShortVersionString 과 같아야 한다
+      - name: Version
+        id: v
+        run: echo "l=$(node -p "require('./desktop/package.json').skwLabel")" >> "$GITHUB_OUTPUT"
 
       - name: Generate Xcode project (XcodeGen)
         working-directory: ios
@@ -169,12 +192,86 @@ jobs:
           du -sh "$APP"
           mkdir -p ../build/out && (cd "$(dirname "$APP")" && zip -qry "$GITHUB_WORKSPACE/build/out/SecondKoreanWars-iphoneos-unsigned.zip" SecondKoreanWars.app)
 
+      # 사이드로딩용 IPA = zip 안에 Payload/SecondKoreanWars.app (서명 없음 — AltStore · SideStore · Sideloadly 가 내 Apple ID 로 서명).
+      # ditto 로 복사(권한 · 심볼릭 링크 그대로) → zip -r -y (심볼릭 링크는 링크로, Unix 권한 · 실행 비트는 zip 에 남음. macOS 확장 속성 · ._ 파일은 넣지 않음)
+      - name: Package IPA (unsigned, for sideloading)
+        id: ipa
+        env:
+          L: ${{ steps.v.outputs.l }}
+        run: |
+          APP=build/dd-device/Build/Products/Release-iphoneos/SecondKoreanWars.app
+          IPA="build/out/SecondKoreanWars-$L-ios.ipa"
+          rm -rf build/ipa "$IPA" && mkdir -p build/ipa/Payload build/out
+          ditto "$APP" build/ipa/Payload/SecondKoreanWars.app
+          (cd build/ipa && zip -qry "$GITHUB_WORKSPACE/$IPA" Payload)
+          ls -l "$IPA"
+          echo "ipa=$IPA" >> "$GITHUB_OUTPUT"
+
+      # IPA 확인 — 하나라도 틀리면 실패: zip 이 온전한지 · 맨 위가 Payload/SecondKoreanWars.app 하나뿐인지 · Info.plist · 실행 파일(실행 권한) ·
+      # 게임이 들어 있는지 · Info.plist 값 · 풀어 본 앱이 빌드한 앱과 파일 · 권한 · 크기 · 내용까지 같은지
+      - name: IPA check
+        env:
+          IPA: ${{ steps.ipa.outputs.ipa }}
+          L: ${{ steps.v.outputs.l }}
+        run: |
+          fail() { echo "::error::IPA 확인 실패: $*"; exit 1; }
+          APP=build/dd-device/Build/Products/Release-iphoneos/SecondKoreanWars.app
+          [ -s "$IPA" ] || fail "$IPA 가 없거나 비었습니다"
+          unzip -tq "$IPA" || fail "zip 검사(unzip -t) 실패"
+          echo "== unzip -l $IPA =="
+          unzip -l "$IPA"
+          unzip -Z1 "$IPA" > build/ipa-list.txt
+          OTHER=$(grep -v '^Payload/' build/ipa-list.txt || true)
+          [ -z "$OTHER" ] || fail "Payload/ 밖에 파일이 있습니다: $OTHER"
+          APPS=$(sed -n 's#^Payload/\([^/]*\)/.*#\1#p' build/ipa-list.txt | sort -u | tr '\n' ' ')
+          [ "$APPS" = "SecondKoreanWars.app " ] || fail "Payload/ 안에는 SecondKoreanWars.app 하나만 있어야 합니다: $APPS"
+          if grep -qE '(^|/)(\._|\.DS_Store$|__MACOSX)' build/ipa-list.txt; then fail "macOS 부속 파일(._ · .DS_Store · __MACOSX)이 들어 있습니다"; fi
+          for p in Info.plist SecondKoreanWars PkgInfo Game/index.html Game/version.json ios-shim.js PrivacyInfo.xcprivacy; do
+            grep -qxF "Payload/SecondKoreanWars.app/$p" build/ipa-list.txt || fail "Payload/SecondKoreanWars.app/$p 가 없습니다"
+            echo "있음: Payload/SecondKoreanWars.app/$p"
+          done
+          PERM=$(zipinfo "$IPA" | awk '$NF=="Payload/SecondKoreanWars.app/SecondKoreanWars"{print $1}')
+          echo "실행 파일 권한 (zip 안): $PERM"
+          case "$PERM" in -rwx*) ;; *) fail "실행 파일의 실행 권한이 zip 에 없습니다 ($PERM)";; esac
+          # 풀어서 Info.plist 값 확인
+          X=build/ipa-check && rm -rf "$X" && mkdir -p "$X" && unzip -q "$IPA" -d "$X"
+          A="$X/Payload/SecondKoreanWars.app"
+          plutil -lint "$A/Info.plist" || fail "Info.plist 가 올바른 plist 가 아닙니다"
+          pb() { /usr/libexec/PlistBuddy -c "Print :$1" "$A/Info.plist" 2>/dev/null || true; }
+          want() { local got; got=$(pb "$1"); printf '%-30s %s\n' "$1" "$got"; [ "$got" = "$2" ] || fail "Info.plist $1 = '$got' (기대: '$2')"; }
+          want CFBundleIdentifier com.secondkoreanwars.game
+          want CFBundleExecutable SecondKoreanWars
+          want CFBundlePackageType APPL
+          want CFBundleShortVersionString "$L"
+          want MinimumOSVersion 26.0
+          want CFBundleSupportedPlatforms:0 iPhoneOS
+          want UIDeviceFamily:0 1
+          want UIDeviceFamily:1 2
+          want LSRequiresIPhoneOS true
+          printf '%-30s %s\n' CFBundleVersion "$(pb CFBundleVersion)" CFBundleDisplayName "$(pb CFBundleDisplayName)" SKWShellVersion "$(pb SKWShellVersion)" DTPlatformName "$(pb DTPlatformName)" DTSDKName "$(pb DTSDKName)"
+          [ -n "$(pb CFBundleVersion)" ] || fail "CFBundleVersion 이 비었습니다"
+          [ -x "$A/SecondKoreanWars" ] || fail "풀어 본 실행 파일에 실행 권한이 없습니다"
+          file "$A/SecondKoreanWars"
+          ARCHS=$(lipo -archs "$A/SecondKoreanWars")
+          echo "아키텍처: $ARCHS"
+          [[ " $ARCHS " == *" arm64 "* ]] || fail "실행 파일이 arm64 가 아닙니다 ($ARCHS)"
+          cmp "$A/Game/index.html" ios/SKW/Game/index.html || fail "IPA 안의 Game/index.html 이 빌드한 게임과 다릅니다"
+          # 풀어 본 앱 = 빌드한 앱 (파일 · 권한 · 크기 / 내용 sha256)
+          tree_of() { (cd "$1" && find . ! -type d -exec stat -f '%Sp %z %N' {} + | LC_ALL=C sort); }
+          sums_of() { (cd "$1" && find . -type f -exec shasum -a 256 {} + | LC_ALL=C sort -k2); }
+          diff <(tree_of "$APP") <(tree_of "$A") || fail "IPA 안의 앱이 빌드한 앱과 다릅니다 (파일 · 권한 · 크기)"
+          diff <(sums_of "$APP") <(sums_of "$A") || fail "IPA 안의 앱 파일 내용이 빌드한 앱과 다릅니다"
+          echo "파일 $(wc -l < build/ipa-list.txt | tr -d ' ')개 (폴더 포함) · 심볼릭 링크 $(find "$A" -type l | wc -l | tr -d ' ')개 · 풀면 $(du -sh "$A" | cut -f1)"
+          if [ -d "$A/_CodeSignature" ]; then echo "서명: 있음"; else echo "서명: 없음 (_CodeSignature 없음 — 사이드로딩 도구가 내 Apple ID 로 서명합니다)"; fi
+          echo "IPA 확인 통과: $IPA ($(stat -f%z "$IPA") bytes)"
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: second-korean-wars-ios
           if-no-files-found: ignore
           path: |
+            build/out/*.ipa
             build/out/*.zip
             build/smoke*/*.json
             build/smoke*/*.jpg
@@ -217,6 +314,132 @@ jobs:
           done
           echo "== 러너 WebGPU 진단 =="
           cat build/diag/host.txt 2>/dev/null || echo "(없음)"
+          echo "== IPA =="
+          ls -l build/out/*.ipa 2>/dev/null || echo "(없음)"
+
+  # GitHub Releases: PC판 · Android 와 같은 Release (desktop-v<내부 버전>) 에 IPA 를 붙인다. 이름은 항상 SecondKoreanWars-<보이는 번호>-ios.ipa
+  # (수동 실행에서 release 를 켰을 때만. push 로 돈 것은 inputs 가 비어 있어 건너뜀)
+  release:
+    needs: build
+    if: ${{ inputs.release }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: desktop/package.json
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: second-korean-wars-ios
+          path: artifacts
+
+      - name: Version
+        id: v
+        run: |
+          echo "v=$(node -p "require('./desktop/package.json').version")" >> "$GITHUB_OUTPUT"
+          echo "l=$(node -p "require('./desktop/package.json').skwLabel")" >> "$GITHUB_OUTPUT"
+
+      - name: Find the IPA
+        env:
+          L: ${{ steps.v.outputs.l }}
+        run: |
+          set -e
+          mkdir -p rel
+          IPA=$(find artifacts -type f -name "SecondKoreanWars-$L-ios.ipa" | head -n1)
+          [ -n "$IPA" ] || { echo "::error::IPA (SecondKoreanWars-$L-ios.ipa) 를 찾지 못했습니다"; find artifacts -type f; exit 1; }
+          unzip -Z1 "$IPA" > ipa-list.txt
+          grep -qxF 'Payload/SecondKoreanWars.app/Info.plist' ipa-list.txt || { echo "::error::IPA 안에 Payload/SecondKoreanWars.app/Info.plist 가 없습니다"; exit 1; }
+          cp "$IPA" "rel/SecondKoreanWars-$L-ios.ipa"
+          ls -l rel
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: desktop-v${{ steps.v.outputs.v }}
+          name: Second Korean Wars ${{ steps.v.outputs.l }}
+          target_commitish: ${{ github.sha }}
+          make_latest: true
+          files: rel/*
+          # 설명 글은 desktop.yml · android.yml · ios.yml 셋이 똑같아야 한다 (마지막에 돈 워크플로의 글이 남으므로 모든 판의 줄을 넣음)
+          body: |
+            Second Korean Wars (제 2차 한국전쟁) ${{ steps.v.outputs.l }}
+
+            - Windows: SecondKoreanWars-${{ steps.v.outputs.l }}-win-x64.zip (압축을 풀고 Second Korean Wars.exe 실행) 또는 -win-x64-portable.exe (바로 실행)
+            - macOS: -mac-arm64.zip (Apple 실리콘) / -mac-x64.zip (인텔). 처음 열 때 우클릭 → 열기
+            - Linux: .AppImage 또는 .tar.gz (안 켜지면 --no-sandbox)
+            - Android: SecondKoreanWars-${{ steps.v.outputs.l }}-android.apk (Android 12 이상. '출처를 알 수 없는 앱' 설치 허용 후 설치. 시험판 서명이라 새 버전은 앱을 지우고 설치)
+            - iPhone · iPad: SecondKoreanWars-${{ steps.v.outputs.l }}-ios.ipa (iOS · iPadOS 26 이상. 서명 없는 IPA 라 눌러서 바로 설치되지 않습니다 — Windows · Mac 컴퓨터에서 AltStore · SideStore · Sideloadly 로 내 Apple ID 로 서명해 설치(사이드로딩)하고, iPhone 의 설정 › 개인정보 보호 및 보안 › 개발자 모드를 켭니다. 무료 Apple ID 는 7일마다 다시 서명해야 하고 한 번에 앱 3개까지. 방법: https://github.com/Korean568/SKW/blob/main/ios/README-ios.md#sideload — 어려우면 아래 브라우저판)
+            - 브라우저 (아이폰 · 안드로이드 · PC, 설치 없이): https://korean568.github.io/SKW/play/ (아이폰은 iOS 26 이상 Safari)
+
+            WebGPU 를 지원하는 그래픽 카드와 최신 드라이버가 필요합니다 (Windows 10/11 DX12, macOS 13+, Linux Vulkan, Android 12+, iOS · iPadOS 26+).
+
+  # itch.io (ios 채널): IPA 와 설치 안내(ios/itch/readme.txt)를 한 폴더에 넣어 올린다 → itch 에서는 zip 하나 (풀면 .ipa + readme.txt).
+  # butler 는 이름이 .zip 인 파일만 압축으로 보고 풀며(.ipa 는 파일 하나 그대로), 파일이 하나뿐인 빌드는 itch 가 그 파일을 그대로 내준다.
+  # 폴더로 올리면 받는 사람이 설치 방법을 함께 받고, butler 가 IPA 를 어떻게 다루든 받는 파일 모양이 바뀌지 않는다
+  itch:
+    needs: build
+    if: ${{ inputs.push_to_itch }}
+    runs-on: ubuntu-latest
+    env:
+      BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
+      ITCH_TARGET: ${{ vars.ITCH_USER }}/${{ vars.ITCH_GAME || 'second-korean-wars' }}
+    steps:
+      - name: Check settings
+        run: |
+          if [ -z "$BUTLER_API_KEY" ]; then echo "BUTLER_API_KEY 시크릿이 없어 itch.io 업로드를 건너뜁니다."; exit 0; fi
+          if [ "${ITCH_TARGET%%/*}" = "" ]; then
+            # ITCH_USER 변수가 없으면 API 키의 주인 이름을 itch.io 에 물어 쓴다
+            # itch.io 가 잠깐 "요청이 너무 많음"(429)을 돌려줄 때가 있어 몇 번 기다렸다 다시 묻는다
+            U=""
+            for i in 1 2 3 4 5 6; do
+              U=$(curl -fsS "https://itch.io/api/1/$BUTLER_API_KEY/me" 2>/dev/null | jq -r '.user.username // empty' 2>/dev/null || true)
+              [ -n "$U" ] || U=$(curl -fsS -H "Authorization: Bearer $BUTLER_API_KEY" https://api.itch.io/profile 2>/dev/null | jq -r '.user.username // empty' 2>/dev/null || true)
+              [ -n "$U" ] && break
+              echo "itch.io 사용자 이름 확인 재시도 ($i)"; sleep $((i * 10))
+            done
+            if [ -z "$U" ]; then echo "::error::itch.io 사용자 이름을 알 수 없습니다. 저장소 변수 ITCH_USER 를 설정하세요"; exit 1; fi
+            echo "ITCH_TARGET=$U/${ITCH_TARGET#*/}" >> "$GITHUB_ENV"
+            echo "itch.io 대상: $U/${ITCH_TARGET#*/}"
+          fi
+
+      - uses: actions/checkout@v4
+        if: env.BUTLER_API_KEY != ''
+        with:
+          sparse-checkout: |
+            desktop/package.json
+            ios/itch/readme.txt
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/download-artifact@v4
+        if: env.BUTLER_API_KEY != ''
+        with:
+          name: second-korean-wars-ios
+          path: artifacts
+
+      - name: Install butler
+        if: env.BUTLER_API_KEY != ''
+        run: |
+          curl -fsSL -o butler.zip https://broth.itch.zone/butler/linux-amd64/LATEST/archive/default
+          unzip -q butler.zip -d butler && chmod +x butler/butler && butler/butler -V
+
+      - name: Push to itch.io (ios channel)
+        if: env.BUTLER_API_KEY != ''
+        run: |
+          set -e
+          V=$(node -p "require('./desktop/package.json').skwLabel")
+          B=butler/butler
+          IPA=$(find artifacts -type f -name "SecondKoreanWars-$V-ios.ipa" | head -n1)
+          [ -n "$IPA" ] || { echo "::error::IPA (SecondKoreanWars-$V-ios.ipa) 를 찾지 못했습니다"; find artifacts -type f; exit 1; }
+          test -f ios/itch/readme.txt || { echo "::error::ios/itch/readme.txt 가 없습니다"; exit 1; }
+          # 올릴 폴더: IPA 하나 + 설치 안내 (안내 글의 @VERSION@ 을 보이는 번호로)
+          rm -rf ios-itch && mkdir -p ios-itch
+          cp "$IPA" "ios-itch/SecondKoreanWars-$V-ios.ipa"
+          sed "s/@VERSION@/$V/g" ios/itch/readme.txt > ios-itch/readme.txt
+          ls -l ios-itch
+          $B push ios-itch "$ITCH_TARGET:ios" --userversion "$V"
+          $B status "$ITCH_TARGET"
 
   # TestFlight 시크릿이 있는지 (수동 실행일 때만 본다). 없으면 testflight 는 건너뜀
   gate:
