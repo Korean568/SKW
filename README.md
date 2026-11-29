@@ -9,7 +9,7 @@
 
 PC · Chrome/Edge 최신 버전 권장 (WebGPU 필요).
 
-스토리 게임의 판: **PC 앱**(Windows · macOS · Linux, `desktop/`) · **Android 앱**(`android/`) · **브라우저판**(`web/`) · **iPhone · iPad 앱**(`ios/`, iOS 26 이상 — 빌드와 Simulator 시험까지 됨. 서명 없는 IPA `SecondKoreanWars-<버전>-ios.ipa` 를 GitHub Releases · itch.io(`ios` 채널)에서 받아 AltStore · SideStore · Sideloadly 로 사이드로딩: `ios/README-ios.md` 3-1. App Store · TestFlight 는 Apple 개발자 계정이 생긴 뒤). 세 앱(PC · Android · iPhone/iPad)은 같은 게임 내용 자동 업데이트(`desktop/update/`)를 씁니다.
+스토리 게임의 판: **PC 앱**(Windows · macOS · Linux, `desktop/`) · **Android 앱**(`android/`) · **브라우저판**(`web/`) · **iPhone · iPad 앱**(`ios/`, iOS 26 이상 — 빌드와 Simulator 시험까지 됨. 서명 없는 IPA `SecondKoreanWars-ios.ipa` 를 GitHub Releases · itch.io(`ios` 채널)에서 받아 AltStore · SideStore · Sideloadly 로 사이드로딩: `ios/README-ios.md` 3-1. App Store · TestFlight 는 Apple 개발자 계정이 생긴 뒤). 세 앱(PC · Android · iPhone/iPad)은 같은 게임 내용 자동 업데이트(`desktop/update/`)를 씁니다.
 
 ## 해상대전 조작법
 | 키 | 동작 |
