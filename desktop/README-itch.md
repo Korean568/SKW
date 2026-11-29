@@ -30,7 +30,7 @@ npm start              # 빌드 없이 바로 실행해 보기 (개발자 도구
 
 npm run dist:win       # Windows  → dist/SecondKoreanWars-0.13-win-x64.zip
                        #            dist/SecondKoreanWars-win-x64-portable.exe (설치 없는 단일 exe · 이름에 버전 없음)
-npm run dist:mac       # macOS    → dist/SecondKoreanWars-0.13-mac-x64.zip, dist/SecondKoreanWars-0.13-mac-arm64.zip
+npm run dist:mac       # macOS    → dist/SecondKoreanWars-mac-x64.zip, dist/SecondKoreanWars-mac-arm64.zip (이름에 버전 없음)
 npm run dist:linux     # Linux    → dist/SecondKoreanWars-0.13-linux-x86_64.AppImage, dist/SecondKoreanWars-0.13-linux-x64.tar.gz
 ```
 
@@ -105,7 +105,7 @@ SHA-256 을 확인한 뒤 사용자 폴더에 저장하고 그 게임을 띄웁�
 4. **Pricing**: 무료(`$0 or donate`) / 유료(`Paid`, 가격 입력) 중 선택.
 5. **Uploads**: butler 를 쓰면 여기서 올릴 필요 없음(3번 참고). 웹에서 직접 올린다면
    - `SecondKoreanWars-0.13-win-x64.zip` → 체크 **Windows**
-   - `SecondKoreanWars-0.13-mac-arm64.zip` (Apple Silicon M1~) · `...-mac-x64.zip` (Intel Mac) → 체크 **macOS**, 이름을 "macOS (Apple Silicon)" / "macOS (Intel)" 로
+   - `SecondKoreanWars-mac-arm64.zip` (Apple Silicon M1~) · `SecondKoreanWars-mac-x64.zip` (Intel Mac) → 체크 **macOS**, 이름을 "macOS (Apple Silicon)" / "macOS (Intel)" 로
    - `SecondKoreanWars-0.13-linux-x64.tar.gz` 또는 `.AppImage` → 체크 **Linux**
    - (선택) `SecondKoreanWars-win-x64-portable.exe` → 체크 **Windows** ("설치 없는 단일 실행 파일" 로 표시)
 6. **Description**: 줄거리 · 조작법(저장소 `README.md` 의 표) · 아래 **최소 사양** 을 붙여 넣기.
@@ -124,8 +124,8 @@ butler 는 itch.io 공식 업로드 도구입니다. 다음 업데이트부터 �
 ```bash
 cd desktop
 butler push dist/SecondKoreanWars-0.13-win-x64.zip     <사용자이름>/second-korean-wars:windows   --userversion 0.13
-butler push dist/SecondKoreanWars-0.13-mac-arm64.zip   <사용자이름>/second-korean-wars:mac-arm64 --userversion 0.13
-butler push dist/SecondKoreanWars-0.13-mac-x64.zip     <사용자이름>/second-korean-wars:mac-x64   --userversion 0.13
+butler push dist/SecondKoreanWars-mac-arm64.zip        <사용자이름>/second-korean-wars:mac-arm64 --userversion 0.13
+butler push dist/SecondKoreanWars-mac-x64.zip          <사용자이름>/second-korean-wars:mac-x64   --userversion 0.13
 butler push dist/linux-unpacked                         <사용자이름>/second-korean-wars:linux     --userversion 0.13
 butler status <사용자이름>/second-korean-wars
 ```
