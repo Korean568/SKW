@@ -67,7 +67,7 @@
       ]
     },
     "portable": {
-      "artifactName": "SecondKoreanWars-${env.SKW_LABEL}-win-${arch}-portable.${ext}"
+      "artifactName": "SecondKoreanWars-win-${arch}-portable.${ext}"
     },
     "mac": {
       "icon": "build/icon.png",
