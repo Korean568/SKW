@@ -1,6 +1,7 @@
 # 브라우저판 (itch.io 에서 바로 플레이 · iPhone 포함)
 
-iPhone 은 itch.io 에서 앱을 설치할 수 없습니다. 그래서 **같은 itch.io 게임 페이지(whgkwns.itch.io/second-korean-wars)** 에
+iPhone 은 itch.io 에서 앱을 바로 설치할 수 없습니다 (같은 페이지의 `ios` 채널에 사이드로딩용 서명 없는 IPA 가 있지만 컴퓨터와
+AltStore · SideStore · Sideloadly 같은 도구가 필요합니다 — `ios/README-ios.md` 3-1). 그래서 **같은 itch.io 게임 페이지(whgkwns.itch.io/second-korean-wars)** 에
 "브라우저에서 플레이" 판을 하나 더 올립니다. 게임 내용은 PC판 · Android 앱과 똑같은 스토리 게임(스토리 1~4, 한국어/English)이고,
 iPhone · iPad 의 Safari, Android 의 Chrome, PC 의 Chrome · Edge · Safari 에서 설치 없이 바로 실행됩니다.
 지금 있는 PC 다운로드 파일과 Android APK 는 그대로 두고 함께 제공합니다.
