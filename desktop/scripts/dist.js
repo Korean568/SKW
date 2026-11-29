@@ -2,8 +2,9 @@
  * npm run dist:win | dist:mac | dist:linux   (= node scripts/dist.js --win | --mac | --linux [electron-builder 옵션 더])
  *
  * 1) prepare-app.js 로 스토리 게임을 app/ 에 새로 빌드
- * 2) electron-builder 로 묶기. 파일 이름에는 사람에게 보이는 번호(skwLabel, 예: SecondKoreanWars-0.13-win-x64.zip)를 쓴다
- *    → package.json 의 artifactName 이 ${env.SKW_LABEL} 을 읽으므로 여기서 넣어 준다 (OS 마다 다른 env 문법을 피하려고 node 로 실행)
+ * 2) electron-builder 로 묶기. 파일 이름에는 버전을 넣지 않는다 (0.17 부터 — 버전마다 이름이 달라 헷갈려서):
+ *    SecondKoreanWars-win-x64.zip · -win-x64-portable.exe · -mac-arm64.zip · -mac-x64.zip · -linux-x86_64.AppImage · -linux-x64.tar.gz
+ *    (SKW_LABEL 환경 변수는 예전 이름 규칙의 흔적 — 지금 artifactName 은 읽지 않는다)
  *    앱 안 버전(app.getVersion(), 자동 업데이트 비교)은 package.json 의 version (내부 번호) 그대로.
  */
 'use strict';
