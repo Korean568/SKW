@@ -41,7 +41,7 @@
       "en-US",
       "ko"
     ],
-    "artifactName": "SecondKoreanWars-${env.SKW_LABEL}-${os}-${arch}.${ext}",
+    "artifactName": "SecondKoreanWars-${os}-${arch}.${ext}",
     "publish": null,
     "win": {
       "icon": "build/icon.png",

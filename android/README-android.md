@@ -24,7 +24,7 @@
 APK 는 3번의 **Android build** 를 한 번 실행한 뒤에 itch.io 페이지에 올라옵니다 (그 전에는 아래 2번의 파일이 보이지 않습니다).
 
 1. 휴대폰의 Chrome 으로 **https://whgkwns.itch.io/second-korean-wars** 를 엽니다.
-2. 아래쪽 **Download** 에서 Android 표시(로봇 그림)가 있는 `SecondKoreanWars-…-android.apk` (시험용은 `…-android-debug.apk`) 를 받습니다.
+2. 아래쪽 **Download** 에서 Android 표시(로봇 그림)가 있는 `SecondKoreanWars-android.apk` 를 받습니다 (파일 이름에는 버전이 없습니다 — 버전은 페이지에 표시).
 3. 받은 파일을 누릅니다. "보안상의 이유로 이 출처의 알 수 없는 앱을 설치할 수 없습니다" 가 나오면 **설정** → **이 출처 허용** 을 켜고 뒤로 가서 **설치** 를 누릅니다.
    (삼성: 설정 → 보안 및 개인정보 보호 → 기타 보안 설정 → **출처를 알 수 없는 앱 설치** → Chrome 허용)
 4. "Play 프로텍트" 가 처음 보는 앱이라고 물으면 **무시하고 설치** 를 누릅니다 (스토어에 올리기 전의 앱이라 나오는 안내입니다).

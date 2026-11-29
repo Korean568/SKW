@@ -28,10 +28,10 @@ cd desktop
 npm install            # 처음 한 번 (또는 package.json 이 바뀌었을 때)
 npm start              # 빌드 없이 바로 실행해 보기 (개발자 도구: npx electron . --devtools)
 
-npm run dist:win       # Windows  → dist/SecondKoreanWars-0.13-win-x64.zip
+npm run dist:win       # Windows  → dist/SecondKoreanWars-win-x64.zip
                        #            dist/SecondKoreanWars-win-x64-portable.exe (설치 없는 단일 exe · 이름에 버전 없음)
-npm run dist:mac       # macOS    → dist/SecondKoreanWars-0.13-mac-x64.zip, dist/SecondKoreanWars-0.13-mac-arm64.zip
-npm run dist:linux     # Linux    → dist/SecondKoreanWars-0.13-linux-x86_64.AppImage, dist/SecondKoreanWars-0.13-linux-x64.tar.gz
+npm run dist:mac       # macOS    → dist/SecondKoreanWars-mac-x64.zip, dist/SecondKoreanWars-mac-arm64.zip (이름에 버전 없음)
+npm run dist:linux     # Linux    → dist/SecondKoreanWars-linux-x86_64.AppImage, dist/SecondKoreanWars-linux-x64.tar.gz (파일 이름에는 버전 없음)
 ```
 
 - 각 OS 판은 **그 OS 에서** 빌드하는 것이 가장 확실합니다. `dist:mac` 은 Mac 에서만 됩니다.
@@ -42,7 +42,7 @@ npm run dist:linux     # Linux    → dist/SecondKoreanWars-0.13-linux-x86_64.Ap
   "확인되지 않은 개발자" 경고가 나오면 앱을 **우클릭 → 열기**, 또는 "손상되었다" 고 나오면 터미널에서
   `xattr -cr "/Applications/Second Korean Wars.app"` 를 한 번 실행하도록 itch 페이지에 적어 두세요.
 - Linux 에서 `The SUID sandbox helper binary ...` 오류로 안 켜지면 `--no-sandbox` 를 붙여 실행합니다
-  (예: `./SecondKoreanWars-0.13-linux-x86_64.AppImage --no-sandbox`). itch 앱으로 실행하면 `.itch.toml` 이 자동으로 붙입니다.
+  (예: `./SecondKoreanWars-linux-x86_64.AppImage --no-sandbox`). itch 앱으로 실행하면 `.itch.toml` 이 자동으로 붙입니다.
 
 ## 버전 번호 (보이는 번호 0.xx · 내부 번호)
 
@@ -104,9 +104,9 @@ SHA-256 을 확인한 뒤 사용자 폴더에 저장하고 그 게임을 띄웁�
 3. **Kind of project: `Downloadable`** (HTML 이 아님 — 웹 업로드가 아닙니다).
 4. **Pricing**: 무료(`$0 or donate`) / 유료(`Paid`, 가격 입력) 중 선택.
 5. **Uploads**: butler 를 쓰면 여기서 올릴 필요 없음(3번 참고). 웹에서 직접 올린다면
-   - `SecondKoreanWars-0.13-win-x64.zip` → 체크 **Windows**
-   - `SecondKoreanWars-0.13-mac-arm64.zip` (Apple Silicon M1~) · `...-mac-x64.zip` (Intel Mac) → 체크 **macOS**, 이름을 "macOS (Apple Silicon)" / "macOS (Intel)" 로
-   - `SecondKoreanWars-0.13-linux-x64.tar.gz` 또는 `.AppImage` → 체크 **Linux**
+   - `SecondKoreanWars-win-x64.zip` → 체크 **Windows**
+   - `SecondKoreanWars-mac-arm64.zip` (Apple Silicon M1~) · `SecondKoreanWars-mac-x64.zip` (Intel Mac) → 체크 **macOS**, 이름을 "macOS (Apple Silicon)" / "macOS (Intel)" 로
+   - `SecondKoreanWars-linux-x64.tar.gz` 또는 `SecondKoreanWars-linux-x86_64.AppImage` → 체크 **Linux**
    - (선택) `SecondKoreanWars-win-x64-portable.exe` → 체크 **Windows** ("설치 없는 단일 실행 파일" 로 표시)
 6. **Description**: 줄거리 · 조작법(저장소 `README.md` 의 표) · 아래 **최소 사양** 을 붙여 넣기.
 7. **Genre** Action / Shooter, **Tags** `fps`, `story-rich`, `korean`, `singleplayer` 등.
@@ -123,9 +123,9 @@ butler 는 itch.io 공식 업로드 도구입니다. 다음 업데이트부터 �
 
 ```bash
 cd desktop
-butler push dist/SecondKoreanWars-0.13-win-x64.zip     <사용자이름>/second-korean-wars:windows   --userversion 0.13
-butler push dist/SecondKoreanWars-0.13-mac-arm64.zip   <사용자이름>/second-korean-wars:mac-arm64 --userversion 0.13
-butler push dist/SecondKoreanWars-0.13-mac-x64.zip     <사용자이름>/second-korean-wars:mac-x64   --userversion 0.13
+butler push dist/SecondKoreanWars-win-x64.zip          <사용자이름>/second-korean-wars:windows   --userversion 0.13
+butler push dist/SecondKoreanWars-mac-arm64.zip        <사용자이름>/second-korean-wars:mac-arm64 --userversion 0.13
+butler push dist/SecondKoreanWars-mac-x64.zip          <사용자이름>/second-korean-wars:mac-x64   --userversion 0.13
 butler push dist/linux-unpacked                         <사용자이름>/second-korean-wars:linux     --userversion 0.13
 butler status <사용자이름>/second-korean-wars
 ```
