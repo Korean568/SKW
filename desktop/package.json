@@ -44,6 +44,7 @@
     "artifactName": "SecondKoreanWars-${os}-${arch}.${ext}",
     "publish": null,
     "win": {
+      "artifactName": "SecondKoreanWars-Windows.${ext}",
       "icon": "build/icon.png",
       "target": [
         {
@@ -67,9 +68,10 @@
       ]
     },
     "portable": {
-      "artifactName": "SecondKoreanWars-win-${arch}-portable.${ext}"
+      "artifactName": "SecondKoreanWars.${ext}"
     },
     "mac": {
+      "artifactName": "SecondKoreanWars-Mac-${arch}.${ext}",
       "icon": "build/icon.png",
       "category": "public.app-category.action-games",
       "target": [
@@ -87,6 +89,7 @@
       "notarize": false
     },
     "linux": {
+      "artifactName": "SecondKoreanWars.${ext}",
       "icon": "build/icon.png",
       "category": "Game",
       "executableName": "second-korean-wars",

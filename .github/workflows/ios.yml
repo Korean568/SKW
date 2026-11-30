@@ -21,7 +21,7 @@
 #   APPLE_TEAM_ID)가 모두 있을 때만 — 자동 서명으로 보관(archive)해 TestFlight 에 올린다. 시크릿이 없으면 깨끗이 건너뜀.
 #   (Apple Developer 계정이 생기기 전에 쓴 것이라 아직 한 번도 돌려 보지 못했다)
 # 버전: Artifacts 안의 IPA 이름 · itch.io 버전 = desktop/package.json 의 skwLabel (보이는 번호, 예 0.17), Release 태그 = version (내부 번호, 예 1.7.0)
-#       GitHub Release · itch.io 에 올리는 이름에는 버전이 없다 (PC판 · Android 와 같게, 0.17 부터): SecondKoreanWars-ios.ipa
+#       GitHub Release · itch.io 에 올리는 이름에는 버전이 없다 (PC판 · Android 와 같게, 0.17 부터): SecondKoreanWars.ipa
 #
 # 러너: macos-26 (macOS 26 · Xcode 26.6 기본 · iOS 26.5 SDK · Simulator iOS 26.2/26.4/26.5 — 2026-11 확인). 앱의 최소 iOS 는 26.0 (WebGPU).
 name: iOS build
@@ -30,7 +30,7 @@ on:
   workflow_dispatch:
     inputs:
       release:
-        description: "GitHub Releases 에도 올리기 (PC판 · Android 와 같은 최신 Release 에 SecondKoreanWars-ios.ipa 로 붙임)"
+        description: "GitHub Releases 에도 올리기 (PC판 · Android 와 같은 최신 Release 에 SecondKoreanWars.ipa 로 붙임)"
         type: boolean
         default: false
       push_to_itch:
@@ -327,7 +327,7 @@ jobs:
           echo "== IPA =="
           ls -l build/out/*.ipa 2>/dev/null || echo "(없음)"
 
-  # GitHub Releases: PC판 · Android 와 같은 Release (desktop-v<내부 버전>) 에 IPA 를 붙인다. 이름은 항상 SecondKoreanWars-ios.ipa (버전 없음)
+  # GitHub Releases: PC판 · Android 와 같은 Release (desktop-v<내부 버전>) 에 IPA 를 붙인다. 이름은 항상 SecondKoreanWars.ipa (버전 없음)
   # (수동 실행에서 release 를 켰을 때만. push 로 돈 것은 inputs 가 비어 있어 건너뜀)
   release:
     needs: build
@@ -362,7 +362,7 @@ jobs:
           [ -n "$IPA" ] || { echo "::error::IPA (SecondKoreanWars-$L-ios.ipa) 를 찾지 못했습니다"; find artifacts -type f; exit 1; }
           unzip -Z1 "$IPA" > ipa-list.txt
           grep -qxF 'Payload/SecondKoreanWars.app/Info.plist' ipa-list.txt || { echo "::error::IPA 안에 Payload/SecondKoreanWars.app/Info.plist 가 없습니다"; exit 1; }
-          cp "$IPA" rel/SecondKoreanWars-ios.ipa
+          cp "$IPA" rel/SecondKoreanWars.ipa
           ls -l rel
 
       - uses: softprops/action-gh-release@v2
@@ -376,25 +376,25 @@ jobs:
           body: |
             Second Korean Wars (제 2차 한국전쟁) ${{ steps.v.outputs.l }}
 
-            - Windows: SecondKoreanWars-win-x64.zip (압축을 풀고 Second Korean Wars.exe 실행) 또는 SecondKoreanWars-win-x64-portable.exe (설치 없이 바로 실행)
-            - macOS: SecondKoreanWars-mac-arm64.zip (Apple 실리콘) / SecondKoreanWars-mac-x64.zip (인텔). 처음 열 때 우클릭 → 열기
-            - Linux: SecondKoreanWars-linux-x86_64.AppImage 또는 SecondKoreanWars-linux-x64.tar.gz (안 켜지면 --no-sandbox)
-            - Android: SecondKoreanWars-android.apk (Android 12 이상. '출처를 알 수 없는 앱' 설치 허용 후 설치. 시험판 서명이라 새 버전은 앱을 지우고 설치)
-            - iPhone · iPad: SecondKoreanWars-ios.ipa (iOS · iPadOS 26 이상. 서명 없는 IPA 라 눌러서 바로 설치되지 않습니다 — Windows · Mac 컴퓨터의 AltStore · SideStore · Sideloadly 같은 도구가 내 Apple ID 로 서명해 설치(사이드로딩)하고, iPhone · iPad 의 설정 › 개인정보 보호 및 보안 › 개발자 모드를 켭니다. 무료 Apple ID 는 7일마다 다시 서명해야 하고 한 번에 앱 3개까지. 방법: [ios/README-ios.md 3-1](https://github.com/Korean568/SKW/blob/${{ github.sha }}/ios/README-ios.md#sideload) — 어려우면 아래 브라우저판)
+            - Windows: SecondKoreanWars-Windows.zip (압축을 풀고 Second Korean Wars.exe 실행) 또는 SecondKoreanWars.exe (설치 없이 바로 실행)
+            - macOS: SecondKoreanWars-Mac-AppleSilicon.zip (Apple 실리콘) / SecondKoreanWars-Mac-Intel.zip (인텔). 처음 열 때 우클릭 → 열기
+            - Linux: SecondKoreanWars.AppImage 또는 SecondKoreanWars.tar.gz (안 켜지면 --no-sandbox)
+            - Android: SecondKoreanWars.apk (Android 12 이상. '출처를 알 수 없는 앱' 설치 허용 후 설치. 시험판 서명이라 새 버전은 앱을 지우고 설치)
+            - iPhone · iPad: SecondKoreanWars.ipa (iOS · iPadOS 26 이상. 서명 없는 IPA 라 눌러서 바로 설치되지 않습니다 — Windows · Mac 컴퓨터의 AltStore · SideStore · Sideloadly 같은 도구가 내 Apple ID 로 서명해 설치(사이드로딩)하고, iPhone · iPad 의 설정 › 개인정보 보호 및 보안 › 개발자 모드를 켭니다. 무료 Apple ID 는 7일마다 다시 서명해야 하고 한 번에 앱 3개까지. 방법: [ios/README-ios.md 3-1](https://github.com/Korean568/SKW/blob/${{ github.sha }}/ios/README-ios.md#sideload) — 어려우면 아래 브라우저판)
             - 브라우저 (아이폰 · 안드로이드 · PC, 설치 없이): https://korean568.github.io/SKW/play/ (아이폰은 iOS 26 이상 Safari)
 
             파일 이름에는 버전이 없습니다 (새 버전도 같은 이름). 이 Release 의 버전은 위 제목에 있습니다.
 
             WebGPU 를 지원하는 그래픽 카드와 최신 드라이버가 필요합니다 (Windows 10/11 DX12, macOS 13+, Linux Vulkan, Android 12+, iOS · iPadOS 26+).
 
-      # 파일 이름에 버전을 넣지 않으므로 (0.17 부터), 같은 Release 에 옛 이름 (SecondKoreanWars-<버전>-ios.ipa) 이 있으면 지운다
+      # 파일 이름을 바꿨으므로 (0.17 부터), 같은 Release 에 옛 이름 (SecondKoreanWars-<버전>-ios.ipa · SecondKoreanWars-ios.ipa) 이 있으면 지운다
       - name: Remove old versioned IPA
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: desktop-v${{ steps.v.outputs.v }}
         run: |
           set -e
-          OLD=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets -q '.assets[].name' | grep -E '^SecondKoreanWars-[0-9][0-9.]*-ios\.ipa$' || true)
+          OLD=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets -q '.assets[].name' | grep -E '^SecondKoreanWars-([0-9][0-9.]*-)?ios\.ipa$' || true)
           for a in $OLD; do echo "옛 이름 지움: $a"; gh release delete-asset "$TAG" "$a" --repo "$GITHUB_REPOSITORY" -y; done
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets -q '.assets[].name'
 
@@ -458,7 +458,7 @@ jobs:
           test -f ios/itch/readme.txt || { echo "::error::ios/itch/readme.txt 가 없습니다"; exit 1; }
           # 올릴 폴더: IPA 하나 + 설치 안내 (안내 글의 @VERSION@ 을 보이는 번호로)
           rm -rf ios-itch && mkdir -p ios-itch
-          cp "$IPA" ios-itch/SecondKoreanWars-ios.ipa   # itch.io 에 보이는 파일 이름에도 버전이 없다 (zip 안)
+          cp "$IPA" ios-itch/SecondKoreanWars.ipa   # itch.io 에 보이는 파일 이름에도 버전이 없다 (zip 안)
           sed "s/@VERSION@/$V/g" ios/itch/readme.txt > ios-itch/readme.txt
           ls -l ios-itch
           $B push ios-itch "$ITCH_TARGET:ios" --userversion "$V"

@@ -6,7 +6,7 @@ Second Korean Wars (제 2차 한국전쟁) @VERSION@ - iPhone / iPad (iOS / iPad
 https://korean568.github.io/SKW/play/
 아래의 앱 설치에는 Windows 또는 Mac 컴퓨터가 필요합니다.
 
-SecondKoreanWars-ios.ipa 는 서명하지 않은 iPhone · iPad 앱 파일(IPA)입니다.
+SecondKoreanWars.ipa 는 서명하지 않은 iPhone · iPad 앱 파일(IPA)입니다.
 App Store 앱이 아니어서 눌러서 바로 설치되지 않습니다. 컴퓨터(Windows 또는 Mac)의
 사이드로딩 도구가 내 Apple ID 로 서명해 설치합니다 (무료 Apple ID 로 됩니다).
 
@@ -45,7 +45,7 @@ Easiest: play the browser version in Safari on the iPhone / iPad, no install (iO
 https://korean568.github.io/SKW/play/
 Installing the app below needs a Windows or Mac computer.
 
-SecondKoreanWars-ios.ipa is an unsigned iPhone / iPad app (IPA).
+SecondKoreanWars.ipa is an unsigned iPhone / iPad app (IPA).
 It is not an App Store app, so tapping it does not install it. A sideloading tool on a
 Windows or Mac computer signs it with your own Apple ID and installs it (a free Apple ID works).
 
