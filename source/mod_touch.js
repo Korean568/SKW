@@ -102,7 +102,7 @@
     /* ── 버튼: [이름, 글자, 보이는 장면, 오른쪽, 아래(또는 t = 위), 크기] ── */
     const BTN = [
       ['fire', '사격', 'fps s5 s5g s5k', 22, 48, 82], ['aim', '조준', 'fps s2 s4 s5 s5g', 116, 20, 62], ['reload', '장전', 'fps s2 s4 s5', 120, 92, 58], ['crouch', '앉기', 'fps s5', 26, 142, 58],
-      ['plate', '방탄', 'fps', 100, 162, 58], ['use', '줍기', 'fps s4 s5', 192, 74, 62], ['weapon', '무기', 'fps s2 s4 s5', 132, 't40', 52], ['scope', '스코프', 'fps s5', 188, 't40', 52],
+      ['plate', '방탄', 'fps s5 s5g', 100, 162, 58], ['use', '줍기', 'fps s4 s5', 192, 74, 62], ['weapon', '무기', 'fps s2 s4 s5', 132, 't40', 52], ['scope', '스코프', 'fps s5', 188, 't40', 52],
       ['mode', '모드', 'fps s5', 244, 't40', 52], // 사격 모드 (B) — 스토리 2·4 는 방아쇠가 늘 잠김(쏠 수 없음) → 사격 · 모드 버튼 없음
       ['act', '사용', 's2', 26, 60, 78], ['stab', '단검', 's3f', 22, 48, 82], ['toss', '투척', 's3f', 118, 24, 64], ['grab', '줍기', 's3 s3f', 122, 100, 60],
     ];
@@ -145,7 +145,7 @@
     function tstart(e) {
       lastT = now(); let used = 0;
       for (const t of e.changedTouches) {
-        const el = t.target, b = el.closest && el.closest('#tc [data-a]'), pk = el.closest && el.closest('#pr,#pa,#s2p,#s3p,#whp,#s5p');
+        const el = t.target, b = el.closest && el.closest('#tc [data-a]'), pk = el.closest && el.closest('#pr,#pa,#s2p,#s3p,#whp,#s5p,#s5a');
         if (wpn.open && !(b && /^(ws\d|weapon)$/.test(b.dataset.a))) picker(0); // 고르기 밖을 누르면 닫힘
         const s = { x: t.clientX, y: t.clientY, role: '' };
         if (b) { s.role = 'btn'; s.a = b.dataset.a; b.classList.add('dn'); s.el = b; DOWN[s.a] && DOWN[s.a](); }
@@ -213,7 +213,7 @@
     let lastSet = null, lastMenu = 0, raiseT = 0, tried = 0, noRaise = 0;
     const KEYP = /\s*\[([A-Z])\]\s*/, strip = s => s.replace(KEYP, (m, k, i) => i && i + m.length < s.length ? ' ' : '');
     function prompts() {
-      for (const id of ['pr', 'pa', 's2p', 's3p', 'whp']) { // #s5p 는 처음부터 data-k=Enter (글자에 [키] 없음) → 여기서 지우지 않게 뺌
+      for (const id of ['pr', 'pa', 's2p', 's3p', 'whp', 's5a']) { // #s5p 는 처음부터 data-k=Enter (글자에 [키] 없음) → 여기서 지우지 않게 뺌
         const e = $(id), n = e && e.firstChild; if (!e) continue;
         const m = n && n.nodeType === 3 && n.nodeValue.match(KEYP);
         let k = '';
@@ -252,7 +252,8 @@
         cls('scope', 'on', A ? A.view.scope : S.scope); cls('scope', 'dim', W && W.sc !== 1); // T 스코프: 달 수 있는 총(K2 계열 · M16 · AKM)만 밝게 · 단 것은 켜짐
         cls('mode', 'dim', W && W.md.length < 2); cls('fire', 'lk', A && A.view.lock); // 방아쇠 잠김(죽음 · 방탄판 교체) → 회색
       }
-      if (C.set === 's5' || C.set === 's5g' || C.set === 's5k') cls('fire', 'lk', C.set !== 's5k' && A && A.view.lock); // 스토리 5: 방아쇠가 살아 있음 (과열 · 쓰러짐이면 회색)
+      if (C.set === 's5' || C.set === 's5g' || C.set === 's5k') cls('fire', 'lk', C.set !== 's5k' && A && A.view.lock); // 스토리 5: 방아쇠가 살아 있음 (과열 · 쓰러짐 · 방탄판 교체면 회색)
+      if (C.set === 's5' || C.set === 's5g') { const S5 = G.story5.S; cls('plate', 'hl', S5.plate <= 10 && S5.spare > 0 && !(S5.pw > 0)); } // 스토리 5 방탄판 (스토리 1 과 같음): 10 이하 · 예비 있음 → 강조
       if (C.set === 's5') { // 스토리 5 걸어서 전투: 바닥 총 줍기 [E] · 재장전 [R] 강조 · 스코프 · 사격 모드 (스토리 1 과 같은 규칙)
         cls('use', 'v', wk === 'KeyE'); cls('reload', 'hl', wk === 'KeyR'); cls('scope', 'on', A && A.view.scope); cls('scope', 'dim', W && W.sc !== 1); cls('mode', 'dim', W && W.md.length < 2);
       }
@@ -310,7 +311,8 @@ html.touch #hp,html.touch #s3hp{left:calc(72px + var(--sl));top:calc(88px + var(
 html.touch #am,html.touch #s3k{right:calc(12px + var(--sr));top:calc(40px + var(--st));bottom:auto;font-size:15px}html.touch #am b,html.touch #s3k b{font-size:30px}html.touch #am small,html.touch #s3k small{font-size:11px}html.touch #s3k s{height:18px}
 html.touch #ct{top:calc(6px + var(--st));font-size:15px}html.touch #ct b{font-size:20px}html.touch #ct small{font-size:11px}
 html.touch #fd,html.touch #s3d,html.touch #s5d,html.touch #end{z-index:5}html.touch:has(#fd[style*=grid]) #dl,html.touch:has(#s3d[style*=grid]) #dl,html.touch:has(#s5d[style*=grid]) #dl{visibility:hidden}html.touch #fd button,html.touch #s3d button,html.touch #s5d button{min-height:48px}html.touch #fd button.t,html.touch #s3d button.t,html.touch #s5d button.t{min-height:44px;padding:.6em 1.6em}
-html.touch #s5o{left:calc(68px + var(--sl));top:calc(46px + var(--st));font-size:clamp(13px,3.6vh,18px)}html.touch #s5n{top:calc(6px + var(--st))}html.touch #s5hp{left:calc(72px + var(--sl));top:calc(88px + var(--st));bottom:auto;width:128px}html.touch #s5ht{right:calc(12px + var(--sr));top:calc(40px + var(--st));bottom:auto}
+html.touch #s5o{left:calc(68px + var(--sl));top:calc(46px + var(--st));font-size:clamp(13px,3.6vh,18px)}html.touch #s5n{top:calc(6px + var(--st))}html.touch #s5hp{left:calc(72px + var(--sl));top:calc(114px + var(--st));bottom:auto;width:128px}/* 방탄판 숫자 · 예비 칸이 목표 글자(#s5o) 밑으로 */html.touch #s5ht{right:calc(12px + var(--sr));top:calc(40px + var(--st));bottom:auto}
+html.touch #s5a{font-size:clamp(14px,4vh,20px);top:max(24%,calc(98px + var(--st)));max-width:calc(100vw - 2*(212px + max(var(--sl),var(--sr))));white-space:normal;text-align:center;box-sizing:border-box}@media (max-width:700px){html.touch #s5a{font-size:13px;letter-spacing:.04em;padding:.25em .6em}html.touch #s5hp em{font-size:13px;letter-spacing:.04em}}/* 방탄판 안내: 왼쪽 방탄판 HUD(72~200px) · 오른쪽 위 버튼(위 40~92px) 사이에 — 좁은 화면이면 줄바꿈 */html.touch #s5a[data-k]{pointer-events:auto;touch-action:none;background:#000b;border:2px solid #fe9a}html.touch #s5hp b{font-size:24px}
 html.touch #s5p{font-size:clamp(18px,5vh,26px)}html.touch #s5p[data-k]{pointer-events:auto;touch-action:none;background:#000b;border:1px solid #fe9a;padding:.5em 1.1em;border-radius:9px}html.touch #s5d button+small{display:none}html.touch #s5p small{display:none}
 html.touch #dk{align-content:safe center;overflow-y:auto;padding:calc(10px + var(--st)) calc(6vw + var(--sr)) calc(10px + var(--sb)) calc(6vw + var(--sl));font-size:clamp(14px,1.5vw,20px);touch-action:pan-y}
 html.touch #dk .h{display:none}html.touch #dk h2{font-size:clamp(28px,4.4vw,64px)}html.touch #dk .tb{margin-bottom:.7em;font-size:11px}

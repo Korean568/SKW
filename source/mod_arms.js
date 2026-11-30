@@ -8,7 +8,8 @@
   const PP=()=>G.people||{};
 
   /* ── 무기 표 (§1b): slot P 주무기 · S 보조 · H 중화기 · md 사격 모드 · sp 비조준 퍼짐 · ad 조준 시 퍼짐 배율 · fv 조준 시야 배율 · zm 광학 배율 · ov 겹침 ·
-        sc T 스코프(1 장착 가능 · 2 일체형 · 0 불가) · tr 예광탄 간격 · fl 섬광 · pk 바닥 줍기(장전+예비) · ch 약실 +1 · fb 모델 없을 때 대체 총 ── */
+        sc T 스코프(1 장착 가능 · 2 일체형 · 0 불가) · tr 예광탄 간격 · fl 섬광 · pk 바닥 줍기(장전+예비) · ch 약실 +1 · fb 모델 없을 때 대체 총 ·
+        mg 자석 조준 원뿔 반각 (M134 '개사기': 조준선 둘레 mg 안의 가장 가까운 적 · 구조물로 탄이 휘어 들어감 — 어댑터 targets() 가 있을 때) ── */
   const W={};
   const def=(id,n,sh,o)=>W[id]=Object.assign({id,n,sh,slot:'P',cal:'556',mag:30,rate:.075,md:['auto','burst','semi'],dmg:40,sp:.013,ad:.3,kick:.02,rl:2,fv:.8,zm:1,ov:'',mv:1,pk:[30,60],sc:1,tr:1,fl:.02,snd:'r556',cls:'rifle',fb:'rifle',ch:1},o);
   def('k2','K2 소총','K2',{rate:.08,sp:.014,kick:.021,rl:2.1});
@@ -22,7 +23,7 @@
   def('k7','K7 기관단총','K7',{slot:'S',cal:'9',rate:.06,dmg:26,sp:.011,ad:.45,kick:.012,rl:1.8,fv:.85,mv:1.06,sc:0,tr:0,fl:.008,snd:'smg9s',cls:'smg',fb:'pistol',quiet:1});
   def('k5','K5 권총','K5',{slot:'S',cal:'9',mag:13,rate:.17,md:['semi'],dmg:36,sp:.01,ad:.4,kick:.03,rl:1.4,fv:.85,mv:1.08,sc:0,snd:'pistol',cls:'pistol',fb:'pistol'});
   def('rpg7','RPG-7','RPG-7',{slot:'H',cal:'rkt',mag:1,rate:.6,md:['single'],sp:.006,ad:.5,kick:.12,rl:4,zm:2.7,ov:'pgo',sc:2,mv:.85,pk:[1,4],fl:0,snd:'rpgl',cls:'shoulder',ch:0});
-  def('m134','M134 미니건','M134',{slot:'H',cal:'762n',mag:500,rate:.02,md:['spin'],dmg:22,sp:.022,ad:1,kick:.006,rl:6,mv:.55,pk:[500,300],sc:0,tr:3,fl:.03,snd:'',cls:'hip',ch:0,noads:1});
+  def('m134','M134 미니건','M134',{slot:'H',cal:'762n',mag:500,rate:.02,md:['spin'],dmg:65,mg:.16,sp:.022,ad:1,kick:.006,rl:6,mv:.55,pk:[500,300],sc:0,tr:3,fl:.03,snd:'',cls:'hip',ch:0,noads:1});
   const CAP={556:240,'762r':240,'762n':300,9:150,rkt:4}; // 예비 탄약 상한 (구경 공용)
   const MODE={auto:'연사',burst:'점사',semi:'단발',bolt:'볼트',single:'단발',spin:'연사'};
   const SLOTS={P:[0,2],S:[1],H:[3]},HEAVY=id=>W[id]&&W[id].slot==='H';
@@ -35,7 +36,7 @@
   const st={cd:0,rl:0,rc:0,rlT:1,sw:0,swT:.45,bn:0,trig:0,cyc:0,spin:0,spa:0,acc:0,ft:0,spr:0,kick:0,ads:0,so:0,shake:0,lf:'',lfT:-9,br:2,brk:0,lt:0,dryT:0,note:'',noteT:0,msg:'',msgT:0,e0:0,k0:{},sT0:0};
   const view={fovK:1,zoom:1,ov:'',ovA:0,kick:0,hide:0,sens:1,mv:1,ads:0,lock:0,scope:0,nosprint:0};
   const inp={fire:0,ads:0,rl:0,use:0,mode:0,scope:0,slot:0,wh:0,breath:0};
-  const D={shots:0,hits:0,blasts:0,selfHits:0,blocked:0,bb:0,unarmed:0,dry:0,spinUp:0,maxRays:0,autoRl:0,kw:{},rounds:{},drops:0};
+  const D={shots:0,hits:0,blasts:0,selfHits:0,blocked:0,bb:0,unarmed:0,dry:0,spinUp:0,maxRays:0,autoRl:0,kw:{},rounds:{},drops:0,mg:0};
   const rk={on:0,p:[0,0,0],v:[0,0,0],t:0,d:0,prop:null};
   const ms={l:0,r:0,wh:0};
   let A=null,T=0,ui={},pres=null,hudT=0,mkT=0,mkL=[],pz=0;
@@ -138,7 +139,8 @@
     st.spr=min(st.spr+w.sp*(id==='m134'?.2:1.4),.07);
     if(id==='rpg7')return launch(eye,f,up);
     recoil(w,id);
-    const sp=spread(),a=R()*2*PI,r=sp*sqrt(R()),d=nrm(v3(v3(f,rt,cos(a)*r),up,sin(a)*r));
+    const sp=spread(),a=R()*2*PI,r=sp*sqrt(R()),q=w.mg&&A.targets?magnet(eye,f,w.mg):null;
+    const d=q?nrm([q[0]+(R()-.5)*q[4]-eye[0],q[1]+(R()-.5)*q[4]-eye[1],q[2]+(R()-.5)*q[4]-eye[2]]):nrm(v3(v3(f,rt,cos(a)*r),up,sin(a)*r));q&&D.mg++;
     const mo=muzzle(eye,f,up);
     if(w.fl&&(id!=='m134'||D.shots%2))G.fx.burst('muzzle',mo,{size:w.fl,dir:d});
     if(id==='m134'){if(T>st.lt){st.lt=T+.05;G.addLight(v3(eye,f,.9),[1,.75,.42],2.6,4,.06);}} // M134: 탄마다가 아니라 빛 하나를 계속 갱신 (R14)
@@ -154,11 +156,27 @@
     }else if(t<150){const hp=v3(eye,d,t);G.fx.burst('hit',hp,{size:.14});G.fx.burst('smoke',hp,{size:.04});}
     if(w.tr&&(id!=='m134'||D.shots%3===0))G.fx.tracer(mo,nrm(V3.sub(v3(eye,d,end),mo)),380,.01);
   }
+  /* ── 자석 조준 (M134): 어댑터 targets() = [[x,y,z,반경,흔들림,가림 여유?],…] (적 가슴 · 머리 · 구조물 중심) — 프레임마다 한 번 모으고,
+        조준선과의 각(반경만큼 뺌)이 가장 작은 보이는 점으로 탄을 보냄 (흔들림은 그 점 둘레 · 조준 원뿔 밖이면 원래 퍼짐) ── */
+  let mgF=-1,mgL=[],mgV=[];
+  function pts(P,o=[]){ // 사람 → 자석 표적 2점: 몸통 캡슐 가운데 · 머리 (mod_people.ray 가 맞히는 관절 P._j 그대로 — 달리는 적도 어긋나지 않게)
+    const j=P._j;if(!j||!P._ok||P.dead||P.vis===false)return o;
+    o.push([(j[0]+j[9])/2,(j[1]+j[10])/2,(j[2]+j[11])/2,.3,.16],[j[51],j[52],j[53],.12,.06]);return o;
+  }
+  function magnet(eye,f,cone){
+    if(mgF!==G.frame){mgF=G.frame;try{mgL=A.targets()||[];}catch(e){mgL=[];G.err('arms targets '+e);}mgV=mgL.map(()=>-1);}
+    let b=-1,ba=cone,bc=9;
+    for(let i=0;i<mgL.length;i++){const q=mgL[i],x=q[0]-eye[0],y=q[1]-eye[1],z=q[2]-eye[2],L=hypot(x,y,z);if(L<.8||L>150)continue;
+      const c=Math.acos(min(1,(x*f[0]+y*f[1]+z*f[2])/L)),k=max(0,c-atan((q[3]||.3)/L));if(k>ba||k===ba&&c>=bc)continue;
+      if(mgV[i]<0){const dd=[x/L,y/L,z/L];mgV[i]=A.solid(eye,dd,L)>=L-(q[5]??(q[3]||.3)+.4)?1:0;} // 보이는지 (점마다 프레임에 광선 하나 · q[5] = 앞에 막혀도 되는 거리: 구조물은 제 겉면)
+      if(mgV[i]){b=i;ba=k;bc=c;}}
+    if(b<0)return null;const q=mgL[b];return[q[0],q[1],q[2],q[3],q[4]??.25];
+  }
   function hitP(id,w,h,eye,d){
     const hp=v3(eye,d,h.t);G.fx.burst('hit',hp,{size:.1});D.hits++;
     if(A.hits!=='enemy'||!A.onHit)return;
     const k=A.onHit(h.P,h.part,w.dmg*(w.quiet&&h.t>30?.65:1),hp,d);
-    if(k===2)D.kw[id]=(D.kw[id]||0)+1;
+    if(k===2){D.kw[id]=(D.kw[id]||0)+1;mgF=-1;} // 쓰러뜨림 → 자석 표적을 다시 모음 (같은 프레임의 다음 탄이 시신으로 가지 않게)
   }
 
   /* ── RPG-7 로켓 (§3.4) ── */
@@ -461,13 +479,13 @@
 
   /* ── 바인딩 (스토리 어댑터 §3.2) ── */
   const DEF={story:0,eye:()=>G.cam.pos,fwd:()=>nrm(V3.sub(G.cam.target,G.cam.pos)),solid:(o,d,m)=>m,ground:()=>0,collide:p=>p,
-    me:()=>({p:G.cam.pos,yaw:0,pit:0,mv:0,cr:0,run:0,air:0}),hits:'safe',onHit:null,onBlast:null,hurtSelf:null,allow:()=>ON,busyE:()=>false,people:()=>[],hud:'lite',ray:null,frame:null};
+    me:()=>({p:G.cam.pos,yaw:0,pit:0,mv:0,cr:0,run:0,air:0}),hits:'safe',onHit:null,onBlast:null,hurtSelf:null,allow:()=>ON,busyE:()=>false,people:()=>[],hud:'lite',ray:null,frame:null,targets:null};
   function bind(o){clear();rocketOff();A=Object.assign({},DEF,o);pres=null; // 새 시작 = 새 바닥 배치
    st.k0={};for(const k in D)D[k]=typeof D[k]==='object'?{}:0;ui.wa&&(ui.wa.style.display='block');}
   function unbind(){clear();rocketOff();sndOff();rlCut();A=null;pres=null;st.ads=st.so=0;Object.assign(view,{fovK:1,zoom:1,ov:'',ovA:0,kick:0,hide:0,sens:1,mv:1,ads:0,lock:0,scope:0});
     const fp=PP().fp;if(fp){fp.hide=fp.scope=0;fp.cyc=fp.spin=fp.bip=fp.dot=fp.fire=0;fp.loaded=1;}ui.wa&&(ui.wa.style.display='none');}
 
-  const api=G.arms={W,inv,inp,view,D,drops,CAP,MODE,ID,kit,bind,unbind,step,take,canTake,addPool,give,spread,cancel(){st.rl>0&&rlCut();st.rl=0;st.bn=0;},
+  const api=G.arms={W,inv,inp,view,D,drops,CAP,MODE,ID,kit,bind,unbind,step,take,canTake,addPool,give,spread,pts,cancel(){st.rl>0&&rlCut();st.rl=0;st.bn=0;},
     present(id){pres=id&&W[id]?id:null;if(pres){st.ads=st.so=0;}},
     hud:hudHTML,get prompt(){return A?promptText():'';},get quiet(){return!!(st.lf&&W[st.lf].quiet&&T-st.lfT<2);},
     get cur(){return cur();},get mag(){const id=cur();return id?inv.mag[id]|0:0;},get pool(){const id=cur();return id?inv.pool[W[id].cal]|0:0;},

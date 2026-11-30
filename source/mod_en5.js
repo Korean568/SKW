@@ -20,8 +20,9 @@
     '▸ 주석궁 안의 적을 처치하라':'▸ Clear the enemies inside the palace',
     '▸ 집무실 문 앞으로':'▸ Get to the office door',
     '▸ 리옥선의 부하를 처치하라':"▸ Take out Ri Ok-seon's guards",
-    '마우스 조준 · 왼쪽 클릭 사격 (누르고 있으면 회전) · 오른쪽 클릭 회전 유지 · 과열되면 잠깐 쉬기':'Mouse aim · Left click fire (hold to spin) · Right click keep spinning · Ease off when it overheats',
-    'WASD 이동 · Shift 달리기 · C 앉기 · 왼쪽 클릭 사격 · 오른쪽 클릭 조준 · R 재장전 · E 줍기 · 1–4 무기 · T 스코프 · B 사격 모드':'WASD move · Shift run · C crouch · Left click fire · Right click aim · R reload · E pick up · 1–4 weapons · T scope · B fire mode',
+    '마우스 조준 · 왼쪽 클릭 사격 · 누르고 있으면 회전 · 오른쪽 클릭 회전 유지 · F 방탄판 교체 · 과열되면 잠깐 쉬기':'Mouse aim · Left click fire · hold to spin · Right click keep spinning · F swap plate · Ease off when it overheats',
+    'WASD 이동 · Shift 달리기 · C 앉기 · 왼쪽 클릭 사격 · 오른쪽 클릭 조준 · R 재장전 · E 줍기 · F 방탄판 교체 · 1–4 무기 · T 스코프 · B 사격 모드':'WASD move · Shift run · C crouch · Left click fire · Right click aim · R reload · E pick up · F swap plate · 1–4 weapons · T scope · B fire mode',
+    // 방탄판 HUD · 교체 안내('방탄판' · '방탄판 교체 [F]' · '무방비 · 피격 n/2' …)는 스토리 1 과 같은 글자 → mod_en1.js
     '쏴라!':'Shoot!','[클릭]':'[Click]',
     // 대사 — 폐허 · 헬기
     '그럼 다들 복수를 시작해봅시다!!':"Then let's all begin our revenge!!",

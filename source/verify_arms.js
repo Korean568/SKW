@@ -1,7 +1,8 @@
-// 무기(mod_arms) 검증 — 스토리 1: node verify_arms.js [구역…] (구역: bot bot<id> rules drops dropsall voices cost prep — 없으면 cost · prep 빼고 전부)
+// 무기(mod_arms) 검증 — 스토리 1: node verify_arms.js [구역…] (구역: bot bot<id> rules drops dropsall voices assist cost prep — 없으면 cost · prep 빼고 전부)
 // 봇 승리(기본 장비 · wep=m134 · wep=rpg7 · wep=k14, 무기별 처치 수) · 수동 규칙(자동 재장전 없음 · 약실 +1 · 교체 시 발밑에 떨어뜨림 · E 로만 줍기 · 빈 칸 줍기는 손의 총 유지)
 // RPG-7 신관 5 m · 자기 피해 · 후폭풍 · M134 회전 시간 · 방아쇠 잠금(전사 · 방탄판 교체는 소리 없이) · 소리 이름(mod_audio 표) · 실시간 보이스 ≤ 25
 // 바닥 총 통계(스토리 1 · 400회: 7개 · 기내 2~3 · 중화기 ≤ 1 · 약 47%) · drops=all 거리 · 스토리 3 없음 · 로직 프레임 비용 · people.prepare 비용 · G.errors
+// · M134 '개사기' (자석 조준 9° · 65 피해): 일부러 6° 빗겨 쏴도 명중 (죽지 않는 표적으로 명중률 · 자석 끄면 · 실제 처치)
 const { chromium } = require('playwright');
 const FLAGS = ['--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--autoplay-policy=no-user-gesture-required'];
 const MODS = 'gpu,sky,post,mesh,fx,audio,i18n,people,guns,arms,cabin,fps,village,story2,palace,story3,ruins,story4,story,desktop,touch,en1,en2,en3,en4,enui,enarms';
@@ -163,6 +164,27 @@ const SLOG = `const LOG=[];let FR=0;{const p0=G.sfx.play,l0=G.sfx.loop;G.sfx.pla
         ${STEP}A.rocket&&rk++;const v=G.sfx.voices();i>=20&&(vmax=Math.max(vmax,v));i%10||vs.push(v);await sl(Math.max(0,50-(performance.now()-t0)));}
       return {vmax,vs,rocketFrames:rk,launched,shots:A.D.shots,ctx:typeof AudioContext,errs:G.errors};})()`);
     say(r.vmax <= 25 && r.rocketFrames > 3 && r.shots > 100 && !r.errs.length && !logs.length, 'realtime voices (M134 burst + rocket + NPC fire): ' + JSON.stringify(r));
+    await p.close();
+  }
+
+  // 5b) M134 자석 조준 (스토리 1 · god): 가장 가까운 적의 몸통에서 일부러 6° 옆으로 조준 → 명중률 (표적은 죽지 않게) · 자석 끄면 · 12° (원뿔 밖) · 실제 처치
+  if (want('assist')) {
+    const [p, logs] = await open('&god');
+    const r = await p.evaluate(`(()=>{G.story.start();G.story.go('fight');for(let i=0;i<60&&!G.fps.on;i++){${STEP}}for(let i=0;i<400;i++){G.fps.bot=false;${STEP}}
+      const A=G.arms,I=A.inp,pl=G.fps.pl,ad=A.dbg.ad();A.give('m134');for(let i=0;i<25;i++){G.fps.bot=false;A.bot=true;for(const k in I)I[k]=0;${STEP}}
+      const run=(sec,off,tank)=>{const s0=A.D.shots,h0=A.D.hits,m0=A.D.mg,k0=G.fps.S.kills;let ang=0,an=0;
+        for(let i=0;i<sec/.05;i++){G.fps.bot=false;A.bot=true;for(const k in I)I[k]=0;A.inv.mag.m134=500;const E=G.fps.E();for(const e of E)if(!e.P.dead)e.hp=tank?1e9:Math.min(e.hp,100);
+          const ey=ad.eye();let b=null,bd=1e9;
+          for(const e of E){const q=A.pts(e.P)[0];if(!q)continue;const v=[q[0]-ey[0],q[1]-ey[1],q[2]-ey[2]],L=Math.hypot(...v);if(L<2||L>90)continue;if(ad.solid(ey,v.map(x=>x/L),L)<L-.3)continue;if(L<bd){bd=L;b={q,v,L};}}
+          if(b){const pit=Math.asin(b.v[1]/b.L);pl.pit=pit;pl.yaw=Math.atan2(b.v[0],b.v[2])+off/Math.cos(pit);I.fire=1;}
+          I.ads=1;${STEP}
+          if(b&&A.st.spin>=1){const f=ad.fwd();ang+=Math.acos(Math.min(1,(f[0]*b.v[0]+f[1]*b.v[1]+f[2]*b.v[2])/b.L));an++;}}
+        const sh=A.D.shots-s0,hi=A.D.hits-h0;return {shots:sh,hits:hi,hr:+(hi/Math.max(1,sh)).toFixed(3),mg:A.D.mg-m0,aimErrDeg:+(ang/Math.max(1,an)*57.3).toFixed(2),kills:G.fps.S.kills-k0};};
+      const o={};o.assist6=run(10,.105,1);const mg=A.W.m134.mg;A.W.m134.mg=0;o.noAssist6=run(10,.105,1);A.W.m134.mg=mg;o.assist12=run(6,.21,1);o.kill6=run(15,.105,0);
+      o.dmg=A.W.m134.dmg;o.cone=+(mg*57.3).toFixed(1);o.errs=G.errors.slice();return o;})()`);
+    const a = r.assist6, n = r.noAssist6;
+    say(a.shots > 300 && a.hr >= .9 && a.aimErrDeg >= 5 && a.aimErrDeg <= 7 && n.hr < .35 && r.dmg >= 60 && r.kill6.kills >= 5 && !r.errs.length && !logs.length, // 12° 는 기록만 (스토리 1 은 적이 가깝게 몰려 다른 적이 원뿔 안에 들어오기 쉬움)
+      `S1 M134 aim assist (cone ${r.cone}°, ${r.dmg} dmg), aim ${a.aimErrDeg}° off: hits/shots ${a.hits}/${a.shots} = ${a.hr} · assist off ${n.hits}/${n.shots} = ${n.hr} · 12° off ${r.assist12.hr} (log) · kills in 15 s ${r.kill6.kills}: ` + JSON.stringify(r) + (logs.length ? ' ' + JSON.stringify(logs.slice(0, 3)) : ''));
     await p.close();
   }
 
