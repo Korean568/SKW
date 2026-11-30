@@ -93,7 +93,7 @@
   }
   function kit(story){ // 스토리 시작 장비 (스토리 사이 이월 없음)
     reset();
-    const K={1:[['k2c1',30,120],['k7',30,60]],2:[['akm',30,90]],4:[['k2c1',30,120]]}[story]||[];
+    const K={1:[['k2c1',30,120],['k7',30,60]],2:[['akm',30,90]],4:[['k2c1',30,120]],5:[['k2c1',30,120],['k7',30,60]]}[story]||[];
     for(const[id,m,r]of K){const s=SLOTS[W[id].slot].find(i=>!inv.slot[i]);inv.slot[s]=id;inv.mag[id]=m;inv.mode[id]=0;inv.scope[id]=0;addPool(W[id].cal,r);}
     inv.cur=max(0,inv.slot.findIndex(Boolean));
     if(G.params.get('arms')==='all'){for(const id of['k2c1','k7','akm','rpg7']){const s=SLOTS[W[id].slot].find(i=>!inv.slot[i]);if(s!=null&&!inv.slot.includes(id)){inv.slot[s]=id;inv.mag[id]=W[id].mag;inv.mode[id]=0;inv.scope[id]=0;}}for(const c in CAP)inv.pool[c]=CAP[c];}

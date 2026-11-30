@@ -456,7 +456,8 @@ G.tick = dt => {
   if (G.dead) return;
   const dev = G.dev, T = G.targets, Q = G.Q, ms = Q.msaa > 1, ts = G.ts;
   if (G.paused) dt = 0; // 일시정지 (스팀판 메뉴 등): 시간·게임 로직(update 훅)은 멈추고 화면만 그림
-  G.dt = dt; G.time += dt; G.frame++;
+  G.rawDt = dt; const tk = G.timeK; if (tk > 0 && tk < 1) dt *= tk; // 슬로 모션 (스토리 5 결말): 세계 시간만 느리게 · 대사 시계는 G.rawDt
+  G.dt = dt; G.time += dt; G.frame++; G.rawF = G.frame;
   if (!G.paused) hook('update', dt); writeGlobals(); hook('prepare');
   const enc = dev.createCommandEncoder();
   if (ts) enc.beginComputePass({ timestampWrites: { querySet: ts.qs, beginningOfPassWriteIndex: 0 } }).end();

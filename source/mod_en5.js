@@ -1,0 +1,56 @@
+'use strict';
+/* 영어 사전 (en5) — G.i18n.add({한국어:'English'}) — 스토리 5 · 주석궁 외부, 폐허가 된 서강시 : 복수 (mod_story5.js)
+   욕설은 다른 이야기처럼 별표로 가린다 (f*cking · b*stards · F*ck). '스토리 5' · '스토리 5 — 끝' · 제목은 mod_i18n.js 공용 사전에 있다. */
+{
+  // 영어일 때만: 제목 카드의 긴 영어 제목이 한 줄에 들어가게
+  G.css('html[lang=en] #s5t b{font-size:4.6vh;letter-spacing:.05em;padding:0 4vw}');
+  G.i18n.add({
+    // 화자 · 처음 화면 목록 줄
+    '북측군인':'KPA Soldier',
+    '플레이어: 김민철 하사 · K2C1 소총 · K7 권총':'Player: Staff Sgt. Kim Min-cheol · K2C1 rifle · K7 SMG',
+    // 장소
+    '서강시 · 폐허 — 아침':'Seogang City · Ruins — Morning','폐허 — 아침':'Ruins — Morning',
+    '주석궁 — 저녁':'The Presidential Palace — Evening','주석궁 내부':'Inside the Palace',
+    // 전투 · 화면 표시
+    '1번째 전투':'Battle 1','2번째 전투':'Battle 2','3번째 전투':'Battle 3',
+    '구조물':'Structures','리옥선의 부하':"Ri Ok-seon's guards",'총열 온도':'Barrel heat','과열!':'OVERHEAT!','시한폭탄':'Time bomb',
+    '▸ 주석궁의 모든 병사와 구조물을 처리하라':'▸ Take out every soldier and structure at the palace',
+    '▸ 남은 구조물을 파괴하라':'▸ Destroy the remaining structures',
+    '▸ 남은 병사를 처리하라':'▸ Take out the remaining soldiers',
+    '▸ 주석궁 안의 적을 처치하라':'▸ Clear the enemies inside the palace',
+    '▸ 집무실 문 앞으로':'▸ Get to the office door',
+    '▸ 리옥선의 부하를 처치하라':"▸ Take out Ri Ok-seon's guards",
+    '마우스 조준 · 왼쪽 클릭 사격 (누르고 있으면 회전) · 오른쪽 클릭 회전 유지 · 과열되면 잠깐 쉬기':'Mouse aim · Left click fire (hold to spin) · Right click keep spinning · Ease off when it overheats',
+    'WASD 이동 · Shift 달리기 · C 앉기 · 왼쪽 클릭 사격 · 오른쪽 클릭 조준 · R 재장전 · E 줍기 · 1–4 무기 · T 스코프 · B 사격 모드':'WASD move · Shift run · C crouch · Left click fire · Right click aim · R reload · E pick up · 1–4 weapons · T scope · B fire mode',
+    '쏴라!':'Shoot!','[클릭]':'[Click]',
+    // 대사 — 폐허 · 헬기
+    '그럼 다들 복수를 시작해봅시다!!':"Then let's all begin our revenge!!",
+    '내 타고 온 직승기로 같이 가자우.':'Let us go together — in the chopper I came in.',
+    '좋습니다. 가시죠.':"Good. Let's go.",
+    '드디어 복수를 하는군!':'At last, we get our revenge!',
+    '그 tlqkfㅅㄲ들한테 미니건으로 갈겨버릴까? 아니면 단검으로 찔러버릴까?':'Should I hose those f*cking b*stards with the minigun? Or stick them with a knife?',
+    '어쨌든 드갑시다!':"Whatever — let's go in!",
+    // 대사 — 주석궁 외부
+    '저기 종간나ㅅㄲ들이다!!':'There they are, the sons of b*tches!!',
+    '큰일 날 뻔 했어.':'That was close.',
+    '감사합니다.':'Thank you, sir.',
+    '너. 미니건 쏴본적 있어?':'You. Ever fired a minigun?',
+    '아뇨.':'No, sir.',
+    '그럼 지금 쏴봐.':'Then fire it now.',
+    '제가요..?':'Me..?',
+    '그래.':'Yes, you.',
+    '빨리 해봐, 대령님이 시키셨잖아.':'Hurry up — the Colonel gave you an order.',
+    '옙!':'Yes, sir!',
+    '김민철! 지금 주석궁 안에 잠입할 사수가 부족하다! 들어갈 수 있는가?':"Kim Min-cheol! We're short of shooters to get inside the palace! Can you go in?",
+    '예! 들어갈 수 있습니다!':'Yes, sir! I can go in!',
+    '그럼 내려가세!':"Then let's go down!",
+    // 대사 — 주석궁 안 · 결말
+    '드가자!!':'Move in!!',
+    '리옥선은 집무실에 있을 겁네다!':'Ri Ok-seon will be in her office!',
+    '두개골을 으스러주마!!!':"I'll crush your skulls!!!",
+    'tlqkf!':'F*ck!',
+    '탄약이 부족하다!':"I'm out of ammo!",
+    '여기!':'Here!',
+    '윽!':'Ugh!',
+  });
+}
