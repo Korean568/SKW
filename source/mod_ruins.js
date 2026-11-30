@@ -1,7 +1,7 @@
 'use strict';
 /* RUINS — 스토리 4 폐허가 된 서강 (회색 새벽, 전투 직후) + 북한군 Mi-8 급 수송 헬기. 월드 공간 m, 분대 엄폐 = 원점, +Z = 대로 앞쪽 */
 {
- const RU=G.ruins={ on: false,K: null,S: { heli: 0,rotor: 1,door: 0 } },S=RU.S;
+ const RU=G.ruins={ on: false,K: null,S: { heli: 0,rotor: 1,door: 0 },ext: null },S=RU.S;// ext (스토리 5 전용, 기본 null): { heli: 헬기만 그림, pose: {p,yaw,pitch,roll} 그대로, dust: (x,z)=>땅 높이|null }
  const { sin,cos,abs,hypot,PI,min,max,atan2,sqrt,floor,exp,sign }=Math,L=G.lerp,cl=G.clamp,sm=(a,b,x)=>{ x=cl((x-a)/(b-a),0,1); return x*x*(3-2*x); };
  const rnd=G.rng(41);
  // 지면: 차도 0, 보도 +0.15 (|x|>13)
@@ -291,7 +291,7 @@
  };
    /* 셰이더 */
  const WGSL=/* wgsl */`
-struct U{s:vec4f,h:vec4f,k:vec4f}; // s: x 시간 y 로터 속도 z 문 w 품질 / h: x 깜박 / k: 헬기 x, 고도, z, 방위
+struct U{s:vec4f,h:vec4f,k:vec4f}; // s: x 시간 y 로터 속도 z 문 w 품질 / h: x 깜박 y 먼지 공기 끔 z 문 뚫기 (ext) / k: 헬기 x, 고도, z, 방위
 @group(1)@binding(0)var<uniform>u:U;
 @group(1)@binding(1)var sgt:texture_2d<f32>;
 struct I{@location(0)p:vec3f,@location(1)n:vec3f,@location(2)c:vec3f,@location(3)m:f32,@location(4)a:vec4f,@location(5)b:vec4f,@location(6)d:vec4f,@location(7)e:vec4f,@location(8)t:vec4f};
@@ -404,6 +404,8 @@ let ps=max(max(ln(fract(o.z/1.05)-.5,.007,px*.6),ln(o.y-1.3,.006,px*.6)),ln(frac
 let rv=max(ln(fract(o.z/1.05)-.47,.006,px),ln(fract(o.z/1.05)-.53,.006,px))*smoothstep(.35,.2,abs(fract(o.y/.09)-.5))*fd(.02,px);al*=1.-.25*rv;
 al=mix(al,vec3f(.17,.15,.1),smoothstep(1.2,.75,o.y)*.5*step(abs(o.x),1.4)); // 아랫배 흙먼지
 al=mix(al,vec3f(.04,.035,.03),smoothstep(-1.,-2.6,o.z)*smoothstep(2.9,3.6,o.y)*smoothstep(.3,.9,abs(o.x))*(.6+.4*nz(o.xz*4.))); // 배기 그을음
+if(u.h.z>.5&&i.t.x<.5&&o.x>.5&&o.z<4.95&&o.z>max(3.55,4.95-1.45*u.s.z)&&o.y>.8&&o.y<2.62){discard;} // ext: 열린 문 자리는 뚫림 (객실 안이 보임)
+if(u.h.z>.5&&i.t.x<.5&&o.z>-2.55&&o.z<5.55&&o.y>.9&&o.y<2.92){let q=abs(o.y-1.875)/1.125;if(abs(o.x)<1.25*pow(max(0.,1.-pow(q,3.2)),1./3.2)-.05){discard;}} // ext: 객실 안으로 튀어나온 부분 (엔진 덮개 밑면 등)
 let ax=abs(o.x);var glass=0.;
 if(o.z>5.85&&o.z<7.15&&o.y>2.08&&o.y<2.86&&ax>.72){glass=1.-ln(o.z-6.5,.03,px);} // 조종석 옆창
 if(o.z>6.45&&o.y>2.25&&ax<1.05&&o.z<7.7){glass=max(glass,(1.-ln(o.x,.05,px))*(1.-ln(o.z-6.45,.04,px)));} // 앞유리
@@ -440,7 +442,7 @@ let am=ambAt(N);var c=al*(g.sunCol.rgb*nl*sv+mix(am,vec3f(dot(am,vec3f(.3,.4,.3)
 c+=g.sunCol.rgb*sv*pow(max(dot(N,normalize(Ls+E)),0.),spw)*gl*(spw+8.)*.03*min(nl*8.,1.);
 c=mix(c,skyBase(vec3f(R.x,abs(R.y),R.z))*ao*.8,gl*(.04+.96*pow(1.-nv,5.))*.7);
 // 먼지 낀 공기 (전투 직후)
-let dd=length(P-g.cam.xyz);let hz=skyBase(normalize(vec3f(-E.x,.06,-E.z)));c=mix(c,mix(hz,vec3f(dot(hz,vec3f(.33))),.6)*vec3f(.72,.66,.6),(1.-exp(-dd*.006))*.55*exp(-max(P.y,0.)*.004));
+let dd=length(P-g.cam.xyz);let hz=skyBase(normalize(vec3f(-E.x,.06,-E.z)));c=mix(c,mix(hz,vec3f(dot(hz,vec3f(.33))),.6)*vec3f(.72,.66,.6),(1.-exp(-dd*.006))*.55*exp(-max(P.y,0.)*.004)*(1.-u.h.y));
 return vec4f(fogAt(c+em,P),1.);
 }
 // ── 반투명: 연기 기둥 (상태 없는 퍼프: 인스턴스 번호 + 시간) · 로터 원판 ──
@@ -499,9 +501,9 @@ return vec4f(fogAt(c,v.w)*a,a);
  const run=(p,pl,sh)=>{
   if (!vb||!pl) return;
   p.setPipeline(pl); p.setBindGroup(1,bg); p.setVertexBuffer(0,vb); p.setIndexBuffer(xb,'uint32');
-  const lo=!G.Q.level;let cur=null;
+  const lo=!G.Q.level,ho=!RU.on;let cur=null;// ho: 헬기만 (ext.heli)
   for (const b of B) {
-   if (sh&&!(b.fl&1)||lo&&b.fl&4) continue;
+   if (sh&&!(b.fl&1)||lo&&b.fl&4||ho&&!(b.fl&2)) continue;
    const hv=b.fl&2; if (hv&&!H.vis) continue;
    const vbI=hv?hb:ib; if (vbI!==cur) { p.setVertexBuffer(1,vbI); cur=vbI; }
    p.drawIndexed(b.n,hv?b.c:lo&&b.fl&8?b.c>>1:b.c,b.i0,0,hv?b.f2:b.f);
@@ -529,22 +531,8 @@ return vec4f(fogAt(c,v.w)*a,a);
  RU.heliPos=()=>H.pos.slice();
  RU.heliM=()=>H.M;
  const poseHeli=(dt)=>{
-  const s=cl(+S.heli||0,0,1),p=path(s),e=.004,pa=path(s-e),pb=path(s+e),T=22;
-  const vx=pb[0]-pa[0],vz=pb[2]-pa[2],sp=hypot(vx,vz)/(2*e)/T;
-  const yv=hypot(vx,vz)>1e-4?atan2(vx,vz):PI,pa2=path(s-2*e),pb2=path(s+2*e),y1=atan2(pa[0]-pa2[0],pa[2]-pa2[2]),y2=atan2(pb2[0]-pb[0],pb2[2]-pb[2]);
-  const ys=PI-(PI-HY)*sm(.78,.93,s),wy=sm(.5,.7,s);
-  H.yaw=wrapA(yv+wrapA(ys-yv)*wy);
-  const yr=wrapA(y2-y1)/(3*e)/T;
-  H.roll=cl(-atan2(yr*sp,9.8),-.45,.45)*(1-sm(.55,.7,s));
-  H.pitch=-.09*(1-sm(.45,.6,s))+.2*sm(.55,.68,s)*(1-sm(.72,.86,s))+.03*sm(.86,.95,s)*(1-sm(.96,1,s));
-  // 착지: 서스펜션 반동 · 제자리 비행 흔들림
-  if (s>=.999) { if (!H.land) H.land=G.time; } else H.land=0;
-  const tl=H.land?G.time-H.land:0,bo=H.land?-.1*exp(-tl*3.2)*sin(tl*9):0,hv=(sm(.7,.8,s)*(1-sm(.95,1,s)))*S.rotor;
-  const tt=G.time;
-  p[0]+=hv*.25*sin(tt*.7); p[1]+=hv*.18*sin(tt*1.1+1)+bo; p[2]+=hv*.2*sin(tt*.53+2);
-  H.roll+=hv*.025*sin(tt*.9); H.pitch+=hv*.015*sin(tt*.77+1)+(H.land?.012*exp(-tl*3)*sin(tl*8+1):0);
-  H.pos=p; H.M=M4.trs(p,H.yaw,H.pitch,H.roll,1);
-  HB.on=s>.97?1:0; HB.x=p[0]; HB.z=p[2]; HB.yaw=H.yaw;
+  const ex=RU.ext,ep=ex&&ex.pose;
+  if (ep) poseExt(ep); else poseRU(); const p=H.pos;
   // 로터: 속도 완만히 추종, 각 적분
   H.rs+=(cl(+S.rotor,0,1.2)-H.rs)*min(1,dt*.5); H.ang+=dt*20.5*H.rs; H.tang+=dt*105*H.rs;
   H.door+=(cl(+S.door||0,0,1)-H.door)*min(1,dt*2.5);
@@ -562,17 +550,42 @@ return vec4f(fogAt(c,v.w)*a,a);
   const da=sm(.3,.75,H.rs);
   DBUF.set(M4.mul(M,M4.trs(HUB,H.ang,0,0,10.65)),0); DBUF[16]=da*.8; DBUF[17]=5; DBUF[18]=H.ang;
   DBUF.set(M4.mul(M,M4.trs(TR,0,0,PI/2,1.95)),20); DBUF[36]=da*.7; DBUF[37]=3; DBUF[38]=H.tang;
-  // 하강 기류 먼지
-  const gy=terr(p[0],p[2]),alt=p[1]-gy; UB[9]=alt; const k=(1-sm(3,24,alt))*sm(.35,.8,H.rs)*(H.land?max(.3,exp(-(G.time-H.land)*.15)):1);
+  // 하강 기류 먼지 (ext.dust 가 있으면 그 땅, 없으면 폐허 땅 — 헬기만 그릴 때는 없음)
+  const df=ex&&ex.dust?ex.dust:RU.on?terr:null,gy=df?+df(p[0],p[2])||0:0,alt=p[1]-gy; UB[9]=alt; const k=df?(1-sm(3,24,alt))*sm(.35,.8,H.rs)*(H.land?max(.3,exp(-(G.time-H.land)*.15)):1):0;
   if (G.fx&&k>0) {
    H.dust+=dt*k*[5,10,16][G.Q.level];
    while (H.dust>1) { H.dust--; const a=rnd()*6.283,r=3+rnd()*7,v=5+rnd()*6;
     G.fx.burst('smoke',[p[0]+cos(a)*r,gy+.6,p[2]+sin(a)*r],{ size: .22+rnd()*.25,vel: [cos(a)*v,.8+rnd(),sin(a)*v] }); }
   }
  };
+ const poseExt=ep=>{ // 스토리 5: 자세를 그대로 (반동 · 흔들림 없음)
+  const q=ep.p||[0,0,0],p=[+q[0]||0,+q[1]||0,+q[2]||0];
+  H.yaw=+ep.yaw||0; H.pitch=+ep.pitch||0; H.roll=+ep.roll||0; H.land=0;
+  H.pos=p; H.M=M4.trs(p,H.yaw,H.pitch,H.roll,1);
+  HB.on=RU.on&&p[1]-terr(p[0],p[2])<.3?1:0; HB.x=p[0]; HB.z=p[2]; HB.yaw=H.yaw;
+ };
+ const poseRU=()=>{
+  const s=cl(+S.heli||0,0,1),p=path(s),e=.004,pa=path(s-e),pb=path(s+e),T=22;
+  const vx=pb[0]-pa[0],vz=pb[2]-pa[2],sp=hypot(vx,vz)/(2*e)/T;
+  const yv=hypot(vx,vz)>1e-4?atan2(vx,vz):PI,pa2=path(s-2*e),pb2=path(s+2*e),y1=atan2(pa[0]-pa2[0],pa[2]-pa2[2]),y2=atan2(pb2[0]-pb[0],pb2[2]-pb[2]);
+  const ys=PI-(PI-HY)*sm(.78,.93,s),wy=sm(.5,.7,s);
+  H.yaw=wrapA(yv+wrapA(ys-yv)*wy);
+  const yr=wrapA(y2-y1)/(3*e)/T;
+  H.roll=cl(-atan2(yr*sp,9.8),-.45,.45)*(1-sm(.55,.7,s));
+  H.pitch=-.09*(1-sm(.45,.6,s))+.2*sm(.55,.68,s)*(1-sm(.72,.86,s))+.03*sm(.86,.95,s)*(1-sm(.96,1,s));
+  // 착지: 서스펜션 반동 · 제자리 비행 흔들림
+  if (s>=.999) { if (!H.land) H.land=G.time; } else H.land=0;
+  const tl=H.land?G.time-H.land:0,bo=H.land?-.1*exp(-tl*3.2)*sin(tl*9):0,hv=(sm(.7,.8,s)*(1-sm(.95,1,s)))*S.rotor;
+  const tt=G.time;
+  p[0]+=hv*.25*sin(tt*.7); p[1]+=hv*.18*sin(tt*1.1+1)+bo; p[2]+=hv*.2*sin(tt*.53+2);
+  H.roll+=hv*.025*sin(tt*.9); H.pitch+=hv*.015*sin(tt*.77+1)+(H.land?.012*exp(-tl*3)*sin(tl*8+1):0);
+  H.pos=p; H.M=M4.trs(p,H.yaw,H.pitch,H.roll,1);
+  HB.on=s>.97?1:0; HB.x=p[0]; HB.z=p[2]; HB.yaw=H.yaw;
+ };
   /* 불 · 연기 (불탄 버스·차·건물) */
  const FIRES=[[30,5,-42,.5],[-24,7,22,.6]];
  let smk=0,was=0;
+ const heliOnly=()=>!!(RU.ext&&RU.ext.heli);
  RU.ENV={ sunEl: 8,sunAz: 32,cloud: .85,haze: .8,fogDen: 1/1100,cloudBase: 900,cloudTop: 2600,indoor: 0,exposure: 1.15 };
  G.register('ruins',{
   init() {
@@ -596,9 +609,12 @@ return vec4f(fogAt(c,v.w)*a,a);
     fragment: { module: mod,entryPoint: 'fdsk',targets: [{ format: G.HDR,blend: pre }] },...tr });
   },
   update(dt) {
-   if (!RU.on) { was=0; return; }
+   const ex=RU.ext,ho=!RU.on&&!!(ex&&ex.heli);
+   if (!RU.on&&!ho) { was=0; return; }
    try {
-    if (!was) { was=1; G.setEnv(RU.ENV); H.rs=cl(+S.rotor,0,1.2); H.door=cl(+S.door||0,0,1); }
+    UB[5]=ho?1:0; UB[6]=ex?1:0;
+    if (ho) { if (was!==2) { was=2; H.rs=cl(+S.rotor,0,1.2); H.door=cl(+S.door||0,0,1); } const t=G.time; UB[0]=t; UB[3]=G.Q.level; UB[4]=(t*1.1%1)<.12?1:0; poseHeli(dt); return; } // 헬기만: 환경·불·연기 없음 (처음 한 번 로터·문 상태를 맞춤)
+    if (was!==1) { was=1; G.setEnv(RU.ENV); H.rs=cl(+S.rotor,0,1.2); H.door=cl(+S.door||0,0,1); }
     const t=G.time; UB[0]=t; UB[3]=G.Q.level; UB[4]=(t*1.1%1)<.12?1:0;
     poseHeli(dt);
     PLUME.forEach((q,k)=>{ PB.set(q.slice(0,4),k*4); PB.set([q[4],min(q[5],[q[5]*.45,q[5]*.7,q[5]][G.Q.level]|0),q[6],q[7]],24+k*4); });
@@ -613,14 +629,16 @@ return vec4f(fogAt(c,v.w)*a,a);
    } catch (e) { G.err('[ruins] '+(e.stack||e)); }
   },
   prepare() {
-   if (!RU.on||!ub) return; const q=G.dev.queue;
+   const ex=RU.ext; if (!(RU.on||ex&&ex.heli)||!ub) return; const q=G.dev.queue;
+   if (ex&&ex.pose) try { poseHeli(0); } catch (e) { G.err('[ruins] ext '+e); } // 같은 프레임 이야기 쪽 자세로 다시 (헬기 안 카메라와 어긋나지 않게)
    q.writeBuffer(ub,0,UB); q.writeBuffer(hb,0,HBUF); q.writeBuffer(db,0,DBUF); q.writeBuffer(pb,0,PB);
   },
-  shadow(p) { RU.on&&run(p,pipeS,1); },
-  opaque(p) { RU.on&&run(p,pipe,0); },
+  shadow(p) { (RU.on||heliOnly())&&run(p,pipeS,1); },
+  opaque(p) { (RU.on||heliOnly())&&run(p,pipe,0); },
   transparent(p) {
-   if (!RU.on||!pipeP) return;
+   if (!(RU.on||heliOnly())||!pipeP) return;
    p.setPipeline(pipeD); p.setBindGroup(1,bg); p.setVertexBuffer(0,db); if (H.vis&&DBUF[16]>.002) p.draw(4,2,0,0);
+   if (!RU.on) return;
    p.setPipeline(pipeP); p.setBindGroup(1,bg);
    for (let k=0; k<6; k++) { const n=PB[25+k*4]|0; n>0&&p.draw(4,n,0,k*256); }
   }

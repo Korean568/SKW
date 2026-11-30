@@ -76,11 +76,12 @@
     '뉴스 앵커':'News Anchor','리옥선':'Ri Ok-seon','고혁명':'Ko Hyeok-myeong','동무':'Comrade','리충성':'Ri Chung-seong','김준호':'Kim Jun-ho',
     '고위간부들':'Senior Officials','무전':'RADIO',
     // 이야기 제목 (처음 화면 · 장면 카드 · 끝 카드)
-    '스토리 1':'Story 1','스토리 2':'Story 2','스토리 3':'Story 3','스토리 4':'Story 4',
+    '스토리 1':'Story 1','스토리 2':'Story 2','스토리 3':'Story 3','스토리 4':'Story 4','스토리 5':'Story 5',
     '서강시 : 전쟁의 시작':'Seogang City: The War Begins','북한 마을 : 5일전으로':'A North Korean Village: Five Days Earlier',
     '북한 주석궁 : 다시 지금 북한으로':'The Presidential Palace: Back to the Present','폐허가 된 서강 : 고혁명의 배신':"Seogang in Ruins: Ko Hyeok-myeong's Betrayal",
+    '주석궁 외부, 폐허가 된 서강시 : 복수':'Outside the Presidential Palace, Seogang in Ruins: Revenge',
     '대한민국편':'Republic of Korea','조선민주주의인민공화국편':"Democratic People's Republic of Korea",
-    '스토리 1 — 끝':'Story 1 — The End','스토리 2 — 끝':'Story 2 — The End','스토리 3 — 끝':'Story 3 — The End','스토리 4 — 끝':'Story 4 — The End',
+    '스토리 1 — 끝':'Story 1 — The End','스토리 2 — 끝':'Story 2 — The End','스토리 3 — 끝':'Story 3 — The End','스토리 4 — 끝':'Story 4 — The End','스토리 5 — 끝':'Story 5 — The End',
     // 버튼 · 공통 화면
     '시 작':'START','처음 화면':'Title Screen','처음 화면으로':'Back to Title','처음부터':'Play Again','다시 하기':'Try Again','다시 싸우기':'Fight Again',
     '부활':'Revive','전사':'Killed in Action','건너뛰기 ▸':'Skip ▸','계속하기':'Resume','설정':'Settings','게임 종료':'Quit Game',

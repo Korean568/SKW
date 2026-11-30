@@ -5,7 +5,7 @@
 | 게임 | 어디서 | 내용 |
 |---|---|---|
 | **해상대전** (해상 반격 — 훈련 교전 · 동해 차단선) | ▶ **https://korean568.github.io/SKW/** (브라우저에서 바로) | 이지스 구축함을 몰아 대함미사일을 요격하고 적 함대·해안포대를 격파 |
-| **제 2차 한국전쟁** (1인칭 스토리 게임) | ▶ **https://whgkwns.itch.io/second-korean-wars** (PC 다운로드판) | 스토리 1~4 · 한국어/English. 스토리 게임은 itch.io 에서만 배포합니다 |
+| **제 2차 한국전쟁** (1인칭 스토리 게임) | ▶ **https://whgkwns.itch.io/second-korean-wars** (PC 다운로드판) | 스토리 1~5 · 한국어/English. 스토리 게임은 itch.io 에서만 배포합니다 |
 
 PC · Chrome/Edge 최신 버전 권장 (WebGPU 필요).
 
@@ -38,7 +38,7 @@ PC · Chrome/Edge 최신 버전 권장 (WebGPU 필요).
 | 전투 | Shift / C | 달리기 / 앉기 (K14 로 정조준 중 Shift = 숨 참기 2초, 앉아서 멈추면 양각대) |
 | 공통 | F2 | 그래픽 등급 순환 (자동 → Very Low → … → Ultra → 자동) |
 
-**무기 11종** (K2 · K2C1 · K2C · K2A · M16 · AUG A1 · AKM · K14 · K7 · RPG-7 · M134): 스토리 1·2·4 의 바닥에 매번 무작위로 떨어져 있습니다 (▼ 표지 · 반짝임, E 로 줍기). 같은 칸이 차 있으면 손의 총과 바꾸고 원래 총은 발밑에 둡니다. 스토리 1 은 K2C1 + K7 로 시작하고, 중화기(RPG-7 로켓 1+4 · M134 500+300발)는 한 판에 많아야 하나 나옵니다. 스토리 2·4 에서는 총을 줍고 들고 바꾸고 조준할 수 있지만 쏠 수는 없습니다 ("지금은 쏠 수 없다"). 무기는 다음 스토리로 이어지지 않습니다.
+**무기 11종** (K2 · K2C1 · K2C · K2A · M16 · AUG A1 · AKM · K14 · K7 · RPG-7 · M134): 스토리 1·2·4 의 바닥에 매번 무작위로 떨어져 있습니다 (▼ 표지 · 반짝임, E 로 줍기). 같은 칸이 차 있으면 손의 총과 바꾸고 원래 총은 발밑에 둡니다. 스토리 1 은 K2C1 + K7 로 시작하고, 중화기(RPG-7 로켓 1+4 · M134 500+300발)는 한 판에 많아야 하나 나옵니다. 스토리 2·4 에서는 총을 줍고 들고 바꾸고 조준할 수 있지만 쏠 수는 없습니다 ("지금은 쏠 수 없다"). 스토리 5 는 K2C1 + K7 로 시작해 1번째 전투에서 헬기 문에 달린 M134 를 쏘고(전투가 끝나면 내려놓음), 주석궁 안 2번째 전투에서 바닥 총을 줍습니다. 무기는 다음 스토리로 이어지지 않습니다.
 
 **터치 (휴대폰 · 태블릿)**: 왼쪽을 밀어 이동 · 오른쪽을 밀어 둘러보기. 사격 버튼은 누르고 있는 동안 연사(M134 포함), RPG-7 · K14 · 단발은 한 번 누를 때 한 발. **무기** 버튼을 짧게 누르면 다음 무기, 0.45초 누르고 있으면 4칸 고르기(칸 위로 밀어 떼거나 칸을 톡). **모드** = B, 화면 가운데 줍기 안내를 톡 = E. 스토리 2·4 에는 사격 버튼이 없습니다.
 
@@ -72,10 +72,11 @@ Very Low 는 휴대폰·내장 그래픽용(배율 0.75 · MSAA 없음 · 그림
 | `source/mod_story.js` | 스토리 1 진행: 타이틀, 대본(`G.STORY`), 대사·해설 자막, 연출, 엔딩 — **대본은 이 파일 위쪽 표** |
 | `source/mod_fps.js` | 1인칭 총격전: 조작, 북한군 50명, 분대원, 방탄판·피해, 전투 HUD (무기는 `mod_arms.js`) |
 | `source/mod_arms.js` · `mod_guns.js` · `mod_enarms.js` | 무기 11종 공용: 표 · 칸 · 탄약 · 사격 · RPG · M134 · 바닥 드랍 / 총 모델 / 무기 영어 사전 |
-| `source/story1.txt` | 원본 대본 |
+| `source/story1.txt` ~ `story5.txt` | 원본 대본 |
 | `source/mod_ocean.js` · `mod_models.js` · `mod_game.js` | 해상대전 (웹판): 바다, 함정·섬 모델, 임무·HUD |
 | `source/mod_i18n.js` · `mod_en*.js` | 스토리 게임 영어 지원: 화면 글자를 사전으로 바꿈, 스토리별 영어 사전 |
 | `source/mod_story2~4.js` · `mod_village.js` · `mod_palace.js` · `mod_ruins.js` | 스토리 2~4 진행과 장면 |
+| `source/mod_story5.js` · `mod_grounds.js` | 스토리 5 진행(헬기 문 사수 · 낙하산 · 주석궁 실내전 · 슬로 모션 결말)과 주석궁 외부 장면 (`node verify_story5.js`) |
 | `source/mod_desktop.js` | PC판 전용: 일시정지·설정·진행 저장 |
 | `desktop/` | PC판(Electron) 포장 · itch.io 업로드 (`desktop/README-itch.md`) |
 | `android/` · `ios/` · `web/` | Android 앱 · iPhone/iPad 앱 · 브라우저판 포장 (`android/README-android.md` · `ios/README-ios.md` · `web/README-web.md`) |

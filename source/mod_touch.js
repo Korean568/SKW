@@ -78,7 +78,7 @@
     const C = { n: 0, menu: 0, move: 0, look: 0, set: '' };
     function ctx() {
       const d = G.desktop, s1 = G.story && G.story.S, f = G.fps;
-      C.n = s1 && s1.on ? 1 : [2, 3, 4].find(n => G['story' + n] && G['story' + n].on) || 0;
+      C.n = s1 && s1.on ? 1 : [2, 3, 4, 5].find(n => G['story' + n] && G['story' + n].on) || 0;
       C.menu = d && d.menu || G.paused ? 1 : 0; C.move = C.look = 0; C.set = '';
       if (C.menu || !C.n) return C;
       if (C.n === 1) {
@@ -88,6 +88,10 @@
       }
       const S = G['story' + C.n].S, fp = S.cm === 'fp', bot = G['story' + C.n].bot;
       if (S.beat === 'end' || S.dead || S.g === 'choice') return C;
+      if (C.n === 5) { // 스토리 5: 헬기 문 기관총(s5g) · 걸어서 전투(s5) · 결말 K7 한 발(s5k) — 컷신은 둘러보기만
+        const m = S.mode; C.look = /^(fp|ride|gun|chute)$/.test(S.cm) ? 1 : 0; C.move = m === 'foot' && S.walk && !bot ? 1 : 0;
+        C.set = bot ? '' : m === 'gun' ? 's5g' : m === 'foot' ? 's5' : m === 'k7' ? 's5k' : ''; return C;
+      }
       C.look = fp ? 1 : 0;
       if (C.n === 4) { C.move = fp && !bot ? 1 : 0; C.set = C.move ? 's4' : ''; }
       else { C.move = S.walk && fp && !bot ? 1 : 0; C.set = C.move ? (C.n === 3 ? (S.arm ? 's3f' : 's3') : 's2') : ''; }
@@ -97,9 +101,9 @@
 
     /* ── 버튼: [이름, 글자, 보이는 장면, 오른쪽, 아래(또는 t = 위), 크기] ── */
     const BTN = [
-      ['fire', '사격', 'fps', 22, 48, 82], ['aim', '조준', 'fps s2 s4', 116, 20, 62], ['reload', '장전', 'fps s2 s4', 120, 92, 58], ['crouch', '앉기', 'fps', 26, 142, 58],
-      ['plate', '방탄', 'fps', 100, 162, 58], ['use', '줍기', 'fps s4', 192, 74, 62], ['weapon', '무기', 'fps s2 s4', 132, 't40', 52], ['scope', '스코프', 'fps', 188, 't40', 52],
-      ['mode', '모드', 'fps', 244, 't40', 52], // 사격 모드 (B) — 스토리 2·4 는 방아쇠가 늘 잠김(쏠 수 없음) → 사격 · 모드 버튼 없음
+      ['fire', '사격', 'fps s5 s5g s5k', 22, 48, 82], ['aim', '조준', 'fps s2 s4 s5 s5g', 116, 20, 62], ['reload', '장전', 'fps s2 s4 s5', 120, 92, 58], ['crouch', '앉기', 'fps s5', 26, 142, 58],
+      ['plate', '방탄', 'fps', 100, 162, 58], ['use', '줍기', 'fps s4 s5', 192, 74, 62], ['weapon', '무기', 'fps s2 s4 s5', 132, 't40', 52], ['scope', '스코프', 'fps s5', 188, 't40', 52],
+      ['mode', '모드', 'fps s5', 244, 't40', 52], // 사격 모드 (B) — 스토리 2·4 는 방아쇠가 늘 잠김(쏠 수 없음) → 사격 · 모드 버튼 없음
       ['act', '사용', 's2', 26, 60, 78], ['stab', '단검', 's3f', 22, 48, 82], ['toss', '투척', 's3f', 118, 24, 64], ['grab', '줍기', 's3 s3f', 122, 100, 60],
     ];
     const DOWN = { // 누를 때
@@ -141,7 +145,7 @@
     function tstart(e) {
       lastT = now(); let used = 0;
       for (const t of e.changedTouches) {
-        const el = t.target, b = el.closest && el.closest('#tc [data-a]'), pk = el.closest && el.closest('#pr,#pa,#s2p,#s3p,#whp');
+        const el = t.target, b = el.closest && el.closest('#tc [data-a]'), pk = el.closest && el.closest('#pr,#pa,#s2p,#s3p,#whp,#s5p');
         if (wpn.open && !(b && /^(ws\d|weapon)$/.test(b.dataset.a))) picker(0); // 고르기 밖을 누르면 닫힘
         const s = { x: t.clientX, y: t.clientY, role: '' };
         if (b) { s.role = 'btn'; s.a = b.dataset.a; b.classList.add('dn'); s.el = b; DOWN[s.a] && DOWN[s.a](); }
@@ -209,7 +213,7 @@
     let lastSet = null, lastMenu = 0, raiseT = 0, tried = 0, noRaise = 0;
     const KEYP = /\s*\[([A-Z])\]\s*/, strip = s => s.replace(KEYP, (m, k, i) => i && i + m.length < s.length ? ' ' : '');
     function prompts() {
-      for (const id of ['pr', 'pa', 's2p', 's3p', 'whp']) {
+      for (const id of ['pr', 'pa', 's2p', 's3p', 'whp']) { // #s5p 는 처음부터 data-k=Enter (글자에 [키] 없음) → 여기서 지우지 않게 뺌
         const e = $(id), n = e && e.firstChild; if (!e) continue;
         const m = n && n.nodeType === 3 && n.nodeValue.match(KEYP);
         let k = '';
@@ -248,13 +252,17 @@
         cls('scope', 'on', A ? A.view.scope : S.scope); cls('scope', 'dim', W && W.sc !== 1); // T 스코프: 달 수 있는 총(K2 계열 · M16 · AKM)만 밝게 · 단 것은 켜짐
         cls('mode', 'dim', W && W.md.length < 2); cls('fire', 'lk', A && A.view.lock); // 방아쇠 잠김(죽음 · 방탄판 교체) → 회색
       }
+      if (C.set === 's5' || C.set === 's5g' || C.set === 's5k') cls('fire', 'lk', C.set !== 's5k' && A && A.view.lock); // 스토리 5: 방아쇠가 살아 있음 (과열 · 쓰러짐이면 회색)
+      if (C.set === 's5') { // 스토리 5 걸어서 전투: 바닥 총 줍기 [E] · 재장전 [R] 강조 · 스코프 · 사격 모드 (스토리 1 과 같은 규칙)
+        cls('use', 'v', wk === 'KeyE'); cls('reload', 'hl', wk === 'KeyR'); cls('scope', 'on', A && A.view.scope); cls('scope', 'dim', W && W.sc !== 1); cls('mode', 'dim', W && W.md.length < 2);
+      }
       if (C.set === 's2' || C.set === 's4') { // 스토리 2·4: 줍기 · 들기 · 바꾸기 · 조준만 (방아쇠는 늘 잠김 → 사격 버튼 없음). 무기 HUD(#wh)가 보일 때(자유 조작)만
         const wh = $('wh'), fr = !!(A && W && wh && wh.style.display === 'block');
         cls('weapon', 'v', fr); cls('reload', 'v', fr); cls('reload', 'hl', wk === 'KeyR');
         if (C.set === 's2') cls('aim', 'v', fr); // 스토리 4 의 조준은 원래 있던 버튼 (늘 보임)
         if (C.set === 's4') cls('use', 'v', wk === 'KeyE');
         if (!fr && wpn.open) picker(0);
-      } else if (C.set !== 'fps' && wpn.open) picker(0);
+      } else if (C.set !== 'fps' && C.set !== 's5' && wpn.open) picker(0);
       if (wpn.open && now() - wpn.t > 4000 && !wpn.on) picker(0);
       if (C.set === 's2') cls('act', 'v', shown($('s2p')) || wk === 'KeyE'); // E 버튼은 하나: 이야기의 E(문 · 끌기) 또는 바닥 총 줍기
       if (C.n === 3 && C.set) cls('grab', 'v', shown($('s3p')));
@@ -278,7 +286,7 @@ html[lang=en] #tc .b{font-size:11px;letter-spacing:.02em}html[lang=en] #tc .b[da
 #tcp{left:calc(10px + var(--sl));top:calc(8px + var(--st));width:46px;height:46px;border-radius:10px!important;border-color:#fff5!important}#tcp:before,#tcp:after{content:'';position:absolute;top:13px;width:5px;height:16px;background:#fff;border-radius:1px}#tcp:before{left:13px}#tcp:after{right:13px}
 #tcj{position:absolute;left:-58px;top:-58px;width:116px;height:116px;border-radius:50%;border:2px solid #fff7;background:#0b101744;display:none;will-change:transform}#tck{position:absolute;left:31px;top:31px;width:50px;height:50px;border-radius:50%;background:#fffb;box-shadow:0 2px 8px #0008}
 #tch{position:absolute;left:calc(8vw + var(--sl));bottom:calc(11vh + var(--sb));width:96px;height:96px;border-radius:50%;border:2px dashed #fff4;display:none}#tch:after{content:'';position:absolute;inset:27px;border-radius:50%;background:#fff3}#tc.mv #tch{display:block}
-html.touch #lk,html.touch #s2h,html.touch #s3h,html.touch #s4h,html.touch #s3n,html.touch #ov .k,html.touch #fd button+small,html.touch #s3d button+small,html.touch #s2c small{display:none!important}
+html.touch #lk,html.touch #s2h,html.touch #s3h,html.touch #s4h,html.touch #s5k,html.touch #s3n,html.touch #ov .k,html.touch #fd button+small,html.touch #s3d button+small,html.touch #s2c small{display:none!important}
 html.touch #ov{grid-template-columns:auto minmax(0,1fr);column-gap:4vw;align-items:center;align-content:safe center;overflow-y:auto;padding:calc(36px + var(--st)) calc(5vw + var(--sr)) calc(10px + var(--sb)) calc(5vw + var(--sl));background:linear-gradient(90deg,#000d,#000a 60%,#0007)}
 html.touch #ov .tb{grid-column:1;grid-row:1;margin:0 0 .9em;font-size:11px}html.touch #ov h1{grid-column:1;grid-row:2;font-size:clamp(32px,5.2vw,84px)}
 html.touch #ov>button{grid-column:1;grid-row:3;margin:.8em 0 .1em;padding:.6em 2.2em;font-size:clamp(17px,2vw,26px)}html.touch #ov .dkb{grid-column:1;grid-row:4}html.touch #ov .dkb button{min-height:44px;padding:.6em 1.4em;font-size:clamp(13px,1.3vw,17px)}
@@ -297,11 +305,13 @@ html.touch #s2p,html.touch #s3p,html.touch #pr,html.touch #pa{font-size:clamp(15
 html.touch #pr[data-k],html.touch #pa[data-k],html.touch #s2p[data-k],html.touch #s3p[data-k]{pointer-events:auto;touch-action:none;background:#000b;border:1px solid #fe9a}html.touch #pa[data-k]{border-width:2px}html.touch #pa{top:24%}
 html.touch #s2m,html.touch #s3m{font-size:clamp(11px,2.8vh,14px)}
 html.touch #s2c{bottom:calc(max(54px,15vh) + var(--sb));gap:8vw}html.touch #s2c button{min-width:160px;min-height:68px;padding:.5em 1.2em;white-space:nowrap;font-size:clamp(22px,6.4vh,34px)}
-html.touch #s2t small,html.touch #s3t small,html.touch #s4t small{font-size:clamp(11px,3vh,16px)}html.touch #s2t b,html.touch #s3t b,html.touch #s4t b{font-size:clamp(22px,7vh,52px)}
+html.touch #s2t small,html.touch #s3t small,html.touch #s4t small,html.touch #s5t small{font-size:clamp(11px,3vh,16px)}html.touch #s2t b,html.touch #s3t b,html.touch #s4t b,html.touch #s5t b{font-size:clamp(22px,7vh,52px)}
 html.touch #hp,html.touch #s3hp{left:calc(72px + var(--sl));top:calc(88px + var(--st));bottom:auto;width:128px}html.touch #hp b,html.touch #s3hp b{font-size:24px}
 html.touch #am,html.touch #s3k{right:calc(12px + var(--sr));top:calc(40px + var(--st));bottom:auto;font-size:15px}html.touch #am b,html.touch #s3k b{font-size:30px}html.touch #am small,html.touch #s3k small{font-size:11px}html.touch #s3k s{height:18px}
 html.touch #ct{top:calc(6px + var(--st));font-size:15px}html.touch #ct b{font-size:20px}html.touch #ct small{font-size:11px}
-html.touch #fd,html.touch #s3d,html.touch #end{z-index:5}html.touch:has(#fd[style*=grid]) #dl,html.touch:has(#s3d[style*=grid]) #dl{visibility:hidden}html.touch #fd button,html.touch #s3d button{min-height:48px}html.touch #fd button.t,html.touch #s3d button.t{min-height:44px;padding:.6em 1.6em}
+html.touch #fd,html.touch #s3d,html.touch #s5d,html.touch #end{z-index:5}html.touch:has(#fd[style*=grid]) #dl,html.touch:has(#s3d[style*=grid]) #dl,html.touch:has(#s5d[style*=grid]) #dl{visibility:hidden}html.touch #fd button,html.touch #s3d button,html.touch #s5d button{min-height:48px}html.touch #fd button.t,html.touch #s3d button.t,html.touch #s5d button.t{min-height:44px;padding:.6em 1.6em}
+html.touch #s5o{left:calc(68px + var(--sl));top:calc(46px + var(--st));font-size:clamp(13px,3.6vh,18px)}html.touch #s5n{top:calc(6px + var(--st))}html.touch #s5hp{left:calc(72px + var(--sl));top:calc(88px + var(--st));bottom:auto;width:128px}html.touch #s5ht{right:calc(12px + var(--sr));top:calc(40px + var(--st));bottom:auto}
+html.touch #s5p{font-size:clamp(18px,5vh,26px)}html.touch #s5p[data-k]{pointer-events:auto;touch-action:none;background:#000b;border:1px solid #fe9a;padding:.5em 1.1em;border-radius:9px}html.touch #s5d button+small{display:none}html.touch #s5p small{display:none}
 html.touch #dk{align-content:safe center;overflow-y:auto;padding:calc(10px + var(--st)) calc(6vw + var(--sr)) calc(10px + var(--sb)) calc(6vw + var(--sl));font-size:clamp(14px,1.5vw,20px);touch-action:pan-y}
 html.touch #dk .h{display:none}html.touch #dk h2{font-size:clamp(28px,4.4vw,64px)}html.touch #dk .tb{margin-bottom:.7em;font-size:11px}
 html.touch #dk .m{margin-top:.5em}html.touch #dk .m>div{display:flex;align-items:center;min-height:48px;box-sizing:border-box;margin:.15em 0;padding:.3em 2em .3em 1em;font-size:1.3em}

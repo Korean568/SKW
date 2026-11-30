@@ -33,7 +33,7 @@
     if (exitPL) document.exitPointerLock = () => { if (document.pointerLockElement) progExit = performance.now(); return exitPL(); };
 
     /* ── 상태 ── */
-    const story = () => G.story && G.story.S && G.story.S.on ? 1 : [2, 3, 4].find(n => G['story' + n] && G['story' + n].on) || 0; // 진행 중인 스토리 번호 (0 = 타이틀)
+    const story = () => G.story && G.story.S && G.story.S.on ? 1 : [2, 3, 4, 5].find(n => G['story' + n] && G['story' + n].on) || 0; // 진행 중인 스토리 번호 (0 = 타이틀)
     const ov = () => document.getElementById('ov');
     let ui, menu = '', from = '', sel = 0, fsWant = null;
 
@@ -66,7 +66,7 @@
     const finish = n => { if (n && !done.includes(n)) { done.push(n); done.sort(); ls(PKEY, done); marks(); } };
 
     /* ── 메뉴 ── */
-    const NAMES = ['', '스토리 1 — 서강시 : 전쟁의 시작', '스토리 2 — 북한 마을 : 5일전으로', '스토리 3 — 북한 주석궁 : 다시 지금 북한으로', '스토리 4 — 폐허가 된 서강 : 고혁명의 배신'];
+    const NAMES = ['', '스토리 1 — 서강시 : 전쟁의 시작', '스토리 2 — 북한 마을 : 5일전으로', '스토리 3 — 북한 주석궁 : 다시 지금 북한으로', '스토리 4 — 폐허가 된 서강 : 고혁명의 배신', '스토리 5 — 주석궁 외부, 폐허가 된 서강시 : 복수'];
     function show(m) {
       menu = m; uask = 0; ui.root.className = m ? 'on' : ''; ui.p.style.display = m === 'pause' ? '' : 'none'; ui.s.style.display = m === 'set' ? '' : 'none';
       if (m === 'pause') ui.st.textContent = NAMES[story()] || '';
@@ -96,7 +96,7 @@
       show(''); G.paused = false; G.keys = {}; held = 0; vol();
       try { G.fps && G.fps.on && G.fps.stop(); } catch (e) { G.err('[desktop] ' + e); }
       try { G.story && G.story.title && G.story.title(); } catch (e) { G.err('[desktop] ' + e); }
-      for (const l of ['engine', 'cabin', 'missile', 'wind', 'siren', 'sea']) G.sfx && G.sfx.loop && G.sfx.loop(l, 0); // 스토리 1 의 지속음도 정리 (처음 실행한 타이틀과 같게)
+      for (const l of ['engine', 'cabin', 'missile', 'wind', 'siren', 'sea', 'm134s', 'm134f']) G.sfx && G.sfx.loop && G.sfx.loop(l, 0); // 스토리 1 의 지속음도 정리 (처음 실행한 타이틀과 같게)
       for (const id of ['dl', 'cap', 'ttl']) { const e = document.getElementById(id); e && (e.style.opacity = 0); }
       marks();
     }
@@ -314,7 +314,7 @@ ${ios ? '<span>개인정보</span><div data-k=pp><button data-a=privacy>개인�
         // 엔딩 카드에 닿으면 완료 기록 (스토리 1 은 승리 엔딩만)
         const s1 = G.story && G.story.S;
         if (s1 && s1.on && s1.beat === 'end' && s1.win) finish(1);
-        for (const n of [2, 3, 4]) { const st = G['story' + n]; st && st.on && st.S && st.S.beat === 'end' && finish(n); }
+        for (const n of [2, 3, 4, 5]) { const st = G['story' + n]; st && st.on && st.S && st.S.beat === 'end' && finish(n); } // 스토리 5 의 끝(김민철 전사)은 각본대로의 결말 = 완료
         if (cfg.scale && Math.abs(G.dyn - cfg.scale / 100) > .001) scale(); // 자동 등급 내림이 배율을 되돌려도 수동 값 유지
         if (document.title !== TITLE) document.title = TITLE;
       }

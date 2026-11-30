@@ -1,7 +1,7 @@
 'use strict';
 /* PALACE — 스토리 3 주석궁 내부 (저녁). 월드 공간, 바닥 y=0. 회의실 중심 = 원점, 출구는 +Z 쪽 */
 {
- const PL=G.palace={ on: false,K: null,S: { doors: { meet: 0,office: 0,side: [],auto: 1 },lamps: 2 } },S=PL.S;
+ const PL=G.palace={ on: false,K: null,S: { doors: { meet: 0,office: 0,side: [],auto: 1 },lamps: 2,hole: null } },S=PL.S;// hole: 스토리 5 홀 천장 구멍 [x,z,r] (기본 null)
  const { sin,cos,abs,hypot,PI,min,max,atan2,floor }=Math,L=G.lerp,cl=G.clamp,sm=(a,b,x)=>{ x=cl((x-a)/(b-a),0,1); return x*x*(3-2*x); };
  const rnd=G.rng(31);
   /* 평면도: 방 [x0,x1,z0,z1,천장] */
@@ -28,7 +28,7 @@
  };
   /* 문: 0·1 회의실 양문, 2·3 집무실 양문, 4.. 옆문 (중심, 방 쪽 방향 yaw, 높이) */
  const SD=[[-6.5,-8.6,PI/2],[6.5,-8.6,-PI/2],[-6.5,8.2,PI/2],[6.5,8.2,-PI/2],[-9,11.4,0],[9,11.4,0],[18,11.4,0],[-12,13.7,PI/2],[26,13.7,-PI/2],[17.5,21,-PI/2],[4,30,PI/2],[4,38,PI/2],[34,34,-PI/2,ST.h],[17,49,PI/2],[21,55,-PI/2]];
- const ND=4+SD.length,DA=new Float32Array(24),DT=new Float32Array(24);
+ const ND=4+SD.length,DA=new Float32Array(24),DT=new Float32Array(24);let DB=0;
  for (let i=0; i<SD.length; i++) S.doors.side[i]=0;
   /* 조명 (자체 유니폼, 16개): [x,y,z,반경, r,g,b] */
  const WARM=[1,.74,.46];
@@ -48,7 +48,8 @@
  const RB=[];
  for (const s of SEATS) RB.push([s[0]-.3,s[0]+.3,0,1.3,s[2]-.3,s[2]+.3]);
  for (let k=0; k<4; k++) RB.push([ST.x0+k*1.5,34,0,(k+1)*1.05,ST.z0+.1,ST.z1-.1]);
- const open=w=>!w[5]||S.doors[w[5]]>.5;
+ const blown=()=>!!S.doors.blown;// 스토리 5: 집무실 문이 폭파됨 (기본 없음)
+ const open=w=>!w[5]||S.doors[w[5]]>.5||w[5]==='office'&&blown();
  const pushBox=(p,r,b)=>{
   const cx=cl(p[0],b[0],b[1]),cz=cl(p[1],b[2],b[3]),dx=p[0]-cx,dz=p[1]-cz,d=hypot(dx,dz);
   if (d>=r) return;
@@ -87,7 +88,7 @@
   for (let it=0; it<14&&t<mx; it++) { // 방 상자 합집합 안에서 나가는 지점
    const p=[o[0]+d[0]*(t+1e-3),o[1]+d[1]*(t+1e-3),o[2]+d[2]*(t+1e-3)];let e=-1;
    for (const b of SP3) {
-    if (b[6]&&S.doors[b[6]]<.5) continue;
+    if (b[6]&&S.doors[b[6]]<.5&&!(b[6]==='office'&&blown())) continue;
     if (p[0]<b[0]||p[0]>b[1]||p[1]<b[2]||p[1]>b[3]||p[2]<b[4]||p[2]>b[5]) continue;
     let te=1e9; for (let i=0; i<3; i++) { const v=d[i]; if (v>1e-9) te=min(te,(b[i*2+1]-p[i])/v); else if (v<-1e-9) te=min(te,(b[i*2]-p[i])/v); }
     e=max(e,t+1e-3+te);
@@ -385,7 +386,7 @@
  };
   /* ── 셰이더 ── */
  const WGSL=/* wgsl */`
-struct U{s:vec4f,d:array<vec4f,6>,l:array<vec4f,32>}; // s: x 시간 y 조명 수 z 품질 / d: 문 열림 각 24개 / l: 조명 16개 (위치·반경, rgb)
+struct U{s:vec4f,d:array<vec4f,6>,l:array<vec4f,32>}; // s: x 시간 y 조명 수 z 품질 / d: 문 열림 각 (d[5] = 스토리 5 천장 구멍 x,z,r,켬) / l: 조명 16개 (위치·반경, rgb)
 @group(1)@binding(0)var<uniform>u:U;
 struct I{@location(0)p:vec3f,@location(1)n:vec3f,@location(2)c:vec3f,@location(3)m:f32,@location(4)a:vec4f,@location(5)b:vec4f,@location(6)d:vec4f,@location(7)e:vec4f,@location(8)t:vec4f};
 struct V{@builtin(position)p:vec4f,@location(0)w:vec3f,@location(1)n:vec3f,@location(2)c:vec3f,@location(3)@interpolate(flat)m:f32,@location(4)o:vec3f,@location(5)q:vec3f,@location(6)@interpolate(flat)t:vec4f};
@@ -464,7 +465,10 @@ else if(m==3.){ // 벨벳: 가장자리 광택 (sheen), 주름 그늘
 let nv=max(dot(N,E),0.);al*=.55+.9*pow(1.-nv,2.2);al*=.9+.15*nz(o.xy*9.);gl=.04;
 }
 else if(m==4.){al*=.85+.2*nz(o.xy*7.+o.z);gl=.7;met=1.;} // 금·놋쇠
-else if(m==5.){al*=.95+.08*nz(P.xz*1.5+P.y);gl=.1;} // 회반죽 천장·코니스
+else if(m==5.){al*=.95+.08*nz(P.xz*1.5+P.y);gl=.1; // 회반죽 천장·코니스
+let ho=u.d[5];if(ho.w>.5&&P.y>9.35&&P.x>4.&&P.x<34.&&P.z>24.&&P.z<44.){ // 스토리 5: 폭파 구멍 (그을린 테 · 불씨)
+let dh=length(P.xz-ho.xy);let rr=ho.z*(1.+.18*(nz(P.xz*5.)*2.-1.));if(dh<rr){discard;}
+let rim=1.-smoothstep(0.,.35,dh-rr);al=mix(al,vec3f(.02,.018,.016),max(rim,.6*smoothstep(1.4,0.,dh-rr)*nz(P.xz*3.)));em+=vec3f(1.,.32,.06)*rim*rim*step(.8,nz(P.xz*29.))*1.5;}}
 else if(m==6.){al*=.85+.25*nz(o.xz*24.)*fd(.01,px);gl=.0;} // 녹색 펠트
 else if(m==7.){al*=.85+.2*nz(o.xy*20.+o.z*13.)*fd(.01,px);gl=.42;} // 가죽
 else if(m==8.){ // 크리스털: 반짝임
@@ -570,10 +574,12 @@ return vec4f(fogAt(c+em,P),1.);
      if (D.auto) for (const P of pl) { if (P.dead||P.vis===false||P.M) continue; if (hypot(P.p[0]-d[0],P.p[2]-d[1])<1.9&&abs(P.p[1]-(d[3]||0))<1.5) { t=1; break; } }
      DT[i]+=(t-DT[i])*(1-Math.exp(-dt*(t>DT[i]?7:2.5)));
     }
-    const ang=[DA[0]*1.75,DA[0]*1.75,DA[2]*1.6,DA[2]*1.6];
+    if (D.blown) DB+=(1-DB)*(1-Math.exp(-dt*28)); else DB=0; // 폭파: 집무실 두 짝이 복도 쪽으로 젖혀짐
+    const ang=[DA[0]*1.75,DA[0]*1.75,D.blown?-1.5*DB:DA[2]*1.6,D.blown?-1.5*DB:DA[2]*1.6];
     for (let i=0; i<4; i++) UB[4+i]=ang[i];
     for (let i=0; i<SD.length; i++) UB[8+i]=DT[i]*1.45;
     UB[0]=G.time; UB[1]=16; UB[2]=G.Q.level;
+    const ho=S.hole; if (ho&&ho.length>2) UB.set([+ho[0]||0,+ho[1]||0,+ho[2]||0,1],24); else UB.fill(0,24,28); // 스토리 5: 홀 천장 구멍 (u.d[5])
     // 사람 조명: 카메라에 가까운 등불 몇 개를 공용 점광으로 (반경 13.37 = 이 모듈 표식 → 자체 셰이더는 무시)
     const n=cl(S.lamps|0,0,3);
     if (n) {

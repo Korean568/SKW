@@ -421,6 +421,10 @@ return vec4f(fogAt(c,i.w),1.0);
    let dx=0,dy=-.1,dz=1;if(P.look){const q=toL(P,P.look);dx=q[0]+.19;dy=q[1]-1.38;dz=q[2];}
    const l=H(dx,dy,dz)||1,yw=cl(Math.atan2(dx,dz),-1.2,1.2);
    a[4]=yw*.15;a[7]=yw*.3;a[27]=0;a[29]=-.15;S3(a,15,dx/l*.53,dy/l*.53+.02,dz/l*.53);S3(a,12,.04,-.6,.03);
+  }else if(ps==='shake'){ // 악수 (스토리 5): 오른손을 허리 높이 앞으로 (look 쪽, 좌우 ±0.6), 팔꿈치 살짝 굽힘 · 처음 1.6 초 2.4 Hz 위아래 · 왼팔 늘어뜨림 · 상대 쪽으로 살짝 기울임
+   let yw=0,rch=.33;if(P.look){const q=toL(P,P.look);yw=cl(Math.atan2(q[0]+.19,q[2]),-.6,.6);rch=cl(H(q[0],q[2])*.5-.04,.26,.42);}
+   const pm=u<1.6?.03*sin(u*2.4*2*PI)*(1-ss(1.2,1.6,u)):0,cy=cos(yw),sy=sin(yw),x=.1,z=rch;
+   a[4]=yw*.12;a[7]=yw*.25;a[6]+=.05;a[27]=0;a[28]=0;a[29]=-.1;S3(a,15,x*cy+z*sy,-.36+pm,z*cy-x*sy);S3(a,12,.05,-.61,.04);
   }else if(ps==='handsup'){ // 손들어
    const j=.005*sin(t*13+sd*9);a[6]=-.03;a[9]=-.04;a[27]=0;a[28]=a[29]=-.5;S3(a,12,.07,.4+j,.07);S3(a,15,-.07,.4-j,.07);
   }else if(ps==='salute'){ // 경례(인민군식): 차렷 · 오른손 끝을 모자 챙 오른쪽에(머리뼈 기준), 손바닥은 아래·약간 밖, 팔꿈치는 옆으로. 들어 올릴 때 가슴 밖으로 돌아감

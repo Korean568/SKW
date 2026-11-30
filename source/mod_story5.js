@@ -144,6 +144,7 @@
   const lv=()=>G.Q?G.Q.level|0:1;
   const fx=(k,p,o)=>{try {G.fx.burst(k,p,o);} catch (e){}};
   const tracer=(o,d,sp,ld)=>{try {G.fx.tracer(o,d,sp,ld||0);} catch (e){}};
+  const slowTr=(o,d)=>tracer(V3.add(o,V3.mul(d,-30)),d,70,30/70);// 결말 예광탄: 출발점을 총구 30 m 뒤에 두고 그만큼 날아간 상태로 → 총구 연기 덩이(슬로 모션에서 4배 오래 남음)는 벽 · 카메라 뒤에 생김
   const strip=f=>{const n0=G.lights.length;try {f();} catch (e){G.err('[story5] fx ' + e);}G.lights.length=n0;};// fx 의 넓은 점광은 빼고 (작은 점광은 따로)
   const hm=q=>M4.point(S.HM,q);// 헬기 → 월드
   const hdir=v=>{const m=S.HM;return[m[0]*v[0] + m[4]*v[1] + m[8]*v[2],m[1]*v[0] + m[5]*v[1] + m[9]*v[2],m[2]*v[0] + m[6]*v[1] + m[10]*v[2]];};
@@ -170,24 +171,29 @@
   const gcol=(p,r=.3)=>{const q=gc('collide',p,r);return q&&Number.isFinite(q[0])&&Number.isFinite(q[2])?[q[0],Number.isFinite(q[1])?q[1]:gnd(q[0],q[2],p[1]),q[2]]:[p[0],gnd(p[0],p[2],p[1]),p[2]];};
   const sC=s=>s.c||[s.p[0],s.p[1] + 1.4,s.p[2]];
   const sR=s=>s.r||2.2;
-  const sOf=k=>STR().find(q=>q.id===k);
-  function sSt(k){const g=GR(),s=g&&g.S&&g.S.st&&g.S.st[k];if(s) return s;return FS[k]||(FS[k]={hp:(sOf(k)||{hp:1000}).hp,dead:0});}
+  const sid=k=>k&&typeof k==='object'&&k.st!=null?sid(k.st):Number.isInteger(k)?(STR()[k]||{}).id:k;// 번호 · 대리 객체 → id (G.grounds 는 번호 · id 둘 다 받고, hitStruct 는 번호를 돌려준다)
+  const sOf=k=>{k=sid(k);return STR().find(q=>q.id===k);};
+  function sSt(k){
+    k=sid(k);const g=GR(),L=g&&g.S&&g.S.st;
+    if(L){const s=Array.isArray(L)?L[STR().findIndex(q=>q.id===k)]:L[k];if(s) return s;}
+    return FS[k]||(FS[k]={hp:(sOf(k)||{hp:1000}).hp,dead:0});
+ }
   const sAlive=k=>!sSt(k).dead;
   const sLeft=()=>STR().filter(s=>sAlive(s.id)).length;
   function hitS(o,d,m){
-    const g=GR();if(g&&typeof g.hitStruct==='function'){const h=gc('hitStruct',o,d,m);return h&&h.k!=null&&h.t<m?h:null;}
+    const g=GR();if(g&&typeof g.hitStruct==='function'){const h=gc('hitStruct',o,d,m);return h&&h.k!=null&&h.t<m?{k:sid(h.k),t:h.t}:null;}
     let b=null;
     for(const s of STR()){if(!sAlive(s.id)) continue;const c=sC(s),r=sR(s),w=sub(o,c),bb=V3.dot(w,d),cc=V3.dot(w,w) - r*r,q=bb*bb - cc;if(q<0) continue;const t=-bb - sqrt(q);if(t>0&&t<m&&(!b||t<b.t)) b={k:s.id,t};}
     return b;
  }
   function dmgS(k,dmg,p){
-    const g=GR();if(g&&typeof g.damage==='function') return gc('damage',k,dmg,p)|0;
+    k=sid(k);const g=GR();if(g&&typeof g.damage==='function') return gc('damage',k,dmg,p)|0;
     const s=sSt(k);if(s.dead) return 0;s.hp-=dmg;if(s.hp>0) return 1;
     s.dead=1;s.hp=0;const st=sOf(k);
     if(st){const c=sC(st);strip(()=>{fx('explosion',c,{size:.8});fx('flash',c,{size:.5});});sfx(V3.dist(c,G.cam.pos)<60?'boom':'boomf',{pos:c});}
     return 2;
  }
-  function wreckS(k){const g=GR();if(g&&typeof g.wreck==='function') gc('wreck',k);const s=sSt(k);s.dead=1;s.hp=0;}
+  function wreckS(k){k=sid(k);const g=GR();if(g&&typeof g.wreck==='function') gc('wreck',k);const s=sSt(k);s.dead=1;s.hp=0;}
   function resetS(){gc('reset');for(const k in FS) delete FS[k];for(const k in AA) delete AA[k];}
   function aaA(k,t){const g=GR();if(g&&typeof g.aaAim==='function'){const q=gc('aaAim',k,t);return Array.isArray(q)?q:null;}if(!sAlive(k)) return null;const s=sOf(k);return s?V3.add(sC(s),[0,1.2,0]):null;}
   const KD={cabin:{on:0,M:null},chutes:[0,1,2,3,4,5].map(()=>({on:0,M:null,open:0})),charges:[0,1].map(()=>({on:0,M:null,blink:0})),ropes:[0,1,2,3].map(()=>({on:0,a:[0,0,0],b:[0,0,0]}))};
@@ -329,7 +335,7 @@
     return{story:5,hits:'enemy',hud:'fps',eye:gunEye,fwd:gunFwd,solid:(o,d,m)=>wray(o,d,m),ground:(x,z,y)=>gnd(x,z,y),collide:p=>p,me:()=>ME1,
       recoil:(k,dy)=>{S.rp=cl(S.rp + k,-1.15,.3);S.ry=cl(S.ry + dy,-1.15,1.15);},
       ray:(o,d,t)=>{
-        let h=rayFriendly(o,d,t);const s=hitS(o,d,h?h.t:t);
+        let h=rayFriendly(o,d,t);const s=hitS(o,d,(h?h.t:t) + .6);// 외부 광선은 구조물에서 멈추므로(solid = 구조물 표면) 조금 더 봐야 그 구조물이 맞는다
         if(s){const P=spOf(s.k);P.p=V3.add(o,V3.mul(d,s.t));return{P,t:s.t,part:'body'};}
         if(!h&&t<150) h=nearMiss(o,d,t);// 문 사수 기관총: 병사 바로 옆에 꽂힌 탄도 맞힌 것으로 (먼 거리 · 흩어짐 보정)
         return h;
@@ -343,9 +349,9 @@
       onBlast:()=>0,hurtSelf:()=>{},allow:()=>({free:S.dead?0:1,fire:S.oh||S.dead?0:1,ads:1,sw:0,use:0,rl:0}),busyE:()=>true,people:()=>[]};
  }
   function nearMiss(o,d,t){
-    const q=V3.add(o,V3.mul(d,t));let b=null,bd=1.15;
+    const q=V3.add(o,V3.mul(d,t));let b=null,bd=1.5;
     for(const e of E){if(e.P.dead||e.P.vis===false) continue;const p=e.P.p,dd=H(p[0] - q[0],p[2] - q[2]);if(dd<bd&&ab(q[1] - p[1] - .8)<1.6){bd=dd;b=e;}}
-    if(!b||R()>.5) return null;
+    if(!b||R()>.6) return null;
     const c=chest(b.P),tt=mx(0,V3.dot(sub(c,o),d));return{P:b.P,t:tt,part:R()<.15?'limb':'body'};
  }
   function adFoot(){// 2 · 3번째 전투: 걸어서 (줍기 · 교체 · 재장전 · 스코프 · 사격 모두 플레이어가)
@@ -593,7 +599,7 @@
     if(a==='okRise'){const P=W.ok;if(!P) return;P.vis=true;P.pose='kneel';P.gun='akm';P.look=eyeMe();S.fix=P;S.fixF=S.t + 3;later(.2,()=>{P.pose='aim';P.tgt='me';});}
     if(a==='leeShot'){
       const L=W.lee,O=W.ok;if(!L||!O) return;L.tgt=O;L.pose='fire';
-      const[o]=muz(L),c=chest(O),side=nrm([-(c[2] - o[2]),0,c[0] - o[0]]),tp=V3.add(c,V3.mul(side,.5));tracer(o,nrm(sub(tp,o)),70);sfx('r556',{pos:o,rate:.5});strip(()=>fx('muzzle',o,{size:.025}));
+      const[o]=muz(L),c=chest(O),side=nrm([-(c[2] - o[2]),0,c[0] - o[0]]),tp=V3.add(c,V3.mul(side,.5));slowTr(o,nrm(sub(tp,o)));sfx('r556',{pos:o,rate:.5});G.addLight(o,[1,.75,.45],1.4,3,.03);
       later(.3,()=>{O.tgt=null;O.dp={t:S.wt,d:.35,a:O.p.slice(),b:[20.9,0,67.5],h:0};O.pose='crouch';});
       later(.9,()=>{O.pose='aim';O.tgt=L;L.pose='aim';});
       later(1.6,()=>burst(O,L,3));
@@ -601,8 +607,8 @@
       S.fix=O;S.fixF=S.t + 3;
    }
     if(a==='okWalk'){const O=W.ok;if(!O) return;O.tgt=null;O.aim=null;walk(O,[[20.1,0,64.7]],1.5,P=>{P.pose='aim';P.tgt='me';},'walk');O.look=eyeMe();S.fix=O;S.fixF=S.t + 1.6;}
-    if(a==='koShoot'){const P=W.ko,O=W.ok;if(!P||!O) return;P.tgt=O;P.pose='fire';const[o]=muz(P),tp=[19.3,1.6,71.9];tracer(o,nrm(sub(tp,o)),70);sfx('r762',{pos:o,rate:.5});strip(()=>fx('muzzle',o,{size:.025}));S.fix=P;S.fixF=S.t + 1.2;}
-    if(a==='koMiss'){const p=[19.3,1.6,71.9];fx('hit',p,{size:.25});fx('smoke',p,{size:.2});S.fix=W.ok;S.fixF=S.t + 1.2;W.ko&&(W.ko.pose='aim');}
+    if(a==='koShoot'){const P=W.ko,O=W.ok;if(!P||!O) return;P.tgt=O;P.pose='fire';const[o]=muz(P),tp=[19.3,1.6,71.9];slowTr(o,nrm(sub(tp,o)));sfx('r762',{pos:o,rate:.5});G.addLight(o,[1,.7,.35],1.4,3,.03);S.fix=P;S.fixF=S.t + 1.2;}
+    if(a==='koMiss'){const p=[19.3,1.6,71.9];strip(()=>{fx('hit',p,{size:.2});fx('smoke',p,{size:.06,vel:[0,.3,-.5]});});S.fix=W.ok;S.fixF=S.t + 1.2;W.ko&&(W.ko.pose='aim');}
     if(a==='koDie'){const P=W.ko,O=W.ok;if(!P||!O) return;O.wp=null;O.tgt=P;O.pose='aim';later(.25,()=>burst(O,P,3));later(.6,()=>{P.pose='hit';});later(1,()=>{P.dead=true;P.pose='dead';O.tgt='me';});S.fix=P;S.fixF=S.t + 1.6;}
     if(a==='dry'){sfx('dry',{gain:1});later(.35,()=>sfx('dry',{gain:.9}));S.jolt={t:S.t,p:-.03,r:.02};}
     if(a==='give'){const C=W.col;if(!C) return;C.tgt=null;C.aim=null;walk(C,[[17.9,0,61.75]],1.4,P=>{P.pose='point';P.gun='k7';P.yaw=yawTo(P.p,me.p);P.look=[me.p[0],me.p[1] + 1.1,me.p[2]];});C.gun='k7';S.fix=C;S.fixF=S.t + 1.6;}
@@ -622,14 +628,14 @@
  }
   function burst(P,T,n){// 슬로 모션 사격: 예광탄 70 m/s · 낮은 총성
     for(let i=0;i<n;i++) later(i*.14,()=>{if(P.dead) return;const[o]=muz(P),tp=T==='me'?[me.p[0] + (R() - .5)*.4,me.p[1] + me.eh - .25,me.p[2] + (R() - .5)*.4]:chest(T);P.pose='fire';
-      tracer(o,nrm(sub(tp,o)),70);strip(()=>fx('muzzle',o,{size:.025}));G.addLight(o,[1,.7,.35],2,4,.08);sfx('r762',{pos:o,rate:.5,gain:.9});later(.12,()=>{P.dead||(P.pose='aim');});});
+      slowTr(o,nrm(sub(tp,o)));G.addLight(o,[1,.7,.35],1.4,3,.03);sfx('r762',{pos:o,rate:.5,gain:.9});later(.12,()=>{P.dead||(P.pose='aim');});});
  }
   function stageHall(){// 천장 구멍 밑 (홀)
     scene('in');ropes(1);S.hole=1;S.holeL=1;kit().cabin.on=0;propOff();
     for(const P of [...W.sq]){unride(P);P.wp=null;P.dp=null;P.tgt=null;P.vis=true;P.pose='crouch';}
     for(const P of W.crew) PP.remove(P);W.crew=[];
     for(const q in HALL) if(W[q]){W[q].p=pcol(HALL[q].slice(),.3);W[q].yaw=0;W[q].aim=null;}
-    W.ko.pose='aim';me.p=pcol(HALL.me.slice(),.3);me.yaw=0;me.pit=.05;S.cm='fp';PP.fp.on=1;S.walk=0;S.auto=null;
+    W.ko.pose='aim';me.p=pcol(HALL.me.slice(),.3);me.yaw=0;me.pit=-.04;S.cm='fp';PP.fp.on=1;S.walk=0;S.auto=null;S.fix=null;S.fixF=0;
     for(let i=0;i<6;i++) fx('smoke',[19 + (R() - .5)*1.5,9.5,34 + (R() - .5)*1.5],{size:.6,vel:[0,-1.5,0]});
     Hh.vis=0;extUp();
  }
@@ -665,7 +671,7 @@
   function jump(P,ci,tg){
     const port=hdir([1,0,0]),h=Hh,st=hm(DOOR_EXIT),v=[port[0]*2.2 + h.v[0],port[1]*2.2 + h.v[1],port[2]*2.2 + h.v[2]];
     const j={P,ci,p:st,v,t:0,st:'free',hd:atan2(port[0],port[2]),open:0,tg:tg.slice(),sway:0,jolt:0};J.push(j);
-    if(P){unride(P);P.p=[st[0],st[1] - 1.45,st[2]];P.pose='handsup';P.gun='rifle';P.wp=null;P.tgt=null;P.look=null;}
+    if(P){unride(P);P.p=[st[0],st[1] - 1.45,st[2]];P.pose='handsup';P.g0=P.gun||(P===W.ko?'ak':'rifle');P.gun=0;P.wp=null;P.tgt=null;P.look=null;}
     else {S.cm='chute';S.ct=0;S.ry=0;S.rp=-.5;PP.fp.on=0;kit().cabin.on=0;loop('wind',1,{gain:1.2,rate:1.6});}
     sfx('click',{pos:st,gain:.6,rate:.6});
  }
@@ -692,7 +698,7 @@
  }
   function land1(j,g){// 착지: 지붕 · 낙하산 접힘 · 동료는 쌓기 자리로
     j.st='done';j.fold=1;const P=j.P,p=[j.p[0],g,j.p[2]];sfx('click',{pos:p,gain:.9,rate:.3});later(.12,()=>sfx('click',{pos:p,gain:.7,rate:.25}));
-    if(P){P.p=p;P.pose='stand';const i=j.ci,st=kf('roof').stack[i];later(.4,()=>walk(P,[st],1.6,Q=>{Q.pose='crouch';Q.yaw=0;Q.aim=null;}));}
+    if(P){P.p=p;P.pose='stand';P.gun=P.g0||'rifle';const i=j.ci,st=kf('roof').stack[i];later(.4,()=>walk(P,[st],1.6,Q=>{Q.pose='crouch';Q.yaw=0;Q.aim=null;}));}
     else {me.p=p;me.yaw=j.hd;me.pit=-.05;S.cm='fp';S.walk=0;PP.fp.on=1;S.landed=1;S.dip={t:S.t};loop('wind',1,{gain:.5,rate:.7});}
  }
   function forceLand(){for(const j of J) if(j.st!=='done'){const g=gnd(j.tg[0],j.tg[2],99);j.p=[j.tg[0],g + 1.45,j.tg[2]];land1(j,g);}if(!S.landed){const t=kf('roof').land[0];jump(null,0,t);const j=J[J.length - 1];j.p=[t[0],t[1] + 1.45,t[2]];land1(j,t[1]);}}
@@ -726,7 +732,7 @@
     if(S.b1.kills>=100&&S.b1.k100<0) S.b1.k100=S.b1.t;
  }
   function structDown(k){
-    S.b1.sd++;D.b1.sd=S.b1.sd;S.hm=1;const s=sOf(k);if(!s) return;
+    k=sid(k);S.b1.sd++;D.b1.sd=S.b1.sd;S.hm=1;const s=sOf(k);if(!s) return;
     for(const e of E) if(!e.P.dead&&V3.dist(e.P.p,s.p)<(s.br||4) + .5) kill1(e);
  }
   function hurt(d){
@@ -798,7 +804,7 @@
     I.ads=q?1:0;I.fire=q&&!S.oh&&!S.bhold?1:0;
  }
   function relAim(q){const l=nrm(hloc(sub(q,gunEye()))),ry=wrap(atan2(l[0],l[2]) - PI/2),rp=asin(cl(l[1],-1,1));return ab(ry)<=1.15&&rp>=-1.15&&rp<=.3?[ry,rp]:null;}
-  const tgPt=t=>t.s?sC(t.s):t.e?chest(t.e.P):null;
+  const tgPt=t=>t.s?sC(t.s):t.e?(t.hd?eye(t.e.P):chest(t.e.P)):null;
   function pickB1(){
     const ey=gunEye();let b=null,bd=1e9;
     const ok=s=>sAlive(s.id)&&relAim(sC(s))&&V3.dist(sC(s),ey)<145;
@@ -806,7 +812,7 @@
     if(b) return b;
     for(const s of STR()) if(ok(s)){const d=V3.dist(sC(s),ey);if(d<bd){bd=d;b={s};}}
     if(b) return b;
-    for(const e of E){if(e.P.dead) continue;const c=chest(e.P),d=V3.dist(c,ey);if(d<130&&d<bd&&relAim(c)&&los(ey,c)){bd=d;b={e};}}
+    for(const e of E){if(e.P.dead) continue;const c=chest(e.P),d=V3.dist(c,ey);if(d>=130||d>=bd||!relAim(c)) continue;if(los(ey,c)){bd=d;b={e};} else if(los(ey,eye(e.P))){bd=d;b={e,hd:1};}}// 엄폐 뒤: 머리가 보이면 머리
     return b;
  }
 
@@ -947,6 +953,10 @@
   /* ── 카메라 ── */
   const T=[0,0,0];
   function fixPt(){const f=S.fix;if(!f) return null;if(typeof f==='function') return f();if(f.p) return f.vis===false?null:chest(f);return f;}
+  function aimPt(pt){// 구도 대상: 지금 고정된 대상(fixF 안) → 말하는 사람 → 지난 고정 대상
+    const sp=S.spk&&W[S.spk]&&W[S.spk].vis!==false&&S.t<S.lineEnd + .5?W[S.spk]:null;
+    if(S.fix&&S.t<S.fixF) return fixPt();return sp?pt(sp):fixPt();
+ }
   function kdOff(){
     let h=0,p=0,r=0;
     if(S.kd!=null){const u=S.t - S.kd,dn=ss(0,.35,u)*(1 - ss(2.6,4.1,u));h-=(1.6 - .32)*dn;p+=.35*dn;r+=.55*dn;}
@@ -967,7 +977,7 @@
       if(S.leA){const u=ss(0,1,(S.t - S.leA.t)/S.leA.d);S.le=mix(S.leA.a,S.leA.b,u);S.ry+=(0 - S.ry)*mn(1,dt*3);}
       const e=hm(S.le);
       if(S.cm==='ride'){// 자동 구도: 말하는 사람 · 고정 대상 (마우스를 놓고 있을 때)
-        let tg=fixPt();if(!tg&&S.spk&&W[S.spk]&&W[S.spk].vis!==false&&S.t<S.lineEnd + .5) tg=chest(W[S.spk]);
+        let tg=aimPt(chest);
         if(tg&&(S.mv<0||S.t<S.fixF||S.bot)){const l=nrm(hloc(sub(tg,e))),ry=wrap(atan2(l[0],l[2]) - PI/2),rp=asin(cl(l[1],-1,1)),r=S.t<S.fixF?2.4:1.5;
           S.ry+=(cl(ry,-S.rc[0],S.rc[0]) - S.ry)*mn(1,dt*r);S.rp+=(cl(rp,S.rc[1],S.rc[2]) - S.rp)*mn(1,dt*r);}
         S.ry=cl(S.ry,-S.rc[0],S.rc[0]);S.rp=cl(S.rp,S.rc[1],S.rc[2]);
@@ -992,7 +1002,7 @@
     const[dh,dp,dr]=kdOff(),ctl=S.mode==='foot'&&S.walk;
     let tg=null;
     if(S.mode==='k7'&&W.ok&&!W.ok.dead) tg=chest(W.ok);
-    else {tg=fixPt();if(!tg&&S.spk&&W[S.spk]&&W[S.spk].vis!==false&&S.t<S.lineEnd + .5) tg=eye(W[S.spk]);}
+    else tg=aimPt(eye);
     const ey=[me.p[0] - cos(me.yaw)*sin(me.bob)*.022*me.bA,me.p[1] + me.eh + dh + (ab(cos(me.bob)) - .7)*.04*me.bA,me.p[2] + sin(me.yaw)*sin(me.bob)*.022*me.bA];
     if(tg&&!S.die){
       const free=!ctl&&(S.bot||S.mv<0)||S.t<S.fixF&&S.mv<0&&!ctl,k7=S.mode==='k7'&&(S.mv<0||S.bot||S.kf);
@@ -1128,7 +1138,7 @@
     for(let i=0;i<4;i++) later(.15 + i*.09,()=>{
       let o,d;try {const m=PP.muzzle(PP.fp);o=[m[0],m[1],m[2]];} catch (e){o=V3.add(eyeMe(),V3.mul(lookMe(),.5));}
       const tp=O?chest(O):V3.add(eyeMe(),lookMe());d=nrm(sub(tp,o));
-      sfx('smg9s',{gain:.6,rate:.6});strip(()=>fx('muzzle',o,{size:.02,dir:d}));tracer(o,d,70);G.addLight(o,[1,.78,.45],.8,3,.06);S.jolt={t:S.t,p:.015,r:0};
+      sfx('smg9s',{gain:.6,rate:.6});strip(()=>fx('muzzle',o,{size:.02,dir:d}));slowTr(o,d);G.addLight(o,[1,.78,.45],.8,3,.06);S.jolt={t:S.t,p:.015,r:0};
       if(O&&i===0) O.pose='hit';
       if(O&&i===2){O.tgt=null;O.aim=null;later(.15,()=>{O.dead=true;O.pose='dead';});}
    });
@@ -1150,6 +1160,7 @@
     let n=BEATS.indexOf(b);if(n<0) n=0,b='intro';
     init5();
     stage(Math.min(n,8));S.beat=b;S.i=idx(b);S.nx=0;S.nxM=0;
+    D.b1.kills=D.b1.sd=D.b2.kills=D.b2.ally=D.b3.kills=0;// 시험 숫자도 전투 숫자와 같게 (다시 하기 · 장면 점프 = 0 부터)
     if(n<=2) arms('cut');
     else if(n===3) arms('b1');
     else if(n===4) arms('cut');
@@ -1225,7 +1236,7 @@
 #s5hm{position:absolute;left:50%;top:50%;width:18px;height:18px;margin:-9px;border:2px solid #fff;border-width:0 2px;transform:rotate(45deg);opacity:0;clip-path:polygon(0 0,35% 0,35% 100%,0 100%,0 0,100% 0,100% 100%,65% 100%,65% 0)}
 .s5mk{position:absolute;display:none;width:10px;height:10px;margin:-7px;border:2px solid #ffb46e;transform:rotate(45deg);box-shadow:0 0 4px #000,inset 0 0 3px #fff8;pointer-events:none}
 #s5g{transform:translate(-50%,-100%);text-align:center;font:600 max(11px,1.4vh) system-ui;color:#f2e6c4cc;text-shadow:0 1px 3px #000;display:none;pointer-events:none}#s5g i{display:block;width:.8vh;height:.8vh;margin:0 auto .5vh;border:2px solid #f2e6c4aa;transform:rotate(45deg)}
-#s5p{left:50%;top:62%;transform:translateX(-50%);padding:.35em 1.3em;font:700 max(16px,2.6vh) system-ui;letter-spacing:.1em;color:#fff;background:#000b;border:1px solid #fff6;border-radius:4px;display:none;pointer-events:auto;cursor:pointer}#s5p small{font-size:.6em;color:#cdd6e0;margin-left:.6em;letter-spacing:.05em}
+#s5p{left:50%;top:76%;transform:translateX(-50%);padding:.35em 1.3em;font:700 max(16px,2.6vh) system-ui;letter-spacing:.1em;color:#fff;background:#000b;border:1px solid #fff6;border-radius:4px;display:none;pointer-events:auto;cursor:pointer}#s5p small{font-size:.6em;color:#cdd6e0;margin-left:.6em;letter-spacing:.05em}
 #s5c{transform:translate(-50%,-100%);text-align:center;color:#ff6a4a;display:none;text-shadow:0 0 6px #000,0 1px 3px #000;pointer-events:none}#s5c small{display:block;font:600 11px system-ui;letter-spacing:.3em;color:#ffd0c0}#s5c b{font:800 34px ui-monospace,Menlo,Consolas,monospace}
 #s5v{inset:0;opacity:0;pointer-events:none;background:radial-gradient(#a0000000 40%,#a0000044 70%,#7a0000c0)}
 #s5m{inset:0;opacity:0;pointer-events:none;transition:opacity 1s;background:radial-gradient(#0000 42%,#0006 78%,#000c)}
