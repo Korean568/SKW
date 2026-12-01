@@ -200,10 +200,13 @@
     addEventListener('blur', () => { for (const k in held) held[k] = false; tog.crouch = 0; }); // core 가 G.keys 를 비움 → 맞춰 둠
     document.addEventListener('visibilitychange', () => { if (document.hidden && G.desktop && ctx().n && !G.desktop.menu) { release(1); G.desktop.pause(); } }); // 앱이 뒤로 가면 일시정지
 
-    /* ── 안드로이드 뒤로 가기 (앱이 호출): true = 게임이 처리함 · false = 처음 화면(앱이 종료 안내) ── */
+    /* ── 안드로이드 뒤로 가기 (앱이 호출): true = 게임이 처리함 · false = 처음 화면(앱이 종료 안내) ──
+          처음 화면에서 연 크레딧은 뒤로 가기 = 건너뛰기 (처음 화면으로 — 앱 종료 안내가 아님) · 스토리 5 크레딧은 다른 장면처럼 일시정지 메뉴 */
     window.skwBack = () => {
       try {
-        const d = G.desktop, m = d && d.menu; if (!d) return false;
+        const d = G.desktop, m = d && d.menu, K = G.credits;
+        if (K && K.on && K.S.from === 'title' && !m) { K.skip(); return true; }
+        if (!d) return false;
         if (m === 'set') d.back(); else if (m === 'pause') d.resume(); else if (ctx().n) { release(1); d.pause(); } else return false;
         sync(); return true;
       } catch (e) { G.err('[touch] ' + e); return false; }
@@ -290,7 +293,7 @@ html[lang=en] #tc .b{font-size:11px;letter-spacing:.02em}html[lang=en] #tc .b[da
 html.touch #lk,html.touch #s2h,html.touch #s3h,html.touch #s4h,html.touch #s5k,html.touch #s3n,html.touch #ov .k,html.touch #fd button+small,html.touch #s3d button+small,html.touch #s2c small{display:none!important}
 html.touch #ov{grid-template-columns:auto minmax(0,1fr);column-gap:4vw;align-items:center;align-content:safe center;overflow-y:auto;padding:calc(36px + var(--st)) calc(5vw + var(--sr)) calc(10px + var(--sb)) calc(5vw + var(--sl));background:linear-gradient(90deg,#000d,#000a 60%,#0007)}
 html.touch #ov .tb{grid-column:1;grid-row:1;margin:0 0 .9em;font-size:11px}html.touch #ov h1{grid-column:1;grid-row:2;font-size:clamp(32px,5.2vw,84px)}
-html.touch #ov>button{grid-column:1;grid-row:3;margin:.8em 0 .1em;padding:.6em 2.2em;font-size:clamp(17px,2vw,26px)}html.touch #ov .dkb{grid-column:1;grid-row:4}html.touch #ov .dkb button{min-height:44px;padding:.6em 1.4em;font-size:clamp(13px,1.3vw,17px)}
+html.touch #ov>button{grid-column:1;grid-row:3;margin:.8em 0 .1em;padding:.6em 2.2em;font-size:clamp(17px,2vw,26px)}html.touch #ov .dkb{grid-column:1;grid-row:4;max-width:38vw;gap:.5em}html.touch #ov .dkb button{min-height:44px;padding:.6em 1.05em;letter-spacing:.14em;font-size:clamp(13px,1.3vw,17px)}html.touch[lang=en] #ov .dkb button{padding-left:.6em;padding-right:.6em;letter-spacing:.03em}/* 설정 · 크레딧 · 게임 종료: 왼쪽 칸을 넓히지 않게 (넓어지면 챕터 글자가 더 접혀 언어 버튼이 화면 밖으로) — 영어 낱말은 길어 자간 · 여백을 줄임 (667 px 폭에서도 한 줄) · 더 좁으면 두 줄 */
 html.touch #ov .tk{grid-column:1;grid-row:5;margin-top:.9em;max-width:42vw;font-size:clamp(11px,1.25vw,15px);line-height:1.6;color:#9fb1c4}html.touch #ov .tk b{color:#dfe8f2;font-weight:600}
 html.touch #ov .ch{grid-column:2;grid-row:1/span 5;margin:0}html.touch #ov .ch>div{margin:.3em 0;padding:.45em 0 .45em .9em;min-height:44px;box-sizing:border-box}
 html.touch #ov .ch p{margin:0;font-size:clamp(13px,1.6vw,19px);line-height:1.4}html.touch #ov .ch p+p{font-size:clamp(11px,1.25vw,15px)}

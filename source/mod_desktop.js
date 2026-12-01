@@ -207,6 +207,8 @@
     /* ── 입력 ── */
     addEventListener('keydown', e => {
       if (e.code === 'F11' && !web && !ios) { e.preventDefault(); e.stopPropagation(); if (!e.repeat) fsGet().then(v => { cfg.fs = !v; save(); fsSet(cfg.fs); }); return; }
+      if (e.code === 'Escape' && !menu && G.credits && G.credits.on) return; // 엔딩 크레딧: Esc = 건너뛰기 (mod_credits 가 받음 — 일시정지 메뉴를 열지 않음)
+      if (e.code === 'Escape' && e.repeat) { if (menu || story()) { e.preventDefault(); e.stopPropagation(); } return; } // 누르고 있는 Esc(자동 반복)는 무시: 메뉴가 열렸다 닫혔다 하지 않음 · 크레딧을 Esc 로 건너뛴 뒤 끝 카드 위에 일시정지 메뉴가 열리지 않음
       if (e.code === 'Escape' && (menu || story())) { // 타이틀(진행 중인 스토리 없음)에서는 아무 일 없음
         e.preventDefault(); e.stopPropagation();
         if (menu === 'set') back();
@@ -285,9 +287,9 @@ ${ios ? '<span>개인정보</span><div data-k=pp><button data-a=privacy>개인�
         // 타이틀: 설정 · 게임 종료 버튼, 버전, 외부 링크는 기본 브라우저로
         const o = ov();
         if (o) {
-          const start = o.querySelector('button'), bar = G.el('div', { className: 'dkb' }, o);
-          start && start.after(bar);
-          G.el('button', { textContent: '설정', onclick: () => settings('title') }, bar);
+          const start = o.querySelector('button'); let bar = o.querySelector('.dkb'); // 처음 화면이 만든 작은 버튼 줄('크레딧')이 있으면 그 줄에: 설정 · 크레딧 · 게임 종료
+          if (!bar) { bar = G.el('div', { className: 'dkb' }, o); start && start.after(bar); }
+          bar.insertBefore(G.el('button', { textContent: '설정', onclick: () => settings('title') }, bar), bar.firstChild);
           canQuit && G.el('button', { textContent: '게임 종료', onclick: quit }, bar);
           // 보이는 번호 = 0.xx (G.LABEL: 빌드가 게임 안에 넣음 — 옛 앱(1.2.0)이 받은 새 게임도 맞게) · 내부 semver(D.gameVersion)는 마우스를 올리면
           const lab = G.LABEL || (D && D.label);
@@ -314,7 +316,7 @@ ${ios ? '<span>개인정보</span><div data-k=pp><button data-a=privacy>개인�
         // 엔딩 카드에 닿으면 완료 기록 (스토리 1 은 승리 엔딩만)
         const s1 = G.story && G.story.S;
         if (s1 && s1.on && s1.beat === 'end' && s1.win) finish(1);
-        for (const n of [2, 3, 4, 5]) { const st = G['story' + n]; st && st.on && st.S && st.S.beat === 'end' && finish(n); } // 스토리 5 의 끝(김민철 전사)은 각본대로의 결말 = 완료
+        for (const n of [2, 3, 4, 5]) { const st = G['story' + n]; st && st.on && st.S && (st.S.beat === 'end' || n === 5 && st.S.beat === 'credits') && finish(n); } // 스토리 5 의 끝(김민철 전사)은 각본대로의 결말 = 완료 (엔딩 크레딧이 시작되면 이미 완료)
         if (cfg.scale && Math.abs(G.dyn - cfg.scale / 100) > .001) scale(); // 자동 등급 내림이 배율을 되돌려도 수동 값 유지
         if (document.title !== TITLE) document.title = TITLE;
       }

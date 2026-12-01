@@ -1,15 +1,18 @@
-// 스토리 5 검증 (주석궁 외부, 폐허가 된 서강시 : 복수) — node verify_story5.js [bot | nogr | beats | death | kshot | slow | title | en | touch | finale | plates | m134]
+// 스토리 5 검증 (주석궁 외부, 폐허가 된 서강시 : 복수) — node verify_story5.js [bot | nogr | beats | death | kshot | slow | title | en | touch | finale | plates | m134 | credits] (인자 없으면 전부)
 // 봇으로 끝 카드까지 · 대사 26줄 = story5.txt (괄호 지문 없음) · 전투 숫자 (100 / 구조물 12 · 25 · 2) · 바닥 총 규칙 · 슬로 모션 · K7 한 발 (자동 · 클릭)
 // · 전사 → 다시 하기 · 처음 화면 5번째 · 영어 사전 빠짐 없음 · 터치 버튼 묶음 · G.errors · 콘솔 오류. mod_grounds 없이(대체 경로)도 끝까지
 // · 결말(finale): 리옥선이 쓰러진 뒤 김민철이 심장을 부여잡음 (실제 G.tick · 슬로 모션 중 실제 시간 3초 · Space 로 못 줄임) → 쓰러짐 (손이 화면 아래로 빠짐) → 3인칭: 김민철 가까이에서 시작해 리옥선까지 두 시신 (16:9 · 4:3 iPad · 가림 없음 · 다른 시신보다 크게) → 끝 카드 · 건너뛰기 · 마지막 총이 K7 이어도 빈 소총
 // · 방탄판 (스토리 1 과 같음: HUD · F 교체 2초 · 예비 3 · 무방비 몸 2발 → 전사 → 다시 하기) · M134 자석 조준 (일부러 6° 빗겨 쏴도 명중)
+// · 엔딩 크레딧(credits): 3인칭 결말 뒤 → 크레딧 → 끝 카드 · 내용(이야기 5편 = 처음 화면 글자 · 등장인물 · 쓰러진 이들 · 무기 · 만든 방법 · 감사) · 마지막 줄까지 · 4배 빨리 · Esc/Enter/버튼 · 끝 카드 버튼
+//   · 영어(한국어 없음) · 터치 배치 · 처음 화면 '크레딧' 버튼 · 음악 'credits' → 꺼짐 · 정리(다시 하기 · 처음 화면 · 장면 점프 · 언어) · 오류 없음
+//   · 저절로 끝날 때 밝은 장면이 한 프레임도 비치지 않음 · Android 뒤로 가기 · 세로 화면 멈춤 · 영어 처음 화면 버튼 한 줄
 const fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
 const FLAGS = ['--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--autoplay-policy=no-user-gesture-required'];
-const MODS5 = 'gpu,sky,post,mesh,fx,audio,i18n,people,guns,arms,cabin,fps,village,story2,palace,story3,ruins,story4,grounds,story5,story,desktop,touch,en1,en2,en3,en4,en5,enui,enarms';
+const MODS5 = 'gpu,sky,post,mesh,fx,audio,i18n,people,guns,arms,cabin,fps,village,story2,palace,story3,ruins,story4,grounds,story5,story,credits,desktop,touch,en1,en2,en3,en4,en5,enui,enarms';
 const NOGR = MODS5.replace('grounds,', '');
 const STEP = `{const dt=.05;G.time+=dt;G.dt=dt;G.frame++;G.lights.length=0;for(const m of G.order)m.update&&m.update(dt);G.mods.people.prepare&&G.mods.people.prepare();}`;
-const BEATS = ['intro', 'heli', 'tower', 'b1', 'jump', 'b2', 'door', 'b3', 'final', 'end'];
+const BEATS = ['intro', 'heli', 'tower', 'b1', 'jump', 'b2', 'door', 'b3', 'final', 'credits', 'end'];
 const ALLOWED = ['k2', 'k2a', 'k2c', 'k14', 'akm', 'rpg7', 'm16', 'aug'];
 const only = process.argv.slice(2).filter(a => !a.startsWith('--'));
 const want = k => !only.length || only.includes(k);
@@ -40,8 +43,8 @@ function expected() {
   const [EXP, src] = expected();
   say(EXP.length === 26 && EXP[0][0] === '김민철' && EXP[0][1] === '그럼 다들 복수를 시작해봅시다!!' && JSON.stringify(EXP) === JSON.stringify(COPY), `script: ${EXP.length} spoken lines from ${src}`);
   const b = await chromium.launch({ args: FLAGS });
-  const open = async (q, mods = MODS5, vp = { width: 960, height: 540 }) => {
-    const p = await b.newPage({ viewport: vp }), logs = [];
+  const open = async (q, mods = MODS5, vp = { width: 960, height: 540 }, po = {}) => {
+    const p = await b.newPage(Object.assign({ viewport: vp }, po)), logs = [];
     p.on('console', m => (m.type() === 'error' || m.type() === 'warning') && !/CONTEXT_LOST|404|Failed to load/.test(m.text()) && logs.push(m.text().slice(0, 200))); p.on('pageerror', e => logs.push('pageerror ' + e.message));
     await p.goto(`http://localhost:${PORT}/source/dev.html?step&q=LOW&mods=${mods}${q}`); await p.waitForFunction(() => window.G && (G.ready || G.dead), null, { timeout: 180000 }); return [p, logs];
   };
@@ -63,6 +66,7 @@ function expected() {
       for(const it of A.drops.list){if(seen.has(it))continue;seen.add(it);o.drops[it.id]=(o.drops[it.id]||0)+1;if(it.id==='m134')o.m134++;
         if(!it.pl&&!${JSON.stringify(ALLOWED)}.includes(it.id))o.dropBad.push(it.id);if(!it.pl&&it.id==='rpg7')o.rpgMax=Math.max(o.rpgMax,++rpg);}
       o.timeKmin=Math.min(o.timeKmin,G.timeK||1);
+      if(S.beat==='credits'&&G.credits.on)o.cred=1;
       if(S.beat==='end'&&document.getElementById('end').style.display==='grid'){o.end=document.getElementById('end').innerText;break;}
     }
     G.keys.Space=false;o.steps=i;o.t=+S.t.toFixed(1);o.D=JSON.parse(JSON.stringify(S5.D));o.timeK=G.timeK;o.errs=G.errors.slice();o.armsShots=A.D.shots;
@@ -70,7 +74,7 @@ function expected() {
   const botCheck = (r, logs, tag, nstruct) => {
     const D = r.D, ord = BEATS.every((x, k) => r.beats.indexOf(x) === k) && r.beats.length === BEATS.length;
     const dur = { b1: +(r.bt.jump - r.bt.b1).toFixed(1), b2: +(r.bt.door - r.bt.b2).toFixed(1), b3: +(r.bt.final - r.bt.b3).toFixed(1) };
-    say(ord && /스토리 5 — 끝|Story 5 — The End/.test(r.end || ''), `${tag} reaches the end card, beats in order: ${r.beats.join(' ')} (${r.steps} steps, story ${r.t} s, battles ${JSON.stringify(dur)})`);
+    say(ord && r.cred === 1 && /스토리 5 — 끝|Story 5 — The End/.test(r.end || ''), `${tag} reaches the end card through the ending credits, beats in order: ${r.beats.join(' ')} (${r.steps} steps, story ${r.t} s, battles ${JSON.stringify(dur)})`);
     say(JSON.stringify(D.lines) === JSON.stringify(EXP), `${tag} D.lines = script (${D.lines.length}/26)`);
     say(JSON.stringify(r.dom) === JSON.stringify(EXP) && r.paren === 0, `${tag} #dl shows exactly the 26 lines, never '(' or ')' (dom ${r.dom.length}, paren hits ${r.paren})` + (JSON.stringify(r.dom) === JSON.stringify(EXP) ? '' : ' ' + JSON.stringify(r.dom.filter((x, k) => JSON.stringify(x) !== JSON.stringify(EXP[k])).slice(0, 3))));
     say(D.b1.kills === 100 && D.b1.sd === nstruct && D.b1.forced === 0 && D.b1.shots > 0 && D.b1.hits > 0 && D.b2.kills === 25 && D.b2.shots > 0 && D.b2.hits > 0 && D.b3.kills === 2,
@@ -98,7 +102,7 @@ function expected() {
       o.errs=G.errors.slice();return o;})()`);
     const ok = BEATS.every(x => r[x].beat === x || x === 'end')
       && ['intro', 'heli'].every(x => r[x].ruins) && ['tower', 'b1', 'jump'].every(x => r[x].grounds && !r[x].ruins && r[x].ext === true)
-      && ['b2', 'door'].every(x => r[x].palace && r[x].hole) && ['b3', 'final'].every(x => r[x].palace && r[x].blown);
+      && ['b2', 'door'].every(x => r[x].palace && r[x].hole) && ['b3', 'final', 'credits'].every(x => r[x].palace && r[x].blown) && r.credits.cm === 'cred';
     say(ok && !r.errs.length && !logs.length, 'go(beat) staging: ' + JSON.stringify(r));
     await p.close();
   }
@@ -236,7 +240,7 @@ function expected() {
       const los=q=>{const o=G.cam.pos,d=[q[0]-o[0],q[1]-o[1],q[2]-o[2]],l=Math.hypot(...d),t=G.palace.ray(o,d.map(v=>v/l),l);return !(t<l-.35);};`;
     // 3인칭 결말 표본 (.5초마다): 몸 관절 6개(골반 · 머리 · 두 발 · 두 손)가 화면 94% 안인지 · 화면 위 크기(span, 세로 반 높이 단위) · K7 · 가림 · 1인칭 · 대사 · 건너뛰기 안내
     const E3S = `const e3=[],J6=[0,17,13,16,7,10],NM=['me3','ok','col','ko','lee','ha','hb','shin'],jt=(P,j)=>[P._j[j*3],P._j[j*3+1],P._j[j*3+2]],all=P=>J6.every(j=>inF(jt(P,j)));
-      for(let i=0;i<400&&document.getElementById('end').style.display!=='grid';i++){${STEP}
+      for(let i=0;i<400&&S.beat!=='credits'&&document.getElementById('end').style.display!=='grid';i++){${STEP}
         if(S.cm==='end3'&&S.bk<.5&&i%10===0){const sp={};for(const k of NM){const P=W[k];if(!P||!P._j)continue;const q=J6.map(j=>inF(jt(P,j))).filter(Boolean);let m=0;for(const a of q)for(const b of q)m=Math.max(m,Math.hypot((a[0]-b[0])*innerWidth/innerHeight,a[1]-b[1]));sp[k]=+m.toFixed(2);}
           const M=S5.W.k7p&&S5.W.k7p.M,me=W.me3,ok=W.ok;
           e3.push({u:+(S.t-S.e3.t).toFixed(1),me:all(me),ok:all(ok),sp,k7:M?!!inF([M[12],M[13],M[14]]):false,k7h:M?+Math.min(...[7,10].map(j=>Math.hypot(M[12]-jt(me,j)[0],M[14]-jt(me,j)[2]))).toFixed(2):null,
@@ -246,8 +250,8 @@ function expected() {
       const E = r.e3, f = E[0] || {}, l = E[E.length - 1] || {}, big = (x, ks) => Object.keys(x.sp).every(k => ks.includes(k) || ks.every(q => x.sp[q] > x.sp[k]));
       const bad = E.filter(x => !(x.me && x.los[0] && (x.u < 6 || x.ok && x.los[1]) && x.fp === 0 && x.tk === 1 && x.slow === 0 && x.dl !== '1' && !x.paren && x.sk === 'none'));
       const ok = E.length >= 10 && !bad.length && f.u < 1.5 && f.k7 && f.k7h < .5 && big(f, ['me3']) && l.u >= 7 && l.ok && big(l, ['me3', 'ok']);
-      say(ok && r.me3 && r.me3.kind === 'rok' && r.me3.dead && r.me3.pose === 'dead' && r.me3.vis && r.me3.d < .5 && r.okDead && r.endT >= 7.5 && r.end === 'grid' && r.timeK === 1 && !r.errs.length,
-        `R2 3rd-person ending ${tag}: starts close on 김민철 (largest on screen ${JSON.stringify(f.sp)}, K7 ${f.k7h} m from his hand and in frame), his whole body in frame at all ${E.length} samples, 리옥선's whole body from 6 s on, ends with the two of them largest ${JSON.stringify(l.sp)} · unoccluded · no dialogue · no skip hint → end card (lying ${r.me3 && r.me3.d} m from where he stood)` + (bad.length ? ' BAD ' + JSON.stringify(bad.slice(0, 2)) : '') + (r.errs.length ? ' ' + JSON.stringify(r.errs) : ''));
+      say(ok && r.me3 && r.me3.kind === 'rok' && r.me3.dead && r.me3.pose === 'dead' && r.me3.vis && r.me3.d < .5 && r.okDead && r.endT >= 7.5 && r.cred && r.end !== 'grid' && r.timeK === 1 && !r.errs.length,
+        `R2 3rd-person ending ${tag}: starts close on 김민철 (largest on screen ${JSON.stringify(f.sp)}, K7 ${f.k7h} m from his hand and in frame), his whole body in frame at all ${E.length} samples, 리옥선's whole body from 6 s on, ends with the two of them largest ${JSON.stringify(l.sp)} · unoccluded · no dialogue · no skip hint → ending credits after ${r.endT} s (end card later) (lying ${r.me3 && r.me3.d} m from where he stood)` + (bad.length ? ' BAD ' + JSON.stringify(bad.slice(0, 2)) : '') + (r.errs.length ? ' ' + JSON.stringify(r.errs) : ''));
     };
     let r = await p.evaluate(`(async()=>{${STEP}${INF}G.story.begin(5);const S5=G.story5,S=S5.S,W=S5.W,F=G.people.fp;S5.bot=false;S5.go('final');
       for(let i=0;i<4000&&S.g!=='kshot';i++){${STEP}}
@@ -269,7 +273,7 @@ function expected() {
       // 쓰러짐 → 3인칭 (빠른 STEP) · 1인칭 손 · 몸통은 고개가 들리며 화면 아래로 빠진 뒤 꺼짐 (한 프레임에 사라지지 않게)
       for(let i=0;i<200&&!(S.cm==='end3'&&S.bk<.3);i++){${STEP}if(i===6)o.fpMid=F.on;if(i===26)o.fpAfter=F.on;}
       ${E3S}const t0=S.e3.t,endT=+(S.t-t0).toFixed(1),P=W.me3;
-      Object.assign(o,{e3,endT,end:document.getElementById('end').style.display,me3:P&&{kind:P.kind,dead:P.dead,pose:P.pose,vis:P.vis,d:+Math.hypot(P.p[0]-S5.me.p[0],P.p[2]-S5.me.p[2]).toFixed(2)},
+      Object.assign(o,{e3,endT,end:document.getElementById('end').style.display,cred:S.beat==='credits'&&G.credits.on,me3:P&&{kind:P.kind,dead:P.dead,pose:P.pose,vis:P.vis,d:+Math.hypot(P.p[0]-S5.me.p[0],P.p[2]-S5.me.p[2]).toFixed(2)},
         okDead:W.ok.dead,end3:S5.D.end3,timeK:G.timeK,errs:G.errors.slice()});
       G.sfx.play=play;return o;})()`);
     const dur = +(r.dieRaw - r.clRaw).toFixed(2), tkMax = Math.max(...r.tkC);
@@ -283,13 +287,13 @@ function expected() {
     {const [p2, logs2] = await open('&lang=ko&touch', MODS5, { width: 1024, height: 768 });
       const r2 = await p2.evaluate(`(()=>{${STEP}${INF}G.story.begin(5);const S5=G.story5,S=S5.S,W=S5.W,F=G.people.fp;S5.bot=false;S5.go('final');
         for(let i=0;i<4000&&S.g!=='kshot';i++){${STEP}}S5.fire();for(let i=0;i<4000&&!(S.cm==='end3'&&S.bk<.3);i++){${STEP}}
-        ${E3S}const P=W.me3;return {e3,endT:+(S.t-S.e3.t).toFixed(1),end:document.getElementById('end').style.display,me3:{kind:P.kind,dead:P.dead,pose:P.pose,vis:P.vis,d:+Math.hypot(P.p[0]-S5.me.p[0],P.p[2]-S5.me.p[2]).toFixed(2)},okDead:W.ok.dead,timeK:G.timeK,errs:G.errors.slice()};})()`);
+        ${E3S}const P=W.me3;return {e3,endT:+(S.t-S.e3.t).toFixed(1),end:document.getElementById('end').style.display,cred:S.beat==='credits'&&G.credits.on,me3:{kind:P.kind,dead:P.dead,pose:P.pose,vis:P.vis,d:+Math.hypot(P.p[0]-S5.me.p[0],P.p[2]-S5.me.p[2]).toFixed(2)},okDead:W.ok.dead,timeK:G.timeK,errs:G.errors.slice()};})()`);
       e3say(r2, '1024×768 touch');say(!logs2.length, 'finale 4:3: no console errors ' + JSON.stringify(logs2.slice(0, 3)));await p2.close();}
     // 건너뛰기 (Space 를 계속 누름): 부여잡기는 그대로 3초, 3인칭 장면은 빨리 · 끝 카드까지 깨지지 않음
     r = await p.evaluate(`(()=>{const S5=G.story5,S=S5.S;S5.bot=false;S5.go('final');for(let i=0;i<4000&&S.g!=='kshot';i++){${STEP}}S5.fire();let n3=0,i=0;
       for(;i<4000&&document.getElementById('end').style.display!=='grid';i++){G.keys.Space=true;${STEP}if(S.cm==='end3')n3++;}G.keys.Space=false;
       return {steps:i,n3,dur:S5.D.clutch&&S5.D.clutch.dur,end:document.getElementById('end').style.display,beat:S.beat,me3:!!S5.W.me3,timeK:G.timeK,errs:G.errors.slice()};})()`);
-    say(r.end === 'grid' && r.beat === 'end' && r.me3 && r.n3 > 20 && r.n3 < 80 && Math.abs(r.dur - 3) < .12 && r.timeK === 1 && !r.errs.length, 'skip key held through the finale: clutch still 3 s, ending fast-forwarded (' + r.n3 + ' steps), end card: ' + JSON.stringify(r));
+    say(r.end === 'grid' && r.beat === 'end' && r.me3 && r.n3 > 20 && r.n3 < 80 && Math.abs(r.dur - 3) < .12 && r.timeK === 1 && !r.errs.length, 'skip key held through the finale: clutch still 3 s, ending fast-forwarded (' + r.n3 + ' steps), credits ×4, end card: ' + JSON.stringify(r));
     // 다시 하기 → 결말 상태가 남지 않음 (1인칭 몸통 · 시신 · 바닥 K7)
     r = await p.evaluate(`(()=>{document.querySelectorAll('#end button')[1].click();const S5=G.story5,S=S5.S,F=G.people.fp;for(let j=0;j<5;j++){${STEP}}
       return {beat:S.beat,cl:S.cl,e3:S.e3,me3:S5.W.me3,k7:G.people.props.some(q=>q.id==='k7'),Fcl:F.cl,Fbody:F.body,vig:+getComputedStyle(document.getElementById('s5e')).opacity,errs:G.errors.slice()};})()`);
@@ -368,6 +372,196 @@ function expected() {
     const k6 = r.kill6, mgr = +(k6.hits / Math.max(1, k6.mg)).toFixed(3);
     say(k6.kills >= 8 && k6.mg >= 10 && mgr >= .8, `M134 kills with 6° aim error (20 s, real damage ${r.dmg}, trigger only while a soldier is in reach): ${k6.kills} soldiers · rounds steered by the magnet ${k6.mg}, hits ${k6.hits} = ${mgr} of them (all rounds: ${k6.hits}/${k6.shots} = ${k6.hr} — after a kill the next rounds fly along the 6°-off aim until another soldier is in the cone, so that ratio depends on where the targets happen to be)`);
     say(!r.errs.length && !logs.length, 'm134: no errors ' + JSON.stringify(r.errs) + JSON.stringify(logs.slice(0, 3)));
+    await p.close();
+  }
+  // m) 엔딩 크레딧 (mod_credits): 3인칭 결말 뒤 → 크레딧 → 끝 카드 · 내용 · 스크롤 · 4배 · 건너뛰기 · 끝 카드 버튼 · 영어 · 터치 · 처음 화면 '크레딧' · 음악 · 정리
+  if (want('credits')) {
+    const KO = /[가-힣ㄱ-ㆎ]/;
+    const VIS = `const vis=id=>{const e=document.getElementById(id);if(!e)return false;const c=getComputedStyle(e);return c.display!=='none'&&c.visibility!=='hidden'&&+c.opacity>.02;};`;
+    let [p, logs] = await open('&lang=ko&desktop');
+    // 1) 실제 흐름: K7 → 부여잡기 → 쓰러짐 → 3인칭 결말(8.4초) → 크레딧 (검은 화면에서) · HUD · 대사 · 건너뛰기 안내 · 일시정지 · 포인터 고정 없음
+    let r = await p.evaluate(`(()=>{${STEP}${VIS}G.story.begin(5);const S5=G.story5,S=S5.S,C=G.credits;S5.bot=false;S5.go('final');let lk=0;const rq=G.canvas.requestPointerLock;G.canvas.requestPointerLock=()=>{lk++;};
+      for(let i=0;i<4000&&S.g!=='kshot';i++){${STEP}}S5.fire();let t3=null,tc=null,i=0;
+      for(;i<4000&&!(S.beat==='credits'&&C.on);i++){${STEP}if(S.cm==='end3'&&t3==null)t3=S.t;}tc=S.t;
+      const o={gap:+(tc-t3).toFixed(2),cm:S.cm,beat:S.beat,on:C.on,from:C.S.from,music:G.sfx.mode(),bk:+document.getElementById('bk').style.opacity,fd:+getComputedStyle(C.el.querySelector('.fd')).opacity};
+      for(let j=0;j<60;j++){${STEP}}G.canvas.dispatchEvent(new MouseEvent('click',{bubbles:true}));
+      Object.assign(o,{lock:lk,hud:vis('s5h'),dl:vis('dl'),ttl:vis('ttl'),sk:vis('sk'),hint:vis('s5k'),wh:vis('wh'),p:vis('s5p'),menu:G.desktop.menu,timeK:G.timeK,crCls:document.documentElement.classList.contains('cred'),
+        z:+getComputedStyle(C.el).zIndex,inFront:document.elementFromPoint(innerWidth/2,innerHeight/2).closest('#cr')!==null,bkAfter:+document.getElementById('bk').style.opacity,errs:G.errors.slice()});
+      G.canvas.requestPointerLock=rq;return o;})()`);
+    say(r.gap >= 8.3 && r.gap <= 8.6 && r.cm === 'cred' && r.on && r.from === 's5' && r.music === 'credits' && r.fd > .9 && !r.hud && !r.dl && !r.ttl && !r.sk && !r.hint && !r.wh && !r.p && r.lock === 0 && r.menu === '' && r.timeK === 1 && r.crCls && r.inFront && r.bkAfter < .2 && !r.errs.length,
+      `credits start ${r.gap} s after the 3rd-person ending shot begins (from black), music 'credits', scene keeps rendering behind (#bk ${r.bkAfter}), no HUD · dialogue · titles · skip hint · hints · pointer lock: ` + JSON.stringify(r));
+    // 2) 내용: 섹션 · 이야기 5편 = 처음 화면 글자 · 등장인물 · 쓰러진 이들(대본) · 무기(게임 표시 이름) · 만든 방법 · 마지막 줄
+    r = await p.evaluate(`(()=>{const C=G.credits,el=C.el,T=q=>[...el.querySelectorAll(q)].map(e=>e.textContent.trim());
+      return {h3:T('h3'),h4:T('h4'),ch:T('.c'),ov:[...document.querySelectorAll('#ov .ch>div>p:first-child')].map(e=>e.firstChild.nodeValue.trim()),who:T('.r b'),meta:T('.r small'),w:T('.w span'),m:T('.m'),n:T('.n'),lg:[...el.querySelectorAll('.lg b,.lg small')].map(e=>e.textContent).join(' '),
+        last:el.querySelector('.col').lastElementChild.textContent,arms:Object.keys(G.arms.W).map(k=>G.arms.W[k].n)};})()`);
+    const FALL = ['김전부 이병', '김준호 국무위원장', '마을 사람들', '고위간부들', '리충성 최고령도자', '북측군인', '신영호 상병', '이자용 병장', '고혁명', '마스크 대령', '리옥선', '김민철 하사'];
+    const iF = r.h3.indexOf('쓰러진 이들'), nCast = r.who.length - FALL.length, fallen = r.who.slice(nCast);
+    const CK = { h3: JSON.stringify(r.h3) === JSON.stringify(['원작 · 각본 · 기획', '프로그래밍 · 그래픽 · 사운드', '이야기', '등장인물', '쓰러진 이들', '등장 무기', '만든 방법']) && iF === 4,
+      logo: r.lg === 'SECOND KOREAN WARS 제 2차 한국전쟁', names: JSON.stringify(r.n) === JSON.stringify(['Korean568', 'Claude Code (Anthropic)']),
+      chapters: r.ch.length === 5 && JSON.stringify(r.ch) === JSON.stringify(r.ov), fallen: JSON.stringify(fallen) === JSON.stringify(FALL),
+      cast: ['김민철 하사', '마스크 대령', '박창원 중위', '이자용 병장', '신영호 상병', '김전부 이병', '리충성 최고령도자', '동무', '리옥선', '고혁명', '고위간부들', '북측군인', '뉴스 앵커'].every(n => r.who.slice(0, nCast).includes(n)),
+      player: r.meta[0] === '플레이어스토리 1 · 4 · 5' && r.meta.filter(m => m.startsWith('플레이어')).length === 3 && !/[()]/.test(r.meta.join('')),
+      // 나오는 이야기: 이름 있는 인물은 대본에 그 이야기에서 이름이 나올 때만 (스토리 4 대본에는 이자용 · 신영호가 없음) · 뉴스 · 해설로만 언급되면 덧붙임
+      stories: r.meta[r.who.indexOf('이자용 병장')] === '스토리 1 · 5' && r.meta[r.who.indexOf('신영호 상병')] === '스토리 1 · 5' && r.meta[r.who.indexOf('리충성 최고령도자')] === '플레이어스토리 3스토리 1 · 2 · 4 는 뉴스 · 해설로만 언급'
+        && r.meta[r.who.indexOf('김준호 국무위원장')] === '스토리 1뉴스 속보로만 전해짐' && r.meta[r.who.indexOf('북측군인')] === '스토리 5',
+      arms: ['K2C1 소총', 'K7 기관단총', 'K14 저격소총', 'AKM 소총', 'RPG-7', 'M134 미니건', 'AUG A1 소총', 'M16 소총'].every(n => r.w.includes(n)) && r.w.every(n => r.arms.includes(n) || n === '투척단검 · 단검'),
+      made: r.m.some(x => /WebGPU/.test(x)) && r.m.some(x => x === 'PC (Electron) · Android (AndroidX WebKit) · iOS · 브라우저'), last: r.last === '플레이해 주셔서 감사합니다' };
+    say(Object.values(CK).every(Boolean),
+      (Object.values(CK).every(Boolean) ? '' : 'BAD ' + Object.keys(CK).filter(k => !CK[k]).join(',') + ' · ') + `credits content: sections ${JSON.stringify(r.h3)} · chapters = title screen ${r.ch.length}/5 · cast ${nCast} (groups ${JSON.stringify(r.h4)}) · in memory ${JSON.stringify(fallen)} · weapons ${JSON.stringify(r.w)} · last line '${r.last}'`);
+    // 3) 스크롤: 처음엔 글자 기둥이 화면 아래 · 마지막 줄이 화면 가운데에서 멈춤 (HOLD) · 레이아웃은 매 프레임 재지 않음 · 4배 빨리 (Space · Tab · 누르고 있기) · 정상 속도 전체 길이 70~90초
+    r = await p.evaluate(`(()=>{const C=G.credits,S=C.S,K=C.K,el=C.el,ty=el.querySelector('.ty'),lg=el.querySelector('.lg'),o={len:K.len};
+      const st=n=>{for(let i=0;i<n;i++){${STEP}}};const box=e=>{const q=e.getBoundingClientRect();return [Math.round(q.top),Math.round(q.bottom)];};
+      G.story5.go('credits');st(2);o.lg0=box(lg);o.m0=C.D.measures;
+      const t0=S.t;G.keys.Space=true;st(20);G.keys.Space=false;o.ffSpace=+(S.t-t0).toFixed(2);
+      const t1=S.t;G.keys.Tab=true;st(20);G.keys.Tab=false;o.ffTab=+(S.t-t1).toFixed(2);
+      const t2=S.t;el.querySelector('.bg').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));st(20);dispatchEvent(new PointerEvent('pointerup'));o.ffHold=+(S.t-t2).toFixed(2);
+      const t3=S.t;st(20);o.ff1=+(S.t-t3).toFixed(2);
+      // 스크롤 끝 + 멈춤 중간: 마지막 줄 가운데가 화면 가운데
+      st(Math.round((K.SCROLL+K.HOLD/2-S.t)/.05));o.tyMid=box(ty);o.lgEnd=box(lg);o.h=innerHeight;o.mN=C.D.measures-o.m0;o.music=G.sfx.mode();o.on=C.on;
+      return o;})()`);
+    const mid = (r.tyMid[0] + r.tyMid[1]) / 2;
+    say(r.lg0[0] >= r.h * .85 && Math.abs(mid - r.h / 2) < r.h * .06 && r.lgEnd[1] < 0 && r.ffSpace >= 3.9 && r.ffTab >= 3.9 && r.ffHold >= 3.9 && Math.abs(r.ff1 - 1) < .01 && r.len >= 70 && r.len <= 90 && r.mN === 0 && r.on && r.music === 'credits',
+      `credits scroll from below the screen to the last line held at the centre (${mid}/${r.h / 2}), ${r.len} s at normal speed, 4× with Space ${r.ffSpace} · Tab ${r.ffTab} · press-and-hold ${r.ffHold} (1 s of steps), no re-measure while rolling: ` + JSON.stringify(r));
+    // 3b) 성능: 실제 애니메이션 프레임 60개 동안 스크롤해도 레이아웃이 매 프레임 생기지 않음 (transform 만) — 같은 장면(3인칭 결말 끝)에서 크레딧 없이 잰 값과 비교
+    {
+      const cdp = await p.context().newCDPSession(p); await cdp.send('Performance.enable');
+      const met = async () => Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map(m => [m.name, m.value]));
+      const raf = `new Promise(res=>{let n=0;const f=()=>{${STEP}if(++n<60)requestAnimationFrame(f);else res(G.credits.S.t);};requestAnimationFrame(f);})`;
+      const run = async on => { await p.evaluate(`(()=>{G.story5.go('credits');for(let i=0;i<40;i++){${STEP}}${on ? '' : 'G.credits.stop();G.story5.S.crDone=0;'}})()`); const a = await met(), t0 = await p.evaluate(() => G.credits.S.t), t1 = await p.evaluate(raf), b2 = await met();
+        return { layout: b2.LayoutCount - a.LayoutCount, style: b2.RecalcStyleCount - a.RecalcStyleCount, dt: +(t1 - t0).toFixed(2) }; };
+      const off = await run(0), on = await run(1);
+      const ms = await p.evaluate(`(()=>{const C=G.mods.credits,t=performance.now();for(let i=0;i<400;i++)C.update(.05);return +((performance.now()-t)/400).toFixed(4);})()`);
+      say(on.dt > 2.9 && on.layout <= off.layout + 4 && ms < .3, `credits scroll costs no per-frame layout: 60 animation frames rolling → LayoutCount +${on.layout} (same scene without credits +${off.layout}) · style recalcs ${on.style}/${off.style} · credits update ${ms} ms per frame`);
+      await cdp.detach();
+    }
+    // 4) 끝까지(정상 속도) → 검은 화면 → 끝 카드 · 음악 꺼짐 · 끝 카드 버튼 (처음 화면 · 다시 하기)
+    r = await p.evaluate(`(()=>{const C=G.credits,S5=G.story5,S=S5.S,o={};G.story5.go('credits');let i=0,fdEnd=0,uiEnd=1,seen=0,flash=[];
+      for(;i<4000&&document.getElementById('end').style.display!=='grid';i++){${STEP}if(C.on){seen=1;fdEnd=+getComputedStyle(C.el.querySelector('.fd')).opacity;uiEnd=+getComputedStyle(C.el.querySelector('.ui')).opacity;}
+        else if(seen){const bk=+document.getElementById('bk').style.opacity;if(bk<.95&&document.getElementById('end').style.display!=='grid')flash.push([i,+bk.toFixed(2)]);}}
+      Object.assign(o,{secs:+(i*.05).toFixed(1),fdEnd,uiEnd,flash,beat:S.beat,on:C.on,music:G.sfx.mode(),bk:+document.getElementById('bk').style.opacity,end:document.getElementById('end').innerText.replace(/\\s+/g,' '),ends:C.D.ends.slice(-1)[0],cls:document.documentElement.classList.contains('cred'),crDisp:getComputedStyle(C.el).display});
+      document.querySelectorAll('#end button')[0].click();for(let j=0;j<3;j++){${STEP}}o.title={ov:document.getElementById('ov').style.display,on:S5.on,music:G.sfx.mode(),cr:C.on};
+      G.story.begin(5);S5.go('credits');for(let j=0;j<40;j++){${STEP}}C.skip();for(let j=0;j<3;j++){${STEP}}o.end2=document.getElementById('end').style.display;
+      document.querySelectorAll('#end button')[1].click();for(let j=0;j<3;j++){${STEP}}o.retry={beat:S.beat,on:S5.on,cr:C.on,music:G.sfx.mode(),cls:document.documentElement.classList.contains('cred'),timeK:G.timeK};
+      o.errs=G.errors.slice();return o;})()`);
+    say(r.secs >= 70 && r.secs <= 92 && r.fdEnd > .95 && r.uiEnd < .05 && !r.flash.length && r.beat === 'end' && !r.on && r.music === 'off' && r.bk > .95 && /스토리 5 — 끝/.test(r.end) && /처음 화면/.test(r.end) && /다시 하기/.test(r.end) && r.ends.skip === 0 && !r.cls && r.crDisp === 'none'
+      && r.title.ov === 'grid' && !r.title.on && r.title.music === 'calm' && !r.title.cr && r.end2 === 'grid' && r.retry.beat === 'intro' && r.retry.on && !r.retry.cr && r.retry.music === 'calm' && !r.retry.cls && r.retry.timeK === 1 && !r.errs.length,
+      `credits roll to the end at normal speed (${r.secs} s) → black (no lit frame between the fade and the card) → end card (music off) · 처음 화면 → title · 다시 하기 → Story 5 intro, nothing left over: ` + JSON.stringify(r));
+    // 5) 건너뛰기: Esc (PC판: 일시정지 메뉴가 아니라 건너뛰기) · Enter · '건너뛰기 ▸' 버튼 → 끝 카드
+    r = await p.evaluate(`(()=>{const C=G.credits,S5=G.story5,S=S5.S,o={};
+      const one=f=>{S5.go('credits');for(let j=0;j<60;j++){${STEP}}f();for(let j=0;j<3;j++){${STEP}}return {end:document.getElementById('end').style.display,beat:S.beat,on:C.on,menu:G.desktop.menu,paused:!!G.paused,music:G.sfx.mode(),skip:(C.D.ends.slice(-1)[0]||{}).skip};};
+      o.esc=one(()=>dispatchEvent(new KeyboardEvent('keydown',{code:'Escape',bubbles:true,cancelable:true})));
+      o.enter=one(()=>dispatchEvent(new KeyboardEvent('keydown',{code:'Enter',bubbles:true,cancelable:true})));
+      o.btn=one(()=>C.el.querySelector('.sk').click());o.btnTxt=C.el.querySelector('.sk').textContent;
+      // 건너뛴 키를 누르고 있기: 자동 반복(repeat)이 끝 카드 위 일시정지 메뉴를 열지 않음 → 손을 떼면 Esc 는 다시 평소대로
+      const K=(t,c,rp)=>dispatchEvent(new KeyboardEvent(t,{code:c,repeat:!!rp,bubbles:true,cancelable:true}));
+      S5.go('credits');for(let j=0;j<60;j++){${STEP}}K('keydown','Escape');for(let j=0;j<2;j++){${STEP}}for(let n=0;n<4;n++){K('keydown','Escape',1);${STEP}}
+      o.held={menu:G.desktop.menu,paused:!!G.paused,end:document.getElementById('end').style.display,beat:S.beat};K('keyup','Escape');
+      o.errs=G.errors.slice();return o;})()`);
+    say(['esc', 'enter', 'btn'].every(k => r[k].end === 'grid' && r[k].beat === 'end' && !r[k].on && r[k].menu === '' && !r[k].paused && r[k].skip === 1 && r[k].music === 'off') && /건너뛰기 ▸/.test(r.btnTxt)
+      && r.held.menu === '' && !r.held.paused && r.held.end === 'grid' && r.held.beat === 'end' && !r.errs.length,
+      'skip to the end card with Esc (not the pause menu) · Enter · the 건너뛰기 ▸ button · holding Esc (auto-repeat) does not open the pause menu: ' + JSON.stringify(r));
+    // 6) 처음 화면 '크레딧' 버튼 → 처음 화면 위 크레딧 (스토리 5 장면 없이) → 끝 · Esc → 처음 화면
+    r = await p.evaluate(`(()=>{const C=G.credits,o={};G.story.title();for(let j=0;j<3;j++){${STEP}}const b=document.querySelector('#ov .dkb .cr');o.btn=b&&b.textContent;o.row=[...document.querySelectorAll('#ov .dkb button')].map(e=>e.textContent);
+      b.click();for(let j=0;j<5;j++){${STEP}}o.on=C.on;o.from=C.S.from;o.t=C.el.className;o.ov=document.getElementById('ov').style.display;o.music=G.sfx.mode();o.s5=G.story5.on;o.scene=!!(G.palace.on||G.grounds.on||G.ruins.on);
+      dispatchEvent(new KeyboardEvent('keydown',{code:'Enter',bubbles:true,cancelable:true}));for(let j=0;j<3;j++){${STEP}}
+      for(let n=0;n<4;n++){dispatchEvent(new KeyboardEvent('keydown',{code:'Enter',repeat:true,bubbles:true,cancelable:true}));${STEP}}dispatchEvent(new KeyboardEvent('keyup',{code:'Enter',bubbles:true}));// Enter 를 누르고 있어도 스토리 1 이 시작되지 않음
+      o.after={on:C.on,ov:document.getElementById('ov').style.display,music:G.sfx.mode(),started:!!(G.story.S.on||G.story5.on)};
+      b.click();let i=0;G.keys.Space=true;for(;i<3000&&C.on;i++){${STEP}}G.keys.Space=false;o.full={secs:+(i*.05).toFixed(1),ov:document.getElementById('ov').style.display,music:G.sfx.mode(),skip:C.D.ends.slice(-1)[0].skip};
+      b.click();for(let j=0;j<5;j++){${STEP}}dispatchEvent(new KeyboardEvent('keydown',{code:'Escape',bubbles:true,cancelable:true}));for(let j=0;j<3;j++){${STEP}}o.esc={on:C.on,ov:document.getElementById('ov').style.display,menu:G.desktop.menu};
+      o.errs=G.errors.slice();return o;})()`);
+    say(r.btn === '크레딧' && JSON.stringify(r.row) === JSON.stringify(['설정', '크레딧', '게임 종료']) && r.on && r.from === 'title' && r.t === 'on t' && r.ov === 'none' && r.music === 'credits' && !r.s5 && !r.scene
+      && !r.after.on && r.after.ov === 'grid' && r.after.music === 'calm' && !r.after.started && r.full.ov === 'grid' && r.full.music === 'calm' && r.full.skip === 0 && r.full.secs > 15 && r.full.secs < 25
+      && !r.esc.on && r.esc.ov === 'grid' && r.esc.menu === '' && !r.errs.length,
+      'title screen 크레딧 button plays the credits over the title backdrop and returns (Enter skip · full roll at 4× · Esc): ' + JSON.stringify(r));
+    // 7) 정리: 크레딧 중 처음 화면으로(일시정지 메뉴) · 장면 점프(전사 뒤 다시 하기 경로 = go) · 언어 바꾸기 → 남는 것 없음
+    r = await p.evaluate(`(()=>{const C=G.credits,S5=G.story5,o={};G.story.begin(5);
+      S5.go('credits');for(let j=0;j<40;j++){${STEP}}G.desktop.pause();G.desktop.toTitle();for(let j=0;j<3;j++){${STEP}}
+      o.title={on:C.on,cls:document.documentElement.classList.contains('cred'),disp:getComputedStyle(C.el).display,music:G.sfx.mode(),ov:document.getElementById('ov').style.display,timeK:G.timeK,s5:S5.on};
+      G.story.begin(5);S5.go('credits');for(let j=0;j<40;j++){${STEP}}S5.go('b2');for(let j=0;j<3;j++){${STEP}}o.jump={on:C.on,beat:S5.S.beat,cm:S5.S.cm,music:G.sfx.mode(),disp:getComputedStyle(C.el).display};
+      S5.go('credits');for(let j=0;j<200;j++){${STEP}}const m0=C.D.measures,t0=C.S.t;G.i18n.set('en');for(let j=0;j<3;j++){${STEP}}o.en={m:C.D.measures-m0,ko:/[가-힣]/.test(C.el.innerText),t:+(C.S.t-t0).toFixed(2)};G.i18n.set('ko');for(let j=0;j<3;j++){${STEP}}o.ko=/Cast/.test(C.el.innerText)?'en left':'ok';
+      S5.go('end');for(let j=0;j<3;j++){${STEP}}o.endJump={on:C.on,end:document.getElementById('end').style.display};
+      o.errs=G.errors.slice();return o;})()`);
+    say(!r.title.on && !r.title.cls && r.title.disp === 'none' && r.title.music === 'calm' && r.title.ov === 'grid' && r.title.timeK === 1 && !r.title.s5 && !r.jump.on && r.jump.beat === 'b2' && r.jump.cm === 'fp' && r.jump.music === 'combat' && r.jump.disp === 'none'
+      && r.en.m >= 1 && !r.en.ko && r.ko === 'ok' && !r.endJump.on && r.endJump.end === 'grid' && !r.errs.length,
+      'no leftovers: 처음 화면 from the pause menu · scene jump (retry path) · go(end) · language switch mid-roll re-measures: ' + JSON.stringify(r));
+    say(!logs.length, 'credits (ko · desktop): no console errors ' + JSON.stringify(logs.slice(0, 3)));
+    await p.close();
+    // 8) mod_grounds 없이(대체 경로) · 크레딧 모듈 없이(바로 끝 카드)
+    {
+      let [q, lg] = await open('&lang=ko', NOGR);
+      let s2 = await q.evaluate(`(()=>{${STEP}G.story.begin(5);const S5=G.story5,S=S5.S;S5.go('final');for(let i=0;i<4000&&S.g!=='kshot';i++){${STEP}}S5.fire();let c=0,i=0;
+        for(;i<5000&&document.getElementById('end').style.display!=='grid';i++){G.keys.Space=S.beat==='credits';${STEP}if(S.beat==='credits'&&G.credits.on)c=1;}G.keys.Space=false;return {c,beat:S.beat,errs:G.errors.slice()};})()`);
+      say(s2.c && s2.beat === 'end' && !s2.errs.length && !lg.length, 'credits without mod_grounds (fallback path): finale → credits → end card ' + JSON.stringify(s2) + JSON.stringify(lg.slice(0, 2)));
+      await q.close();
+      [q, lg] = await open('&lang=ko', MODS5.replace('credits,', ''));
+      s2 = await q.evaluate(`(()=>{${STEP}G.story.begin(5);const S5=G.story5,S=S5.S;S5.go('final');for(let i=0;i<4000&&S.g!=='kshot';i++){${STEP}}S5.fire();let i=0;
+        for(;i<4000&&document.getElementById('end').style.display!=='grid';i++){${STEP}}return {secs:+(i*.05).toFixed(1),beat:S.beat,btn:!!document.querySelector('#ov .cr'),errs:G.errors.slice()};})()`);
+      say(s2.beat === 'end' && s2.secs < 30 && !s2.btn && !s2.errs.length && !lg.length, 'without mod_credits: the finale goes straight to the end card and the title has no 크레딧 button ' + JSON.stringify(s2) + JSON.stringify(lg.slice(0, 2)));
+      await q.close();
+    }
+    // 9) 영어: 크레딧 글자 · 처음 화면 버튼 — 한국어 없음 · G.i18n.miss 비어 있음
+    [p, logs] = await open('&lang=en&desktop');
+    r = await p.evaluate(`(()=>{${STEP}G.story.title();for(let j=0;j<3;j++){${STEP}}const o={btn:document.querySelector('#ov .cr').textContent};G.story.begin(5);G.story5.go('credits');for(let j=0;j<10;j++){${STEP}}
+      const el=G.credits.el;o.txt=el.innerText;o.all=el.textContent;o.h3=[...el.querySelectorAll('h3')].map(e=>e.textContent);o.ch=[...el.querySelectorAll('.c')].map(e=>e.textContent);o.meta=[...el.querySelectorAll('.r small')].slice(0,3).map(e=>e.textContent);
+      o.who=[...el.querySelectorAll('.r b')].slice(0,3).map(e=>e.textContent);o.w=[...el.querySelectorAll('.w span')].map(e=>e.textContent);o.last=el.querySelector('.ty').textContent;o.sk=el.querySelector('.sk').textContent;
+      o.all2=[...el.querySelectorAll('.r b')].map(e=>e.textContent);o.lgs=getComputedStyle(el.querySelector('.lg small')).display;o.side=[...el.querySelectorAll('.c span')].map(e=>e.innerText);
+      o.miss=[...G.i18n.miss];o.errs=G.errors.slice();return o;})()`);
+    say(!KO.test(r.all) && !KO.test(r.btn) && !r.miss.length && r.btn === 'Credits' && r.h3.join('|') === 'Original Story · Screenplay · Game Design|Programming · Graphics · Sound|Chapters|Cast|In Memory|Weapons|How It Was Made'
+      && /^Story 1 — Seogang City/.test(r.ch[0]) && r.side[0] === 'Republic of Korea' && r.side.length === 5 && r.lgs === 'none' && r.all2.includes("Ri Ok-seon's guards") && r.who[0] === 'Staff Sgt. Kim Min-cheol' && r.meta[0] === 'PlayerStories 1 · 4 · 5' && r.w.includes('K7 SMG') && r.w.includes('Throwing knives · Dagger') && r.last === 'Thank you for playing' && /Skip ▸/.test(r.sk) && !r.errs.length && !logs.length,
+      `English credits: no Korean left (G.i18n.miss ${JSON.stringify(r.miss)}) · logo subtitle hidden (${r.lgs}) · ${JSON.stringify({ btn: r.btn, h3: r.h3, ch0: r.ch[0], side: r.side, who: r.who, meta: r.meta, last: r.last, sk: r.sk })}`);
+    await p.close();
+    // 10) 터치 (휴대폰 가로 844×390 · 667×375 · 4:3 iPad): 건너뛰기 버튼 크기 · 자리(안전 영역 안) · 안내와 겹치지 않음 · 처음 화면 '크레딧' 버튼 · 손가락 탭 · 누르고 있기
+    for (const [w, h] of [[844, 390], [667, 375], [1024, 768]]) {
+      [p, logs] = await open('&lang=ko&touch&desktop', MODS5, { width: w, height: h }, { hasTouch: true });
+      r = await p.evaluate(`(()=>{${STEP}G.story.title();for(let j=0;j<3;j++){${STEP}}const R=e=>{if(!e)return null;const q=e.getBoundingClientRect();return {l:Math.round(q.left),t:Math.round(q.top),r:Math.round(q.right),b:Math.round(q.bottom),w:Math.round(q.width),h:Math.round(q.height)};};
+        const o={tb:R(document.querySelector('#ov .cr')),ch:[...document.querySelectorAll('#ov .ch>div')].map(R),lng:R(document.querySelector('#ov .lng'))};
+        G.story.begin(5);G.story5.go('credits');for(let j=0;j<10;j++){${STEP}}G.mods.touch.prepare&&G.mods.touch.prepare();const el=G.credits.el;
+        o.sk=R(el.querySelector('.sk'));o.hn=R([...el.querySelectorAll('.hn')].find(e=>e.offsetParent));o.hnTxt=[...el.querySelectorAll('.hn')].find(e=>e.offsetParent).textContent;o.kbd=getComputedStyle(el.querySelector('.sk kbd')).display;
+        o.col=R(el.querySelector('.col'));o.vw=innerWidth;o.vh=innerHeight;o.set=G.touch.C.set;o.tcBtns=[...document.querySelectorAll('#tc .b.v')].map(e=>e.dataset.a);return o;})()`);
+      const ov = (a, b) => a && b && a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b;
+      const okT = r.tb && r.tb.h >= 44 && r.tb.b <= r.vh && r.tb.r <= r.vw && !r.ch.some(c => ov(c, r.tb)) && (!r.lng || r.lng.b <= r.vh + 8);
+      const okS = r.sk.w >= 46 && r.sk.h >= 46 && r.sk.r <= r.vw - 10 && r.sk.b <= r.vh - 8 && r.sk.l >= 0 && r.sk.t >= 0 && !ov(r.sk, r.hn) && r.hn.l >= 0 && r.kbd === 'none' && /화면을 누르고 있으면/.test(r.hnTxt) && r.col.l >= 16 && r.col.r <= r.vw - 16 && r.set === '' && !r.tcBtns.filter(a => a !== 'pause').length;
+      say(okT && okS, `touch ${w}×${h}: title 크레딧 button ${JSON.stringify(r.tb)} (≥44 px, on screen, clear of the chapters), credits skip button ${JSON.stringify(r.sk)} (≥46 px, inside the safe margins, clear of the hint ${JSON.stringify(r.hn)}), column ${r.col.l}–${r.col.r} of ${r.vw}, no touch combat buttons`);
+      // 손가락: 화면을 누르고 있기 = 4배 · 건너뛰기 버튼 탭 = 끝 카드
+      const t0 = await p.evaluate(() => G.credits.S.t);
+      await p.touchscreen.tap(w / 2, h / 2); // 짧은 탭은 건너뛰지 않음
+      const box = await p.evaluate(() => { const q = G.credits.el.querySelector('.bg'); q.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' })); return 1; });
+      const ff = await p.evaluate(`(()=>{const t=G.credits.S.t;for(let j=0;j<20;j++){${STEP}}const d=G.credits.S.t-t;dispatchEvent(new PointerEvent('pointerup',{pointerType:'touch'}));const t2=G.credits.S.t;for(let j=0;j<20;j++){${STEP}}return [+d.toFixed(2),+(G.credits.S.t-t2).toFixed(2),G.credits.on];})()`);
+      const sk = await p.evaluate(() => { const q = G.credits.el.querySelector('.sk').getBoundingClientRect(); return [q.left + q.width / 2, q.top + q.height / 2]; });
+      await p.touchscreen.tap(sk[0], sk[1]);
+      const after = await p.evaluate(`(()=>{for(let j=0;j<3;j++){${STEP}}return {on:G.credits.on,end:document.getElementById('end').style.display,errs:G.errors.slice()};})()`);
+      say(box && ff[0] >= 3.9 && Math.abs(ff[1] - 1) < .01 && ff[2] && !after.on && after.end === 'grid' && !after.errs.length && !logs.length, `touch ${w}×${h}: press-and-hold ×4 (${ff[0]} s per 1 s), release ×1 (${ff[1]}), tap 건너뛰기 → end card: ` + JSON.stringify(after) + JSON.stringify(logs.slice(0, 2)));
+      if (w === 844) {
+        // Android 뒤로 가기 (앱이 window.skwBack 호출 · false = 앱 종료 안내): 처음 화면 크레딧 = 건너뛰기 → 처음 화면 · 스토리 5 크레딧 = 일시정지 메뉴 (다른 장면과 같음)
+        const bb = await p.evaluate(`(()=>{G.story.title();for(let j=0;j<3;j++){${STEP}}document.querySelector('#ov .cr').click();for(let j=0;j<5;j++){${STEP}}
+          const o={on0:G.credits.on,ret:window.skwBack()};for(let j=0;j<3;j++){${STEP}}Object.assign(o,{on:G.credits.on,ov:document.getElementById('ov').style.display,menu:G.desktop.menu,music:G.sfx.mode()});
+          G.story.begin(5);G.story5.go('credits');for(let j=0;j<10;j++){${STEP}}o.s5={ret:window.skwBack(),menu:G.desktop.menu,on:G.credits.on,paused:!!G.paused};G.desktop.resume();
+          G.story.title();for(let j=0;j<3;j++){${STEP}}document.querySelector('#ov .cr').click();for(let j=0;j<5;j++){${STEP}}o.t0=G.credits.S.t;return o;})()`);
+        // 세로로 돌림 ("가로로 돌려 주세요" 화면): 처음 화면 크레딧도 멈춤 → 가로로 돌리면 이어서
+        await p.setViewportSize({ width: h, height: w }); await p.waitForTimeout(300);
+        const rot = await p.evaluate(`(()=>{const t=G.credits.S.t;for(let j=0;j<20;j++){${STEP}}return {por:G.touch.portrait(),d:+(G.credits.S.t-t).toFixed(2),on:G.credits.on};})()`);
+        await p.setViewportSize({ width: w, height: h }); await p.waitForTimeout(300);
+        const rot2 = await p.evaluate(`(()=>{const t=G.credits.S.t;for(let j=0;j<20;j++){${STEP}}const o={por:G.touch.portrait(),d:+(G.credits.S.t-t).toFixed(2),on:G.credits.on};G.credits.skip();for(let j=0;j<3;j++){${STEP}}o.ov=document.getElementById('ov').style.display;o.errs=G.errors.slice();return o;})()`);
+        say(bb.on0 && bb.ret === true && !bb.on && bb.ov === 'grid' && bb.menu === '' && bb.music === 'calm' && bb.s5.ret === true && bb.s5.menu === 'pause' && bb.s5.on && bb.s5.paused
+          && rot.por && rot.d === 0 && rot.on && !rot2.por && rot2.d === 1 && rot2.ov === 'grid' && !rot2.errs.length,
+          `touch ${w}×${h}: Android back closes title credits (back to the title, no exit prompt) · opens the pause menu over Story 5 credits · portrait holds title credits: ` + JSON.stringify({ bb, rot, rot2 }));
+      }
+      if (w === 667) {
+        // 영어 · 앱(설정 · 크레딧 · 게임 종료): 휴대폰 좁은 화면에서도 버튼 한 줄 (한국어와 같음)
+        const row = await p.evaluate(`(()=>{G.i18n.set('en');G.story.title();for(let j=0;j<3;j++){${STEP}}const b=[...document.querySelectorAll('#ov .dkb button')].map(e=>{const q=e.getBoundingClientRect();return [e.textContent,Math.round(q.top),Math.round(q.right),Math.round(q.height)];});
+          const ch=[...document.querySelectorAll('#ov .ch>div')].map(e=>Math.round(e.getBoundingClientRect().left));G.i18n.set('ko');return {b,ch:Math.min(...ch),vw:innerWidth};})()`);
+        say(row.b.length === 3 && new Set(row.b.map(x => x[1])).size === 1 && row.b.every(x => x[3] >= 44 && x[2] < row.ch), `touch ${w}×${h} English title: Settings · Credits · Quit Game on one row (≥44 px, left of the chapter list at ${row.ch}): ` + JSON.stringify(row.b));
+      }
+      await p.close();
+    }
+    // 11) 음악: G.sfx.music('credits') 가 소리를 냄 (오프라인 렌더) · 조용함 (전투 음악보다 작음) · 다른 음악도 그대로
+    [p, logs] = await open('&lang=ko');
+    r = await p.evaluate(async () => {
+      const rms = async m => { const c = new OfflineAudioContext(1, 44100 * 12, 44100); G.sfx.use(c); G.sfx.music(m, .01); G.sfx.tick(0, 11); const b = await c.startRendering(), d = b.getChannelData(0); let s = 0, pk = 0; for (let i = 44100 * 2; i < d.length; i++) { s += d[i] * d[i]; pk = Math.max(pk, Math.abs(d[i])); } return { rms: +Math.sqrt(s / (d.length - 44100 * 2)).toFixed(4), pk: +pk.toFixed(3), mode: G.sfx.mode() }; };
+      return { credits: await rms('credits'), calm: await rms('calm'), combat: await rms('combat'), errs: G.errors.slice() };
+    });
+    say(r.credits.rms > .003 && r.credits.mode === 'credits' && r.credits.rms < r.combat.rms && r.credits.pk < .9 && r.calm.rms > 0 && r.combat.rms > 0 && !r.errs.length && !logs.length,
+      `music 'credits' (offline render, 70 BPM minor): rms ${r.credits.rms} · peak ${r.credits.pk} — quieter than combat (${r.combat.rms}); calm ${r.calm.rms} · combat still play`);
     await p.close();
   }
   await b.close();

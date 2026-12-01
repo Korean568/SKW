@@ -75,6 +75,7 @@
     '이자용':'Lee Ja-yong','이자용 병장':'Sgt. Lee Ja-yong','신영호':'Shin Yeong-ho','신영호 상병':'Cpl. Shin Yeong-ho','김전부':'Kim Jeon-bu','김전부 이병':'Pvt. Kim Jeon-bu',
     '뉴스 앵커':'News Anchor','리옥선':'Ri Ok-seon','고혁명':'Ko Hyeok-myeong','동무':'Comrade','리충성':'Ri Chung-seong','김준호':'Kim Jun-ho',
     '고위간부들':'Senior Officials','무전':'RADIO',
+    '김준호 국무위원장':'Chairman Kim Jun-ho','리옥선의 부하들':"Ri Ok-seon's guards",'고혁명의 부하들':"Ko Hyeok-myeong's men",'북한군 병사들':'KPA troops','마을 사람들':'Villagers','여객기 승객들':'Airliner passengers',// 엔딩 크레딧 등장인물 (리옥선의 부하 = 스토리 5 HUD 의 "Ri Ok-seon's guards" 와 같은 말)
     // 이야기 제목 (처음 화면 · 장면 카드 · 끝 카드)
     '스토리 1':'Story 1','스토리 2':'Story 2','스토리 3':'Story 3','스토리 4':'Story 4','스토리 5':'Story 5',
     '서강시 : 전쟁의 시작':'Seogang City: The War Begins','북한 마을 : 5일전으로':'A North Korean Village: Five Days Earlier',
@@ -86,10 +87,12 @@
     '시 작':'START','처음 화면':'Title Screen','처음 화면으로':'Back to Title','처음부터':'Play Again','다시 하기':'Try Again','다시 싸우기':'Fight Again',
     '부활':'Revive','전사':'Killed in Action','건너뛰기 ▸':'Skip ▸','계속하기':'Resume','설정':'Settings','게임 종료':'Quit Game',
     '다음 이야기에서 계속…':'To be continued…',
+    '크레딧':'Credits','플레이어':'Player',// 처음 화면 '크레딧' 버튼 · 엔딩 크레딧의 플레이어 표시
   });
   G.i18n.re([
     [/^고위간부 (\d+)$/,'Senior Official $1'],
     [/^스토리 (\d) — (.+)$/,(m,n,t)=>'Story ' + n + ' — ' + (look(t.trim())||t)],
+    [/^스토리 (\d(?: · \d)+)$/,'Stories $1'],// 엔딩 크레딧: 나오는 이야기 "스토리 1 · 4 · 5"
   ]);
 
   /* 처음 화면 오른쪽 위: 한국어 | English */

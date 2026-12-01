@@ -27,6 +27,7 @@ PC · Chrome/Edge 최신 버전 권장 (WebGPU 필요).
 |---|---|---|
 | 컷신 | 마우스 | 둘러보기 (화면을 클릭하면 마우스 고정) |
 | 컷신 | Space (누르고 있으면 빨리 감기) / 건너뛰기 버튼 | 대사 넘기기 (대사는 자동으로 넘어감) |
+| 엔딩 크레딧 | Space · Tab (누르고 있기) / Esc · Enter · 건너뛰기 버튼 | 4배 빨리 감기 (터치: 화면을 누르고 있기) / 끝 카드로 |
 | 전투 | W A S D | 이동 |
 | 전투 | 마우스 · 왼쪽 클릭 | 조준 · 사격 |
 | 전투 | 오른쪽 클릭 | 정조준 |
@@ -43,6 +44,8 @@ PC · Chrome/Edge 최신 버전 권장 (WebGPU 필요).
 **터치 (휴대폰 · 태블릿)**: 왼쪽을 밀어 이동 · 오른쪽을 밀어 둘러보기. 사격 버튼은 누르고 있는 동안 연사(M134 포함), RPG-7 · K14 · 단발은 한 번 누를 때 한 발. **무기** 버튼을 짧게 누르면 다음 무기, 0.45초 누르고 있으면 4칸 고르기(칸 위로 밀어 떼거나 칸을 톡). **모드** = B, 화면 가운데 줍기 안내를 톡 = E. 스토리 2·4 에는 사격 버튼이 없습니다.
 
 대본의 괄호 안 글자(행동)는 대사창에 넣지 않고 화면에서 연출하며, 해설은 대사창이 아닌 별도 자막으로 나옵니다.
+
+**엔딩 크레딧**: 스토리 5 의 3인칭 결말 장면 뒤, 같은 장면이 천천히 올라가는 위로 크레딧이 올라갑니다 (약 80초, 전용 음악). 끝나면(또는 건너뛰면) 스토리 5 끝 카드가 나옵니다. 처음 화면의 **크레딧** 버튼으로 언제든 다시 볼 수 있습니다. 크레딧에는 대본과 게임에서 확인한 사실만 넣습니다 (만든 사람 · 이야기 5편 · 등장인물 · 쓰러진 이들 · 무기 · 만든 방법).
 
 ## 그래픽 등급 (10단계)
 **Very Low · Low · Medium Low · Medium · Medium High · Medium Super · High · Super · Max · Ultra** — 등급 이름은 한국어 화면에서도 영어로 씁니다.
@@ -77,6 +80,7 @@ Very Low 는 휴대폰·내장 그래픽용(배율 0.75 · MSAA 없음 · 그림
 | `source/mod_i18n.js` · `mod_en*.js` | 스토리 게임 영어 지원: 화면 글자를 사전으로 바꿈, 스토리별 영어 사전 |
 | `source/mod_story2~4.js` · `mod_village.js` · `mod_palace.js` · `mod_ruins.js` | 스토리 2~4 진행과 장면 |
 | `source/mod_story5.js` · `mod_grounds.js` | 스토리 5 진행(헬기 문 사수 · 낙하산 · 주석궁 실내전 · 슬로 모션 결말)과 주석궁 외부 장면 (`node verify_story5.js`) |
+| `source/mod_credits.js` | 엔딩 크레딧 (스토리 5 결말 뒤 · 처음 화면 크레딧 버튼) — 영어는 `mod_en5.js`, 음악은 `mod_audio.js` 의 `credits` (`node verify_story5.js credits`) |
 | `source/mod_desktop.js` | PC판 전용: 일시정지·설정·진행 저장 |
 | `desktop/` | PC판(Electron) 포장 · itch.io 업로드 (`desktop/README-itch.md`) |
 | `android/` · `ios/` · `web/` | Android 앱 · iPhone/iPad 앱 · 브라우저판 포장 (`android/README-android.md` · `ios/README-ios.md` · `web/README-web.md`) |

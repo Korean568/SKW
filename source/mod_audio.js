@@ -1,7 +1,7 @@
 'use strict';
 /* ═══ AUDIO — Web Audio 실시간 합성 ═══ */
 {
-  const LPF = 'lowpass', BPF = 'bandpass', HPF = 'highpass', SAW = 'sawtooth', SIN = 'sine';
+  const LPF = 'lowpass', BPF = 'bandpass', HPF = 'highpass', SAW = 'sawtooth', SIN = 'sine', TRI = 'triangle';
   let c, vol, mix, echo, NB, MB, BB, V, LP, src, end, rt, mode, mt, mi, Lp = [0, 0, 0], Lf = Lp;
   const to = (n, dst) => (n.connect(dst), n);
   const gn = (gain, dst) => to(new GainNode(c, { gain }), dst);
@@ -126,13 +126,24 @@
     const m = d.reduce((m, v) => Math.max(m, Math.abs(v)), 0); d.forEach((v, i) => d[i] = v / m * .9); return b;
   };
 
+  // 엔딩 크레딧 음악: 가단조 · 70BPM 8분음표 · 8마디 (Am F C G Dm Am/E E Am) 반복 — 느린 패드 · 낮은 베이스 · 피아노 같은 분산화음(4분음표) · 두 번째 바퀴부터 드문 선율(메아리). 조용하게
+  const CR = [[57, 60, 64], [53, 57, 60], [55, 60, 64], [55, 59, 62], [53, 57, 62], [52, 57, 60], [52, 56, 59], [57, 60, 64]], CB = [45, 41, 48, 43, 38, 40, 40, 45]; // 화음 (MIDI) · 베이스
+  const ML = [[[0, 76], [4, 72], [6, 71]], [[0, 69], [4, 72]], [[0, 67], [4, 64]], [[0, 62], [3, 67], [6, 71]], [[0, 69], [4, 65]], [[0, 64], [4, 72]], [[0, 71], [2, 68], [4, 64]], [[0, 69]]]; // 마디마다 [8분음표 자리, 음]
+  const hz = n => 440 * 2 ** ((n - 69) / 12);
+  const cred = (P, d) => {
+    const s = mi % 8, k = mi >> 3, bar = k % 8, C = CR[bar];
+    if (!s) { for (const n of C) P(TRI, hz(n), 1.4, 4.4, .05); P(SIN, hz(CB[bar]), .06, 3.4, .3); } // 패드 · 베이스 (마디 첫 박)
+    if (!(s & 1)) { const f = hz(C[[0, 2, 1, 2][s >> 1]] + 12); P(TRI, f, .005, 1.7, .075); P(SIN, f * 2, .003, .45, .02); } // 피아노 같은 분산화음: 빠른 어택 · 긴 감쇠 + 옥타브 배음
+    if (k >= 8) for (const [q, n] of ML[bar]) if (q == s) { d.connect(echo); P(SIN, hz(n), .03, 2.6, .11); P(TRI, hz(n), .01, 1.2, .03); } // 선율
+  };
+
   const use = x => { // mix → 컴프레서 → tanh 리미터 → 볼륨 (오프라인 컨텍스트 가능)
     c = x; V = []; LP = {}; mt = mi = mode = 0;
     NB = c.createBuffer(1, 2 * c.sampleRate, c.sampleRate); NB.getChannelData(0).forEach((_, i, d) => d[i] = Math.random() * 2 - 1); BB = belt();
     vol = gn(1, c.destination); mix = gn(.25, to(new DynamicsCompressorNode(c, { threshold: -14, knee: 8, ratio: 8 }), ws(1.5, vol)));
     const dl = new DelayNode(c, { delayTime: .31 }), mus = bq(LPF, 600, .7, mix); // 에코 · 음악 저역통과
     echo = gn(.5, dl); to(dl, gn(.45, dl)); to(dl, mix);
-    MB = { calm: gn(0, mus), combat: gn(0, mus) };
+    MB = { calm: gn(0, mus), combat: gn(0, mus), credits: gn(0, bq(LPF, 2400, .6, mix)) }; // 크레딧: 피아노 같은 고음이 들리게 더 밝은 저역통과
   };
   // 다시 켜기: iOS 는 전화·Siri·알람·잠금·앱 전환 뒤 'suspended' 또는 'interrupted' 로 남고, 사용자 제스처 안에서 resume() 해야 돌아옴
   let off = 0; // 화면이 숨겨져서 우리가 멈춘 상태
@@ -173,17 +184,19 @@
         l.r((o = o || {}).rate ?? 1); tgt(l.o.gain, o.gain ?? 1, .01);
       } else if (l) { const k = (o && o.fade) || .15; delete LP[name]; l.r(0); tgt(l.o.gain, 0, k); kill(l, c.currentTime + Math.max(.3, 9 * k)); V.push(l); } // 끌 때 스핀다운 · {fade} = 감쇠 시상수 (소스는 e^-9 ≈ -78 dB 에서 멈춤 → 딸깍 없음)
     },
-    music(m) { if (m != mode) { mode = m; mt = mi = 0; for (const k in MB) tgt(MB[k].gain, k == m ? .4 : 0, .5); } }, // 크로스페이드
+    music(m, k = .5) { if (m != mode) { mode = m; mt = mi = 0; for (const n in MB) tgt(MB[n].gain, n == m ? (n == 'credits' ? .6 : .4) : 0, k); } }, // 크로스페이드 (k = 감쇠 시상수 초 — 크레딧 끝은 길게) · 크레딧은 음이 성겨서 조금 크게 (그래도 calm · combat 보다 작음)
+    mode() { return mode || ''; }, // 시험용: 지금 음악 ('calm' · 'combat' · 'credits' · 'off')
     listener(p, f) { Lp = p; Lf = f; },
     voices() { return V.length; }, // 시험용: 살아 있는 보이스 수 (상한 25)
     volume(v) { tgt(vol.gain, G.clamp(v, 0, 1), .02); },
-    tick(dt, ahead = .3) { // 끝난 보이스 해제 + 음악 시퀀서(8분음표 · 110BPM)
+    tick(dt, ahead = .3) { // 끝난 보이스 해제 + 음악 시퀀서(8분음표 · 110BPM, 크레딧은 70BPM)
       const now = c.currentTime; V = V.filter(v => v.e > now || v.o.disconnect());
       if (mt < now) mt = now + .05;
-      for (; mt < now + ahead; mt += 3 / 11, mi++) {
+      for (; mt < now + ahead; mt += mode == 'credits' ? 3 / 7 : 3 / 11, mi++) {
         const b = MB[mode], i = mi % 16; if (!b) continue;
         const d = gn(1, b), P = (...a) => part(a, mt, d); src = []; end = 0; rt = 1;
-        if (mode == 'combat') {
+        if (mode == 'credits') cred(P, d);
+        else if (mode == 'combat') {
           P(SAW, 110 * 2 ** ([0, 0, 12, 0, 0, 10, 0, 3][i % 8] / 12), .01, .24, .7); // 오스티나토
           if (i % 2 == 0 || i == 15) P(SIN, 110, .003, .2, .9, 1, 38); // 킥
           if (!i) P(SAW, 155.6, 2, 2.3, .2); // 긴장 패드

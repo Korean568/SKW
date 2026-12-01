@@ -211,21 +211,32 @@
     S.cm={cruise:'ext',talk:'seat',hit:'ext',fall:'seat',news:'scr',crash:'seat',board:'stand',fight:'stand'}[name]||'seat';
     S.yaw=name==='board'?.55:.3;S.pit=-.05;showDl(0);
  }
+  // 처음 화면 챕터 목록 [제목, 플레이어 줄] — 엔딩 크레딧(mod_credits)의 '이야기'도 이 글자 그대로 (G.story.CH)
+  const CH=[['스토리 1 — 서강시 : 전쟁의 시작 · 대한민국편','플레이어: 김민철 하사'],['스토리 2 — 북한 마을 : 5일전으로 · 조선민주주의인민공화국편','플레이어: 북한 군인(동무) · AKM 소총'],
+    ['스토리 3 — 북한 주석궁 : 다시 지금 북한으로 · 조선민주주의인민공화국편','플레이어: 리충성 · 투척단검 · 단검'],['스토리 4 — 폐허가 된 서강 : 고혁명의 배신 · 대한민국편','플레이어: 김민철 하사 · K2C1 소총'],
+    ['스토리 5 — 주석궁 외부, 폐허가 된 서강시 : 복수 · 대한민국편','플레이어: 김민철 하사 · K2C1 소총 · K7 권총']];
   let sel=1;// 챕터 선택 (1 = 스토리 1)
   const SCN={2:'village',3:'palace',4:'ruins'},NCH=5;// 스토리 n → 장면 모듈 (G[이름].on) · 진행 모듈은 G['story'+n] · 스토리 5 는 폐허 → 주석궁 외부(grounds) → 주석궁을 스스로 바꿈
   const actN=()=>[2,3,4,5].some(n=>G['story' + n]&&G['story' + n].on);// 스토리 2~5 가 진행 중인가
   function pick(n){sel=n;ui.ov&&ui.ov.querySelectorAll('.ch>div').forEach((e,i)=>e.className=i + 1===n?'on':'');}
   function begin(n){
+    G.credits&&G.credits.on&&G.credits.stop();
     const st=G['story' + n];if(n<2||!st||!st.start) return start();
     ui.ov.style.display='none';ui.end.style.display='none';C.on=false;for(const k in SCN) G[SCN[k]]&&(G[SCN[k]].on=+k===n);G.grounds&&(G.grounds.on=false);PP.clear();
     st.start();
  }
   function title(){// 처음 화면으로 (스토리 1~5 어디서든)
     try {fpsOK()&&G.fps.on&&G.fps.stop&&G.fps.stop();} catch (e){G.err('[story] ' + e);}
+    try {G.credits&&G.credits.on&&G.credits.stop();} catch (e){G.err('[story] ' + e);}
     for(const k of ['engine','cabin','wind','siren','missile']) G.sfx.loop(k,0);document.pointerLockElement&&document.exitPointerLock();
     for(const n of [2,3,4,5]) try {const st=G['story' + n];st&&st.on&&st.stop&&st.stop();} catch (e){G.err('[story] ' + e);}
     C.on=true;for(const k in SCN) G[SCN[k]]&&(G[SCN[k]].on=false);G.grounds&&(G.grounds.on=false);G.ruins&&(G.ruins.ext=null);G.timeK=1;S.on=0;S.beat='title';S.cm='title';S.blk=0;wait.length=0;stage();
     G.setEnv({sunEl:34,sunAz:65,indoor:0,exposure:1});ui.end.style.display='none';ui.ov.style.display='grid';G.sfx.music('calm');
+ }
+  function credits(){// 처음 화면의 '크레딧': 처음 화면 글자를 숨기고 같은 크레딧을 어두운 배경 위로 → 끝나거나 건너뛰면 처음 화면 (스토리 5 장면 없이)
+    const K=G.credits;if(!K||!K.play||S.on||actN()||K.on) return;
+    G.sfx.init();ui.ov.style.display='none';
+    if(!K.play({from:'title',onEnd:()=>{if(S.on||actN()) return;ui.ov.style.display='grid';G.sfx.music('calm');}})) ui.ov.style.display='grid';
  }
   function start(){G.sfx.init();G.sfx.loop('engine',1,{gain:.3,rate:1.6});G.sfx.loop('cabin',1,{gain:.4});G.sfx.music('calm');go((+G.params.get('story')||1)<2&&G.params.get('scene')||'cruise');}
 
@@ -356,7 +367,7 @@
       if(G.frame % 6===0&&G.cam.target) G.sfx.listener(G.cam.pos,V3.norm(V3.sub(G.cam.target,G.cam.pos)));
    } catch (e){G.err('[story] ' + (e.stack||e));}
  }
-  G.story={S,go,start,news,title,begin,pick};
+  G.story={S,go,start,news,title,begin,pick,credits,CH};
   G.register('story',{
     init(){
       G.css(`#ov,#dl,#cap,#ttl,#vl,#bk,#sk,#end{position:absolute}
@@ -367,6 +378,7 @@
 #ov .ch{margin-top:.4em}#ov .ch>div{margin:.5em 0;padding:.1em 0 .1em 1em;border-left:3px solid #fff3;opacity:.5;cursor:pointer;pointer-events:auto;transition:opacity .3s,border-color .3s}#ov .ch>div.on{opacity:1;border-color:#fff}#ov .ch p{margin:.2em 0;font-size:max(13px,min(1.35vw,2.2vh))}#ov .ch p+p{font-size:max(11px,min(1.05vw,1.72vh));color:#aebccb}#ov .k{font-size:max(11px,min(1.05vw,1.72vh));color:#9fb1c4;line-height:1.7;margin-top:1.4em}#ov .k b{color:#dfe8f2;font-weight:600}
 #ov button,#end button{margin:1.1em 0 .2em;padding:.5em 2.4em;font:700 max(18px,1.9vw) system-ui;letter-spacing:.3em;color:#0b0f14;background:#fff;border:0;border-radius:6px;cursor:pointer;box-shadow:0 6px 30px #fff4;pointer-events:auto}
 #ov>button{font-size:max(18px,min(1.9vw,3.1vh))}/* 5개 챕터가 16:9 보다 넓은 창(PC판 기본 1280×720 등)에도 들어가게: 글자 크기는 너비와 높이 중 작은 쪽을 따름 */
+#ov .dkb{display:flex;flex-wrap:wrap;gap:.7em;margin:.2em 0 0}#ov .dkb button{margin:.5em 0 0;padding:.35em 1.5em;font:600 max(11px,1.05vw) system-ui;letter-spacing:.22em;color:#dfe8f2;background:#0006;border:1px solid #fff5;border-radius:6px;box-shadow:none}#ov .dkb button:hover{color:#fff;border-color:#fff}/* 시작 아래 작은 버튼 줄: 크레딧 (PC판 · 앱은 설정 · 게임 종료도 — mod_desktop) · 좁은 화면에서는 두 줄로 */
 @media(max-height:620px){#ov .tb{margin-bottom:.6em}#ov .ch>div{margin:.25em 0}#ov .k{margin-top:.8em;line-height:1.5}#ov>button{margin-top:.7em}}
 #dl{left:50%;bottom:6vh;transform:translateX(-50%);width:min(820px,88vw);padding:.7em 1.4em .8em;background:#0a0e14d8;border-radius:8px;font:500 max(14px,2.4vh)/1.45 system-ui;color:#f2f4f7;text-align:center;opacity:0;transition:opacity .35s}
 #dl b{display:block;font-size:.66em;letter-spacing:.12em;margin-bottom:.2em}
@@ -379,18 +391,19 @@ html:not(.touch) #dl{max-width:max(240px,calc(92vw - 356px - 2.8em))}/* 좁은 �
 #end h2{margin:0 0 .4em;font:800 5vw system-ui;letter-spacing:.08em}#end h2.r{color:#e03b3b}#end .c{font-style:italic;color:#aab8c6}`);
       const nh=G.params.has('nohud');
       ui.vl=G.el('div',{id:'vl'});ui.bk=G.el('div',{id:'bk'});
-      ui.ov=G.el('div',{id:'ov',innerHTML:`<a class=tb href="https://tribe-gametopia.vercel.app/" target=_blank rel=noopener><b>GAMETOPIA</b> ↗</a><h1>SECOND<i>KOREAN WARS</i></h1><div class=ch><div class=on><p>스토리 1 — 서강시 : 전쟁의 시작 · 대한민국편</p><p>플레이어: 김민철 하사</p></div><div><p>스토리 2 — 북한 마을 : 5일전으로 · 조선민주주의인민공화국편</p><p>플레이어: 북한 군인(동무) · AKM 소총</p></div><div><p>스토리 3 — 북한 주석궁 : 다시 지금 북한으로 · 조선민주주의인민공화국편</p><p>플레이어: 리충성 · 투척단검 · 단검</p></div><div><p>스토리 4 — 폐허가 된 서강 : 고혁명의 배신 · 대한민국편</p><p>플레이어: 김민철 하사 · K2C1 소총</p></div><div><p>스토리 5 — 주석궁 외부, 폐허가 된 서강시 : 복수 · 대한민국편</p><p>플레이어: 김민철 하사 · K2C1 소총 · K7 권총</p></div></div><button>시 작</button><div class=k><b>컷신</b> 마우스: 둘러보기 · Space: 건너뛰기 (누르고 있으면 빨리 감기)<br><b>전투</b> WASD 이동 · 마우스 조준 · 왼쪽 클릭 사격 · 오른쪽 클릭 정조준 · R 재장전 · E 줍기 · Shift 달리기 · C 앉기<br><b>F2</b> 그래픽 설정 · Enter 시작</div>`});
+      ui.ov=G.el('div',{id:'ov',innerHTML:`<a class=tb href="https://tribe-gametopia.vercel.app/" target=_blank rel=noopener><b>GAMETOPIA</b> ↗</a><h1>SECOND<i>KOREAN WARS</i></h1><div class=ch>${CH.map((c,i)=>`<div${i?'':' class=on'}><p>${c[0]}</p><p>${c[1]}</p></div>`).join('')}</div><button>시 작</button>${G.credits?'<div class=dkb><button class=cr>크레딧</button></div>':''}<div class=k><b>컷신</b> 마우스: 둘러보기 · Space: 건너뛰기 (누르고 있으면 빨리 감기)<br><b>전투</b> WASD 이동 · 마우스 조준 · 왼쪽 클릭 사격 · 오른쪽 클릭 정조준 · R 재장전 · E 줍기 · Shift 달리기 · C 앉기<br><b>F2</b> 그래픽 설정 · Enter 시작</div>`});
       ui.dl=G.el('div',{id:'dl'});ui.cap=G.el('div',{id:'cap'});ui.ttl=G.el('div',{id:'ttl'});
       ui.sk=G.el('div',{id:'sk',textContent:'Space · 건너뛰기 ▸'});ui.end=G.el('div',{id:'end'});
       if(nh) for(const k of ['dl','cap','ttl','sk']) ui[k].style.visibility='hidden';
       ui.ov.querySelector('button').onclick=()=>begin(sel);
+      const cb=ui.ov.querySelector('button.cr');cb&&(cb.onclick=e=>{e.stopPropagation();credits();});
       ui.ov.querySelectorAll('.ch>div').forEach((e,i)=>{e.onclick=()=>pick(i + 1);e.ondblclick=()=>begin(i + 1);});
       ui.sk.onclick=()=>{S.nx=Math.min(S.nx,S.t);S.lineEnd=S.t;};
       // Space 한 번 = 건너뛰기 버튼 (스토리 1~5 공용 #sk, 보일 때만 · 일시정지 중 제외) · 누르고 있으면 빨리 감기
       addEventListener('keydown',e=>{if(e.code!=='Space'||e.repeat||G.paused)return;const b=document.getElementById('sk');if(b&&b.style.display==='block'&&b.style.visibility!=='hidden')b.click();});
       addEventListener('keydown',e=>{
         if(S.on||actN()||ui.ov.style.display==='none') return;
-        if(e.code==='Enter') begin(sel);
+        if(e.code==='Enter'&&!e.repeat) begin(sel);// 누르고 있는 Enter(자동 반복 — 예: 크레딧을 Enter 로 건너뛰고 손을 안 뗌)로는 시작하지 않음
         if(e.code==='ArrowUp') pick(sel>1?sel - 1:NCH);if(e.code==='ArrowDown') pick(sel % NCH + 1);
         const d=+e.code.replace('Digit','');if(d>=1&&d<=NCH) pick(d);
      });

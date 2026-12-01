@@ -4,7 +4,7 @@
    — 어느 것이 없어도 대체값(KF · 평지 · 구 판정)으로 끝까지 진행한다. 세계 시간 배율 G.timeK (슬로 모션), 대사 시계는 G.rawDt */
 {
   const PP=G.people,{sin,cos,atan,atan2,hypot:H,min:mn,max:mx,abs:ab,PI,sqrt,exp,asin}=Math,cl=G.clamp,R=Math.random;
-  const BEATS=['intro','heli','tower','b1','jump','b2','door','b3','final','end'];
+  const BEATS=['intro','heli','tower','b1','jump','b2','door','b3','final','credits','end'];
   // 대본: [화자,대사,연출?] / '#' 장소 / '!' 연출,대기초 / '?' 관문 / '@' 장면 — 괄호 지문은 연출로만 (대사칸에 쓰지 않음) · 이 이야기에는 해설이 없다
   const SC=[
     ['@','intro'],['!','card',4.4],['#','서강시 · 폐허 — 아침'],
@@ -76,6 +76,7 @@
     ['!','clutch',3],// (김민철이 총에 맞은 심장을 부여잡는다 — 실제 시간 3초, 슬로 모션이어도 · 건너뛰기 없음)
     ['!','meDie',2.2],// (곧이어 김민철도 사망한다 — 바닥으로 쓰러짐)
     ['!','after',8.4],// 3인칭: 쓰러진 리옥선과 김민철 (대사 · 지문 없음)
+    ['@','credits'],['!','credits',0],['?','credits'],// 엔딩 크레딧 (mod_credits — 결말 장면 위로 · 없으면 바로 끝 카드)
     ['@','end'],['!','end',0],
   ];
   const COL={'김민철':'#8fd0ff','마스크 대령':'#ffb46e','박창원':'#9be38f','이자용':'#d6a6ff','신영호':'#ff9191','고혁명':'#ffc27a','리옥선':'#ff8b7a','북측군인':'#c8c48a'};
@@ -641,6 +642,7 @@
       later(1.55,()=>{S.bkT=1;S.bkR=2.4;});
    }
     if(a==='after') after3();
+    if(a==='credits') credits();
     if(a==='end') end();
  }
   function burst(P,T,n){// 슬로 모션 사격: 예광탄 70 m/s · 낮은 총성
@@ -698,6 +700,15 @@
     later(7.5,()=>{S.bkT=1;S.bkR=1.4;});// 끝 카드 앞에서 어두워짐
     D.end3={t0:+S.t.toFixed(2),me:P.p.map(v=>+v.toFixed(2)),ok:O?O.p.map(v=>+v.toFixed(2)):null};
  }
+  function credits(){// 엔딩 크레딧: 3인칭 결말 장면을 계속 그리며(카메라가 두 시신 위에서 천천히 더 올라가며 돎 — cam3) 그 위로 글자가 올라감 → 끝나거나 건너뛰면 검은 화면 → 끝 카드
+    S.crDone=0;S.crT0=S.t;S.cm='cred';S.mode='';S.walk=0;S.fix=null;S.tk=1;S.tkA=null;G.timeK=1;S.slowV=0;S.red=0;
+    showDl(0);showP(0);ui.ttl&&(ui.ttl.style.opacity=0);for(const k of ['t','k']) ui[k].style.opacity=0;S.hintT=0;
+    document.pointerLockElement&&document.exitPointerLock();
+    // 끝: #bk 도 바로 검게 — 크레딧이 저절로 끝나면 이 콜백은 hud()(#bk 쓰기) 뒤 같은 프레임에 불려 #cr(검은 막)이 사라짐 → 그 프레임에 밝은 장면이 비치지 않게
+    const K=G.credits,ok=!!(K&&K.play&&K.play({from:'s5',onEnd:()=>{S.crDone=1;S.bk=S.bkT=1;ui.bk&&(ui.bk.style.opacity=1);}}));
+    if(!ok){S.crDone=1;return;}// 크레딧 모듈이 없으면 예전처럼 바로 끝 카드
+    S.bkT=0;S.bkR=.6;// 크레딧의 검은 막이 걷히는 동안 장면도 밝아짐
+ }
   const J6=[0,17,13,16,7,10];// 골반 · 머리 · 왼발 · 오른발 · 왼손 · 오른손 (mod_people 관절 P._j)
   function frame3(){// 결말 구도: A = 김민철 몸 가운데 · B = 리옥선 · d = A→B · n = 두 시신을 잇는 선의 옆 (다른 시신이 적은 쪽) — 관절이 생긴 뒤(첫 프레임) 다시
     const e=S.e3,P=W.me3,O=W.ok,jp=(Q,i)=>[Q._j[i*3],Q._j[i*3 + 1],Q._j[i*3 + 2]],av=(Q,L)=>{let a=[0,0,0];for(const i of L) a=V3.add(a,jp(Q,i));return V3.mul(a,1/L.length);};
@@ -715,21 +726,23 @@
  }
   function cam3(c){// 3인칭 결말 카메라 (S.t 기준 — 건너뛰기면 빨리 끝남): 김민철 바로 위 2 m 에서 내려다봄 (K7 이 손 옆에) → 2.2초부터 천천히 높이 올라가며 리옥선까지 둘 다 (두 시신을 잇는 선이 화면 거의 가로 · 리옥선이 앞)
     const e=S.e3;if(!e.ok) frame3();
-    const u=S.t - e.t,k=ss(2.2,7.4,u),A=e.A,B=e.B,d=e.d,n=e.n;
-    const C0=V3.add(A,V3.mul(d,-.15)),C1=mix(A,B,.5),T=mix(C0,C1,k),ph=e.ph,m=[n[0]*cos(ph) + d[0]*sin(ph),0,n[2]*cos(ph) + d[2]*sin(ph)];// 끝: n 에서 ph 만큼 돈 쪽 · 거리 e.R · 높이 e.h
-    const p0=V3.add(C0,[n[0]*.8,2.25 - .2*ss(0,2.4,u),n[2]*.8]),p1=V3.add(C1,[m[0]*e.R,e.h,m[2]*e.R]),p=mix(p0,p1,k);p[1]+=.35*sin(PI*k);
-    c.pos=[cl(p[0],12.6,25.4),p[1],cl(p[2],60.9,71.6)];c.target=T;c.up=[0,1,0];c.near=.1;
+    const cr=S.cm==='cred'&&S.crT0!=null?S.t - S.crT0:-1,w2=cr<0?0:ss(0,75,cr);// 엔딩 크레딧 동안: 끝 구도에서 천천히 더 높이 · 조금 더 돌아 · 조금 멀리 (집무실 천장 5.2 m 아래)
+    const u=S.t - e.t,k=cr<0?ss(2.2,7.4,u):1,A=e.A,B=e.B,d=e.d,n=e.n;
+    const C0=V3.add(A,V3.mul(d,-.15)),C1=mix(A,B,.5),T=mix(C0,C1,k),ph=e.ph + .6*w2,m=[n[0]*cos(ph) + d[0]*sin(ph),0,n[2]*cos(ph) + d[2]*sin(ph)];// 끝: n 에서 ph 만큼 돈 쪽 · 거리 e.R · 높이 e.h
+    const p0=V3.add(C0,[n[0]*.8,2.25 - .2*ss(0,2.4,u),n[2]*.8]),p1=V3.add(C1,[m[0]*(e.R + .5*w2),e.h + .3*w2,m[2]*(e.R + .5*w2)]),p=mix(p0,p1,k);p[1]+=.35*sin(PI*k);
+    c.pos=[cl(p[0],12.6,25.4),mn(p[1],4.9),cl(p[2],60.9,71.6)];c.target=T;c.up=[0,1,0];c.near=.1;
     // 화면 비율 (4:3 iPad · 16:9 · 세로): 꼭 보여야 할 점(김민철 관절 · K7 → 움직이면서 리옥선 관절)이 가로 · 세로 86% 안에 들도록 시야를 넓힘
     const f=nrm(sub(c.target,c.pos)),r=nrm(V3.cross(f,[0,1,0])),up=V3.cross(r,f),T2=G.targets,asp=T2&&T2.h?T2.w/T2.h:innerWidth/mx(1,innerHeight),w=ss(.25,.6,k);
     let need=0;for(const[q,v] of e.pts){const o=sub(v,c.pos),z=V3.dot(o,f);if(z<.2||q&&w<=0) continue;const t=mx(ab(V3.dot(o,up))/z,ab(V3.dot(o,r))/z/asp)/.86;need=mx(need,q?G.lerp(0,t,w):t);}
     c.fov=cl(mx(G.lerp(.92,.86,k),2*atan(need)),.5,1.5);
     G.shadowFocus=mix(A,B,.5);G.shadowRange=14;
     // 두 시신만 은은하게 (점광 → 붉은 카펫 위에서 몸이 떠 보이게) · 가장자리를 조금 어둡게 (부여잡을 때 시야와 이어짐)
-    const lt=1 - ss(6.6,7.6,u);if(lt>0){L1(V3.add(A,[n[0]*.3,1.3,n[2]*.3]),[1,.86,.7],4*lt,2.9,G.dt);L1(V3.add(B,[n[0]*.3,1.3,n[2]*.3]),[1,.86,.7],4*lt*ss(.15,.5,k),2.9,G.dt);}
+    const lt=cr<0?1 - ss(6.6,7.6,u):.55*ss(0,3,cr);if(lt>0){L1(V3.add(A,[n[0]*.3,1.3,n[2]*.3]),[1,.86,.7],4*lt,2.9,G.dt);L1(V3.add(B,[n[0]*.3,1.3,n[2]*.3]),[1,.86,.7],4*lt*ss(.15,.5,k),2.9,G.dt);}
     ui.e&&(ui.e.style.opacity=(.36 - .2*k).toFixed(3));
  }
   function end(){
     S.beat='end';S.nx=1e9;S.tk=1;G.timeK=1;showDl(0);showP(0);document.pointerLockElement&&document.exitPointerLock();
+    G.credits&&G.credits.on&&G.credits.stop();
     const e=ui.end;if(!e) return;
     e.innerHTML='<h2>스토리 5 — 끝</h2><p class=c>주석궁 외부, 폐허가 된 서강시 : 복수 · 대한민국편</p><div><button>처음 화면</button> <button>다시 하기</button></div>';
     const b=e.querySelectorAll('button');
@@ -1061,7 +1074,7 @@
   function camera(dt){
     const c=G.cam,a=AR(),V=a&&a.bound?a.view:null,t=G.time;S.ct+=dt;S.mv-=dt;
     const shk=S.shake>0?(R() - .5)*S.shake*.03:0;S.shake=mx(0,S.shake - dt*1.6);
-    if(S.cm==='end3'){cam3(c);return;}
+    if(S.cm==='end3'||S.cm==='cred'){cam3(c);return;}
     if(S.cm==='est'){
       if(S.est==='ext'){const e=kf('est').cam,d=V3.dist(e,Hh.p);c.pos=e.slice();c.target=Hh.p.slice();c.up=[0,1,0];c.near=.5;c.fov=cl(2*atan(28/mx(1,d)),.17,.95);G.shadowFocus=mix(Hh.p,kf('heli').orbit.c,.5);G.shadowRange=95;return;}
       const g=[.6,1.4,5],a0=-.55 + .05*S.ct,r=7.5 - .2*S.ct;c.pos=[g[0] + sin(a0)*r,2.2,g[2] - cos(a0)*r];c.pos=[c.pos[0],rgnd(c.pos[0],c.pos[2]) + 2.2,c.pos[2]];
@@ -1203,7 +1216,7 @@
       if(q&&q[2]>0){gm.style.display='block';gm.style.left=q[0] + 'px';gm.style.top=q[1] + 'px';const s=Math.round(dxz(me.p,DOORP)) + ' m';if(gm.lastChild.textContent!==s) gm.lastChild.textContent=s;} else gm.style.display='none';}
     // 시한폭탄 숫자
     const cd=ui.c;if(cd){if(S.cd>=0&&S.bk<.5){const q=G.project([CHG[0],CHG[1] + .55,CHG[2]]);if(q&&q[2]>0){cd.style.display='block';cd.style.left=q[0] + 'px';cd.style.top=q[1] + 'px';const s=String(Math.ceil(S.cd));if(cd.lastChild.textContent!==s) cd.lastChild.textContent=s;} else cd.style.display='none';} else cd.style.display='none';}
-    ui.sk&&(ui.sk.style.display=S.on&&!S.dead&&S.beat!=='end'&&!S.mode&&!S.walk&&S.g!=='kshot'&&S.cl==null?'block':'none');// 부여잡기 · 쓰러짐 · 3인칭 결말: 글자 없는 장면 → 건너뛰기 안내 숨김 (쓰러진 뒤 Space 는 그대로 빨리 감기)
+    ui.sk&&(ui.sk.style.display=S.on&&!S.dead&&S.beat!=='end'&&S.beat!=='credits'&&!S.mode&&!S.walk&&S.g!=='kshot'&&S.cl==null?'block':'none');// 부여잡기 · 쓰러짐 · 3인칭 결말 · 엔딩 크레딧(제 건너뛰기 버튼이 있음): 글자 없는 장면 → 건너뛰기 안내 숨김 (쓰러진 뒤 Space 는 그대로 빨리 감기)
  }
 
   /* ── 대사 · 진행 ── */
@@ -1229,6 +1242,7 @@
       return false;
    },
     b3:()=>S.b3.kills>=2,
+    credits:()=>!!S.crDone,
     okDown:()=>{const O=W.ok;return !O||S.t - S.gt>6||!!O.dead&&S.okW!=null&&S.wt - S.okW>=.72;},
     kshot:()=>{
       if(!S.kf){const u=S.t - S.gt;if(S.bot&&u>1) fireK7(0);else if(u>6) fireK7(1);}
@@ -1271,8 +1285,13 @@
     else arms('foot',{present:'k2c1'});
     if(n===5||n===6||n===7) PP.fp.on=1;
     if(n===6){S.mode='foot';S.walk=1;}
-    if(n===8){finalStage();}
+    if(n>=8){finalStage();}
     if(b==='end'){S.tk=1;end();return;}
+    if(b==='credits'){// 시험 · 장면 점프: 결말이 끝난 자리 (리옥선 · 대령 · 고혁명 · 이자용 쓰러짐 · 김민철 시신 · 바닥 K7 · 3인칭 끝 구도 · 검은 화면) → 바로 엔딩 크레딧
+      for(const q of ['ok','col','ko','lee']){const P=W[q];P&&Object.assign(P,{dead:true,pose:'dead',lay:1,vis:true,tgt:null,aim:null,wp:null,dp:null,look:null,lk:null});}
+      S.mode='';S.walk=0;S.die=S.t - 9;S.duck={t:S.t - 9,d:99};// 쓰러진 뒤 (지속음 꺼짐)
+      after3();wait.length=0;S.e3.t-=8.4;S.bk=S.bkT=1;S.i=idx('credits');S.nx=0;return;
+   }
     S.bk=S.bkT=n===0?1:0;
  }
   function init5(){// 공통 시작 상태
@@ -1284,6 +1303,7 @@
     S.on=1;S.t=0;S.wt=0;S.lineEnd=0;S.spk=null;S.line='';S.mv=0;S.bkR=2;S.g=null;S.gt=0;S.gunT=3;S.shake=0;S.hm=0;S.hintT=0;S.dip=null;S.holeL=0;S.btg=null;S.bhold=0;S.bwi=0;S.bwT=0;
     wait.length=0;showDl(0);S.tk=1;G.timeK=1;S.cd=-1;
     S.cl=null;S.e3=null;S.okW=S.okT=null;S.k7d=0;W.me3=W.k7p=null;fpOff();ui.e&&(ui.e.style.opacity=0);
+    S.crDone=0;S.crT0=null;G.credits&&G.credits.on&&G.credits.stop();// 엔딩 크레딧 (다시 하기 · 장면 점프 · 전사 뒤 다시 하기)
     kitOff();propOff();W.gun=null;
     G.sfx.init();G.sfx.music('calm');for(const l of LOOPS) loop(l,0);
  }
@@ -1293,6 +1313,7 @@
     const ru=G.ruins;if(ru){if(hasExt()) ru.ext=null;ru.on=false;}
     G.grounds&&(G.grounds.on=false,G.grounds.S&&(G.grounds.S.hole=0));palaceOff();kitOff();propOff();W.gun=null;
     PP.fp.on=0;PP.fp.kind='rok';PP.fp.aim=0;fpOff();ui.e&&(ui.e.style.opacity=0);S.cl=null;
+    S.crDone=0;S.crT0=null;G.credits&&G.credits.on&&G.credits.stop();
     for(const k of ['t','k','h','p','c','d','v','m','b','g','e']) if(ui[k]){k==='t'||k==='k'||k==='v'||k==='m'||k==='b'||k==='e'?ui[k].style.opacity=0:ui[k].style.display='none';}
     for(const e of ui.mk||[]) e.style.display='none';ui.bk&&(ui.bk.style.opacity=0);ui.sk&&(ui.sk.style.display='none');
     for(const l of LOOPS) loop(l,0);
@@ -1303,7 +1324,7 @@
     if(!S.on) return;
     try {
       const raw=G.rawF===G.frame&&G.rawDt!=null?G.rawDt:dt;
-      const ff=(G.keys.Space||G.keys.Tab)&&!S.mode&&!S.walk&&S.g!=='kshot'&&S.beat!=='end'&&!(S.cl!=null&&S.die==null)?4:1,sd=raw*ff;
+      const ff=(G.keys.Space||G.keys.Tab||S.beat==='credits'&&G.credits&&G.credits.S.hold)&&!S.mode&&!S.walk&&S.g!=='kshot'&&S.beat!=='end'&&!(S.cl!=null&&S.die==null)?4:1,sd=raw*ff;
       if(S.tkA){const u=ss(0,1,(S.t - S.tkA.t)/S.tkA.d);S.tk=G.lerp(S.tkA.a,S.tkA.b,u);if(u>=1) S.tkA=null;}
       G.timeK=S.tk<1?S.tk:1;D.tkMin=mn(D.tkMin,S.tk);
       const wd=sd*S.tk;S.wt+=wd;
@@ -1361,7 +1382,7 @@
       ui.d.querySelector('button').onclick=()=>{retry();G.canvas.requestPointerLock&&G.canvas.requestPointerLock();};
       ui.d.querySelector('.t').onclick=()=>{ui.d.style.display='none';G.story&&G.story.title?G.story.title():(stop(),location.reload());};
       if(G.params.has('nohud')) for(const k of ['t','k','h']) ui[k].style.visibility='hidden';
-      G.canvas.addEventListener('click',()=>{S.on&&S.beat!=='end'&&!S.dead&&G.canvas.requestPointerLock&&G.canvas.requestPointerLock();});
+      G.canvas.addEventListener('click',()=>{S.on&&S.beat!=='end'&&S.beat!=='credits'&&!S.dead&&G.canvas.requestPointerLock&&G.canvas.requestPointerLock();});
       addEventListener('contextmenu',e=>S.on&&e.preventDefault());
       addEventListener('mousemove',e=>{
         if(!S.on||S.dead||!(document.pointerLockElement===G.canvas||e.buttons)) return;
