@@ -7,7 +7,7 @@
   G.i18n.add({
     // 화자 · 처음 화면 목록 줄
     '북측군인':'KPA Soldier',
-    '플레이어: 김민철 하사 · K2C1 소총 · K7 권총':'Player: Staff Sgt. Kim Min-cheol · K2C1 rifle · K7 SMG',
+    '플레이어: 김민철 하사 · K2C1 소총 · K7 기관단총':'Player: Staff Sgt. Kim Min-cheol · K2C1 rifle · K7 SMG',
     // 장소
     '서강시 · 폐허 — 아침':'Seogang City · Ruins — Morning','폐허 — 아침':'Ruins — Morning',
     '주석궁 — 저녁':'The Presidential Palace — Evening','주석궁 내부':'Inside the Palace',
@@ -55,7 +55,7 @@
     '윽!':'Ugh!',
     // 엔딩 크레딧 (mod_credits) — 인물 이름 · 무기 이름 · 이야기 제목은 공용 사전(mod_i18n · mod_enarms)에, '스토리 1 · 4 · 5' 는 mod_i18n 패턴
     '제 2차 한국전쟁':'Second Korean Wars',// 영어에서는 로고 아래 이 줄을 숨김 (로고 SECOND KOREAN WARS 가 곧 영어 제목)
-    '원작 · 각본 · 기획':'Original Story · Screenplay · Game Design','프로그래밍 · 그래픽 · 사운드':'Programming · Graphics · Sound',
+    '개발사':'Developer','원작 · 각본 · 기획':'Original Story · Screenplay · Game Design','프로그래밍 · 그래픽 · 사운드':'Programming · Graphics · Sound',
     '이야기':'Chapters','등장인물':'Cast','대한민국 국군':'Republic of Korea Armed Forces','조선민주주의인민공화국':"Democratic People's Republic of Korea",'그 밖의 인물':'Others',
     '뉴스 속보로만 전해짐':'Only reported in the breaking news','스토리 1 · 2 · 4 는 뉴스 · 해설로만 언급':'Stories 1 · 2 · 4: mentioned only in the news and narration',
     '쓰러진 이들':'In Memory','등장 무기':'Weapons','투척단검 · 단검':'Throwing knives · Dagger',// '단검' 하나는 터치 버튼(STAB)과 겹침 → 한 줄 통째로

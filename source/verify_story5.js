@@ -166,7 +166,7 @@ function expected() {
       // 키보드: 5 → 고름 · 아래 화살표는 5 다음 1
       dispatchEvent(new KeyboardEvent('keydown',{code:'Digit5'}));o.d5=document.querySelectorAll('#ov .ch>div')[4].className;dispatchEvent(new KeyboardEvent('keydown',{code:'ArrowDown'}));o.wrap=document.querySelectorAll('#ov .ch>div')[0].className;
       return o;})()`);
-    say(r.n === 5 && /스토리 5 — 주석궁 외부, 폐허가 된 서강시 : 복수/.test(r.t5) && r.sel === 'on' && r.on && r.ov === 'none' && /스토리 5 — 주석궁 외부/.test(r.pause) && r.tkMid < 1
+    say(r.n === 5 && /스토리 5 — 주석궁 외부, 폐허가 된 서강시 : 복수/.test(r.t5) && /K7 기관단총/.test(r.t5) && !/권총/.test(r.t5) && r.sel === 'on' && r.on && r.ov === 'none' && /스토리 5 — 주석궁 외부/.test(r.pause) && r.tkMid < 1
       && r.off && !r.grounds && r.ext == null && !(r.timeK < 1) && !r.bound && !r.blown && r.hole == null && r.cabin === true && r.ovd === 'grid' && !r.palace && !r.ruins && !r.kit && r.hud === 'none'
       && r.d5 === 'on' && r.wrap === 'on' && !r.errs.length && !logs.length, 'title: 5 chapters, begin(5), pause name, title() cleans up: ' + JSON.stringify(r) + ' ' + JSON.stringify(logs.slice(0, 3)));
     // PC 처음 화면(?desktop): 5개 챕터 · 버튼 · 조작 안내가 PC판 기본 창(1280×720)과 흔한 창 크기 안에 다 들어감
@@ -393,10 +393,12 @@ function expected() {
     // 2) 내용: 섹션 · 이야기 5편 = 처음 화면 글자 · 등장인물 · 쓰러진 이들(대본) · 무기(게임 표시 이름) · 만든 방법 · 마지막 줄
     r = await p.evaluate(`(()=>{const C=G.credits,el=C.el,T=q=>[...el.querySelectorAll(q)].map(e=>e.textContent.trim());
       return {h3:T('h3'),h4:T('h4'),ch:T('.c'),ov:[...document.querySelectorAll('#ov .ch>div>p:first-child')].map(e=>e.firstChild.nodeValue.trim()),who:T('.r b'),meta:T('.r small'),w:T('.w span'),m:T('.m'),n:T('.n'),lg:[...el.querySelectorAll('.lg b,.lg small')].map(e=>e.textContent).join(' '),
-        last:el.querySelector('.col').lastElementChild.textContent,arms:Object.keys(G.arms.W).map(k=>G.arms.W[k].n)};})()`);
+        last:el.querySelector('.col').lastElementChild.querySelector('p').textContent,cr:(el.querySelector('.ty small')||{}).textContent,ck:(()=>{const v=el.querySelector('.st svg.ck'),pa=v&&v.querySelector('path'),b=v&&v.getBoundingClientRect();return v?{label:v.getAttribute('aria-label'),d:pa.getAttribute('d').length,w:Math.round(b.width),h:Math.round(b.height),fill:getComputedStyle(pa).fill,first:el.querySelector('.col section')===v.closest('section')}:null;})(),arms:Object.keys(G.arms.W).map(k=>G.arms.W[k].n)};})()`);
     const FALL = ['김전부 이병', '김준호 국무위원장', '마을 사람들', '고위간부들', '리충성 최고령도자', '북측군인', '신영호 상병', '이자용 병장', '고혁명', '마스크 대령', '리옥선', '김민철 하사'];
     const iF = r.h3.indexOf('쓰러진 이들'), nCast = r.who.length - FALL.length, fallen = r.who.slice(nCast);
-    const CK = { h3: JSON.stringify(r.h3) === JSON.stringify(['원작 · 각본 · 기획', '프로그래밍 · 그래픽 · 사운드', '이야기', '등장인물', '쓰러진 이들', '등장 무기', '만든 방법']) && iF === 4,
+    const CK = { h3: JSON.stringify(r.h3) === JSON.stringify(['개발사', '원작 · 각본 · 기획', '프로그래밍 · 그래픽 · 사운드', '이야기', '등장인물', '쓰러진 이들', '등장 무기', '만든 방법']) && iF === 5,
+      // 개발사 CLKKY STUDIO: 첫 섹션 · 로고(벡터 SVG — 그림 파일 없음) · 흰색 · 화면에 보이는 크기 · 마지막 카드 저작권 줄
+      studio: !!r.ck && r.ck.label === 'CLKKY STUDIO' && r.ck.d > 4000 && r.ck.w >= 150 && r.ck.h >= 100 && r.ck.fill === 'rgb(255, 255, 255)' && r.ck.first && r.cr === '© 2026 CLKKY STUDIO',
       logo: r.lg === 'SECOND KOREAN WARS 제 2차 한국전쟁', names: JSON.stringify(r.n) === JSON.stringify(['Korean568', 'Claude Code (Anthropic)']),
       chapters: r.ch.length === 5 && JSON.stringify(r.ch) === JSON.stringify(r.ov), fallen: JSON.stringify(fallen) === JSON.stringify(FALL),
       cast: ['김민철 하사', '마스크 대령', '박창원 중위', '이자용 병장', '신영호 상병', '김전부 이병', '리충성 최고령도자', '동무', '리옥선', '고혁명', '고위간부들', '북측군인', '뉴스 앵커'].every(n => r.who.slice(0, nCast).includes(n)),
@@ -407,7 +409,7 @@ function expected() {
       arms: ['K2C1 소총', 'K7 기관단총', 'K14 저격소총', 'AKM 소총', 'RPG-7', 'M134 미니건', 'AUG A1 소총', 'M16 소총'].every(n => r.w.includes(n)) && r.w.every(n => r.arms.includes(n) || n === '투척단검 · 단검'),
       made: r.m.some(x => /WebGPU/.test(x)) && r.m.some(x => x === 'PC (Electron) · Android (AndroidX WebKit) · iOS · 브라우저'), last: r.last === '플레이해 주셔서 감사합니다' };
     say(Object.values(CK).every(Boolean),
-      (Object.values(CK).every(Boolean) ? '' : 'BAD ' + Object.keys(CK).filter(k => !CK[k]).join(',') + ' · ') + `credits content: sections ${JSON.stringify(r.h3)} · chapters = title screen ${r.ch.length}/5 · cast ${nCast} (groups ${JSON.stringify(r.h4)}) · in memory ${JSON.stringify(fallen)} · weapons ${JSON.stringify(r.w)} · last line '${r.last}'`);
+      (Object.values(CK).every(Boolean) ? '' : 'BAD ' + Object.keys(CK).filter(k => !CK[k]).join(',') + ' · ') + `credits content: studio ${JSON.stringify(r.ck)} '${r.cr}' · sections ${JSON.stringify(r.h3)} · chapters = title screen ${r.ch.length}/5 · cast ${nCast} (groups ${JSON.stringify(r.h4)}) · in memory ${JSON.stringify(fallen)} · weapons ${JSON.stringify(r.w)} · last line '${r.last}'`);
     // 3) 스크롤: 처음엔 글자 기둥이 화면 아래 · 마지막 줄이 화면 가운데에서 멈춤 (HOLD) · 레이아웃은 매 프레임 재지 않음 · 4배 빨리 (Space · Tab · 누르고 있기) · 정상 속도 전체 길이 70~90초
     r = await p.evaluate(`(()=>{const C=G.credits,S=C.S,K=C.K,el=C.el,ty=el.querySelector('.ty'),lg=el.querySelector('.lg'),o={len:K.len};
       const st=n=>{for(let i=0;i<n;i++){${STEP}}};const box=e=>{const q=e.getBoundingClientRect();return [Math.round(q.top),Math.round(q.bottom)];};
@@ -503,11 +505,11 @@ function expected() {
     [p, logs] = await open('&lang=en&desktop');
     r = await p.evaluate(`(()=>{${STEP}G.story.title();for(let j=0;j<3;j++){${STEP}}const o={btn:document.querySelector('#ov .cr').textContent};G.story.begin(5);G.story5.go('credits');for(let j=0;j<10;j++){${STEP}}
       const el=G.credits.el;o.txt=el.innerText;o.all=el.textContent;o.h3=[...el.querySelectorAll('h3')].map(e=>e.textContent);o.ch=[...el.querySelectorAll('.c')].map(e=>e.textContent);o.meta=[...el.querySelectorAll('.r small')].slice(0,3).map(e=>e.textContent);
-      o.who=[...el.querySelectorAll('.r b')].slice(0,3).map(e=>e.textContent);o.w=[...el.querySelectorAll('.w span')].map(e=>e.textContent);o.last=el.querySelector('.ty').textContent;o.sk=el.querySelector('.sk').textContent;
+      o.who=[...el.querySelectorAll('.r b')].slice(0,3).map(e=>e.textContent);o.w=[...el.querySelectorAll('.w span')].map(e=>e.textContent);o.last=el.querySelector('.ty p').textContent;o.cr=el.querySelector('.ty small').textContent;o.sk=el.querySelector('.sk').textContent;
       o.all2=[...el.querySelectorAll('.r b')].map(e=>e.textContent);o.lgs=getComputedStyle(el.querySelector('.lg small')).display;o.side=[...el.querySelectorAll('.c span')].map(e=>e.innerText);
       o.miss=[...G.i18n.miss];o.errs=G.errors.slice();return o;})()`);
-    say(!KO.test(r.all) && !KO.test(r.btn) && !r.miss.length && r.btn === 'Credits' && r.h3.join('|') === 'Original Story · Screenplay · Game Design|Programming · Graphics · Sound|Chapters|Cast|In Memory|Weapons|How It Was Made'
-      && /^Story 1 — Seogang City/.test(r.ch[0]) && r.side[0] === 'Republic of Korea' && r.side.length === 5 && r.lgs === 'none' && r.all2.includes("Ri Ok-seon's guards") && r.who[0] === 'Staff Sgt. Kim Min-cheol' && r.meta[0] === 'PlayerStories 1 · 4 · 5' && r.w.includes('K7 SMG') && r.w.includes('Throwing knives · Dagger') && r.last === 'Thank you for playing' && /Skip ▸/.test(r.sk) && !r.errs.length && !logs.length,
+    say(!KO.test(r.all) && !KO.test(r.btn) && !r.miss.length && r.btn === 'Credits' && r.h3.join('|') === 'Developer|Original Story · Screenplay · Game Design|Programming · Graphics · Sound|Chapters|Cast|In Memory|Weapons|How It Was Made'
+      && /^Story 1 — Seogang City/.test(r.ch[0]) && r.side[0] === 'Republic of Korea' && r.side.length === 5 && r.lgs === 'none' && r.all2.includes("Ri Ok-seon's guards") && r.who[0] === 'Staff Sgt. Kim Min-cheol' && r.meta[0] === 'PlayerStories 1 · 4 · 5' && r.w.includes('K7 SMG') && r.w.includes('Throwing knives · Dagger') && r.last === 'Thank you for playing' && r.cr === '© 2026 CLKKY STUDIO' && /Skip ▸/.test(r.sk) && !r.errs.length && !logs.length,
       `English credits: no Korean left (G.i18n.miss ${JSON.stringify(r.miss)}) · logo subtitle hidden (${r.lgs}) · ${JSON.stringify({ btn: r.btn, h3: r.h3, ch0: r.ch[0], side: r.side, who: r.who, meta: r.meta, last: r.last, sk: r.sk })}`);
     await p.close();
     // 10) 터치 (휴대폰 가로 844×390 · 667×375 · 4:3 iPad): 건너뛰기 버튼 크기 · 자리(안전 영역 안) · 안내와 겹치지 않음 · 처음 화면 '크레딧' 버튼 · 손가락 탭 · 누르고 있기
