@@ -37,7 +37,7 @@
   const CK=()=>{const L=G.logo&&G.logo.clkky;return L?`<img class=ck src="${L.src}" alt="${L.alt||'CLKKY STUDIO'}" width=${L.w||800} height=${L.h||612} draggable=false>`:'<p class=n>CLKKY STUDIO</p>';};
   const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#' + c.charCodeAt(0) + ';');
   const who=([n,st,pl,note])=>`<div class=r><b>${esc(n)}</b><small>${pl?'<em>플레이어</em>':''}<span>스토리 ${st}</span>${note?`<i>${esc(note)}</i>`:''}</small></div>`;
-  const chap=c=>{const i=c.lastIndexOf(' · ');return i<0?`<p class=c>${esc(c)}</p>`:`<p class=c>${esc(c.slice(0,i))}<span><i> · </i>${esc(c.slice(i + 3))}</span></p>`;};// 편 이름(대한민국편 …)은 아랫줄 — 글자(textContent)는 처음 화면과 같음
+  const chap=c=>{const i=c.lastIndexOf(' · ');return i<0?`<p class=c>${esc(c)}</p>`:`<p class=c>${esc(c.slice(0,i))}<span><i> · </i>${esc(c.slice(i + 3))}</span></p>`;};// 편 이름(대한민국편 …)은 아랫줄 — 글자(textContent)는 장 넘김 카드 · 이어하기 줄과 같음 (G.story.CH)
   function html(){
     const CH=(G.story&&Array.isArray(G.story.CH)&&G.story.CH.length===5?G.story.CH.map(c=>c[0]):CH0),W=G.arms&&G.arms.W||{};
     return `<div class=lg><b>SECOND</b><b>KOREAN WARS</b><small>제 2차 한국전쟁</small></div>`

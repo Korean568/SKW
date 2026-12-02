@@ -2,7 +2,7 @@ App Review notes (App Store Connect > App Review Information > Notes) - English 
 
 Second Korean Wars is a first-person story game. The whole game (HTML + JavaScript, rendered with WebGPU) is bundled inside the app and runs fully offline in a WKWebView; no login, no accounts, no purchases, no ads, no tracking, no data collection.
 
-How to play: on the title screen choose a story (start with Story 1). Drag the left side of the screen to move and the right side to look; the buttons on the right fire, aim and pick up. Settings (graphics, sound, subtitles, language Korean/English) are on the title screen.
+How to play: on the title screen tap Single Player, then New Game - Stories 1 to 5 play as one campaign (Continue resumes the saved story; Multiplayer is not available yet). Drag the left side of the screen to move and the right side to look; the buttons on the right fire, aim and pick up. Settings (graphics, sound, subtitles, language Korean/English) are on the title screen.
 
 Requirements: iOS / iPadOS 26 or later (WebGPU). On a device without WebGPU the game shows its own explanation screen instead of crashing.
 

@@ -1,5 +1,5 @@
 'use strict';
-/* STORY — 스토리 1: 타이틀 · 컷신 · 자동 대사 · 전투 인계 · 엔딩 */
+/* STORY — 홈(싱글 · 멀티) · 캠페인(장 넘김 카드 · 이어하기 저장) · 스토리 1: 컷신 · 자동 대사 · 전투 인계 */
 {
   const C=G.cabin,PP=G.people,sin=Math.sin,cos=Math.cos,PI=Math.PI,cl=G.clamp,R=Math.random;
   // [화자,대사] / '*' 해설 / '#' 장면 제목 / '!' 연출(글자 없음),대기초 / '@' 장면
@@ -238,8 +238,9 @@
  }
 
   /* ── 캠페인 (싱글): 스토리 1 → 2 → 3 → 4 → 5 → 엔딩 크레딧 → 끝 카드 (처음 화면만) ──
-     이어하기 저장: 스토리 n 이 캠페인 안에서(이어하기 · 처음부터 · 장 넘김) 시작할 때 n 을 적음 → 이어하기 = 그 스토리의 처음 · 스토리 5 를 마치면(엔딩 크레딧) 지움.
-     시험 훅(G.story.begin · ?story=N · G.storyN.start)은 적지 않음. 브라우저 · PC판(Electron) · Android/iOS 앱 모두 localStorage —
+     이어하기 저장: 스토리 n 이 캠페인 안에서(이어하기 · 처음부터 · 장 넘김) 시작할 때 n 을 적고, 스토리 n(1~4)을 끝내 장 넘김 카드가 뜰 때 n+1 을 적음
+     → 이어하기 = 그 스토리의 처음 · 스토리 5 를 마치면(엔딩 크레딧) 지움.
+     시험 훅(G.story.begin · ?story=N · G.storyN.start)으로 시작할 때는 적지 않음. 브라우저 · PC판(Electron) · Android/iOS 앱 모두 localStorage —
      막혀 있으면(사생활 보호 모드 · 차단) 게임은 그대로, 이번 실행 동안만 기억 (mem) */
   const SKEY='skw-campaign';let mem=0;
   function saved(){let v;try {v=localStorage.getItem(SKEY);} catch (e){return mem;}const n=+v;return n>=1&&n<=5?n|0:mem;}
@@ -248,16 +249,16 @@
   const done=()=>save(0);// 스토리 5 를 마침 (mod_story5: 엔딩 크레딧이 시작될 때 · 끝 카드) → 홈의 싱글 칸은 처음부터만
 
   /* ── 장 넘김 카드: 스토리 n(1~4)이 끝나면 끝 카드 대신 '스토리 n — 끝' + 다음 이야기(제목 · 플레이어 줄 = CH) 4초 → 스토리 n+1 (처음 화면에서 begin 한 것과 같은 상태)
-     #end 를 그대로 씀 (끝난 스토리는 카드 뒤에서 beat 'end' 로 켜진 채 → Esc · Android 뒤로 = 일시정지 메뉴, 세로 화면 · 앱 전환 = 멈춤, 처음 화면으로 = 취소).
+     #end 를 그대로 씀 (끝난 스토리는 카드 뒤에서 beat 'end' 로 켜진 채 → Esc · Android 뒤로 = 일시정지 메뉴, 세로 화면 · 앱 전환 = 멈춤, 처음 화면으로 = 취소 — 저장은 이미 n+1).
      Space · Enter · 클릭 · 탭 = 건너뛰기 (새로 누른 것만 — 마지막 컷신을 Space 로 빨리 감던 자동 반복은 넘기지 않음 · 처음 .4초는 받지 않음).
      시간은 update 의 실제 시간으로만 (타이머 없음 — 일시정지 중에는 update 가 불리지 않아 멈춤 · ?step 시험과 같은 시계) */
   const TR={n:0,t:0,go:0},TRT=4,TR0=.4;
   function next(n,extra){
     const nx=G['story' + (n + 1)];if(!(n>=1&&n<=4)||!nx||!nx.start||!ui.end) return false;// 다음 이야기 모듈이 없는 시험 묶음: 예전 끝 카드
     const [t,p]=CH[n],i=t.lastIndexOf(' · ');
-    Object.assign(TR,{n,t:0,go:0});
+    Object.assign(TR,{n,t:0,go:0});save(n + 1);// 끝낸 스토리는 카드가 뜰 때 바로 저장 (카드에서 처음 화면으로 · 앱 종료 · 백그라운드에서 꺼져도 이어하기 = 다음 스토리)
     ui.end.innerHTML=`<div class=tr><h2>스토리 ${n} — 끝</h2>${extra||''}<div class=nx><small>다음 이야기</small><b>${i<0?t:t.slice(0,i)}</b>${i<0?'':`<small class=ns>${t.slice(i + 3)}</small>`}<p>${p}</p></div><div class=ts>${G.touch&&G.touch.on?'':'Space · '}건너뛰기 ▸</div></div>`;
-    ui.end.style.display='grid';
+    ui.end.style.display='grid';ui.sk&&(ui.sk.style.display='none');// 건너뛰기 안내(#sk)는 카드 뒤에 남기지 않음
     return true;
  }
   const trSkip=()=>{if(TR.n&&TR.t>=TR0) TR.go=1;};
@@ -271,7 +272,7 @@
   /* ── 홈 (처음 화면): 싱글 · 멀티 → 싱글 칸: 이어하기(저장이 있을 때 · 아랫줄 = 이어 할 스토리) · 처음부터(스토리 2 이상 저장이 있으면 확인) · 뒤로
      멀티 = 준비 중 (누르면 안내 2.5초). 키: ↑ ↓ 고르기 · Enter 누르기 (홈 = 싱글, 싱글 칸 = 이어하기 또는 처음부터) · Esc · Backspace 뒤로 (홈에서는 아무 일 없음 — 일시정지 메뉴 아님)
      #ov 의 글자는 다시 쓰지 않음 (mod_i18n · mod_desktop · mod_touch 가 붙인 것이 있음) — 칸을 보이고 숨기기만 */
-  const H={v:'home',cf:0,f:0,mn:0};
+  const H={v:'home',cf:0,f:0,mn:0,n:0};// n = 이어하기 줄에 적은 스토리
   const chName=n=>{const t=CH[n - 1][0],i=t.lastIndexOf(' · ');return i<0?t:t.slice(0,i);};// '스토리 3 — 북한 주석궁 : 다시 지금 북한으로' (편 이름 없이)
   const items=()=>[...ui.ov.querySelectorAll(H.cf?'div.cf [data-f]':H.v==='single'?'div.sp>[data-f]':'div.hm [data-f]')].filter(b=>b.style.display!=='none');
   function focus(){const L=items();H.f=Math.max(0,Math.min(H.f,L.length - 1));ui.ov.querySelectorAll('[data-f]').forEach(b=>b.classList.toggle('f',b===L[H.f]));}
@@ -279,9 +280,13 @@
     if(!ui.ov) return;
     H.v=v==='single'?'single':'home';H.cf=0;H.mn=0;const n=saved();
     ui.ov.classList.toggle('vs',H.v==='single');ui.ov.classList.remove('vc');ui.mn.classList.remove('on');
-    ui.ct.style.display=n?'':'none';ui.ctl.textContent=n?chName(n):'';
+    ui.ct.style.display=n?'':'none';ctl(H.n=n);
     H.f=0;focus();
  }
+  // 이어하기 아랫줄 (이어 할 스토리): 쉼표 · 쌍점 뒤에서 끊은 조각(span, inline-block) → 줄은 조각 사이에서 바뀜 (':' 로 시작하는 줄 · 'Seogang / City' 같은 끊김 없음)
+  // (뒤돌아보기 정규식 (?<=…) 은 쓰지 않음 — 옛 Safari 에서는 스크립트 전체가 읽히지 않아 WebGPU 없음 안내도 못 띄움)
+  // 영어는 여기서 G.tr 로 바꿔 넣음 — 조각은 사전에 없는 글자라 이 줄만 data-i18n-skip (언어를 바꾸면 다시 씀)
+  function ctl(n){const e=ui.ctl;e.textContent='';if(!n) return;(G.tr||(s=>s))(chName(n)).replace(/([,:]) /g,'$1\n').split('\n').forEach((s,i)=>{i&&e.append(' ');G.el('span',{textContent:s},e);});}
   function ask(v){// 처음부터 확인 (이어하기 기록이 지워짐)
     H.cf=v?1:0;ui.ov.classList.toggle('vc',!!v);
     if(v) ui.cfp.textContent=`이어하기 기록(스토리 ${saved()})이 지워집니다. 처음부터 시작할까요?`;
@@ -434,17 +439,17 @@
   G.register('story',{
     init(){
       G.css(`#ov,#dl,#cap,#ttl,#vl,#bk,#sk,#end{position:absolute}
-#ov{inset:0;display:grid;align-content:center;justify-items:start;padding:0 7vw;background:linear-gradient(90deg,#000d,#0007 45%,#0000 78%);pointer-events:auto;color:#dfe8f2}
+#ov{inset:0;display:grid;align-content:center;justify-items:start;padding:0 7vw;background:radial-gradient(min(205px,22vw) min(170px,18vw) at calc(100% - 12px - min(75px,8vw)) calc(64px + 2.3*max(11px,.85vw) + min(57px,6.1vw)),#0009,#0006 45%,#0000),linear-gradient(90deg,#000d,#0007 45%,#0000 78%);pointer-events:auto;color:#dfe8f2}/* 오른쪽 위 둥근 그늘 = 로고(#ov .lg) 뒤: 밝은 구름이 지나가도 흰 로고 · STUDIO 가 보임 (터치 배치는 mod_touch 의 배경) */
 #ov .tb{margin:0 0 1.1em;padding:.25em .9em .3em;font:600 max(11px,min(.95vw,1.56vh)) system-ui;letter-spacing:.28em;color:#dfe8f2;text-decoration:none;border:1px solid #fff5;border-radius:999px;background:#0006}#ov .tb b{color:#fff}#ov .tb:hover{color:#fff;border-color:#fff}
 #ov h1{margin:0;font:800 min(6.2vw,10.2vh)/.95 system-ui;letter-spacing:.05em;color:#fff}#ov h1 i{display:block;font-style:normal;color:#fff}
 #ov p{margin:.35em 0;font-size:max(15px,min(1.6vw,2.6vh))}
 #ov .k{font-size:max(11px,min(1.05vw,1.72vh));color:#9fb1c4;line-height:1.7;margin-top:1.4em}#ov .k b{color:#dfe8f2;font-weight:600}
 #ov button,#end button{margin:1.1em 0 .2em;padding:.5em 2.4em;font:700 max(18px,1.9vw) system-ui;letter-spacing:.3em;color:#0b0f14;background:#fff;border:0;border-radius:6px;cursor:pointer;box-shadow:0 6px 30px #fff4;pointer-events:auto}
 #ov .hm,#ov .sp{display:grid;gap:.55em;margin:1.3em 0 .3em;font-size:max(18px,min(1.9vw,3.1vh))}#ov .sp{width:min(16em,80vw)}#ov .hm{min-width:9em}/* 홈: 싱글 · 멀티 / 싱글 칸: 이어하기 · 처음부터 · 뒤로 — 예전 '시 작'과 같은 큰 흰 버튼 · 글자 크기는 너비와 높이 중 작은 쪽 (16:9 보다 넓은 창 · PC판 기본 1280×720) */
-#ov .hm button,#ov .sp button{margin:0;font-size:1em}#ov.vs .hm,#ov:not(.vs) .sp,#ov.vs .dkb,#ov.vc .sp>button,#ov:not(.vc) .cf{display:none}/* 홈 · 싱글 칸(vs) · 처음부터 확인(vc) */#ov [data-f].f{outline:2px solid #fff;outline-offset:4px}
+#ov .hm button,#ov .sp button{margin:0;font-size:1em}#ov>.tb{grid-area:1/1}#ov>h1{grid-area:2/1}#ov>.hm,#ov>.sp{grid-area:3/1;align-self:start}#ov>.dkb{grid-area:4/1}#ov>.k{grid-area:5/1}#ov.vs .hm,#ov:not(.vs) .sp,#ov.vs .dkb,#ov.vc .sp>button{visibility:hidden}#ov:not(.vc) .cf{display:none}#ov .sp{position:relative}#ov .cf{position:absolute;top:0;left:0;right:0}/* 홈 · 싱글 칸(vs) · 처음부터 확인(vc): 홈과 싱글 칸은 같은 칸(3행)에 겹치고 안 보이는 쪽은 visibility 로만 숨김, 확인은 싱글 칸 버튼 자리 위에 → 칸을 바꿔도 높이가 같아 제목 · 로고가 움직이지 않음 */#ov [data-f].f{outline:2px solid #fff;outline-offset:4px}
 #ov .mt{opacity:.62;box-shadow:none}#ov .mt small{display:inline-block;margin-left:.9em;padding:.15em .6em .2em;font:700 max(10px,.45em) system-ui;letter-spacing:.1em;vertical-align:.3em;border:1px solid currentColor;border-radius:999px}/* 멀티: 준비 중 (흐리게 · 작은 꼬리표) */
 #ov .mn{margin:0;font-size:max(12px,min(1.1vw,1.85vh));letter-spacing:.06em;color:#ffd27a;opacity:0;transition:opacity .25s;width:0;min-width:100%}#ov .mn.on{opacity:1}
-#ov .ct small{display:block;margin-top:.4em;font:600 max(11px,.5em)/1.35 system-ui;letter-spacing:.03em;color:#3d4955;white-space:normal}/* 이어하기 아랫줄: 이어 할 스토리 */
+#ov .ct small{display:block;margin-top:.4em;font:600 max(11px,.5em)/1.35 system-ui;letter-spacing:.03em;color:#3d4955;white-space:normal;word-break:keep-all;text-wrap:balance}#ov .ct small span{display:inline-block}/* 이어하기 아랫줄: 이어 할 스토리 (조각 = ctl()) */
 #ov .sp .bk,#ov .cf .cn{justify-self:start;padding:.45em 1.5em;font:600 max(12px,.62em) system-ui;letter-spacing:.2em;color:#dfe8f2;background:#0006;border:1px solid #fff5;box-shadow:none}#ov .sp .bk:hover,#ov .cf .cn:hover{color:#fff;border-color:#fff}
 #ov .cf p{margin:0 0 .8em;font-size:max(13px,.62em);line-height:1.5;color:#ffd27a;word-break:keep-all}#ov .cf>div{display:flex;flex-wrap:wrap;gap:.7em}#ov .cf .cy{padding:.45em 1.8em;font-size:max(14px,.75em)}
 html[lang=en] #ov .hm button,html[lang=en] #ov .sp button{letter-spacing:.12em}
@@ -469,7 +474,7 @@ html:not(.touch) #dl{max-width:max(240px,calc(92vw - 356px - 2.8em))}/* 좁은 �
       const lg=G.logo&&G.logo.clkky;// 개발사 로고 (mod_logo — 없으면 빼고)
       ui.ov=G.el('div',{id:'ov',innerHTML:`<a class=tb href="https://tribe-gametopia.vercel.app/" target=_blank rel=noopener><b>GAMETOPIA</b> ↗</a><h1>SECOND<i>KOREAN WARS</i></h1>`
         + `<div class=hm><button class=sg data-f>싱글</button><button class=mt data-f>멀티<small>준비 중</small></button><p class=mn role=status>멀티플레이는 준비 중입니다</p></div>`
-        + `<div class=sp><button class=ct data-f>이어하기<small></small></button><button class=nw data-f>처음부터</button><div class=cf><p></p><div><button class=cy data-f>시작</button><button class=cn data-f>취소</button></div></div><button class=bk data-f>◂ 뒤로</button></div>`
+        + `<div class=sp><button class=ct data-f>이어하기<small data-i18n-skip></small></button><button class=nw data-f>처음부터</button><div class=cf><p></p><div><button class=cy data-f>시작</button><button class=cn data-f>취소</button></div></div><button class=bk data-f>◂ 뒤로</button></div>`
         + `<div class=dkb></div><div class=k><b>컷신</b> 마우스: 둘러보기 · Space: 건너뛰기 (누르고 있으면 빨리 감기)<br><b>전투</b> WASD 이동 · 마우스 조준 · 왼쪽 클릭 사격 · 오른쪽 클릭 정조준 · R 재장전 · E 줍기 · Shift 달리기 · C 앉기<br><b>F2</b> 그래픽 설정 · <b>↑ ↓ Enter</b> 선택 · <b>Esc</b> 뒤로</div>`
         + (lg?`<img class=lg src="${lg.src}" alt="${lg.alt||'CLKKY STUDIO'}" width=${lg.w||800} height=${lg.h||612} draggable=false>`:'')});
       const q=c=>ui.ov.querySelector(c);
@@ -487,7 +492,7 @@ html:not(.touch) #dl{max-width:max(240px,calc(92vw - 356px - 2.8em))}/* 좁은 �
       ui.ov.addEventListener('mousedown',e=>{e.target.closest&&e.target.closest('button')&&e.preventDefault();});
       ui.ov.addEventListener('mouseover',e=>{const b=e.target.closest&&e.target.closest('[data-f]'),i=b?items().indexOf(b):-1;if(i>=0&&i!==H.f){H.f=i;focus();}});
       ui.end.addEventListener('click',()=>{TR.n&&trSkip();});// 장 넘김 카드: 클릭 · 탭 = 건너뛰기
-      home('home');
+      home('home');G.i18n&&G.i18n.onChange&&G.i18n.onChange(()=>ctl(H.n));// 언어를 바꾸면 이어하기 줄을 다시 씀
       ui.sk.onclick=()=>{S.nx=Math.min(S.nx,S.t);S.lineEnd=S.t;};
       // Space 한 번 = 건너뛰기 버튼 (스토리 1~5 공용 #sk, 보일 때만 · 일시정지 중 제외) · 누르고 있으면 빨리 감기
       addEventListener('keydown',e=>{if(e.code!=='Space'||e.repeat||G.paused)return;const b=document.getElementById('sk');if(b&&b.style.display==='block'&&b.style.visibility!=='hidden')b.click();});

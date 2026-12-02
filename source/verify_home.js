@@ -1,0 +1,305 @@
+// 홈 · 캠페인 검증 — node verify_home.js [home | keys | save | blocked | chain | s2 | logo | touch | en | shots] [--shots=<폴더>] (인자 없으면 shots 빼고 전부)
+// 홈: 싱글 · 멀티 (장 고르기 · 크레딧 미리 보기 없음) · 멀티 = 준비 중 안내 2.5초 · 싱글 칸(이어하기 · 처음부터 · 뒤로) · 처음부터 확인 · 키보드(Enter · Esc · Backspace · ↑ ↓ · 누르고 있기)
+//   · Esc 는 홈에서 일시정지 메뉴를 열지 않음 · 이어하기: 저장 없으면 숨김 · 있으면 이어 할 스토리 줄 · 새로고침해도 남음 · 저장소가 막혀도 동작
+// 캠페인: 장 넘김 카드 1→2 · 2→3(처형 · 거절 두 갈래) · 3→4 · 4→5 (4초 · Space · Enter · 클릭 · 탭 · 처음 .4초와 자동 반복은 무시 · 일시정지 중 멈춤 · 처음 화면으로 · 장면 점프 = 취소)
+//   · 스토리 5 크레딧 → 끝 카드 = 처음 화면만 · 이어하기 기록 지움
+// 로고: 홈 · 크레딧의 <img> (mod_logo 그림 그대로 · 800×612) · 다른 것과 겹치지 않음 (1920×1080 · 1280×720 · 1024×768 · 터치 844×390 · 667×375 · 한국어 · 영어 · 업데이트 알림 — 등장 애니메이션 없이 잼)
+// 배치: 홈 · 멀티 안내 · 싱글 칸 · 확인을 오가도 배지 · 제목 · 로고가 그대로 · 이어하기 줄은 ',' ':' 뒤에서만 줄 바꿈 · 장 넘김 카드가 뜨면 끝낸 스토리 다음 번호를 저장
+// 터치: 버튼 44px (배지 · 언어는 누르는 자리 44px) · 겹침 없음 (업데이트 알림은 언어 버튼 위) · Android 뒤로 · 탭으로 장 넘김 · 영어(G.i18n.miss 비어 있음) · G.errors · 콘솔 오류 없음
+// shots: 홈 · 싱글 칸 · 확인 · 멀티 안내 · 장 넘김 카드 · 크레딧 로고 스크린숏 (deviceScaleFactor 1, --shots 폴더에 — 저장소 안에 두지 말 것)
+const fs = require('fs'), path = require('path');
+const { chromium } = require('playwright');
+const FLAGS = ['--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--autoplay-policy=no-user-gesture-required'];
+const MODS = 'gpu,sky,post,mesh,fx,audio,i18n,logo,people,guns,arms,cabin,fps,village,story2,palace,story3,ruins,story4,grounds,story5,story,credits,desktop,touch,en1,en2,en3,en4,en5,enui,enarms';
+const STEP = `{const dt=.05;G.time+=dt;G.dt=dt;G.frame++;G.lights.length=0;for(const m of G.order)m.update&&m.update(dt);G.mods.people.prepare&&G.mods.people.prepare();}`;
+const args = process.argv.slice(2), only = args.filter(a => !a.startsWith('--'));
+const want = k => only.length ? only.includes(k) : k !== 'shots';
+const SHOTS = (args.find(a => a.startsWith('--shots=')) || '').slice(8);
+const KO = /[가-힣ㄱ-ㆎ]/;
+// 페이지 안 도우미: 상자 · 보임 · 겹침 · 키 · 홈 상태
+const LIB = `const $q=s=>document.querySelector(s),$a=s=>[...document.querySelectorAll(s)],H=G.story.H;
+  const R=e=>{if(!e)return null;const q=e.getBoundingClientRect();return {l:Math.round(q.left),t:Math.round(q.top),r:Math.round(q.right),b:Math.round(q.bottom),w:Math.round(q.width),h:Math.round(q.height)};};
+  const vis=e=>{if(!e||!e.isConnected)return false;const c=getComputedStyle(e);if(c.display==='none'||c.visibility==='hidden')return false;let p=e;while(p&&p!==document.body){const s=getComputedStyle(p);if(s.display==='none'||s.visibility==='hidden'||+s.opacity<.02)return false;p=p.parentElement;}const q=e.getBoundingClientRect();return q.width>0&&q.height>0;};
+  const hit=(a,b)=>a&&b&&a.l<b.r&&b.l<a.r&&a.t<b.b&&b.t<a.b;
+  const K=(c,rp,t)=>dispatchEvent(new KeyboardEvent(t||'keydown',{code:c,key:c==='Space'?' ':c,repeat:!!rp,bubbles:true,cancelable:true}));
+  const fc=()=>{const e=$q('#ov .f');return e?e.className.replace(/ ?\\bf\\b/,''):'';};
+  const st=()=>({s1:G.story.S.on,on:[2,3,4,5].filter(n=>G['story'+n]&&G['story'+n].on),ov:getComputedStyle($q('#ov')).display,end:getComputedStyle($q('#end')).display,card:!!$q('#end .tr')&&$q('#end').style.display==='grid',save:G.story.saved(),tr:G.story.TR.n,view:H.v,cf:H.cf,menu:G.desktop?G.desktop.menu:'',paused:!!G.paused});
+  const run=n=>{for(let i=0;i<n;i++)${STEP}};
+  // 홈에 보이는 낱낱의 것 (겹침 검사): 배지 · 제목 · 버튼 · 안내 · 앱 줄 · 언어 · 로고 · 버전 · 업데이트 알림 · 터치 안내 + 성능 알약
+  const parts=()=>['#ov a.tb','#ov h1','#ov .hm button','#ov .mn','#ov .sp>button','#ov .cf p','#ov .cf button','#ov .dkb button','#ov .k','#ov .tk','#ov .lng','#ov img.lg','#ov .dkv','#ov .dkup','#perf>div:first-child'].flatMap(s=>$a(s)).filter(vis).map(e=>({k:(e.className||e.tagName).toString().slice(0,12),...R(e)}));
+  const clash=L=>{const o=[];for(let i=0;i<L.length;i++)for(let j=i+1;j<L.length;j++)if(hit(L[i],L[j]))o.push(L[i].k+'×'+L[j].k);return o;};
+  const toast=()=>{const o=$q('#ov');let t=$q('#ov .dkup');if(!t){t=document.createElement('div');t.className='dkup';t.innerHTML='<b>새 버전 0.21 준비됨</b><small>지금 적용하면 처음 화면으로 돌아갑니다</small><button>지금 적용</button><i title=닫기>×</i>';o.appendChild(t);}t.style.animation='none';return t;};
+  // 제목 · 배지 · 로고 자리 (홈 · 멀티 안내 · 싱글 칸 · 확인을 오가도 그대로여야 함)
+  const hdr=()=>{const g=e=>{const q=R(e);return q?q.l+','+q.t:'';};return [g($q('#ov a.tb')),g($q('#ov h1')),g($q('#ov img.lg'))].join(' ');};
+  // 이어하기 아랫줄: 조각(쉼표 · 쌍점 뒤에서 끊음)이 한 줄에 들어가면 그 안에서는 줄이 바뀌지 않음 (줄이 ':' 로 시작하지 않음 · 'Seogang / City' 없음) · 글자는 CH 그대로
+  const ctl=()=>{const sm=$q('#ov .ct small'),cw=sm.getBoundingClientRect().width,lh=parseFloat(getComputedStyle(sm).lineHeight),sp=$a('#ov .ct small span').map(e=>{const q=e.getBoundingClientRect();return {t:e.textContent,w:Math.round(q.width),h:Math.round(q.height),y:Math.round(q.top)};});
+    return {txt:sm.textContent,sp,lines:new Set(sp.map(x=>x.y)).size,bad:sp.filter(x=>x.h>lh*1.5&&x.w<cw-2).map(x=>x.t).concat(sp.filter(x=>/^[:,]/.test(x.t)).map(x=>x.t))};};`;
+// 영어 화면 글자 (언어 버튼처럼 data-i18n-skip 인 곳은 뺌)
+const TXT = `const txt=r=>{let s='';const w=document.createTreeWalker(r,5,{acceptNode:n=>n.nodeType===1&&(n.hasAttribute('data-i18n-skip')||/^(STYLE|SCRIPT)$/.test(n.tagName))?2:1});while(w.nextNode()){const n=w.currentNode;if(n.nodeType===3&&n.parentElement&&vis(n.parentElement))s+=n.nodeValue+' ';}return s.replace(/\\s+/g,' ').trim();};`;
+
+(async () => {
+  const PORT = await require('./srv.js')();
+  let bad = 0; const say = (ok, m) => { if (!ok) bad++; console.log((ok ? 'PASS ' : 'FAIL ') + m); };
+  const b = await chromium.launch({ args: FLAGS });
+  const open = async (q, vp = { width: 1280, height: 720 }, po = {}, init) => {
+    const p = await b.newPage(Object.assign({ viewport: vp, deviceScaleFactor: 1 }, po)), logs = [];
+    p.on('console', m => (m.type() === 'error' || m.type() === 'warning') && !/CONTEXT_LOST|404|Failed to load/.test(m.text()) && logs.push(m.text().slice(0, 200))); p.on('pageerror', e => logs.push('pageerror ' + e.message));
+    if (init) await p.addInitScript(init);
+    await p.goto(`http://localhost:${PORT}/source/dev.html?step&q=LOW&mods=${MODS}${q}`); await p.waitForFunction(() => window.G && (G.ready || G.dead), null, { timeout: 180000 });
+    await p.evaluate(`(async()=>{for(let i=0;i<3;i++)${STEP};const im=document.querySelector('#ov img.lg');im&&await im.decode().catch(()=>0);})()`);
+    return [p, logs];
+  };
+  const ev = (p, body) => p.evaluate(`(async()=>{${LIB}${TXT}${body}})()`);
+
+  // 1) 홈: 싱글 · 멀티 · 앱 줄 · 멀티 안내 2.5초 · 싱글 칸(저장 없음) · 뒤로 · 처음부터 → 스토리 1 (저장 1) · 처음 화면으로 → 홈(싱글 칸 닫힘) · 이어하기 줄
+  if (want('home')) {
+    const [p, logs] = await open('&lang=ko&desktop');
+    const r = await ev(p, `const o={};const nf=()=>$q('#ov .mn').classList.contains('on');
+      o.hm=$a('#ov .hm button').map(e=>e.firstChild.nodeValue.trim());o.tag=$q('#ov .mt small').textContent;o.row=$a('#ov .dkb button').map(e=>e.textContent);
+      o.old={ch:!!$q('#ov .ch'),cr:!!$q('#ov .cr'),start:$a('#ov button').some(e=>/시 작/.test(e.textContent)),credits:/크레딧/.test($q('#ov').innerText)};
+      o.v0={view:H.v,hm:vis($q('#ov .hm')),sp:vis($q('#ov .sp')),f:fc(),mt:+getComputedStyle($q('#ov .mt')).opacity};
+      $q('#ov .mn').style.transition='none';$q('#ov .mt').click();o.mn={on:nf(),op:+getComputedStyle($q('#ov .mn')).opacity,txt:$q('#ov .mn').textContent,view:H.v,s:st()};run(40);o.mn.at2=nf();run(12);o.mn.at26=nf();
+      $q('#ov .sg').click();o.sp={view:H.v,hm:vis($q('#ov .hm')),dkb:vis($q('#ov .dkb')),ct:vis($q('#ov .ct')),nw:vis($q('#ov .nw')),bk:vis($q('#ov .sp .bk')),cf:vis($q('#ov .cf')),f:fc(),nwTxt:$q('#ov .nw').textContent,bkTxt:$q('#ov .sp .bk').textContent};
+      $q('#ov .sp .bk').click();o.back={view:H.v,hm:vis($q('#ov .hm')),f:fc()};
+      $q('#ov .sg').click();$q('#ov .nw').click();o.nw={...st(),beat:G.story.S.beat,ls:localStorage.getItem('skw-campaign')};run(10);
+      G.story.title();o.ttl={...st(),sp:vis($q('#ov .sp')),music:G.sfx.mode()};$q('#ov .sg').click();o.ttl.ct=vis($q('#ov .ct'));o.ttl.ctl=$q('#ov .ct small').textContent;o.ttl.f=fc();
+      o.errs=G.errors.slice();return o;`);
+    say(JSON.stringify(r.hm) === '["싱글","멀티"]' && r.tag === '준비 중' && JSON.stringify(r.row) === '["설정","게임 종료"]' && !r.old.ch && !r.old.cr && !r.old.start && !r.old.credits
+      && r.v0.view === 'home' && r.v0.hm && !r.v0.sp && r.v0.f === 'sg' && r.v0.mt < 1, 'home: 싱글 · 멀티(흐림 · 준비 중 꼬리표) · 앱 줄 설정 · 게임 종료 · no chapter list / 시 작 / 크레딧: ' + JSON.stringify({ hm: r.hm, tag: r.tag, row: r.row, old: r.old, v0: r.v0 }));
+    say(r.mn.on && r.mn.op > .9 && r.mn.txt === '멀티플레이는 준비 중입니다' && r.mn.view === 'home' && !r.mn.s.s1 && !r.mn.s.on.length && r.mn.s.ov === 'grid' && r.mn.at2 && !r.mn.at26, '멀티: does not navigate, shows 멀티플레이는 준비 중입니다 for ~2.5 s: ' + JSON.stringify(r.mn));
+    say(r.sp.view === 'single' && !r.sp.hm && !r.sp.dkb && !r.sp.ct && r.sp.nw && r.sp.bk && !r.sp.cf && r.sp.f === 'nw' && r.sp.nwTxt === '처음부터' && r.sp.bkTxt === '◂ 뒤로' && r.back.view === 'home' && r.back.hm && r.back.f === 'sg',
+      'Single panel without a save: only 처음부터 · ◂ 뒤로 (no 이어하기, no app row) · 뒤로 → home: ' + JSON.stringify({ sp: r.sp, back: r.back }));
+    say(r.nw.s1 === 1 && r.nw.beat === 'cruise' && r.nw.ov === 'none' && r.nw.save === 1 && r.nw.ls === '1' && !r.nw.cf && r.ttl.view === 'home' && !r.ttl.sp && r.ttl.ov === 'grid' && r.ttl.music === 'calm' && r.ttl.ct && r.ttl.ctl === '스토리 1 — 서강시 : 전쟁의 시작' && r.ttl.f === 'ct' && !r.errs.length && !logs.length,
+      '처음부터 (no save) starts Story 1 at once and saves 1 · 처음 화면 → home with the panel closed · 이어하기 now shows 스토리 1: ' + JSON.stringify({ nw: r.nw, ttl: r.ttl, errs: r.errs, logs: logs.slice(0, 3) }));
+    await p.close();
+  }
+
+  // 2) 키보드: Enter = 싱글 · 누르고 있는 Enter(자동 반복)는 아무 일 없음 · Esc · Backspace = 뒤로 · 홈의 Esc 는 일시정지 메뉴가 아님 · 숫자 1~5 없음 · ↑ ↓ · 확인(취소에서 시작)
+  if (want('keys')) {
+    const [p, logs] = await open('&lang=ko&desktop');
+    const r = await ev(p, `const o={};
+      K('Enter');o.e1={view:H.v};for(let n=0;n<4;n++){K('Enter',1);run(1);}o.e1.rep={...st(),view:H.v};
+      K('Escape');o.esc1={view:H.v};for(let n=0;n<3;n++){K('Escape',1);run(1);}K('Escape');run(2);o.esc2=st();
+      K('Enter');K('Backspace');o.bs=st();
+      for(const d of [1,2,3,4,5])K('Digit'+d);run(2);o.dig={...st(),f:fc()};
+      K('ArrowDown');o.ad=fc();K('Enter');o.mn=$q('#ov .mn').classList.contains('on')&&H.v==='home';K('ArrowUp');o.au=fc();K('ArrowUp');o.au2=fc();K('ArrowDown');
+      // 저장 4: 이어하기에서 시작 · ↓ 처음부터 · ↓ 뒤로 · ↓ 다시 이어하기 · Enter = 스토리 4
+      G.story.save(4);G.story.title();K('Enter');o.s4={f:fc(),ctl:$q('#ov .ct small').textContent};K('ArrowDown');o.s4.f1=fc();K('ArrowDown');o.s4.f2=fc();K('ArrowDown');o.s4.f3=fc();K('Enter');run(3);o.s4.after={...st(),beat:G.story4.S.beat};
+      for(let n=0;n<4;n++){K('Enter',1);run(1);}o.s4.held=st();
+      // 처음부터 확인: 취소에서 시작 · Enter(취소) · Esc · ↑ 시작 → 스토리 1 · 저장 1
+      G.story.title();K('Enter');K('ArrowDown');o.cf={f:fc()};K('Enter');o.cf.open={cf:H.cf,f:fc(),txt:$q('#ov .cf p').textContent,btn:$a('#ov .cf button').map(e=>e.textContent),ct:vis($q('#ov .ct')),nw:vis($q('#ov .nw'))};
+      K('Enter');o.cf.cancel={cf:H.cf,view:H.v,f:fc(),save:G.story.saved()};K('Enter');K('Escape');o.cf.esc={cf:H.cf,view:H.v};K('Enter');for(let n=0;n<3;n++)K('Enter',1);o.cf.rep={cf:H.cf,s1:G.story.S.on};
+      K('ArrowUp');o.cf.up=fc();K('Enter');run(3);o.cf.go={...st(),beat:G.story.S.beat};
+      o.errs=G.errors.slice();return o;`);
+    say(r.e1.view === 'single' && r.e1.rep.view === 'single' && !r.e1.rep.s1 && !r.e1.rep.on.length && r.esc1.view === 'home' && r.esc2.view === 'home' && r.esc2.menu === '' && !r.esc2.paused && r.esc2.ov === 'grid'
+      && r.bs.view === 'home' && r.dig.view === 'home' && !r.dig.s1 && !r.dig.on.length && r.dig.f === 'sg',
+      'keys: Enter on home = 싱글 · held Enter (repeat) does nothing · Esc / Backspace = back · Esc on home opens no pause menu · Digit1–5 do nothing: ' + JSON.stringify({ e1: r.e1, esc1: r.esc1, esc2: r.esc2, bs: r.bs, dig: r.dig }));
+    say(r.ad === 'mt' && r.mn && r.au === 'sg' && r.au2 === 'mt', 'keys: ↑ ↓ move the highlight (wraps) · Enter on 멀티 = 준비 중 note: ' + JSON.stringify({ ad: r.ad, mn: r.mn, au: r.au, au2: r.au2 }));
+    say(r.s4.f === 'ct' && r.s4.ctl === '스토리 4 — 폐허가 된 서강 : 고혁명의 배신' && r.s4.f1 === 'nw' && r.s4.f2 === 'bk' && r.s4.f3 === 'ct' && JSON.stringify(r.s4.after.on) === '[4]' && r.s4.after.beat === 'intro' && r.s4.after.ov === 'none' && r.s4.after.save === 4 && !r.s4.after.s1
+      && JSON.stringify(r.s4.held.on) === '[4]', 'keys with a save (Story 4): Single panel starts on 이어하기 · ↓ 처음부터 · 뒤로 · wraps · Enter = 이어하기 → Story 4 from its start (save kept): ' + JSON.stringify(r.s4));
+    const c = r.cf;
+    say(c.f === 'nw' && c.open.cf === 1 && c.open.f === 'cn' && c.open.txt === '이어하기 기록(스토리 4)이 지워집니다. 처음부터 시작할까요?' && JSON.stringify(c.open.btn) === '["시작","취소"]' && !c.open.ct && !c.open.nw
+      && c.cancel.cf === 0 && c.cancel.view === 'single' && c.cancel.f === 'nw' && c.cancel.save === 4 && c.esc.cf === 0 && c.esc.view === 'single' && c.rep.cf === 1 && !c.rep.s1 && c.up === 'cy'
+      && c.go.s1 === 1 && c.go.beat === 'cruise' && !c.go.on.length && c.go.save === 1 && !r.errs.length && !logs.length,
+      'keys: 처음부터 with a Story 4 save asks first (starts on 취소) · Enter on 취소 / Esc close it (save kept) · held Enter does nothing · ↑ 시작 + Enter → Story 1, save 1: ' + JSON.stringify(c) + (r.errs.length || logs.length ? ' ' + JSON.stringify([r.errs, logs.slice(0, 3)]) : ''));
+    await p.close();
+  }
+
+  // 3) 저장: 처음부터 → 장 넘김 → 스토리 2 저장 → 새로고침 → 이어하기(스토리 2) → 스토리 2 처음 · 처음부터 확인 → 취소 / 시작 · 저장 1 이면 확인 없음
+  if (want('save')) {
+    const [p, logs] = await open('&lang=ko&desktop');
+    const a = await ev(p, `const o={fresh:{save:G.story.saved(),ls:localStorage.getItem('skw-campaign')}};$q('#ov .sg').click();o.fresh.ct=vis($q('#ov .ct'));$q('#ov .nw').click();run(5);
+      G.story.go('end');run(90);o.s2={...st(),ls:localStorage.getItem('skw-campaign')};return o;`);
+    await p.reload(); await p.waitForFunction(() => window.G && (G.ready || G.dead), null, { timeout: 180000 });
+    const r = await ev(p, `run(3);const o={boot:{...st(),ls:localStorage.getItem('skw-campaign')}};$q('#ov .sg').click();o.sp={ct:vis($q('#ov .ct')),ctl:$q('#ov .ct small').textContent,f:fc()};
+      $q('#ov .ct').click();run(3);o.go={...st(),beat:G.story2.S.beat,village:!!G.village.on};
+      G.story.title();$q('#ov .sg').click();$q('#ov .nw').click();o.ask={cf:H.cf,txt:$q('#ov .cf p').textContent,s:st()};$q('#ov .cn').click();o.cancel={cf:H.cf,view:H.v,save:G.story.saved()};
+      $q('#ov .nw').click();$q('#ov .cy').click();run(3);o.yes={...st(),beat:G.story.S.beat};
+      G.story.title();$q('#ov .sg').click();$q('#ov .nw').click();run(3);o.one={...st()};// 저장 1: 지울 것이 없음 → 확인 없이 바로
+      o.errs=G.errors.slice();return o;`);
+    say(a.fresh.save === 0 && a.fresh.ls === null && !a.fresh.ct && JSON.stringify(a.s2.on) === '[2]' && a.s2.save === 2 && a.s2.ls === '2' && r.boot.save === 2 && r.boot.ls === '2' && r.boot.ov === 'grid' && r.boot.view === 'home'
+      && r.sp.ct && r.sp.ctl === '스토리 2 — 북한 마을 : 5일전으로' && r.sp.f === 'ct' && JSON.stringify(r.go.on) === '[2]' && r.go.beat === 'square' && r.go.village && r.go.ov === 'none' && r.go.save === 2,
+      'save: fresh = no 이어하기 · campaign reaches Story 2 → saved 2 · survives a reload · 이어하기 (스토리 2 line) starts Story 2 from the beginning: ' + JSON.stringify({ a, boot: r.boot, sp: r.sp, go: r.go }));
+    say(r.ask.cf === 1 && /스토리 2/.test(r.ask.txt) && !r.ask.s.s1 && r.cancel.cf === 0 && r.cancel.view === 'single' && r.cancel.save === 2 && r.yes.s1 === 1 && r.yes.beat === 'cruise' && r.yes.save === 1
+      && r.one.s1 === 1 && !r.one.cf && r.one.save === 1 && !r.errs.length && !logs.length,
+      'save: 처음부터 over a Story 2 save → confirm (취소 keeps it · 시작 → Story 1, save 1) · a Story 1 save starts without asking: ' + JSON.stringify({ ask: r.ask, cancel: r.cancel, yes: r.yes, one: r.one, errs: r.errs, logs: logs.slice(0, 3) }));
+    await p.close();
+  }
+
+  // 4) 저장소가 막힘 (localStorage 접근이 예외): 홈 · 싱글 칸(처음부터만) · 시작 · 이번 실행 동안은 이어하기 · 장 넘김 → 오류 없음
+  if (want('blocked')) {
+    const [p, logs] = await open('&lang=ko&desktop', undefined, {}, () => { Object.defineProperty(window, 'localStorage', { configurable: true, get() { throw new DOMException('blocked', 'SecurityError'); } }); });
+    const r = await ev(p, `const o={};try{localStorage.length;o.ls='open';}catch(e){o.ls='blocked';}
+      o.home={...st(),hm:vis($q('#ov .hm'))};$q('#ov .sg').click();o.sp={ct:vis($q('#ov .ct')),nw:vis($q('#ov .nw'))};$q('#ov .nw').click();run(5);o.s1=st();
+      G.story.go('end');run(90);o.s2=st();G.story.title();$q('#ov .sg').click();o.mem={ct:vis($q('#ov .ct')),ctl:$q('#ov .ct small').textContent};$q('#ov .ct').click();run(3);o.cont=st();
+      o.errs=G.errors.slice();return o;`);
+    say(r.ls === 'blocked' && r.home.ov === 'grid' && r.home.hm && !r.sp.ct && r.sp.nw && r.s1.s1 === 1 && JSON.stringify(r.s2.on) === '[2]' && r.s2.save === 2 && r.mem.ct && r.mem.ctl === '스토리 2 — 북한 마을 : 5일전으로' && JSON.stringify(r.cont.on) === '[2]'
+      && !r.errs.length && !logs.length, 'storage blocked: home works, Single panel shows only 처음부터, Story 1 → chapter card → Story 2, 이어하기 kept in memory for this session, no errors: ' + JSON.stringify(r) + JSON.stringify(logs.slice(0, 3)));
+    await p.close();
+  }
+
+  // 5) 캠페인 장 넘김: 1→2 (4초 · 처음 .4초와 자동 반복 무시) · 2→3 (Space) · 3→4 (Esc = 일시정지 메뉴 · 멈춤 → Enter) · 4→5 (클릭) · 취소(처음 화면으로 · 장면 점프) · 스토리 5 끝 카드
+  if (want('chain')) {
+    const [p, logs] = await open('&lang=ko&desktop', { width: 960, height: 540 });
+    const r = await ev(p, `const o={};const scn=()=>({cabin:!!G.cabin.on,village:!!G.village.on,palace:!!G.palace.on,ruins:!!G.ruins.on,grounds:!!G.grounds.on,timeK:G.timeK,ext:G.ruins.ext==null?null:1,bound:!!G.arms.bound});
+      const card=()=>({h2:($q('#end .tr h2')||{}).textContent,nx:($q('#end .tr .nx b')||{}).textContent,ns:($q('#end .tr .ns')||{}).textContent,pl:($q('#end .tr .nx p')||{}).textContent,ts:($q('#end .tr .ts')||{}).textContent});
+      const until=(f,max)=>{let i=0;for(;i<max&&!f();i++)run(1);return +(i*.05).toFixed(2);};
+      $q('#ov .sg').click();$q('#ov .nw').click();run(3);
+      // 1→2
+      G.story.go('end');o.c1={...st(),...card(),win:G.story.S.win,beat:G.story.S.beat,sk:getComputedStyle($q('#sk')).display};
+      K('Enter');run(2);o.c1.early=st().card;K('Space',1);K('Enter',1);run(2);o.c1.rep=st().card;
+      o.c1.t=+(G.story.TR.t).toFixed(2)+until(()=>G.story2.on,200);o.c1.after={...st(),...scn(),beat:G.story2.S.beat,music:G.sfx.mode(),keys:Object.keys(G.keys).filter(k=>G.keys[k])};
+      G.desktop.pause();o.c1.pause=$q('#dk').innerText.split('\\n').find(l=>/스토리 2/.test(l))||'';G.desktop.resume();
+      // 2→3: 새로 누른 Space
+      G.story2.go('end');run(2);o.c2={...st(),...card()};run(8);G.keys.Space=true;K('Space');run(1);o.c2.after={...st(),...scn(),beat:G.story3.S.beat};G.keys.Space=false;K('Space',0,'keyup');
+      // 3→4: Esc = 일시정지 메뉴 (끝난 스토리 3 이 카드 뒤에서 켜져 있음) · 일시정지 동안 실제 G.tick 으로 5초 → 그대로 · 풀고 Enter
+      G.story3.go('end');run(2);o.c3={...st(),...card()};run(8);K('Escape');o.c3.esc={menu:G.desktop.menu,paused:!!G.paused};const t0=G.story.TR.t;await G.test.run(100,.05);o.c3.held={tr:G.story.TR.n,dt:+(G.story.TR.t-t0).toFixed(3),card:st().card};
+      G.desktop.resume();K('Enter');run(1);o.c3.after={...st(),...scn(),beat:G.story4.S.beat};
+      // 4→5: 카드 클릭
+      G.story4.go('end');run(10);o.c4={...st(),...card()};$q('#end').click();run(1);o.c4.after={...st(),...scn(),beat:G.story5.S.beat};
+      // 취소: 일시정지 메뉴 → 처음 화면으로 (장 넘김 없음) · 장면 점프 (다시 시작 길)
+      G.story.title();G.story.begin(4);G.story4.go('end');run(5);o.x1s=G.story.saved();G.desktop.pause();G.desktop.toTitle();run(100);o.x1=st();$q('#ov .sg').click();o.x1.ctl=$q('#ov .ct small').textContent;$q('#ov .sp .bk').click();
+      G.story.begin(2);G.story2.go('end');run(3);o.x2={card:st().card};G.story2.go('square');run(100);o.x2.after={...st(),beat:G.story2.S.beat};
+      // 스토리 5 끝: 크레딧(이어하기 기록 지움) → 끝 카드 = 처음 화면만 → 홈 (싱글 칸: 처음부터만)
+      G.story.title();G.story.play(5);run(3);o.c5={save0:G.story.saved()};G.story5.go('credits');run(3);o.c5.cr={on:G.credits.on,save:G.story.saved()};G.credits.skip();run(3);
+      o.c5.end={...st(),btn:$a('#end button').map(e=>e.textContent),h2:($q('#end h2')||{}).textContent};$q('#end button').click();run(3);o.c5.home=st();$q('#ov .sg').click();o.c5.ct=vis($q('#ov .ct'));o.c5.nw=vis($q('#ov .nw'));
+      o.errs=G.errors.slice();return o;`);
+    const c1 = r.c1, A = c1.after;
+    say(c1.card && c1.h2 === '스토리 1 — 끝' && c1.nx === '스토리 2 — 북한 마을 : 5일전으로' && c1.ns === '조선민주주의인민공화국편' && c1.pl === '플레이어: 북한 군인(동무) · AKM 소총' && c1.ts === 'Space · 건너뛰기 ▸' && c1.win === true && c1.beat === 'end' && c1.s1 === 1 && c1.sk === 'none'
+      && c1.early && c1.rep && c1.t >= 3.95 && c1.t <= 4.15 && c1.save === 2, 'chain 1→2: card (save already 2) 스토리 1 — 끝 + next chapter (CH title · 편 · player line) · fresh Enter in the first .4 s and held keys (repeat) do not skip · switches after ' + c1.t + ' s: ' + JSON.stringify(c1).slice(0, 600));
+    say(JSON.stringify(A.on) === '[2]' && !A.s1 && A.beat === 'square' && A.ov === 'none' && A.end === 'none' && !A.card && A.save === 2 && !A.cabin && A.village && !A.palace && !A.ruins && !A.grounds && A.timeK === 1 && A.music === 'calm' && !A.keys.length && /스토리 2 — 북한 마을/.test(c1.pause),
+      'chain 1→2: Story 2 starts exactly like begin(2) (only Story 2 on, Story 1 off, village scene, save 2, keys cleared, pause menu names Story 2): ' + JSON.stringify({ A, pause: c1.pause }));
+    say(r.c2.card && r.c2.h2 === '스토리 2 — 끝' && r.c2.nx === '스토리 3 — 북한 주석궁 : 다시 지금 북한으로' && JSON.stringify(r.c2.after.on) === '[3]' && r.c2.after.beat === 'meet' && r.c2.after.palace && !r.c2.after.village && r.c2.after.save === 3,
+      'chain 2→3: a fresh Space skips the card → Story 3 (palace, save 3): ' + JSON.stringify(r.c2));
+    say(r.c3.card && r.c3.h2 === '스토리 3 — 끝' && r.c3.nx === '스토리 4 — 폐허가 된 서강 : 고혁명의 배신' && r.c3.esc.menu === 'pause' && r.c3.esc.paused && r.c3.held.tr === 3 && r.c3.held.dt === 0 && r.c3.held.card
+      && JSON.stringify(r.c3.after.on) === '[4]' && r.c3.after.beat === 'intro' && r.c3.after.ruins && !r.c3.after.palace && r.c3.after.save === 4,
+      'chain 3→4: Esc on the card opens the pause menu, the card waits while paused (5 s of real G.tick), Enter skips → Story 4 (save 4): ' + JSON.stringify(r.c3));
+    say(r.c4.card && r.c4.h2 === '스토리 4 — 끝' && r.c4.nx === '스토리 5 — 주석궁 외부, 폐허가 된 서강시 : 복수' && JSON.stringify(r.c4.after.on) === '[5]' && r.c4.after.beat === 'intro' && r.c4.after.save === 5 && r.c4.after.ruins,
+      'chain 4→5: a click on the card skips → Story 5 (save 5): ' + JSON.stringify(r.c4));
+    say(r.x1s === 5 && r.x1.save === 5 && r.x1.ctl === '스토리 5 — 주석궁 외부, 폐허가 된 서강시 : 복수' && r.x2.card && r.c2.save === 3 && r.c3.save === 4 && r.c4.save === 5,
+      'chain save: the finished chapter is saved when its card appears (card 2→3 save 3 · 3→4 save 4 · 4→5 save 5) · 처음 화면으로 from a card keeps it → 이어하기 = the next story: ' + JSON.stringify({ x1s: r.x1s, x1: r.x1, c2: r.c2.save, c3: r.c3.save, c4: r.c4.save }));
+    say(r.x1.ov === 'grid' && r.x1.view === 'home' && !r.x1.tr && !r.x1.on.length && !r.x1.s1 && r.x1.end === 'none' && r.x2.card && JSON.stringify(r.x2.after.on) === '[2]' && r.x2.after.beat !== 'end' && !r.x2.after.tr,
+      'chain cancel: 처음 화면으로 from the pause menu during a card stays on the home · a scene jump (restart) cancels the pending switch: ' + JSON.stringify({ x1: r.x1, x2: r.x2 }));
+    const c5 = r.c5;
+    say(c5.save0 === 5 && c5.cr.on && c5.cr.save === 0 && c5.end.end === 'grid' && !c5.end.card && c5.end.h2 === '스토리 5 — 끝' && JSON.stringify(c5.end.btn) === '["처음 화면"]' && c5.home.ov === 'grid' && c5.home.view === 'home' && !c5.home.on.length && !c5.ct && c5.nw
+      && !r.errs.length && !logs.length, 'Story 5: credits clear the save · final card has only 처음 화면 → home, Single panel offers only 처음부터: ' + JSON.stringify(c5) + (r.errs.length || logs.length ? ' ' + JSON.stringify([r.errs, logs.slice(0, 3)]) : ''));
+    await p.close();
+  }
+
+  // 6) 스토리 2 의 두 갈래(처형 · 거절) — 둘 다 대본의 결말 → 장 넘김 → 스토리 3 (실제 진행, Space 빨리 감기)
+  if (want('s2')) {
+    for (const ch of ['execute', 'refuse']) {
+      const [p, logs] = await open('&lang=ko&desktop', { width: 960, height: 540 });
+      const r = await ev(p, `G.story.save(2);G.story.title();$q('#ov .sg').click();$q('#ov .ct').click();run(3);const S2=G.story2,S=S2.S,o={start:st()};S2.go('${ch}');const beats=[];let last='',i=0;
+        for(;i<4000&&!st().card;i++){G.keys.Space=true;run(1);if(S.beat!==last){beats.push(S.beat);last=S.beat;}}G.keys.Space=false;
+        o.beats=beats;o.choice=S.choice;o.t=+(i*.05).toFixed(1);o.card={...st(),txt:$q('#end').innerText.replace(/\\s+/g,' ')};let j=0;for(;j<200&&!G.story3.on;j++)run(1);o.after={...st(),beat:G.story3.S.beat,t:+(j*.05).toFixed(2)};
+        o.errs=G.errors.slice();return o;`);
+      say(JSON.stringify(r.start.on) === '[2]' && r.choice === ch && r.beats.includes('burn') && r.beats.includes('end') && /스토리 2 — 끝/.test(r.card.txt) && /스토리 3 — 북한 주석궁/.test(r.card.txt) && JSON.stringify(r.after.on) === '[3]' && r.after.beat === 'meet' && r.after.save === 3
+        && r.after.t >= 3.9 && r.after.t <= 4.2 && !r.errs.length && !logs.length, `Story 2 ${ch} branch is a scripted ending → chapter card → Story 3 (beats ${r.beats.join(' ')}, ${r.t} s of steps): ` + JSON.stringify({ card: r.card.txt, after: r.after, errs: r.errs, logs: logs.slice(0, 3) }));
+      await p.close();
+    }
+  }
+
+  // 7) 로고: 홈 <img> (G.logo.clkky 그대로 · 800×612 · 너비 min(150px,16vw)) · 홈 · 싱글 칸 · 확인 · 업데이트 알림과 겹치지 않음 (PC 1920×1080 · 1280×720 · 1024×768 · 한국어 · 영어) · 크레딧 로고
+  if (want('logo')) {
+    for (const lang of ['ko', 'en']) for (const [w, h] of [[1920, 1080], [1280, 720], [1024, 768]]) {
+      const [p, logs] = await open(`&lang=${lang}&desktop`, { width: w, height: h });
+      const r = await ev(p, `const im=$q('#ov img.lg'),o={img:{nw:im.naturalWidth,nh:im.naturalHeight,alt:im.alt,same:im.getAttribute('src')===G.logo.clkky.src,png:/^data:image\\/png;base64,/.test(im.getAttribute('src')),vis:vis(im),w:R(im).w,h:R(im).h,want:Math.round(Math.min(150,innerWidth*.16))}};
+        const chk=()=>{const L=parts();return {n:L.length,clash:clash(L),out:L.filter(x=>x.l<0||x.t<0||x.r>innerWidth||x.b>innerHeight).map(x=>x.k),hd:hdr()};};
+        o.home0=chk();$q('#ov .sg').click();o.single0=chk();$q('#ov .sp .bk').click();
+        G.story.save(3);G.story.title();o.home=chk();$q('#ov .mn').style.transition='none';$q('#ov .mt').click();o.note=chk();$q('#ov .sg').click();o.single=chk();$q('#ov .nw').click();o.confirm=chk();$q('#ov .cn').click();o.back=chk();
+        o.ct=[1,2,3,4,5].map(n=>{G.story.save(n);G.story.title();$q('#ov .sg').click();const t=G.story.CH[n-1][0],i=t.lastIndexOf(' · ');return {n,want:G.tr(i<0?t:t.slice(0,i)),...ctl()};});
+        G.story.save(0);G.story.title();toast();o.toast=chk();
+        G.story.begin(5);G.story5.go('credits');run(3);const ck=G.credits.el.querySelector('img.ck');await ck.decode().catch(()=>0);o.cr={nw:ck.naturalWidth,alt:ck.alt,same:ck.getAttribute('src')===G.logo.clkky.src,w:R(ck).w,want:Math.round(Math.min(innerWidth*.3,innerHeight*.4,400)),made:[...G.credits.el.querySelectorAll('.m')].map(e=>e.textContent)[2]};
+        o.miss=[...G.i18n.miss];o.errs=G.errors.slice();return o;`);
+      const I = r.img, views = ['home0', 'single0', 'home', 'note', 'single', 'confirm', 'back', 'toast'];
+      say(r.home0.hd === r.single0.hd && ['note', 'single', 'confirm', 'back'].every(v => r[v].hd === r.home.hd) && r.toast.hd === r.home0.hd, `logo ${lang} ${w}×${h}: badge · title · logo stay put when switching home · 멀티 note · Single panel · confirm · back (and when the update toast appears): ` + JSON.stringify(views.map(v => [v, r[v].hd])));
+      say(r.ct.every(c => c.txt === c.want && !c.bad.length && c.sp.length >= 2), `logo ${lang} ${w}×${h}: 이어하기 line = CH title (no 편), lines break only after ':' / ',' (no line starts with ':'; a piece wraps only when it is wider than the button): ` + JSON.stringify(r.ct.map(c => [c.n, c.lines, c.bad, c.sp.map(x => x.t + '@' + x.y)])));
+      say(I.nw === 800 && I.nh === 612 && I.alt === 'CLKKY STUDIO' && I.same && I.png && I.vis && Math.abs(I.w - I.want) <= 1 && Math.abs(I.h - I.w * 612 / 800) <= 2 && views.every(v => r[v].n >= 8 && !r[v].clash.length && !r[v].out.length)
+        && r.cr.nw === 800 && r.cr.alt === 'CLKKY STUDIO' && r.cr.same && Math.abs(r.cr.w - r.cr.want) <= 1 && r.cr.made === (lang === 'ko' ? '스튜디오 로고 말고는 그림 · 소리 · 글꼴 파일 없이 HTML 한 파일' : 'One HTML file — no image, sound or font files apart from the studio logo')
+        && !r.miss.length && !r.errs.length && !logs.length,
+        `logo ${lang} ${w}×${h}: home <img> = G.logo.clkky (800×612, ${I.w}×${I.h} px), nothing overlaps or leaves the screen (home · 멀티 note · Single panel · confirm · update toast), credits logo ${r.cr.w} px: ` + JSON.stringify(views.map(v => [v, r[v].n, r[v].clash, r[v].out])) + (r.errs.length || logs.length || r.miss.length ? ' ' + JSON.stringify([r.miss, r.errs, logs.slice(0, 3)]) : ''));
+      await p.close();
+    }
+  }
+
+  // 8) 터치 (휴대폰 가로 844×390 · 667×375 · 4:3 1024×768 · 앱 줄): 버튼 44px 이상 · 겹침 없음 · 화면 안 · Android 뒤로 · 탭으로 장 넘김 · 한국어 · 영어
+  if (want('touch')) {
+    for (const lang of ['ko', 'en']) for (const [w, h] of [[844, 390], [667, 375], [1024, 768]]) {
+      const [p, logs] = await open(`&lang=${lang}&touch&desktop`, { width: w, height: h }, { hasTouch: true });
+      const r = await ev(p, `const o={};
+        // 누르는 자리: 보이는 버튼 · 언어 · 배지의 가운데가 그 자신 · 배지 · 언어는 위아래 ±21px 도 그 자신 (보이는 크기가 작아도 44px)
+        const own=(e,x,y)=>{const h=document.elementFromPoint(x,y);return !!h&&(h===e||e.contains(h));};
+        const taps=()=>{const o=[];for(const e of $a('#ov button,#ov .lng span,#ov a.tb').filter(vis)){const q=e.getBoundingClientRect(),x=q.left+q.width/2,y=q.top+q.height/2,k=(e.className||e.textContent).trim().slice(0,12);
+          if(!own(e,x,y))o.push(k+':centre');if(q.height<44&&!e.matches('button')&&!(own(e,x,y-21)&&own(e,x,y+21)))o.push(k+':'+Math.round(q.height));}return o;};
+        const chk=()=>{const L=parts(),B=$a('#ov button').filter(e=>vis(e)&&!e.closest('.dkup')).map(e=>({k:e.className||e.textContent,...R(e)}));return {n:L.length,clash:clash(L),out:L.filter(x=>x.l<0||x.t<0||x.r>innerWidth||x.b>innerHeight).map(x=>x.k),small:B.filter(x=>x.h<44).map(x=>x.k+':'+x.h).concat(taps()),hd:hdr()};};
+        o.home=chk();$q('#ov .mn').style.transition='none';$q('#ov .mt').click();o.note=chk();
+        o.back={home:window.skwBack()};$q('#ov .sg').click();o.single0=chk();o.back.sp=window.skwBack();o.back.v=H.v;
+        G.story.save(3);G.story.title();o.home3=chk();$q('#ov .sg').click();o.single=chk();$q('#ov .nw').click();o.confirm=chk();o.back.cf=window.skwBack();o.back.cfv=[H.cf,H.v];
+        o.ct=[1,2,3,4,5].map(n=>{G.story.save(n);G.story.title();$q('#ov .sg').click();const t=G.story.CH[n-1][0],i=t.lastIndexOf(' · ');return {n,want:G.tr(i<0?t:t.slice(0,i)),...ctl()};});
+        G.story.save(0);G.story.title();toast();o.toast=chk();o.toastX=(()=>{const t=R($q('#ov .dkup')),i=R($q('#ov .dkup i'));return i.l>=t.l&&i.r<=t.r&&i.t>=t.t&&i.b<=t.b;})();$q('#ov .sg').click();o.toastSp=chk();$q('#ov .dkup').remove();G.story.title();
+        G.story.play(1);run(3);G.story.go('end');run(10);await null;const ts=$q('#end .tr .ts');o.card={ts:R(ts),tsTxt:ts.textContent,vw:innerWidth,vh:innerHeight,back:window.skwBack(),menu:G.desktop.menu};G.desktop.resume();
+        o.miss=[...G.i18n.miss];o.errs=G.errors.slice();return o;`);
+      await p.touchscreen.tap(w / 2, h / 2); // 장 넘김 카드를 손가락으로 톡
+      const t = await ev(p, `run(2);return st();`);
+      const views = ['home', 'note', 'single0', 'home3', 'single', 'confirm', 'toast', 'toastSp'], C = r.card;
+      say(r.home.hd === r.note.hd && r.home.hd === r.single0.hd && r.home3.hd === r.single.hd && r.home3.hd === r.confirm.hd && r.toast.hd === r.toastSp.hd && r.toastX && r.ct.every(c => c.txt === c.want && !c.bad.length),
+        `touch ${lang} ${w}×${h}: badge · title · logo stay put across home · note · Single panel · confirm (and with the update toast, its × inside it: ${r.toastX}), 이어하기 line breaks only after ':' / ',': ` + JSON.stringify({ hd: views.map(v => [v, r[v].hd]), ct: r.ct.map(c => [c.n, c.lines, c.bad]) }));
+      say(views.every(v => r[v].n >= 6 && !r[v].clash.length && !r[v].out.length && !r[v].small.length) && r.back.home === false && r.back.sp === true && r.back.v === 'home' && r.back.cf === true && JSON.stringify(r.back.cfv) === '[0,"single"]'
+        && C.ts.w >= 46 && C.ts.h >= 46 && C.ts.r <= C.vw - 10 && C.ts.b <= C.vh - 8 && C.tsTxt === (lang === 'ko' ? '건너뛰기 ▸' : 'Skip ▸') && C.back === true && C.menu === 'pause'
+        && JSON.stringify(t.on) === '[2]' && !t.card && !r.miss.length && !r.errs.length && !logs.length,
+        `touch ${lang} ${w}×${h}: home · note · Single panel · confirm · update toast — buttons ≥44 px (badge · language: tap area ≥44 px), no overlap (toast clear of the language toggle and help), on screen · Android back (home false · panel/confirm close) · chapter card skip ${JSON.stringify(C.ts)} + Android back = pause · tap → Story 2: `
+        + JSON.stringify(views.map(v => [v, r[v].n, r[v].clash, r[v].out, r[v].small])) + ' ' + JSON.stringify({ back: r.back, after: t }) + (r.errs.length || logs.length || r.miss.length ? ' ' + JSON.stringify([r.miss, r.errs, logs.slice(0, 3)]) : ''));
+      await p.close();
+    }
+  }
+
+  // 9) 영어: 홈 · 멀티 안내 · 싱글 칸 · 확인 · 장 넘김 카드 1→2 · 4→5 · 끝 카드 — 한국어 없음 · G.i18n.miss 비어 있음
+  if (want('en')) {
+    const [p, logs] = await open('&lang=en&desktop');
+    const r = await ev(p, `const o={};const ov=$q('#ov');o.home=txt(ov);$q('#ov .mn').style.transition='none';$q('#ov .mt').click();o.note=$q('#ov .mn').textContent;
+      G.story.save(3);G.story.title();$q('#ov .sg').click();await null;o.single=txt(ov);o.ct=$q('#ov .ct').innerText.replace(/\\s+/g,' ');$q('#ov .nw').click();await null;o.confirm=txt(ov);// await: 사전(MutationObserver)은 마이크로태스크에서 바꿈
+      const et=()=>$q('#end').innerText.replace(/\\s+/g,' ').trim();
+      $q('#ov .cy').click();run(3);G.story.go('end');run(20);await null;o.c1=et();G.story.TR.t=1;$q('#end').click();run(2);o.s2=G.story2.on;
+      G.story.title();G.story.begin(4);G.story4.go('end');run(20);await null;o.c4=et();G.story.TR.t=1;$q('#end').click();run(2);o.s5=G.story5.on;G.story5.go('end');run(2);await null;o.fin=et();
+      // 싱글 칸이 열린 채 언어를 바꾸면 이어하기 줄도 바뀜 (사전이 아니라 ctl() 이 다시 씀)
+      G.story.save(3);G.story.title();$q('#ov .sg').click();G.i18n.set('ko');await null;o.swKo=$q('#ov .ct small').textContent;G.i18n.set('en');await null;o.swEn=$q('#ov .ct small').textContent;
+      G.story.title();await null;o.home2=txt(ov);o.miss=[...G.i18n.miss];o.errs=G.errors.slice();return o;`);
+    const all = [r.home, r.note, r.single, r.confirm, r.c1, r.c4, r.fin, r.home2].join(' | ');
+    say(!KO.test(all) && !r.miss.length && /Single Player/.test(r.home) && /Multiplayer/.test(r.home) && /Coming soon/.test(r.home) && /Settings/.test(r.home) && /Graphics settings/.test(r.home) && /Select · Esc Back/.test(r.home)
+      && r.note === 'Multiplayer is coming soon' && r.ct === 'Continue Story 3 — The Presidential Palace: Back to the Present' && /New Game/.test(r.single) && /◂ Back/.test(r.single)
+      && /Your saved progress \(Story 3\) will be erased\. Start a new game\?/.test(r.confirm) && /Start Cancel/.test(r.confirm)
+      && /^Story 1 — The End KPA killed 0 \/ 50 Next Chapter Story 2 — A North Korean Village: Five Days Earlier Democratic People's Republic of Korea Player: KPA soldier \(Comrade\) · AKM rifle Space · Skip ▸$/.test(r.c1)
+      && /Story 4 — The End Next Chapter Story 5 — Outside the Presidential Palace, Seogang in Ruins: Revenge Republic of Korea Player: Staff Sgt\. Kim Min-cheol · K2C1 rifle · K7 SMG/.test(r.c4)
+      && /^Story 5 — The End .* Title Screen$/.test(r.fin) && r.s2 && r.s5 && r.swKo === '스토리 3 — 북한 주석궁 : 다시 지금 북한으로' && r.swEn === 'Story 3 — The Presidential Palace: Back to the Present' && !r.errs.length && !logs.length,
+      'English: home · 멀티 note · Single panel · confirm · chapter cards · final card have no Korean (G.i18n.miss ' + JSON.stringify(r.miss) + '): ' + JSON.stringify(r) + (logs.length ? ' ' + JSON.stringify(logs.slice(0, 3)) : ''));
+    await p.close();
+  }
+
+  // 10) 스크린숏 (사람이 보고 확인): --shots=<폴더> · deviceScaleFactor 1
+  if (want('shots')) {
+    const dir = SHOTS || path.join(require('os').tmpdir(), 'skw-home-shots'); fs.mkdirSync(dir, { recursive: true });
+    const snap = async (p, name) => { await p.evaluate(`(async()=>{await G.test.run(2);})()`); await p.waitForTimeout(1300); await p.screenshot({ path: path.join(dir, name + '.png') }); };
+    const VIEWS = [['home', ''], ['single', `G.story.save(3);G.story.title();$q('#ov .sg').click();`], ['confirm', `G.story.save(3);G.story.title();$q('#ov .sg').click();$q('#ov .nw').click();`],
+      ['multi', `G.story.save(0);G.story.title();$q('#ov .mt').click();`], ['card', `G.story.save(0);G.story.play(1);run(3);G.story.go('end');run(3);`],
+      // 크레딧: 개발사 로고가 화면 가운데에 오는 때로 (스크롤은 처음엔 일정한 속도: 진행 = t / (SCROLL - DEC/2))
+      ['credits', `G.story.begin(5);G.story5.go('credits');run(3);{const C=G.credits,S=C.S,ck=C.el.querySelector('img.ck');await ck.decode().catch(()=>0);run(1);const c=ck.offsetTop+ck.offsetHeight/2;S.t=(innerHeight/2-c-S.y0)/(S.y1-S.y0)*(C.K.SCROLL-C.K.DEC/2);run(1);}`]];
+    const SIZES = [[1920, 1080, ''], [1280, 720, ''], [1024, 768, ''], [844, 390, 'touch'], [667, 375, 'touch']];
+    let n = 0;
+    for (const lang of ['ko', 'en']) for (const [w, h, t] of SIZES) {
+      const [p, logs] = await open(`&lang=${lang}&desktop${t ? '&touch' : ''}`, { width: w, height: h }, t ? { hasTouch: true } : {});
+      for (const [v, js] of VIEWS) {
+        if (v === 'credits' && t && w === 667) continue;
+        await ev(p, js + `run(2);const im=$q('#cr.on img.ck')||$q('#ov img.lg');im&&await im.decode().catch(()=>0);`); await snap(p, `${v}-${lang}-${w}x${h}`); n++;
+        if (v === 'card' || v === 'credits') await ev(p, `G.story.title();run(2);`);
+      }
+      const e = await p.evaluate(() => G.errors.slice()); say(!e.length && !logs.length, `shots ${lang} ${w}×${h}: no errors ` + JSON.stringify([e, logs.slice(0, 3)]));
+      await p.close();
+    }
+    console.log(`  ${n} screenshots → ${dir}`);
+  }
+
+  await b.close();
+  console.log(bad ? `=== ${bad} FAILED ===` : '=== ALL PASS ===');
+  process.exit(bad ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });

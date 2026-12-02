@@ -2,12 +2,12 @@
 
 개발사: **CLKKY STUDIO**
 
-이 저장소에는 두 게임이 들어 있습니다. 둘 다 외부 엔진·3D 모델·이미지·소리 파일 없이 JavaScript + WebGPU(WGSL) + Web Audio 로 만들었습니다.
+이 저장소에는 두 게임이 들어 있습니다. 둘 다 외부 엔진·3D 모델·소리 파일 없이 JavaScript + WebGPU(WGSL) + Web Audio 로 만들었습니다. 그림 파일은 스토리 게임의 개발사 로고(스튜디오가 보내 준 PNG 그대로 — `source/mod_logo.js`) 하나뿐입니다.
 
 | 게임 | 어디서 | 내용 |
 |---|---|---|
 | **해상대전** (해상 반격 — 훈련 교전 · 동해 차단선) | ▶ **https://korean568.github.io/SKW/** (브라우저에서 바로) | 이지스 구축함을 몰아 대함미사일을 요격하고 적 함대·해안포대를 격파 |
-| **제 2차 한국전쟁** (1인칭 스토리 게임) | ▶ **https://whgkwns.itch.io/second-korean-wars** (PC 다운로드판) | 스토리 1~5 · 한국어/English. 스토리 게임은 itch.io 에서만 배포합니다 |
+| **제 2차 한국전쟁** (1인칭 스토리 게임) | ▶ **https://whgkwns.itch.io/second-korean-wars** (PC 다운로드판) | 싱글: 스토리 1~5 를 이어서 한 캠페인 (이어하기 저장) · 멀티: 준비 중 · 한국어/English. 스토리 게임은 itch.io 에서만 배포합니다 |
 
 PC · Chrome/Edge 최신 버전 권장 (WebGPU 필요).
 
@@ -24,9 +24,18 @@ PC · Chrome/Edge 최신 버전 권장 (WebGPU 필요).
 | P / H | 일시정지 / 도움말 |
 | F2 | 그래픽 등급 순환 (자동 → Very Low → … → Ultra → 자동) |
 
+## 스토리 게임: 홈 · 캠페인
+처음 화면(홈)에는 **싱글** · **멀티** 두 버튼이 있습니다. 멀티는 준비 중입니다 (누르면 '멀티플레이는 준비 중입니다' 안내만).
+**싱글**을 누르면 **이어하기**(저장된 스토리가 있을 때 — 아랫줄에 이어 할 스토리) · **처음부터** · **◂ 뒤로**. 스토리(장)를 고르는 화면은 없습니다.
+- 캠페인: 스토리 1 → 2 → 3 → 4 → 5 → 엔딩 크레딧 → 끝 카드(처음 화면). 스토리 하나가 끝나면 '스토리 N — 끝'과 다음 이야기(제목 · 플레이어) 카드가 4초 나온 뒤 다음 스토리가 시작됩니다 (Space · Enter · 클릭 · 탭으로 건너뛰기). 스토리 2 의 선택(처형 · 거절)은 둘 다 대본의 결말이라 어느 쪽이든 스토리 3 으로 이어집니다.
+- 이어하기: 캠페인 안에서 스토리가 시작될 때 그 번호를, 스토리를 끝내 장 넘김 카드가 나올 때 다음 스토리 번호를 저장하고, 이어하기는 그 스토리의 처음부터입니다 (카드에서 나가거나 앱을 꺼도 끝낸 스토리는 다시 하지 않음). 스토리 5 를 마치면(엔딩 크레딧) 저장을 지웁니다. 저장이 스토리 2 이상일 때 처음부터를 누르면 지워진다고 한 번 묻습니다. 브라우저 · PC 앱 · Android/iOS 앱 모두 `localStorage`(`skw-campaign`)에 저장하며, 저장소가 막혀 있어도 게임은 그대로 됩니다 (그 실행 동안만 기억).
+- 전사(다시 하기)는 예전처럼 그 자리에서 다시 합니다. 일시정지 메뉴의 **처음 화면으로**는 홈으로 돌아갑니다 (저장은 그대로 — 장 넘김 카드에서 나가면 다음 스토리부터).
+
 ## 스토리 게임 조작법 (PC판)
 | 장면 | 키 | 동작 |
 |---|---|---|
+| 홈 | Enter / ↑ ↓ / Esc · Backspace | 고른 버튼 (홈 = 싱글, 싱글 칸 = 이어하기 · 없으면 처음부터) / 고르기 / 뒤로 (홈에서는 아무 일 없음) |
+| 장 넘김 카드 | Space · Enter · 클릭 | 다음 스토리 바로 시작 (Esc = 일시정지 메뉴) |
 | 컷신 | 마우스 | 둘러보기 (화면을 클릭하면 마우스 고정) |
 | 컷신 | Space (누르고 있으면 빨리 감기) / 건너뛰기 버튼 | 대사 넘기기 (대사는 자동으로 넘어감) |
 | 엔딩 크레딧 | Space · Tab (누르고 있기) / Esc · Enter · 건너뛰기 버튼 | 4배 빨리 감기 (터치: 화면을 누르고 있기) / 끝 카드로 |
@@ -47,7 +56,7 @@ PC · Chrome/Edge 최신 버전 권장 (WebGPU 필요).
 
 대본의 괄호 안 글자(행동)는 대사창에 넣지 않고 화면에서 연출하며, 해설은 대사창이 아닌 별도 자막으로 나옵니다.
 
-**엔딩 크레딧**: 맨 앞에 개발사 CLKKY STUDIO 로고(벡터 SVG), 마지막 카드에 '© 2026 CLKKY STUDIO'. 스토리 5 의 3인칭 결말 장면 뒤, 같은 장면이 천천히 올라가는 위로 크레딧이 올라갑니다 (약 80초, 전용 음악). 끝나면(또는 건너뛰면) 스토리 5 끝 카드가 나옵니다. 처음 화면의 **크레딧** 버튼으로 언제든 다시 볼 수 있습니다. 크레딧에는 대본과 게임에서 확인한 사실만 넣습니다 (만든 사람 · 이야기 5편 · 등장인물 · 쓰러진 이들 · 무기 · 만든 방법).
+**엔딩 크레딧**: 맨 앞에 개발사 CLKKY STUDIO 로고(스튜디오가 보내 준 그림 그대로 — 홈 화면 오른쪽 위에도 작게), 마지막 카드에 '© 2026 CLKKY STUDIO'. 스토리 5 의 3인칭 결말 장면 뒤, 같은 장면이 천천히 올라가는 위로 크레딧이 올라갑니다 (약 80초, 전용 음악). 끝나면(또는 건너뛰면) 스토리 5 끝 카드(처음 화면 버튼 하나)가 나옵니다. 캠페인의 끝에서만 나옵니다 (처음 화면에서 미리 보는 버튼은 없음). 크레딧에는 대본과 게임에서 확인한 사실만 넣습니다 (만든 사람 · 이야기 5편 · 등장인물 · 쓰러진 이들 · 무기 · 만든 방법).
 
 ## 그래픽 등급 (10단계)
 **Very Low · Low · Medium Low · Medium · Medium High · Medium Super · High · Super · Max · Ultra** — 등급 이름은 한국어 화면에서도 영어로 씁니다.
@@ -74,7 +83,8 @@ Very Low 는 휴대폰·내장 그래픽용(배율 0.75 · MSAA 없음 · 그림
 | `source/mod_audio.js` | Web Audio 합성 사운드 |
 | `source/mod_people.js` | 사람: 매끈한 스키닝 캐릭터(국군·마스크 대령·북한군·승객), 자세·애니메이션, 1인칭 팔·총 |
 | `source/mod_cabin.js` | 여객기 실내·외부, 피격 구멍·산소마스크·랜딩기어, 추락 현장 |
-| `source/mod_story.js` | 스토리 1 진행: 타이틀, 대본(`G.STORY`), 대사·해설 자막, 연출, 엔딩 — **대본은 이 파일 위쪽 표** |
+| `source/mod_story.js` | 홈(싱글 · 멀티 · 이어하기), 캠페인(장 넘김 카드 · 이어하기 저장), 스토리 1 진행: 대본(`G.STORY`), 대사·해설 자막, 연출 — **대본은 이 파일 위쪽 표** (`node verify_home.js`) |
+| `source/mod_logo.js` | 개발사 CLKKY STUDIO 로고 — 보내 준 그림 그대로의 PNG (`G.logo.clkky`, 홈 · 엔딩 크레딧) |
 | `source/mod_fps.js` | 1인칭 총격전: 조작, 북한군 50명, 분대원, 방탄판·피해, 전투 HUD (무기는 `mod_arms.js`) |
 | `source/mod_arms.js` · `mod_guns.js` · `mod_enarms.js` | 무기 11종 공용: 표 · 칸 · 탄약 · 사격 · RPG · M134 · 바닥 드랍 / 총 모델 / 무기 영어 사전 |
 | `source/story1.txt` ~ `story5.txt` | 원본 대본 |
@@ -82,8 +92,8 @@ Very Low 는 휴대폰·내장 그래픽용(배율 0.75 · MSAA 없음 · 그림
 | `source/mod_i18n.js` · `mod_en*.js` | 스토리 게임 영어 지원: 화면 글자를 사전으로 바꿈, 스토리별 영어 사전 |
 | `source/mod_story2~4.js` · `mod_village.js` · `mod_palace.js` · `mod_ruins.js` | 스토리 2~4 진행과 장면 |
 | `source/mod_story5.js` · `mod_grounds.js` | 스토리 5 진행(헬기 문 사수 · 낙하산 · 주석궁 실내전 · 슬로 모션 결말)과 주석궁 외부 장면 (`node verify_story5.js`) |
-| `source/mod_credits.js` | 엔딩 크레딧 (스토리 5 결말 뒤 · 처음 화면 크레딧 버튼) — 영어는 `mod_en5.js`, 음악은 `mod_audio.js` 의 `credits` (`node verify_story5.js credits`) |
-| `source/mod_desktop.js` | PC판 전용: 일시정지·설정·진행 저장 |
+| `source/mod_credits.js` | 엔딩 크레딧 (스토리 5 결말 뒤 — 캠페인의 끝) — 영어는 `mod_en5.js`, 음악은 `mod_audio.js` 의 `credits` (`node verify_story5.js credits`) |
+| `source/mod_desktop.js` | PC판 · 앱 전용: 일시정지·설정·홈의 설정 · 게임 종료 버튼·업데이트 알림 (이어하기 저장은 `mod_story.js`) |
 | `desktop/` | PC판(Electron) 포장 · itch.io 업로드 (`desktop/README-itch.md`) |
 | `android/` · `ios/` · `web/` | Android 앱 · iPhone/iPad 앱 · 브라우저판 포장 (`android/README-android.md` · `ios/README-ios.md` · `web/README-web.md`) |
 
@@ -103,7 +113,8 @@ npm run build:raw    # 압축 없이 minify 만 (코드가 그대로 보임)
 |---|---|
 | `node shot.js "step&mods=all&q=HIGH" out.png` | 소스(`dev.html`)를 바로 띄워 몇 프레임 렌더하고 오류·콘솔 출력 |
 | `node shot.js "step&mods=all&q=LOW&scene=board" out.png` | 특정 장면(`scene=cruise·talk·hit·fall·news·crash·board·fight`)으로 바로 이동 |
-| `node verify.js source/story.html` | 스토리 게임 빌드 검증 (먼저 `npm run build:story`): 등급 전환, 처음부터 엔딩까지 진행(총격전 자동 플레이), 패배 경로, 실시간 시작, 미지원 안내 |
+| `node verify.js source/story.html` | 스토리 게임 빌드 검증 (먼저 `npm run build:story`): 등급 전환, 스토리 1 처음부터 끝까지(총격전 자동 플레이) → 장 넘김 → 스토리 2, 패배 경로, 실시간 시작(홈 Enter = 싱글 → Enter = 처음부터), 미지원 안내 |
+| `node verify_home.js` | 홈 · 캠페인: 싱글 · 멀티(준비 중) · 이어하기 · 처음부터 확인 · 키보드 · 장 넘김 1→2→3(두 갈래)→4→5 · 스토리 5 끝 · 저장(새로고침 · 막힘) · 로고 배치(PC · 터치 · 한국어 · 영어) · `shots --shots=<폴더>` 로 스크린숏 |
 
 `stubs.js` 는 일부 모듈만 띄울 때 빈자리를 채우는 대역이고, `CONTRACT.md` 는 모듈 간 약속(API·좌표계·렌더 순서)을 적은 문서입니다.
 

@@ -146,7 +146,7 @@
       $('[data-a=upchk]').classList.toggle('busy', st === 'checking' || st === 'downloading');
       if (cur) { sel = items().indexOf(cur); sel < 0 && (sel = bk()); hi(); } // 버튼이 나타나거나 숨어도 고른 것 그대로 (숨으면 '돌아가기')
     }
-    const toast = (lines, btn, ms) => { // 처음 화면 오른쪽 아래 (#ov 안)
+    const toast = (lines, btn, ms) => { // 처음 화면 오른쪽 아래 (#ov 안 · 터치 배치에서는 mod_touch 가 오른쪽 칸 언어 버튼 위에 둠)
       const o = ov(); if (!o) return;
       tEl && tEl.remove(); clearTimeout(tT);
       const t = tEl = G.el('div', { className: 'dkup' }, o), close = () => { t.remove(); tEl === t && (tEl = null); };
@@ -245,7 +245,7 @@ html.touch #dk .g [data-k=q] button{min-width:0;min-height:40px;padding:.25em .2
 #ov .dkup b{display:block;font-weight:600;color:#fff}#ov .dkup small{display:block;margin-top:.15em;color:#9fb1c4;font-size:.92em}
 #ov .dkup button{margin:.6em 0 0;padding:.3em 1.1em;font:600 1em system-ui;letter-spacing:.08em;color:#0b0f14;background:#fff;border:0;border-radius:5px;box-shadow:none;cursor:pointer}
 #ov .dkup i{position:absolute;top:.3em;right:.55em;padding:0 .25em;font-style:normal;font-size:1.2em;color:#9fb1c4;cursor:pointer}#ov .dkup i:hover{color:#fff}@keyframes dkup{from{opacity:0;transform:translateY(8px)}}
-html.touch #ov .dkup{right:calc(5vw + var(--sr,0px));bottom:calc(28px + var(--sb,0px));font-size:13px}html.touch #ov .dkup button{min-height:40px}html.touch #ov .dkup i{padding:.2em .45em}
+html.touch #ov .dkup{font-size:13px}html.touch #ov .dkup button{min-height:40px}html.touch #ov .dkup i{padding:.2em .45em}
 #ov .dkv{position:absolute;right:2vw;bottom:2vh;font:11px ui-monospace,monospace;letter-spacing:.08em;color:#9fb1c4;opacity:.75}`);
         const root = G.el('div', { id: 'dk' });
         root.innerHTML = `<div class=p><div class=tb>SECOND <b>KOREAN</b> WARS</div><h2>일시 정지</h2><div class=st></div>

@@ -163,13 +163,13 @@ function expected() {
       G.story.title();const P=G.palace.S;
       Object.assign(o,{off:!G.story5.on,grounds:!!G.grounds.on,ext:G.ruins.ext,timeK:G.timeK,bound:!!G.arms.bound,blown:!!(P.doors&&P.doors.blown),hole:P.hole,cabin:G.cabin.on,ovd:document.getElementById('ov').style.display,
         palace:!!G.palace.on,ruins:!!G.ruins.on,kit:[G.grounds.kit.cabin.on,...G.grounds.kit.chutes.map(c=>c.on),...G.grounds.kit.charges.map(c=>c.on),...G.grounds.kit.ropes.map(c=>c.on)].some(Boolean),
-        hud:getComputedStyle(document.getElementById('s5h')).display,view:G.story.H.v,sp:getComputedStyle(document.querySelector('#ov .sp')).display,errs:G.errors.slice()});
+        hud:getComputedStyle(document.getElementById('s5h')).display,view:G.story.H.v,sp:getComputedStyle(document.querySelector('#ov .sp')).visibility,errs:G.errors.slice()});
       // 키보드: 숫자(예전 장 고르기)는 아무 일 없음 · 아래 화살표는 싱글 → 멀티 → 싱글
       for(const d of [1,2,3,4,5])dispatchEvent(new KeyboardEvent('keydown',{code:'Digit'+d}));for(let i=0;i<2;i++){${STEP}}o.digit={s1:G.story.S.on,s5:G.story5.on,view:G.story.H.v,ov:document.getElementById('ov').style.display};
       const fc=()=>(document.querySelector('#ov .f')||{}).className;dispatchEvent(new KeyboardEvent('keydown',{code:'ArrowDown'}));o.d1=fc();dispatchEvent(new KeyboardEvent('keydown',{code:'ArrowDown'}));o.wrap=fc();
       return o;})()`);
     say(r.ch === 0 && JSON.stringify(r.hm) === JSON.stringify(['싱글', '멀티']) && /이어하기/.test(r.t5) && /스토리 5 — 주석궁 외부, 폐허가 된 서강시 : 복수/.test(r.t5) && r.on && r.ov === 'none' && /스토리 5 — 주석궁 외부/.test(r.pause) && r.tkMid < 1
-      && r.off && !r.grounds && r.ext == null && !(r.timeK < 1) && !r.bound && !r.blown && r.hole == null && r.cabin === true && r.ovd === 'grid' && r.view === 'home' && r.sp === 'none' && !r.palace && !r.ruins && !r.kit && r.hud === 'none'
+      && r.off && !r.grounds && r.ext == null && !(r.timeK < 1) && !r.bound && !r.blown && r.hole == null && r.cabin === true && r.ovd === 'grid' && r.view === 'home' && r.sp === 'hidden' && !r.palace && !r.ruins && !r.kit && r.hud === 'none'
       && !r.digit.s1 && !r.digit.s5 && r.digit.view === 'home' && r.digit.ov === 'grid' && r.d1 === 'mt f' && r.wrap === 'sg f' && !r.errs.length && !logs.length, 'title: home 싱글 · 멀티 (no chapter list · digits do nothing), 이어하기 line names Story 5, begin(5), pause name, title() cleans up and closes the Single panel: ' + JSON.stringify(r) + ' ' + JSON.stringify(logs.slice(0, 3)));
     // PC 홈(?desktop): 싱글 · 멀티 · 설정 줄 · 조작 안내 · 로고 / 싱글 칸(이어하기 줄) 이 PC판 기본 창(1280×720)과 흔한 창 크기 안에 다 들어감
     for (const [w, h] of [[1280, 720], [1366, 768], [1536, 730], [1920, 1080], [960, 540]]) {
@@ -397,7 +397,7 @@ function expected() {
     // 2) 내용: 섹션 · 이야기 5편 = 처음 화면 글자 · 등장인물 · 쓰러진 이들(대본) · 무기(게임 표시 이름) · 만든 방법 · 마지막 줄
     r = await p.evaluate(`(async()=>{const C=G.credits,el=C.el,T=q=>[...el.querySelectorAll(q)].map(e=>e.textContent.trim()),im=el.querySelector('.st img.ck');im&&await im.decode().catch(()=>0); // 그림(data URI)은 비동기로 풀림
       return {h3:T('h3'),h4:T('h4'),ch:T('.c'),ov:G.story.CH.map(c=>c[0]),who:T('.r b'),meta:T('.r small'),w:T('.w span'),m:T('.m'),n:T('.n'),lg:[...el.querySelectorAll('.lg b,.lg small')].map(e=>e.textContent).join(' '),
-        last:el.querySelector('.col').lastElementChild.querySelector('p').textContent,cr:(el.querySelector('.ty small')||{}).textContent,ck:(()=>{const v=el.querySelector('.st img.ck'),b=v&&v.getBoundingClientRect();return v?{alt:v.alt,nw:v.naturalWidth,nh:v.naturalHeight,same:v.getAttribute('src')===G.logo.clkky.src,png:/^data:image\/png;base64,/.test(v.getAttribute('src')),w:Math.round(b.width),h:Math.round(b.height),want:Math.round(Math.min(innerWidth*.3,innerHeight*.4,400)),first:el.querySelector('.col section')===v.closest('section'),svg:!!el.querySelector('svg')}:null;})(),arms:Object.keys(G.arms.W).map(k=>G.arms.W[k].n)};})()`);
+        last:el.querySelector('.col').lastElementChild.querySelector('p').textContent,cr:(el.querySelector('.ty small')||{}).textContent,ck:(()=>{const v=el.querySelector('.st img.ck'),b=v&&v.getBoundingClientRect();return v?{alt:v.alt,nw:v.naturalWidth,nh:v.naturalHeight,same:v.getAttribute('src')===G.logo.clkky.src,png:/^data:image\\/png;base64,/.test(v.getAttribute('src')),w:Math.round(b.width),h:Math.round(b.height),want:Math.round(Math.min(innerWidth*.3,innerHeight*.4,400)),first:el.querySelector('.col section')===v.closest('section'),svg:!!el.querySelector('svg')}:null;})(),arms:Object.keys(G.arms.W).map(k=>G.arms.W[k].n)};})()`);
     const FALL = ['김전부 이병', '김준호 국무위원장', '마을 사람들', '고위간부들', '리충성 최고령도자', '북측군인', '신영호 상병', '이자용 병장', '고혁명', '마스크 대령', '리옥선', '김민철 하사'];
     const iF = r.h3.indexOf('쓰러진 이들'), nCast = r.who.length - FALL.length, fallen = r.who.slice(nCast);
     const CK = { h3: JSON.stringify(r.h3) === JSON.stringify(['개발사', '원작 · 각본 · 기획', '프로그래밍 · 그래픽 · 사운드', '이야기', '등장인물', '쓰러진 이들', '등장 무기', '만든 방법']) && iF === 5,
