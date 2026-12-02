@@ -1,6 +1,6 @@
 # Second Korean Wars
 
-개발: **CLKKY STUDIO**
+개발사: **CLKKY STUDIO**
 
 이 저장소에는 두 게임이 들어 있습니다. 둘 다 외부 엔진·3D 모델·이미지·소리 파일 없이 JavaScript + WebGPU(WGSL) + Web Audio 로 만들었습니다.
 
