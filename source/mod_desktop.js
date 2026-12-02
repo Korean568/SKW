@@ -1,17 +1,16 @@
 'use strict';
-{ /* ═══ DESKTOP — 다운로드(PC)판 전용 모드: 일시정지 메뉴 · 설정 · 진행 저장 · 타이틀 추가 버튼 ═══
+{ /* ═══ DESKTOP — 다운로드(PC)판 전용 모드: 일시정지 메뉴 · 설정 · 타이틀 추가 버튼 (이어하기 저장은 mod_story 의 캠페인 — 모든 판 공통) ═══
      window.skwDesktop(Electron preload) 이 있거나 주소에 ?desktop 이 있을 때만 켜짐. 아니면 아무 것도 하지 않음 (웹판 그대로). */
   const D = window.skwDesktop;
   if (D || G.params.has('desktop')) {
     // 브라우저판(itch.io HTML5 · web/web-shim.js, platform 'web'): "게임 종료" 없음 · 전체 화면은 되는 곳에서만(iPhone 안 됨) · F11 은 브라우저 몫
     // iPhone · iPad 앱(ios/SKW/Web/ios-shim.js, platform 'ios'): 앱은 스스로 끄지 않음(Apple 규칙) → "게임 종료" 없음 · 늘 전체 화면 → 전체 화면 줄 · F11 없음
     const web = !!(D && D.platform === 'web'), ios = !!(D && D.platform === 'ios'), canQuit = !web && !ios, canFs = !web && !ios || !!(D && D.canFullscreen);
-    const KEY = 'skw-desktop-settings', PKEY = 'skw-progress', TITLE = 'Second Korean Wars · 제 2차 한국전쟁';
+    const KEY = 'skw-desktop-settings', TITLE = 'Second Korean Wars · 제 2차 한국전쟁';
     const ls = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem(k)); localStorage.setItem(k, JSON.stringify(v)); } catch (e) { return null; } };
     // 설정: q 그래픽('auto' | 등급 이름 'Very Low'…'Ultra' — 예전 저장값 LOW/MEDIUM/HIGH 도 G.tierOf 로 읽음) · scale 렌더 배율(0 = 자동 동적 해상도, 50~100 수동) · fs 전체 화면 · vol 소리 · sens 마우스 감도 · sub 자막(s|m|l)
     const cfg = Object.assign({ q: 'auto', scale: 0, fs: null, vol: 1, sens: 1, sub: 'm' }, ls(KEY) || {});
     const save = () => ls(KEY, cfg);
-    let done = ls(PKEY); if (!Array.isArray(done)) done = [];
     const dynURL = G.params.get('dyn'); // 주소로 준 ?dyn=0 은 존중
 
     /* ── 플랫폼: Electron preload 또는 브라우저 대체 ── */
@@ -55,16 +54,6 @@
     };
     // '자동' 이 고를 등급: 자동 모드면 지금 등급 (자동 하향·휴대폰 상향 반영), 수동이면 감지 등급 (G.tierCap 이하)
     const autoName = () => G.qManual ? (G.TIERS[G.clamp(Math.min((G.gpu && G.gpu.detected) || 4, G.tierCap), 1, 10) - 1] || G.Q).name : G.Q.name;
-    const marks = () => { // 타이틀 챕터 옆 ✓
-      const o = ov(); if (!o) return;
-      o.querySelectorAll('.ch>div').forEach((e, i) => {
-        let s = e.querySelector('.dkd'); const on = done.includes(i + 1);
-        if (on && !s) { s = G.el('span', { className: 'dkd', textContent: '✓', title: '완료' }, e.firstElementChild || e); }
-        if (!on && s) s.remove();
-      });
-    };
-    const finish = n => { if (n && !done.includes(n)) { done.push(n); done.sort(); ls(PKEY, done); marks(); } };
-
     /* ── 메뉴 ── */
     const NAMES = ['', '스토리 1 — 서강시 : 전쟁의 시작', '스토리 2 — 북한 마을 : 5일전으로', '스토리 3 — 북한 주석궁 : 다시 지금 북한으로', '스토리 4 — 폐허가 된 서강 : 고혁명의 배신', '스토리 5 — 주석궁 외부, 폐허가 된 서강시 : 복수'];
     function show(m) {
@@ -98,7 +87,6 @@
       try { G.story && G.story.title && G.story.title(); } catch (e) { G.err('[desktop] ' + e); }
       for (const l of ['engine', 'cabin', 'missile', 'wind', 'siren', 'sea', 'm134s', 'm134f']) G.sfx && G.sfx.loop && G.sfx.loop(l, 0); // 스토리 1 의 지속음도 정리 (처음 실행한 타이틀과 같게)
       for (const id of ['dl', 'cap', 'ttl']) { const e = document.getElementById(id); e && (e.style.opacity = 0); }
-      marks();
     }
     // 개인정보처리방침: App Store 심사 지침 5.1.1(i) — 앱 안에서 쉽게 열 수 있어야 함 → iPhone · iPad 앱의 설정에 링크 (기본 브라우저로 열림)
     const PRIVACY = 'https://korean568.github.io/SKW/privacy.html';
@@ -230,7 +218,7 @@
       if (!prog && !menu && story() && !G.paused) pause(); // 브라우저가 Esc 로 고정을 푼 경우 · 창 전환 → 바로 메뉴
     });
 
-    G.desktop = { cfg, pause, resume, settings, back, toTitle, hold, get held() { return held; }, get menu() { return menu; }, progress: () => done.slice(), finish, web };
+    G.desktop = { cfg, pause, resume, settings, back, toTitle, hold, get held() { return held; }, get menu() { return menu; }, web };
 
     G.register('desktop', {
       init() {
@@ -258,7 +246,7 @@ html.touch #dk .g [data-k=q] button{min-width:0;min-height:40px;padding:.25em .2
 #ov .dkup button{margin:.6em 0 0;padding:.3em 1.1em;font:600 1em system-ui;letter-spacing:.08em;color:#0b0f14;background:#fff;border:0;border-radius:5px;box-shadow:none;cursor:pointer}
 #ov .dkup i{position:absolute;top:.3em;right:.55em;padding:0 .25em;font-style:normal;font-size:1.2em;color:#9fb1c4;cursor:pointer}#ov .dkup i:hover{color:#fff}@keyframes dkup{from{opacity:0;transform:translateY(8px)}}
 html.touch #ov .dkup{right:calc(5vw + var(--sr,0px));bottom:calc(28px + var(--sb,0px));font-size:13px}html.touch #ov .dkup button{min-height:40px}html.touch #ov .dkup i{padding:.2em .45em}
-#ov .dkd{margin-left:.55em;color:#a8e0a2;font-weight:700}#ov .dkv{position:absolute;right:2vw;bottom:2vh;font:11px ui-monospace,monospace;letter-spacing:.08em;color:#9fb1c4;opacity:.75}`);
+#ov .dkv{position:absolute;right:2vw;bottom:2vh;font:11px ui-monospace,monospace;letter-spacing:.08em;color:#9fb1c4;opacity:.75}`);
         const root = G.el('div', { id: 'dk' });
         root.innerHTML = `<div class=p><div class=tb>SECOND <b>KOREAN</b> WARS</div><h2>일시 정지</h2><div class=st></div>
 <div class=m><div data-a=resume>계속하기</div><div data-a=set>설정</div><div data-a=title>처음 화면으로</div>${canQuit ? '<div data-a=quit>게임 종료</div>' : ''}</div>
@@ -287,8 +275,8 @@ ${ios ? '<span>개인정보</span><div data-k=pp><button data-a=privacy>개인�
         // 타이틀: 설정 · 게임 종료 버튼, 버전, 외부 링크는 기본 브라우저로
         const o = ov();
         if (o) {
-          const start = o.querySelector('button'); let bar = o.querySelector('.dkb'); // 처음 화면이 만든 작은 버튼 줄('크레딧')이 있으면 그 줄에: 설정 · 크레딧 · 게임 종료
-          if (!bar) { bar = G.el('div', { className: 'dkb' }, o); start && start.after(bar); }
+          let bar = o.querySelector('.dkb'); // 처음 화면이 싱글 · 멀티 아래에 둔 작은 버튼 줄: 설정 · 게임 종료
+          if (!bar) bar = G.el('div', { className: 'dkb' }, o);
           bar.insertBefore(G.el('button', { textContent: '설정', onclick: () => settings('title') }, bar), bar.firstChild);
           canQuit && G.el('button', { textContent: '게임 종료', onclick: quit }, bar);
           // 보이는 번호 = 0.xx (G.LABEL: 빌드가 게임 안에 넣음 — 옛 앱(1.2.0)이 받은 새 게임도 맞게) · 내부 semver(D.gameVersion)는 마우스를 올리면
@@ -296,7 +284,6 @@ ${ios ? '<span>개인정보</span><div data-k=pp><button data-a=privacy>개인�
           G.el('div', { className: 'dkv', textContent: D || lab ? 'v' + (lab || D.gameVersion || D.version) : 'dev · browser', title: D ? (D.gameVersion || D.version) + '' : '' }, o);
           const a = o.querySelector('a.tb');
           if (a && D && D.openExternal) a.addEventListener('click', e => { e.preventDefault(); quiet(D.openExternal(a.href)); });
-          marks();
         }
         // 게임 업데이트 상태: 새 앱은 껍데기가 알려 줌 · 옛 앱은 게임이 직접 확인 (3초 뒤, 그리고 30분마다)
         if (UP) try { UP.onStatus(uSet); quiet(UP.status().then(s => { uSet(s); uApplied(s); })); } catch (e) { G.err('[desktop] update ' + e); }
@@ -313,10 +300,6 @@ ${ios ? '<span>개인정보</span><div data-k=pp><button data-a=privacy>개인�
       onQuality(Q) { if (!G.params.get('q')) { cfg.q = G.qManual ? Q.name : 'auto'; save(); } menu === 'set' && sync(); }, // F2 · 성능 알약으로 바꾼 것도 기억
       onResize() { menu === 'set' && sync(); }, // 렌더 해상도 표시 (동적 해상도 · 등급 전환)
       update() {
-        // 엔딩 카드에 닿으면 완료 기록 (스토리 1 은 승리 엔딩만)
-        const s1 = G.story && G.story.S;
-        if (s1 && s1.on && s1.beat === 'end' && s1.win) finish(1);
-        for (const n of [2, 3, 4, 5]) { const st = G['story' + n]; st && st.on && st.S && (st.S.beat === 'end' || n === 5 && st.S.beat === 'credits') && finish(n); } // 스토리 5 의 끝(김민철 전사)은 각본대로의 결말 = 완료 (엔딩 크레딧이 시작되면 이미 완료)
         if (cfg.scale && Math.abs(G.dyn - cfg.scale / 100) > .001) scale(); // 자동 등급 내림이 배율을 되돌려도 수동 값 유지
         if (document.title !== TITLE) document.title = TITLE;
       }

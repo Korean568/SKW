@@ -2,7 +2,7 @@
 /* 영어 사전 (en1) — G.i18n.add({한국어:'English'}) — 스토리 1 · 처음 화면 · 총격전 HUD (mod_story.js · mod_fps.js) */
 if(G.i18n){
   G.i18n.add({
-    /* ── 처음 화면: 챕터 목록 · 조작 안내 ── */
+    /* ── 이야기 5편의 플레이어 줄 (장 넘김 카드 · 엔딩 크레딧) · 처음 화면 조작 안내 ── */
     '플레이어: 김민철 하사':'Player: Staff Sgt. Kim Min-cheol',
     '플레이어: 북한 군인(동무) · AKM 소총':'Player: KPA soldier (Comrade) · AKM rifle',
     '플레이어: 리충성 · 투척단검 · 단검':'Player: Ri Chung-seong · Throwing knives · Dagger',
@@ -11,7 +11,7 @@ if(G.i18n){
     '마우스: 둘러보기 · Space: 건너뛰기 (누르고 있으면 빨리 감기)':'Mouse: look around · Space: skip (hold to fast-forward)',
     'WASD 이동 · 마우스 조준 · 왼쪽 클릭 사격 · 오른쪽 클릭 정조준 · R 재장전 · E 줍기 · Shift 달리기 · C 앉기':
       'WASD move · Mouse aim · Left click fire · Right click aim down sights · R reload · E pick up · Shift run · C crouch',
-    '그래픽 설정 · Enter 시작':'Graphics settings · Enter to start',
+    '그래픽 설정 ·':'Graphics settings ·',// 처음 화면 맨 아랫줄: F2 그래픽 설정 · ↑ ↓ Enter 선택(mod_enui) · Esc 뒤로(mod_i18n)
 
     /* ── 스토리 1 대본: 해설 · 장면 제목 ── */
     '주인공 김민철 하사는 마스크 대령과 박창원 중위, 이자용 병장, 신영호 상병, 김전부 이병과 함께 휴가를 내고 비행기를 탄다.':

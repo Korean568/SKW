@@ -701,6 +701,7 @@
     D.end3={t0:+S.t.toFixed(2),me:P.p.map(v=>+v.toFixed(2)),ok:O?O.p.map(v=>+v.toFixed(2)):null};
  }
   function credits(){// 엔딩 크레딧: 3인칭 결말 장면을 계속 그리며(카메라가 두 시신 위에서 천천히 더 올라가며 돎 — cam3) 그 위로 글자가 올라감 → 끝나거나 건너뛰면 검은 화면 → 끝 카드
+    G.story&&G.story.done&&G.story.done();// 캠페인을 마침 (크레딧 도중 처음 화면으로 가도) → 이어하기 기록 지움
     S.crDone=0;S.crT0=S.t;S.cm='cred';S.mode='';S.walk=0;S.fix=null;S.tk=1;S.tkA=null;G.timeK=1;S.slowV=0;S.red=0;
     showDl(0);showP(0);ui.ttl&&(ui.ttl.style.opacity=0);for(const k of ['t','k']) ui[k].style.opacity=0;S.hintT=0;
     document.pointerLockElement&&document.exitPointerLock();
@@ -743,11 +744,10 @@
   function end(){
     S.beat='end';S.nx=1e9;S.tk=1;G.timeK=1;showDl(0);showP(0);document.pointerLockElement&&document.exitPointerLock();
     G.credits&&G.credits.on&&G.credits.stop();
+    G.story&&G.story.done&&G.story.done();// 캠페인 끝: 이어하기 기록 지움 (홈의 싱글 칸은 처음부터만)
     const e=ui.end;if(!e) return;
-    e.innerHTML='<h2>스토리 5 — 끝</h2><p class=c>주석궁 외부, 폐허가 된 서강시 : 복수 · 대한민국편</p><div><button>처음 화면</button> <button>다시 하기</button></div>';
-    const b=e.querySelectorAll('button');
-    b[0].onclick=()=>{e.style.display='none';G.story&&G.story.title?G.story.title():(stop(),location.reload());};
-    b[1].onclick=()=>{e.style.display='none';start();};
+    e.innerHTML='<h2>스토리 5 — 끝</h2><p class=c>주석궁 외부, 폐허가 된 서강시 : 복수 · 대한민국편</p><div><button>처음 화면</button></div>';// 마지막 카드: 처음 화면만 (캠페인 — 다시 하기 · 장 고르기 없음)
+    e.querySelector('button').onclick=()=>{e.style.display='none';G.story&&G.story.title?G.story.title():(stop(),location.reload());};
     e.style.display='grid';
  }
   function banner(t){ui.ttl.textContent=t;ui.ttl.style.opacity=1;later(2.5,()=>ui.ttl.textContent===t&&(ui.ttl.style.opacity=0));}

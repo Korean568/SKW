@@ -200,12 +200,12 @@
     addEventListener('blur', () => { for (const k in held) held[k] = false; tog.crouch = 0; }); // core 가 G.keys 를 비움 → 맞춰 둠
     document.addEventListener('visibilitychange', () => { if (document.hidden && G.desktop && ctx().n && !G.desktop.menu) { release(1); G.desktop.pause(); } }); // 앱이 뒤로 가면 일시정지
 
-    /* ── 안드로이드 뒤로 가기 (앱이 호출): true = 게임이 처리함 · false = 처음 화면(앱이 종료 안내) ──
-          처음 화면에서 연 크레딧은 뒤로 가기 = 건너뛰기 (처음 화면으로 — 앱 종료 안내가 아님) · 스토리 5 크레딧은 다른 장면처럼 일시정지 메뉴 */
+    /* ── 안드로이드 뒤로 가기 (앱이 호출): true = 게임이 처리함 · false = 홈(앱이 종료 안내) ──
+          홈의 싱글 칸 · 처음부터 확인 = 닫기 (홈으로 — 앱 종료 안내가 아님) · 스토리 · 장 넘김 카드 · 스토리 5 크레딧 = 일시정지 메뉴 */
     window.skwBack = () => {
       try {
-        const d = G.desktop, m = d && d.menu, K = G.credits;
-        if (K && K.on && K.S.from === 'title' && !m) { K.skip(); return true; }
+        const d = G.desktop, m = d && d.menu, st = G.story;
+        if (!m && st && st.back && st.back()) return true;
         if (!d) return false;
         if (m === 'set') d.back(); else if (m === 'pause') d.resume(); else if (ctx().n) { release(1); d.pause(); } else return false;
         sync(); return true;
@@ -293,17 +293,17 @@ html[lang=en] #tc .b{font-size:11px;letter-spacing:.02em}html[lang=en] #tc .b[da
 html.touch #lk,html.touch #s2h,html.touch #s3h,html.touch #s4h,html.touch #s5k,html.touch #s3n,html.touch #ov .k,html.touch #fd button+small,html.touch #s3d button+small,html.touch #s2c small{display:none!important}
 html.touch #ov{grid-template-columns:auto minmax(0,1fr);column-gap:4vw;align-items:center;align-content:safe center;overflow-y:auto;padding:calc(36px + var(--st)) calc(5vw + var(--sr)) calc(10px + var(--sb)) calc(5vw + var(--sl));background:linear-gradient(90deg,#000d,#000a 60%,#0007)}
 html.touch #ov .tb{grid-column:1;grid-row:1;margin:0 0 .9em;font-size:11px}html.touch #ov h1{grid-column:1;grid-row:2;font-size:clamp(32px,5.2vw,84px)}
-html.touch #ov>button{grid-column:1;grid-row:3;margin:.8em 0 .1em;padding:.6em 2.2em;font-size:clamp(17px,2vw,26px)}html.touch #ov .dkb{grid-column:1;grid-row:4;max-width:38vw;gap:.5em}html.touch #ov .dkb button{min-height:44px;padding:.6em 1.05em;letter-spacing:.14em;font-size:clamp(13px,1.3vw,17px)}html.touch[lang=en] #ov .dkb button{padding-left:.6em;padding-right:.6em;letter-spacing:.03em}/* 설정 · 크레딧 · 게임 종료: 왼쪽 칸을 넓히지 않게 (넓어지면 챕터 글자가 더 접혀 언어 버튼이 화면 밖으로) — 영어 낱말은 길어 자간 · 여백을 줄임 (667 px 폭에서도 한 줄) · 더 좁으면 두 줄 */
+html.touch #ov .hm,html.touch #ov .sp{grid-column:1;grid-row:3;margin:.8em 0 .1em;font-size:clamp(17px,2vw,26px)}html.touch #ov .hm button,html.touch #ov .sp button{min-height:44px;box-sizing:border-box}html.touch #ov .hm>button,html.touch #ov .sp>.ct,html.touch #ov .sp>.nw{padding:.55em 2.2em}/* 싱글 · 멀티 / 싱글 칸: 손가락 44px 이상 */
+html.touch #ov .dkb{grid-column:1;grid-row:4;max-width:42vw;gap:.5em}html.touch #ov .dkb button{min-height:44px;padding:.6em 1.05em;letter-spacing:.14em;font-size:clamp(13px,1.3vw,17px)}html.touch[lang=en] #ov .dkb button{padding-left:.6em;padding-right:.6em;letter-spacing:.03em}/* 설정 · 게임 종료 (앱) — 영어 낱말은 길어 자간 · 여백을 줄임 · 더 좁으면 두 줄 */
 html.touch #ov .tk{grid-column:1;grid-row:5;margin-top:.9em;max-width:42vw;font-size:clamp(11px,1.25vw,15px);line-height:1.6;color:#9fb1c4}html.touch #ov .tk b{color:#dfe8f2;font-weight:600}
-html.touch #ov .ch{grid-column:2;grid-row:1/span 5;margin:0}html.touch #ov .ch>div{margin:.3em 0;padding:.45em 0 .45em .9em;min-height:44px;box-sizing:border-box}
-html.touch #ov .ch p{margin:0;font-size:clamp(13px,1.6vw,19px);line-height:1.4}html.touch #ov .ch p+p{font-size:clamp(11px,1.25vw,15px)}
+html.touch #ov .lg{position:static;grid-column:2;grid-row:1/span 5;justify-self:end;align-self:center;width:min(150px,16vw)}/* 로고: 비어 있는 오른쪽 칸 (언어 버튼 위) */
 html.touch #ov .lng{position:static;grid-column:2;grid-row:6;justify-self:end;margin-top:.3em;font-size:13px}html.touch #ov .lng span{padding:.65em 1.2em}html.touch #ov .dkv{left:calc(5vw + var(--sl));right:auto;bottom:calc(6px + var(--sb))}
 html.touch #perf{right:calc(10px + var(--sr));top:calc(8px + var(--st))}html.touch #perf button{padding:7px 12px;font-size:13px}html.touch #perf .d{background:#011a28f0}
 html.touch #dl{bottom:calc(max(10px,3vh) + var(--sb));width:min(620px,calc(100vw - 404px - var(--sl) - var(--sr)));min-width:220px;padding:.5em 1em .6em;font-size:clamp(14px,4.1vh,21px);line-height:1.4}
 html.touch #cap{top:calc(max(34px,10vh) + var(--st));width:min(760px,74vw);font-size:clamp(14px,4.1vh,22px);line-height:1.5}
 html.touch #ttl{left:calc(68px + var(--sl));top:calc(14px + var(--st));font-size:clamp(12px,3.2vh,18px)}
 html.touch #sk{right:calc(12px + var(--sr));bottom:calc(10px + var(--sb));min-height:46px;box-sizing:border-box;padding:.8em 1.3em;font-size:15px;border-radius:9px;border-color:#fff7;touch-action:none}html.touch #sk.dn{background:#fff3}
-html.touch #end{padding:0 var(--sr) 0 var(--sl);font-size:clamp(13px,3.6vh,19px)}html.touch #end h2{font-size:clamp(28px,5vw,64px)}html.touch #end button{margin:.8em .4em .2em;padding:.7em 1.8em;min-height:48px;font-size:clamp(15px,1.9vw,24px)}
+html.touch #end{padding:0 var(--sr) 0 var(--sl);font-size:clamp(13px,3.6vh,19px)}html.touch #end h2{font-size:clamp(28px,5vw,64px)}html.touch #end .tr .ts{right:calc(12px + var(--sr));bottom:calc(10px + var(--sb));display:grid;place-items:center;min-height:46px;box-sizing:border-box;padding:.8em 1.3em;font-size:15px;border-radius:9px;border-color:#fff7}html.touch #end button{margin:.8em .4em .2em;padding:.7em 1.8em;min-height:48px;font-size:clamp(15px,1.9vw,24px)}
 html.touch #s2o,html.touch #s3o{left:calc(68px + var(--sl));top:calc(46px + var(--st));font-size:clamp(13px,3.6vh,18px)}
 html.touch #s2p,html.touch #s3p,html.touch #pr,html.touch #pa{font-size:clamp(15px,4vh,20px)}html.touch #s2p,html.touch #s3p{padding:.6em 1.3em;border-radius:9px}html.touch #pr{top:66%;padding:.5em 1.1em;border-radius:9px}
 html.touch #pr[data-k],html.touch #pa[data-k],html.touch #s2p[data-k],html.touch #s3p[data-k]{pointer-events:auto;touch-action:none;background:#000b;border:1px solid #fe9a}html.touch #pa[data-k]{border-width:2px}html.touch #pa{top:24%}
@@ -322,8 +322,8 @@ html.touch #dk .h{display:none}html.touch #dk h2{font-size:clamp(28px,4.4vw,64px
 html.touch #dk .m{margin-top:.5em}html.touch #dk .m>div{display:flex;align-items:center;min-height:48px;box-sizing:border-box;margin:.15em 0;padding:.3em 2em .3em 1em;font-size:1.3em}
 html.touch #dk .g{gap:.45em 1.4em;margin-top:.6em}html.touch #dk .g button{min-width:52px;min-height:40px;padding:.5em 1em}html.touch #dk input[type=range]{width:clamp(150px,24vw,300px);height:38px}
 html.touch #dk .bk{position:absolute;top:calc(12px + var(--st));right:calc(6vw + var(--sr));min-height:46px;margin:0;padding:.6em 1.8em;font-size:1.05em}html.touch #dk .s h2{min-height:48px}/* 설정 제목 줄 = 오른쪽 위 돌아가기 버튼 높이 (그래픽 10단계 버튼 줄이 그 아래에서 시작) */
-@media(max-height:520px){html.touch #dk .tb{display:none}html.touch #ov .ch>div{margin:.15em 0;padding:.3em 0 .3em .9em}}
-@media(max-height:380px){html.touch #am b,html.touch #wh b{font-size:24px}html.touch #am small,html.touch #wh small{font-size:10px;line-height:1.25}html.touch #am u,html.touch #wh u{line-height:1.15}html.touch #am em,html.touch #wh em{font-size:11px}html.touch #ov{padding-top:calc(30px + var(--st))}html.touch #ov .ch p{font-size:12px;line-height:1.3}html.touch #ov .ch p+p{font-size:10px}html.touch #ov .tk{display:none}html.touch #ov h1{font-size:clamp(28px,4.6vw,40px)}}
+@media(max-height:520px){html.touch #dk .tb{display:none}html.touch #ov .hm,html.touch #ov .sp{gap:.45em;margin-top:.6em}html.touch #ov .tb{margin-bottom:.6em}}
+@media(max-height:380px){html.touch #am b,html.touch #wh b{font-size:24px}html.touch #am small,html.touch #wh small{font-size:10px;line-height:1.25}html.touch #am u,html.touch #wh u{line-height:1.15}html.touch #am em,html.touch #wh em{font-size:11px}html.touch #ov{padding-top:calc(30px + var(--st))}html.touch #ov .tk{display:none}html.touch #ov h1{font-size:clamp(28px,4.6vw,40px)}}
 #tc .b.dim{opacity:.42}#tc .b.lk,#tc .b.lk.dn{background:#4a4f5699;border-color:#9aa3ad;color:#c4cbd3;transform:none}
 #tcw{position:absolute;right:calc(132px + var(--sr));top:calc(96px + var(--st));display:none;gap:6px;pointer-events:none}#tcw.v{display:flex}
 #tcw .b{position:relative;display:grid;place-content:center;justify-items:center;width:64px;height:42px;border-radius:11px;line-height:1.1;font-size:12px}#tcw .b b{font-size:16px}#tcw .b span{font-size:11px;font-weight:600;letter-spacing:0;white-space:nowrap}

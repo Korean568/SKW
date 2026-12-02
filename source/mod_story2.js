@@ -216,6 +216,7 @@
  }
   function end(){
     S.beat='end';S.nx=1e9;showDl(0);gate(null);document.pointerLockElement&&document.exitPointerLock();
+    if(G.story&&G.story.next&&G.story.next(2)) return;// 캠페인: 끝 카드 대신 장 넘김 카드 → 스토리 3 (mod_story)
     const e=ui.end;if(!e) return;
     e.innerHTML='<h2>스토리 2 — 끝</h2><p class=c>북한 마을 : 5일전으로 · 조선민주주의인민공화국편</p><div><button>처음 화면</button> <button>다시 하기</button></div>';
     const b=e.querySelectorAll('button');

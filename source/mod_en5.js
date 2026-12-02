@@ -5,7 +5,7 @@
   // 영어일 때만: 제목 카드의 긴 영어 제목이 한 줄에 들어가게
   G.css('html[lang=en] #s5t b{font-size:4.6vh;letter-spacing:.05em;padding:0 4vw}');
   G.i18n.add({
-    // 화자 · 처음 화면 목록 줄
+    // 화자 · 플레이어 줄 (장 넘김 카드 · 엔딩 크레딧)
     '북측군인':'KPA Soldier',
     '플레이어: 김민철 하사 · K2C1 소총 · K7 기관단총':'Player: Staff Sgt. Kim Min-cheol · K2C1 rifle · K7 SMG',
     // 장소
@@ -61,7 +61,7 @@
     '쓰러진 이들':'In Memory','등장 무기':'Weapons','투척단검 · 단검':'Throwing knives · Dagger',// '단검' 하나는 터치 버튼(STAB)과 겹침 → 한 줄 통째로
     '만든 방법':'How It Was Made','자체 제작 WebGPU 엔진':'A custom-built WebGPU engine',
     '모델 · 텍스처 · 소리는 모두 코드로 만들었습니다':'Every model, texture and sound is generated in code',
-    '그림 · 소리 · 글꼴 파일 없이 HTML 한 파일':'One HTML file — no image, sound or font files',
+    '스튜디오 로고 말고는 그림 · 소리 · 글꼴 파일 없이 HTML 한 파일':'One HTML file — no image, sound or font files apart from the studio logo',
     '플랫폼':'Platforms','PC (Electron) · Android (AndroidX WebKit) · iOS · 브라우저':'PC (Electron) · Android (AndroidX WebKit) · iOS · Browser',
     '플레이해 주셔서 감사합니다':'Thank you for playing',
     'Space 누르고 있기 · 빨리 감기':'Hold Space · fast-forward','화면을 누르고 있으면 빨리 감기':'Press and hold the screen to fast-forward',

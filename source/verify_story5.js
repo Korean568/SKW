@@ -1,15 +1,16 @@
 // 스토리 5 검증 (주석궁 외부, 폐허가 된 서강시 : 복수) — node verify_story5.js [bot | nogr | beats | death | kshot | slow | title | en | touch | finale | plates | m134 | credits] (인자 없으면 전부)
 // 봇으로 끝 카드까지 · 대사 26줄 = story5.txt (괄호 지문 없음) · 전투 숫자 (100 / 구조물 12 · 25 · 2) · 바닥 총 규칙 · 슬로 모션 · K7 한 발 (자동 · 클릭)
-// · 전사 → 다시 하기 · 처음 화면 5번째 · 영어 사전 빠짐 없음 · 터치 버튼 묶음 · G.errors · 콘솔 오류. mod_grounds 없이(대체 경로)도 끝까지
-// · 결말(finale): 리옥선이 쓰러진 뒤 김민철이 심장을 부여잡음 (실제 G.tick · 슬로 모션 중 실제 시간 3초 · Space 로 못 줄임) → 쓰러짐 (손이 화면 아래로 빠짐) → 3인칭: 김민철 가까이에서 시작해 리옥선까지 두 시신 (16:9 · 4:3 iPad · 가림 없음 · 다른 시신보다 크게) → 끝 카드 · 건너뛰기 · 마지막 총이 K7 이어도 빈 소총
+// · 전사 → 다시 하기 · 홈(싱글 · 멀티 — 장 고르기 없음) · 영어 사전 빠짐 없음 · 터치 버튼 묶음 · G.errors · 콘솔 오류. mod_grounds 없이(대체 경로)도 끝까지
+// · 결말(finale): 리옥선이 쓰러진 뒤 김민철이 심장을 부여잡음 (실제 G.tick · 슬로 모션 중 실제 시간 3초 · Space 로 못 줄임) → 쓰러짐 (손이 화면 아래로 빠짐) → 3인칭: 김민철 가까이에서 시작해 리옥선까지 두 시신 (16:9 · 4:3 iPad · 가림 없음 · 다른 시신보다 크게) → 끝 카드 · 건너뛰기 · 마지막 총이 K7 이어도 빈 소총 · 다시 시작(start) 하면 결말 상태가 남지 않음
 // · 방탄판 (스토리 1 과 같음: HUD · F 교체 2초 · 예비 3 · 무방비 몸 2발 → 전사 → 다시 하기) · M134 자석 조준 (일부러 6° 빗겨 쏴도 명중)
-// · 엔딩 크레딧(credits): 3인칭 결말 뒤 → 크레딧 → 끝 카드 · 내용(이야기 5편 = 처음 화면 글자 · 등장인물 · 쓰러진 이들 · 무기 · 만든 방법 · 감사) · 마지막 줄까지 · 4배 빨리 · Esc/Enter/버튼 · 끝 카드 버튼
-//   · 영어(한국어 없음) · 터치 배치 · 처음 화면 '크레딧' 버튼 · 음악 'credits' → 꺼짐 · 정리(다시 하기 · 처음 화면 · 장면 점프 · 언어) · 오류 없음
-//   · 저절로 끝날 때 밝은 장면이 한 프레임도 비치지 않음 · Android 뒤로 가기 · 세로 화면 멈춤 · 영어 처음 화면 버튼 한 줄
+// · 엔딩 크레딧(credits): 3인칭 결말 뒤 → 크레딧 → 끝 카드(처음 화면만 · 이어하기 기록 지움) · 내용(이야기 5편 = G.story.CH · 개발사 로고 그림 그대로 · 등장인물 · 쓰러진 이들 · 무기 · 만든 방법 · 감사) · 마지막 줄까지 · 4배 빨리 · Esc/Enter/버튼
+//   · 영어(한국어 없음) · 터치 배치 · 처음 화면에 '크레딧' 버튼 없음 · 음악 'credits' → 꺼짐 · 정리(다시 시작 · 처음 화면 · 장면 점프 · 언어) · 오류 없음
+//   · 저절로 끝날 때 밝은 장면이 한 프레임도 비치지 않음 · Android 뒤로 가기 = 일시정지 · 세로 화면 멈춤 · 영어 홈 버튼 한 줄
+//   (홈 · 싱글 칸 · 이어하기 · 장 넘김(캠페인)은 verify_home.js)
 const fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
 const FLAGS = ['--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--autoplay-policy=no-user-gesture-required'];
-const MODS5 = 'gpu,sky,post,mesh,fx,audio,i18n,people,guns,arms,cabin,fps,village,story2,palace,story3,ruins,story4,grounds,story5,story,credits,desktop,touch,en1,en2,en3,en4,en5,enui,enarms';
+const MODS5 = 'gpu,sky,post,mesh,fx,audio,i18n,logo,people,guns,arms,cabin,fps,village,story2,palace,story3,ruins,story4,grounds,story5,story,credits,desktop,touch,en1,en2,en3,en4,en5,enui,enarms';
 const NOGR = MODS5.replace('grounds,', '');
 const STEP = `{const dt=.05;G.time+=dt;G.dt=dt;G.frame++;G.lights.length=0;for(const m of G.order)m.update&&m.update(dt);G.mods.people.prepare&&G.mods.people.prepare();}`;
 const BEATS = ['intro', 'heli', 'tower', 'b1', 'jump', 'b2', 'door', 'b3', 'final', 'credits', 'end'];
@@ -152,29 +153,31 @@ function expected() {
     say(ok && !r.errs.length && !logs.length, 'slow motion under the real G.tick (G.dt = .05·timeK, story clock raw): ' + JSON.stringify(r.o[0]) + ' ×' + r.o.length);
     await p.close();
   }
-  // g) 처음 화면: 5번째 이야기 · begin(5) · title() 로 깨끗하게 · ?story=5&scene=b2 · 일시정지 이름
+  // g) 홈: 싱글 · 멀티 (장 고르기 없음) · 이어하기 줄 = 스토리 5 제목 · begin(5) · title() 로 깨끗하게 (싱글 칸 닫힘) · ?story=5&scene=b2 · 일시정지 이름
   if (want('title')) {
     let [p, logs] = await open('&lang=ko&desktop');
-    let r = await p.evaluate(`(()=>{${STEP}G.story.title();const o={};o.n=document.querySelectorAll('#ov .ch>div').length;o.t5=document.querySelectorAll('#ov .ch>div')[4].innerText;
-      G.story.pick(5);o.sel=document.querySelectorAll('#ov .ch>div')[4].className;G.story.begin(5);o.on=G.story5.on;o.ov=document.getElementById('ov').style.display;
+    let r = await p.evaluate(`(()=>{${STEP}G.story.title();const o={};o.ch=document.querySelectorAll('#ov .ch').length;o.hm=[...document.querySelectorAll('#ov .hm button')].map(e=>e.firstChild.nodeValue);
+      G.story.save(5);document.querySelector('#ov .sg').click();o.t5=document.querySelector('#ov .ct').innerText;G.story.save(0);G.story.begin(5);o.on=G.story5.on;o.ov=document.getElementById('ov').style.display;
       for(let i=0;i<20;i++){${STEP}}G.desktop.pause();o.pause=document.querySelector('#dk')?document.querySelector('#dk').innerText.split('\\n').find(l=>/스토리 5/.test(l))||'':'';G.desktop.resume();
       G.story5.go('final');for(let i=0;i<200&&!(G.story5.S.tk<.5);i++){${STEP}}o.tkMid=G.timeK;
       G.story.title();const P=G.palace.S;
       Object.assign(o,{off:!G.story5.on,grounds:!!G.grounds.on,ext:G.ruins.ext,timeK:G.timeK,bound:!!G.arms.bound,blown:!!(P.doors&&P.doors.blown),hole:P.hole,cabin:G.cabin.on,ovd:document.getElementById('ov').style.display,
         palace:!!G.palace.on,ruins:!!G.ruins.on,kit:[G.grounds.kit.cabin.on,...G.grounds.kit.chutes.map(c=>c.on),...G.grounds.kit.charges.map(c=>c.on),...G.grounds.kit.ropes.map(c=>c.on)].some(Boolean),
-        hud:getComputedStyle(document.getElementById('s5h')).display,errs:G.errors.slice()});
-      // 키보드: 5 → 고름 · 아래 화살표는 5 다음 1
-      dispatchEvent(new KeyboardEvent('keydown',{code:'Digit5'}));o.d5=document.querySelectorAll('#ov .ch>div')[4].className;dispatchEvent(new KeyboardEvent('keydown',{code:'ArrowDown'}));o.wrap=document.querySelectorAll('#ov .ch>div')[0].className;
+        hud:getComputedStyle(document.getElementById('s5h')).display,view:G.story.H.v,sp:getComputedStyle(document.querySelector('#ov .sp')).display,errs:G.errors.slice()});
+      // 키보드: 숫자(예전 장 고르기)는 아무 일 없음 · 아래 화살표는 싱글 → 멀티 → 싱글
+      for(const d of [1,2,3,4,5])dispatchEvent(new KeyboardEvent('keydown',{code:'Digit'+d}));for(let i=0;i<2;i++){${STEP}}o.digit={s1:G.story.S.on,s5:G.story5.on,view:G.story.H.v,ov:document.getElementById('ov').style.display};
+      const fc=()=>(document.querySelector('#ov .f')||{}).className;dispatchEvent(new KeyboardEvent('keydown',{code:'ArrowDown'}));o.d1=fc();dispatchEvent(new KeyboardEvent('keydown',{code:'ArrowDown'}));o.wrap=fc();
       return o;})()`);
-    say(r.n === 5 && /스토리 5 — 주석궁 외부, 폐허가 된 서강시 : 복수/.test(r.t5) && /K7 기관단총/.test(r.t5) && !/권총/.test(r.t5) && r.sel === 'on' && r.on && r.ov === 'none' && /스토리 5 — 주석궁 외부/.test(r.pause) && r.tkMid < 1
-      && r.off && !r.grounds && r.ext == null && !(r.timeK < 1) && !r.bound && !r.blown && r.hole == null && r.cabin === true && r.ovd === 'grid' && !r.palace && !r.ruins && !r.kit && r.hud === 'none'
-      && r.d5 === 'on' && r.wrap === 'on' && !r.errs.length && !logs.length, 'title: 5 chapters, begin(5), pause name, title() cleans up: ' + JSON.stringify(r) + ' ' + JSON.stringify(logs.slice(0, 3)));
-    // PC 처음 화면(?desktop): 5개 챕터 · 버튼 · 조작 안내가 PC판 기본 창(1280×720)과 흔한 창 크기 안에 다 들어감
+    say(r.ch === 0 && JSON.stringify(r.hm) === JSON.stringify(['싱글', '멀티']) && /이어하기/.test(r.t5) && /스토리 5 — 주석궁 외부, 폐허가 된 서강시 : 복수/.test(r.t5) && r.on && r.ov === 'none' && /스토리 5 — 주석궁 외부/.test(r.pause) && r.tkMid < 1
+      && r.off && !r.grounds && r.ext == null && !(r.timeK < 1) && !r.bound && !r.blown && r.hole == null && r.cabin === true && r.ovd === 'grid' && r.view === 'home' && r.sp === 'none' && !r.palace && !r.ruins && !r.kit && r.hud === 'none'
+      && !r.digit.s1 && !r.digit.s5 && r.digit.view === 'home' && r.digit.ov === 'grid' && r.d1 === 'mt f' && r.wrap === 'sg f' && !r.errs.length && !logs.length, 'title: home 싱글 · 멀티 (no chapter list · digits do nothing), 이어하기 line names Story 5, begin(5), pause name, title() cleans up and closes the Single panel: ' + JSON.stringify(r) + ' ' + JSON.stringify(logs.slice(0, 3)));
+    // PC 홈(?desktop): 싱글 · 멀티 · 설정 줄 · 조작 안내 · 로고 / 싱글 칸(이어하기 줄) 이 PC판 기본 창(1280×720)과 흔한 창 크기 안에 다 들어감
     for (const [w, h] of [[1280, 720], [1366, 768], [1536, 730], [1920, 1080], [960, 540]]) {
       await p.setViewportSize({ width: w, height: h });
-      const q = await p.evaluate(() => { const ov = document.getElementById('ov'), L = [...ov.querySelectorAll('*')].filter(e => e.offsetParent && e.getBoundingClientRect().height > 0).map(e => e.getBoundingClientRect());
-        return { top: Math.min(...L.map(r => r.top)) | 0, bottom: Math.max(...L.map(r => r.bottom)) | 0, h: innerHeight }; });
-      say(q.top >= 0 && q.bottom <= q.h, `PC title ${w}×${h} fits: ` + JSON.stringify(q));
+      const q = await p.evaluate(`(()=>{const fit=()=>{const ov=document.getElementById('ov'),L=[...ov.querySelectorAll('*')].filter(e=>e.offsetParent&&e.getBoundingClientRect().height>0).map(e=>e.getBoundingClientRect());
+        return {top:Math.min(...L.map(r=>r.top))|0,bottom:Math.max(...L.map(r=>r.bottom))|0,right:Math.max(...L.map(r=>r.right))|0};};
+        G.story.title();const a=fit();G.story.save(5);G.story.title();document.querySelector('#ov .sg').click();const b=fit();G.story.save(0);G.story.title();return {home:a,single:b,w:innerWidth,h:innerHeight};})()`);
+      say([q.home, q.single].every(x => x.top >= 0 && x.bottom <= q.h && x.right <= q.w), `PC home ${w}×${h} fits (home · Single panel): ` + JSON.stringify(q));
     }
     await p.close();
     [p, logs] = await open('&lang=ko&story=5&scene=b2');
@@ -196,7 +199,7 @@ function expected() {
       S5.go('door');for(let i=0;i<4000&&!(S.cd>0)&&S.beat==='door';i++){if(S.g==='atDoor'){S5.me.p=[19.2,0,55.4];}${STEP}await null;}await run(20);o.cd=document.getElementById('s5c').innerText;
       S5.go('final');for(let i=0;i<4000&&S.g!=='kshot';i++){${STEP}await null;}await run(5);o.p=document.getElementById('s5p').innerText;
       S5.fire();for(let i=0;i<3000&&document.getElementById('end').style.display!=='grid';i++){${STEP}await null;}o.end=document.getElementById('end').innerText;
-      G.story.title();await null;await run(2);o.title=document.querySelectorAll('#ov .ch>div')[4].innerText;
+      G.story.save(5);G.story.title();await null;document.querySelector('#ov .sg').click();await null;await run(2);o.title=document.querySelector('#ov .ct').innerText;G.story.save(0);
       G.story.begin(5);await run(2);G.desktop.pause();await null;o.pause=document.getElementById('dk')?document.getElementById('dk').innerText.split('\\n').find(l=>/Story 5/.test(l))||'':'';G.desktop.resume();await null;
       G.story.title();await null;
       o.miss=[...G.i18n.miss];o.errs=G.errors.slice();o.dl=[...new Set(o.dl)];o.ttl=[...new Set(o.ttl)];return o;})()`);
@@ -223,11 +226,11 @@ function expected() {
     say(r.intro.set === '' && !r.intro.move && r.b1.set === 's5g' && /\bfire\b/.test(r.b1.btn) && /\baim\b/.test(r.b1.btn) && /\bplate\b/.test(r.b1.btn) && !r.b1.move && r.b1.look
       && r.b2.set === 's5' && r.b2.move === 1 && /\bfire\b/.test(r.b2.btn) && /\breload\b/.test(r.b2.btn) && /\bcrouch\b/.test(r.b2.btn) && /\bplate\b/.test(r.b2.btn) && r.plateTap && r.plateHl
       && r.kshot.set === 's5k' && r.kshot.btn === 'fire' && r.pk === 'Enter' && r.bot.set === '' && !logs.length, 'touch sets: ' + JSON.stringify(r));
-    // 5개 챕터 처음 화면이 짧은 가로 화면(844×390 · 667×375)에 다 들어감
+    // 홈(싱글 · 멀티)이 짧은 가로 화면(844×390 · 667×375)에 다 들어감 · 손가락 44px 이상 (자세한 배치는 verify_home.js)
     for (const [w, h] of [[844, 390], [667, 375]]) {
       await p.setViewportSize({ width: w, height: h });
-      const q = await p.evaluate(`(()=>{G.story.title();const L=[...document.querySelectorAll('#ov .ch>div')].map(e=>e.getBoundingClientRect()),ov=document.getElementById('ov');return {n:L.length,bottom:Math.max(...L.map(r=>r.bottom))|0,top:Math.min(...L.map(r=>r.top))|0,h:innerHeight,scroll:ov.scrollHeight>ov.clientHeight+1};})()`);
-      say(q.n === 5 && q.bottom <= q.h && q.top >= 0, `touch title ${w}×${h}: 5 chapters within the screen ` + JSON.stringify(q));
+      const q = await p.evaluate(`(()=>{G.story.title();const L=[...document.querySelectorAll('#ov .hm button')].map(e=>e.getBoundingClientRect()),ov=document.getElementById('ov');return {n:L.length,bottom:Math.max(...L.map(r=>r.bottom))|0,top:Math.min(...L.map(r=>r.top))|0,hMin:Math.min(...L.map(r=>r.height))|0,h:innerHeight,scroll:ov.scrollHeight>ov.clientHeight+1};})()`);
+      say(q.n === 2 && q.bottom <= q.h && q.top >= 0 && q.hMin >= 44, `touch home ${w}×${h}: 싱글 · 멀티 within the screen, ≥44 px ` + JSON.stringify(q));
     }
     await p.close();
   }
@@ -294,10 +297,11 @@ function expected() {
       for(;i<4000&&document.getElementById('end').style.display!=='grid';i++){G.keys.Space=true;${STEP}if(S.cm==='end3')n3++;}G.keys.Space=false;
       return {steps:i,n3,dur:S5.D.clutch&&S5.D.clutch.dur,end:document.getElementById('end').style.display,beat:S.beat,me3:!!S5.W.me3,timeK:G.timeK,errs:G.errors.slice()};})()`);
     say(r.end === 'grid' && r.beat === 'end' && r.me3 && r.n3 > 20 && r.n3 < 80 && Math.abs(r.dur - 3) < .12 && r.timeK === 1 && !r.errs.length, 'skip key held through the finale: clutch still 3 s, ending fast-forwarded (' + r.n3 + ' steps), credits ×4, end card: ' + JSON.stringify(r));
-    // 다시 하기 → 결말 상태가 남지 않음 (1인칭 몸통 · 시신 · 바닥 K7)
-    r = await p.evaluate(`(()=>{document.querySelectorAll('#end button')[1].click();const S5=G.story5,S=S5.S,F=G.people.fp;for(let j=0;j<5;j++){${STEP}}
+    // 끝 카드는 처음 화면 하나뿐 (캠페인) · 스토리 5 를 다시 시작(start — 시험 훅)하면 결말 상태가 남지 않음 (1인칭 몸통 · 시신 · 바닥 K7)
+    r = await p.evaluate(`(()=>{const nb=document.querySelectorAll('#end button').length;document.getElementById('end').style.display='none';G.story5.start();const S5=G.story5,S=S5.S,F=G.people.fp;for(let j=0;j<5;j++){${STEP}}
+      if(nb!==1)G.errors.push('end card buttons '+nb);
       return {beat:S.beat,cl:S.cl,e3:S.e3,me3:S5.W.me3,k7:G.people.props.some(q=>q.id==='k7'),Fcl:F.cl,Fbody:F.body,vig:+getComputedStyle(document.getElementById('s5e')).opacity,errs:G.errors.slice()};})()`);
-    say(r.beat === 'intro' && r.cl == null && r.e3 == null && r.me3 == null && !r.k7 && !r.Fcl && !r.Fbody && r.vig === 0 && !r.errs.length, 'end card → 다시 하기 clears the finale state: ' + JSON.stringify(r));
+    say(r.beat === 'intro' && r.cl == null && r.e3 == null && r.me3 == null && !r.k7 && !r.Fcl && !r.Fbody && r.vig === 0 && !r.errs.length, 'end card has only 처음 화면 · restarting Story 5 clears the finale state: ' + JSON.stringify(r));
     // S5-FID-2: 3번째 전투를 K7 (또는 RPG-7) 로 끝내도 결말은 빈 소총 → 대령의 K7
     r = await p.evaluate(`(()=>{const S5=G.story5,S=S5.S,A=G.arms,o={};S5.bot=false;
       for(const g of ['k7','rpg7','akm']){S5.go('b3');for(let j=0;j<10;j++){${STEP}}if(!A.inv.slot.includes(g))A.dbg.give(g);A.inv.cur=A.inv.slot.indexOf(g);for(let j=0;j<3;j++){${STEP}}const held=A.cur;
@@ -391,14 +395,14 @@ function expected() {
     say(r.gap >= 8.3 && r.gap <= 8.6 && r.cm === 'cred' && r.on && r.from === 's5' && r.music === 'credits' && r.fd > .9 && !r.hud && !r.dl && !r.ttl && !r.sk && !r.hint && !r.wh && !r.p && r.lock === 0 && r.menu === '' && r.timeK === 1 && r.crCls && r.inFront && r.bkAfter < .2 && !r.errs.length,
       `credits start ${r.gap} s after the 3rd-person ending shot begins (from black), music 'credits', scene keeps rendering behind (#bk ${r.bkAfter}), no HUD · dialogue · titles · skip hint · hints · pointer lock: ` + JSON.stringify(r));
     // 2) 내용: 섹션 · 이야기 5편 = 처음 화면 글자 · 등장인물 · 쓰러진 이들(대본) · 무기(게임 표시 이름) · 만든 방법 · 마지막 줄
-    r = await p.evaluate(`(()=>{const C=G.credits,el=C.el,T=q=>[...el.querySelectorAll(q)].map(e=>e.textContent.trim());
-      return {h3:T('h3'),h4:T('h4'),ch:T('.c'),ov:[...document.querySelectorAll('#ov .ch>div>p:first-child')].map(e=>e.firstChild.nodeValue.trim()),who:T('.r b'),meta:T('.r small'),w:T('.w span'),m:T('.m'),n:T('.n'),lg:[...el.querySelectorAll('.lg b,.lg small')].map(e=>e.textContent).join(' '),
-        last:el.querySelector('.col').lastElementChild.querySelector('p').textContent,cr:(el.querySelector('.ty small')||{}).textContent,ck:(()=>{const v=el.querySelector('.st svg.ck'),pa=v&&v.querySelector('path'),b=v&&v.getBoundingClientRect();return v?{label:v.getAttribute('aria-label'),d:pa.getAttribute('d').length,w:Math.round(b.width),h:Math.round(b.height),fill:getComputedStyle(pa).fill,first:el.querySelector('.col section')===v.closest('section')}:null;})(),arms:Object.keys(G.arms.W).map(k=>G.arms.W[k].n)};})()`);
+    r = await p.evaluate(`(async()=>{const C=G.credits,el=C.el,T=q=>[...el.querySelectorAll(q)].map(e=>e.textContent.trim()),im=el.querySelector('.st img.ck');im&&await im.decode().catch(()=>0); // 그림(data URI)은 비동기로 풀림
+      return {h3:T('h3'),h4:T('h4'),ch:T('.c'),ov:G.story.CH.map(c=>c[0]),who:T('.r b'),meta:T('.r small'),w:T('.w span'),m:T('.m'),n:T('.n'),lg:[...el.querySelectorAll('.lg b,.lg small')].map(e=>e.textContent).join(' '),
+        last:el.querySelector('.col').lastElementChild.querySelector('p').textContent,cr:(el.querySelector('.ty small')||{}).textContent,ck:(()=>{const v=el.querySelector('.st img.ck'),b=v&&v.getBoundingClientRect();return v?{alt:v.alt,nw:v.naturalWidth,nh:v.naturalHeight,same:v.getAttribute('src')===G.logo.clkky.src,png:/^data:image\/png;base64,/.test(v.getAttribute('src')),w:Math.round(b.width),h:Math.round(b.height),want:Math.round(Math.min(innerWidth*.3,innerHeight*.4,400)),first:el.querySelector('.col section')===v.closest('section'),svg:!!el.querySelector('svg')}:null;})(),arms:Object.keys(G.arms.W).map(k=>G.arms.W[k].n)};})()`);
     const FALL = ['김전부 이병', '김준호 국무위원장', '마을 사람들', '고위간부들', '리충성 최고령도자', '북측군인', '신영호 상병', '이자용 병장', '고혁명', '마스크 대령', '리옥선', '김민철 하사'];
     const iF = r.h3.indexOf('쓰러진 이들'), nCast = r.who.length - FALL.length, fallen = r.who.slice(nCast);
     const CK = { h3: JSON.stringify(r.h3) === JSON.stringify(['개발사', '원작 · 각본 · 기획', '프로그래밍 · 그래픽 · 사운드', '이야기', '등장인물', '쓰러진 이들', '등장 무기', '만든 방법']) && iF === 5,
-      // 개발사 CLKKY STUDIO: 첫 섹션 · 로고(벡터 SVG — 그림 파일 없음) · 흰색 · 화면에 보이는 크기 · 마지막 카드 저작권 줄
-      studio: !!r.ck && r.ck.label === 'CLKKY STUDIO' && r.ck.d > 4000 && r.ck.w >= 150 && r.ck.h >= 100 && r.ck.fill === 'rgb(255, 255, 255)' && r.ck.first && r.cr === '© 2026 CLKKY STUDIO',
+      // 개발사 CLKKY STUDIO: 첫 섹션 · 로고 = 보내 준 그림 그대로 (mod_logo 의 PNG 800×612 · 다시 그린 벡터 없음) · 예전과 같은 크기 min(30vw,40vh,400px) · 마지막 카드 저작권 줄
+      studio: !!r.ck && r.ck.alt === 'CLKKY STUDIO' && r.ck.nw === 800 && r.ck.nh === 612 && r.ck.same && r.ck.png && Math.abs(r.ck.w - r.ck.want) <= 1 && Math.abs(r.ck.h - r.ck.w * 612 / 800) <= 2 && r.ck.first && !r.ck.svg && r.cr === '© 2026 CLKKY STUDIO',
       logo: r.lg === 'SECOND KOREAN WARS 제 2차 한국전쟁', names: JSON.stringify(r.n) === JSON.stringify(['Korean568', 'Claude Code (Anthropic)']),
       chapters: r.ch.length === 5 && JSON.stringify(r.ch) === JSON.stringify(r.ov), fallen: JSON.stringify(fallen) === JSON.stringify(FALL),
       cast: ['김민철 하사', '마스크 대령', '박창원 중위', '이자용 병장', '신영호 상병', '김전부 이병', '리충성 최고령도자', '동무', '리옥선', '고혁명', '고위간부들', '북측군인', '뉴스 앵커'].every(n => r.who.slice(0, nCast).includes(n)),
@@ -407,9 +411,9 @@ function expected() {
       stories: r.meta[r.who.indexOf('이자용 병장')] === '스토리 1 · 5' && r.meta[r.who.indexOf('신영호 상병')] === '스토리 1 · 5' && r.meta[r.who.indexOf('리충성 최고령도자')] === '플레이어스토리 3스토리 1 · 2 · 4 는 뉴스 · 해설로만 언급'
         && r.meta[r.who.indexOf('김준호 국무위원장')] === '스토리 1뉴스 속보로만 전해짐' && r.meta[r.who.indexOf('북측군인')] === '스토리 5',
       arms: ['K2C1 소총', 'K7 기관단총', 'K14 저격소총', 'AKM 소총', 'RPG-7', 'M134 미니건', 'AUG A1 소총', 'M16 소총'].every(n => r.w.includes(n)) && r.w.every(n => r.arms.includes(n) || n === '투척단검 · 단검'),
-      made: r.m.some(x => /WebGPU/.test(x)) && r.m.some(x => x === 'PC (Electron) · Android (AndroidX WebKit) · iOS · 브라우저'), last: r.last === '플레이해 주셔서 감사합니다' };
+      made: r.m.some(x => /WebGPU/.test(x)) && r.m.includes('스튜디오 로고 말고는 그림 · 소리 · 글꼴 파일 없이 HTML 한 파일') && !r.m.includes('그림 · 소리 · 글꼴 파일 없이 HTML 한 파일') && r.m.some(x => x === 'PC (Electron) · Android (AndroidX WebKit) · iOS · 브라우저'), last: r.last === '플레이해 주셔서 감사합니다' };
     say(Object.values(CK).every(Boolean),
-      (Object.values(CK).every(Boolean) ? '' : 'BAD ' + Object.keys(CK).filter(k => !CK[k]).join(',') + ' · ') + `credits content: studio ${JSON.stringify(r.ck)} '${r.cr}' · sections ${JSON.stringify(r.h3)} · chapters = title screen ${r.ch.length}/5 · cast ${nCast} (groups ${JSON.stringify(r.h4)}) · in memory ${JSON.stringify(fallen)} · weapons ${JSON.stringify(r.w)} · last line '${r.last}'`);
+      (Object.values(CK).every(Boolean) ? '' : 'BAD ' + Object.keys(CK).filter(k => !CK[k]).join(',') + ' · ') + `credits content: studio ${JSON.stringify(r.ck)} '${r.cr}' · sections ${JSON.stringify(r.h3)} · chapters = G.story.CH ${r.ch.length}/5 · made ${JSON.stringify(r.m)} · cast ${nCast} (groups ${JSON.stringify(r.h4)}) · in memory ${JSON.stringify(fallen)} · weapons ${JSON.stringify(r.w)} · last line '${r.last}'`);
     // 3) 스크롤: 처음엔 글자 기둥이 화면 아래 · 마지막 줄이 화면 가운데에서 멈춤 (HOLD) · 레이아웃은 매 프레임 재지 않음 · 4배 빨리 (Space · Tab · 누르고 있기) · 정상 속도 전체 길이 70~90초
     r = await p.evaluate(`(()=>{const C=G.credits,S=C.S,K=C.K,el=C.el,ty=el.querySelector('.ty'),lg=el.querySelector('.lg'),o={len:K.len};
       const st=n=>{for(let i=0;i<n;i++){${STEP}}};const box=e=>{const q=e.getBoundingClientRect();return [Math.round(q.top),Math.round(q.bottom)];};

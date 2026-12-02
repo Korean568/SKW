@@ -76,7 +76,7 @@
     '뉴스 앵커':'News Anchor','리옥선':'Ri Ok-seon','고혁명':'Ko Hyeok-myeong','동무':'Comrade','리충성':'Ri Chung-seong','김준호':'Kim Jun-ho',
     '고위간부들':'Senior Officials','무전':'RADIO',
     '김준호 국무위원장':'Chairman Kim Jun-ho','리옥선의 부하들':"Ri Ok-seon's guards",'고혁명의 부하들':"Ko Hyeok-myeong's men",'북한군 병사들':'KPA troops','마을 사람들':'Villagers','여객기 승객들':'Airliner passengers',// 엔딩 크레딧 등장인물 (리옥선의 부하 = 스토리 5 HUD 의 "Ri Ok-seon's guards" 와 같은 말)
-    // 이야기 제목 (처음 화면 · 장면 카드 · 끝 카드)
+    // 이야기 제목 (장 넘김 카드 · 이어하기 줄 · 장면 카드 · 끝 카드 · 엔딩 크레딧)
     '스토리 1':'Story 1','스토리 2':'Story 2','스토리 3':'Story 3','스토리 4':'Story 4','스토리 5':'Story 5',
     '서강시 : 전쟁의 시작':'Seogang City: The War Begins','북한 마을 : 5일전으로':'A North Korean Village: Five Days Earlier',
     '북한 주석궁 : 다시 지금 북한으로':'The Presidential Palace: Back to the Present','폐허가 된 서강 : 고혁명의 배신':"Seogang in Ruins: Ko Hyeok-myeong's Betrayal",
@@ -84,15 +84,19 @@
     '대한민국편':'Republic of Korea','조선민주주의인민공화국편':"Democratic People's Republic of Korea",
     '스토리 1 — 끝':'Story 1 — The End','스토리 2 — 끝':'Story 2 — The End','스토리 3 — 끝':'Story 3 — The End','스토리 4 — 끝':'Story 4 — The End','스토리 5 — 끝':'Story 5 — The End',
     // 버튼 · 공통 화면
-    '시 작':'START','처음 화면':'Title Screen','처음 화면으로':'Back to Title','처음부터':'Play Again','다시 하기':'Try Again','다시 싸우기':'Fight Again',
+    '처음 화면':'Title Screen','처음 화면으로':'Back to Title','다시 하기':'Try Again','다시 싸우기':'Fight Again',
     '부활':'Revive','전사':'Killed in Action','건너뛰기 ▸':'Skip ▸','계속하기':'Resume','설정':'Settings','게임 종료':'Quit Game',
-    '다음 이야기에서 계속…':'To be continued…',
-    '크레딧':'Credits','플레이어':'Player',// 처음 화면 '크레딧' 버튼 · 엔딩 크레딧의 플레이어 표시
+    '플레이어':'Player',// 엔딩 크레딧의 플레이어 표시
+    // 홈 (처음 화면): 싱글 · 멀티 · 싱글 칸 · 장 넘김 카드 (mod_story)
+    '싱글':'Single Player','멀티':'Multiplayer','준비 중':'Coming soon','멀티플레이는 준비 중입니다':'Multiplayer is coming soon',
+    '이어하기':'Continue','처음부터':'New Game','◂ 뒤로':'◂ Back','시작':'Start','취소':'Cancel','뒤로':'Back',
+    '다음 이야기':'Next Chapter',
   });
   G.i18n.re([
     [/^고위간부 (\d+)$/,'Senior Official $1'],
     [/^스토리 (\d) — (.+)$/,(m,n,t)=>'Story ' + n + ' — ' + (look(t.trim())||t)],
     [/^스토리 (\d(?: · \d)+)$/,'Stories $1'],// 엔딩 크레딧: 나오는 이야기 "스토리 1 · 4 · 5"
+    [/^이어하기 기록\(스토리 (\d)\)이 지워집니다\. 처음부터 시작할까요\?$/,'Your saved progress (Story $1) will be erased. Start a new game?'],// 홈: 처음부터 확인
   ]);
 
   /* 처음 화면 오른쪽 위: 한국어 | English */

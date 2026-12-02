@@ -2,7 +2,7 @@
 // 방아쇠는 언제나 안전 (Q2) · 대본 인물 무피해 · 선택지(1/2) 도달 · 숫자 반복 무시(R7) · 문 E 우선(R6) · 붙잡은 뒤로 AKM(Q3/R8) · 바닥 총 자리(벽 안 · 인물 아래 없음 · S4 4.5 m 구역) · G.errors
 const { chromium } = require('playwright');
 const FLAGS = ['--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--autoplay-policy=no-user-gesture-required'];
-const MODS = 'gpu,sky,post,mesh,fx,audio,i18n,people,guns,arms,cabin,fps,village,story2,palace,story3,ruins,story4,story,desktop,touch,en1,en2,en3,en4,enui,enarms';
+const MODS = 'gpu,sky,post,mesh,fx,audio,i18n,logo,people,guns,arms,cabin,fps,village,story2,palace,story3,ruins,story4,story,desktop,touch,en1,en2,en3,en4,enui,enarms';
 const STEP = `{const dt=.05;G.time+=dt;G.dt=dt;G.frame++;G.lights.length=0;for(const m of G.order)m.update&&m.update(dt);G.mods.people.prepare&&G.mods.people.prepare();}`;
 const only = process.argv.slice(2).filter(a => !a.startsWith('--'));
 const want = k => !only.length || only.includes(k);

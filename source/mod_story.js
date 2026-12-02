@@ -185,10 +185,13 @@
     try {fpsOK()&&G.fps.on&&G.fps.stop&&G.fps.stop();} catch (e){G.err('[story] fps.stop ' + e);}
     const k=(fpsOK()&&G.fps.S&&G.fps.S.kills)||S.kills;
     document.pointerLockElement&&document.exitPointerLock();
-    ui.end.innerHTML=win?`<h2>스토리 1 — 끝</h2><p>사살한 북한군 <b>${k}</b> / 50</p><p class=c>다음 이야기에서 계속…</p><button>처음부터</button><button>처음 화면</button>`
-     :`<h2 class=r>전사</h2><p>사살한 북한군 <b>${k}</b> / 50</p><button>다시 싸우기</button><button>처음 화면</button>`;
-    const bs=ui.end.querySelectorAll('button');bs[0].onclick=()=>{ui.end.style.display='none';win?go('cruise'):go('board');};bs[1].onclick=title;// 처음 화면
-    ui.end.style.display='grid';G.sfx.music(win?'calm':'off');
+    G.sfx.music(win?'calm':'off');
+    const kl=`<p>사살한 북한군 <b>${k}</b> / 50</p>`;
+    if(win&&next(1,kl)) return;// 캠페인: 끝 카드 대신 장 넘김 카드 → 스토리 2
+    ui.end.innerHTML=win?`<h2>스토리 1 — 끝</h2>${kl}<button>처음 화면</button>`:`<h2 class=r>전사</h2>${kl}<button>다시 싸우기</button><button>처음 화면</button>`;// (스토리 2 모듈이 없는 시험 묶음 · 쓰이지 않는 패배 카드)
+    const bs=ui.end.querySelectorAll('button');bs[bs.length - 1].onclick=()=>G.story.title();// 처음 화면
+    win||(bs[0].onclick=()=>{ui.end.style.display='none';go('board');});
+    ui.end.style.display='grid';
  }
 
   /* ── 대사 · 자막 ── */
@@ -211,32 +214,84 @@
     S.cm={cruise:'ext',talk:'seat',hit:'ext',fall:'seat',news:'scr',crash:'seat',board:'stand',fight:'stand'}[name]||'seat';
     S.yaw=name==='board'?.55:.3;S.pit=-.05;showDl(0);
  }
-  // 처음 화면 챕터 목록 [제목, 플레이어 줄] — 엔딩 크레딧(mod_credits)의 '이야기'도 이 글자 그대로 (G.story.CH)
+  // 이야기 5편 [제목, 플레이어 줄] — 장 넘김 카드 · 이어하기 줄 · 엔딩 크레딧(mod_credits)의 '이야기'가 이 글자 그대로 (G.story.CH)
   const CH=[['스토리 1 — 서강시 : 전쟁의 시작 · 대한민국편','플레이어: 김민철 하사'],['스토리 2 — 북한 마을 : 5일전으로 · 조선민주주의인민공화국편','플레이어: 북한 군인(동무) · AKM 소총'],
     ['스토리 3 — 북한 주석궁 : 다시 지금 북한으로 · 조선민주주의인민공화국편','플레이어: 리충성 · 투척단검 · 단검'],['스토리 4 — 폐허가 된 서강 : 고혁명의 배신 · 대한민국편','플레이어: 김민철 하사 · K2C1 소총'],
     ['스토리 5 — 주석궁 외부, 폐허가 된 서강시 : 복수 · 대한민국편','플레이어: 김민철 하사 · K2C1 소총 · K7 기관단총']];
-  let sel=1;// 챕터 선택 (1 = 스토리 1)
-  const SCN={2:'village',3:'palace',4:'ruins'},NCH=5;// 스토리 n → 장면 모듈 (G[이름].on) · 진행 모듈은 G['story'+n] · 스토리 5 는 폐허 → 주석궁 외부(grounds) → 주석궁을 스스로 바꿈
+  const SCN={2:'village',3:'palace',4:'ruins'};// 스토리 n → 장면 모듈 (G[이름].on) · 진행 모듈은 G['story'+n] · 스토리 5 는 폐허 → 주석궁 외부(grounds) → 주석궁을 스스로 바꿈
   const actN=()=>[2,3,4,5].some(n=>G['story' + n]&&G['story' + n].on);// 스토리 2~5 가 진행 중인가
-  function pick(n){sel=n;ui.ov&&ui.ov.querySelectorAll('.ch>div').forEach((e,i)=>e.className=i + 1===n?'on':'');}
-  function begin(n){
-    G.credits&&G.credits.on&&G.credits.stop();
+  function begin(n){// 스토리 n 시작 (처음 화면 · 장 넘김에서 — 시험 훅 G.story.begin(n) · ?story=N 도 이것)
+    TR.n=0;G.credits&&G.credits.on&&G.credits.stop();
     const st=G['story' + n];if(n<2||!st||!st.start) return start();
     ui.ov.style.display='none';ui.end.style.display='none';C.on=false;for(const k in SCN) G[SCN[k]]&&(G[SCN[k]].on=+k===n);G.grounds&&(G.grounds.on=false);PP.clear();
     st.start();
  }
-  function title(){// 처음 화면으로 (스토리 1~5 어디서든)
+  function title(q){// 처음 화면으로 (스토리 1~5 어디서든) · q: 정리만 (장 넘김 — 처음 화면 · 음악 없이 바로 다음 이야기)
+    TR.n=0;
     try {fpsOK()&&G.fps.on&&G.fps.stop&&G.fps.stop();} catch (e){G.err('[story] ' + e);}
     try {G.credits&&G.credits.on&&G.credits.stop();} catch (e){G.err('[story] ' + e);}
     for(const k of ['engine','cabin','wind','siren','missile']) G.sfx.loop(k,0);document.pointerLockElement&&document.exitPointerLock();
     for(const n of [2,3,4,5]) try {const st=G['story' + n];st&&st.on&&st.stop&&st.stop();} catch (e){G.err('[story] ' + e);}
     C.on=true;for(const k in SCN) G[SCN[k]]&&(G[SCN[k]].on=false);G.grounds&&(G.grounds.on=false);G.ruins&&(G.ruins.ext=null);G.timeK=1;S.on=0;S.beat='title';S.cm='title';S.blk=0;wait.length=0;stage();
-    G.setEnv({sunEl:34,sunAz:65,indoor:0,exposure:1});ui.end.style.display='none';ui.ov.style.display='grid';G.sfx.music('calm');
+    G.setEnv({sunEl:34,sunAz:65,indoor:0,exposure:1});ui.end.style.display='none';home('home');// 싱글 칸 · 확인 · 멀티 안내는 닫힌 홈으로
+    if(!q){ui.ov.style.display='grid';G.sfx.music('calm');}
  }
-  function credits(){// 처음 화면의 '크레딧': 처음 화면 글자를 숨기고 같은 크레딧을 어두운 배경 위로 → 끝나거나 건너뛰면 처음 화면 (스토리 5 장면 없이)
-    const K=G.credits;if(!K||!K.play||S.on||actN()||K.on) return;
-    G.sfx.init();ui.ov.style.display='none';
-    if(!K.play({from:'title',onEnd:()=>{if(S.on||actN()) return;ui.ov.style.display='grid';G.sfx.music('calm');}})) ui.ov.style.display='grid';
+
+  /* ── 캠페인 (싱글): 스토리 1 → 2 → 3 → 4 → 5 → 엔딩 크레딧 → 끝 카드 (처음 화면만) ──
+     이어하기 저장: 스토리 n 이 캠페인 안에서(이어하기 · 처음부터 · 장 넘김) 시작할 때 n 을 적음 → 이어하기 = 그 스토리의 처음 · 스토리 5 를 마치면(엔딩 크레딧) 지움.
+     시험 훅(G.story.begin · ?story=N · G.storyN.start)은 적지 않음. 브라우저 · PC판(Electron) · Android/iOS 앱 모두 localStorage —
+     막혀 있으면(사생활 보호 모드 · 차단) 게임은 그대로, 이번 실행 동안만 기억 (mem) */
+  const SKEY='skw-campaign';let mem=0;
+  function saved(){let v;try {v=localStorage.getItem(SKEY);} catch (e){return mem;}const n=+v;return n>=1&&n<=5?n|0:mem;}
+  function save(n){mem=n>=1&&n<=5?n|0:0;try {mem?localStorage.setItem(SKEY,String(mem)):localStorage.removeItem(SKEY);} catch (e){}}
+  function play(n){save(n);begin(n);}
+  const done=()=>save(0);// 스토리 5 를 마침 (mod_story5: 엔딩 크레딧이 시작될 때 · 끝 카드) → 홈의 싱글 칸은 처음부터만
+
+  /* ── 장 넘김 카드: 스토리 n(1~4)이 끝나면 끝 카드 대신 '스토리 n — 끝' + 다음 이야기(제목 · 플레이어 줄 = CH) 4초 → 스토리 n+1 (처음 화면에서 begin 한 것과 같은 상태)
+     #end 를 그대로 씀 (끝난 스토리는 카드 뒤에서 beat 'end' 로 켜진 채 → Esc · Android 뒤로 = 일시정지 메뉴, 세로 화면 · 앱 전환 = 멈춤, 처음 화면으로 = 취소).
+     Space · Enter · 클릭 · 탭 = 건너뛰기 (새로 누른 것만 — 마지막 컷신을 Space 로 빨리 감던 자동 반복은 넘기지 않음 · 처음 .4초는 받지 않음).
+     시간은 update 의 실제 시간으로만 (타이머 없음 — 일시정지 중에는 update 가 불리지 않아 멈춤 · ?step 시험과 같은 시계) */
+  const TR={n:0,t:0,go:0},TRT=4,TR0=.4;
+  function next(n,extra){
+    const nx=G['story' + (n + 1)];if(!(n>=1&&n<=4)||!nx||!nx.start||!ui.end) return false;// 다음 이야기 모듈이 없는 시험 묶음: 예전 끝 카드
+    const [t,p]=CH[n],i=t.lastIndexOf(' · ');
+    Object.assign(TR,{n,t:0,go:0});
+    ui.end.innerHTML=`<div class=tr><h2>스토리 ${n} — 끝</h2>${extra||''}<div class=nx><small>다음 이야기</small><b>${i<0?t:t.slice(0,i)}</b>${i<0?'':`<small class=ns>${t.slice(i + 3)}</small>`}<p>${p}</p></div><div class=ts>${G.touch&&G.touch.on?'':'Space · '}건너뛰기 ▸</div></div>`;
+    ui.end.style.display='grid';
+    return true;
+ }
+  const trSkip=()=>{if(TR.n&&TR.t>=TR0) TR.go=1;};
+  function advance(){// 처음 화면으로 갈 때와 똑같이 정리 (G.story.title: PC판은 시작 환경으로도 되돌림) → 바로 스토리 n+1
+    const n=TR.n + 1;TR.n=0;G.keys={};// 건너뛸 때 누른 Space(빨리 감기)가 다음 이야기 첫 장면에 남지 않게
+    G.story.title(1);
+    for(const l of ['sea','m134s','m134f']) G.sfx.loop(l,0);for(const e of [ui.dl,ui.cap,ui.ttl]) e&&(e.style.opacity=0);
+    play(n);
+ }
+
+  /* ── 홈 (처음 화면): 싱글 · 멀티 → 싱글 칸: 이어하기(저장이 있을 때 · 아랫줄 = 이어 할 스토리) · 처음부터(스토리 2 이상 저장이 있으면 확인) · 뒤로
+     멀티 = 준비 중 (누르면 안내 2.5초). 키: ↑ ↓ 고르기 · Enter 누르기 (홈 = 싱글, 싱글 칸 = 이어하기 또는 처음부터) · Esc · Backspace 뒤로 (홈에서는 아무 일 없음 — 일시정지 메뉴 아님)
+     #ov 의 글자는 다시 쓰지 않음 (mod_i18n · mod_desktop · mod_touch 가 붙인 것이 있음) — 칸을 보이고 숨기기만 */
+  const H={v:'home',cf:0,f:0,mn:0};
+  const chName=n=>{const t=CH[n - 1][0],i=t.lastIndexOf(' · ');return i<0?t:t.slice(0,i);};// '스토리 3 — 북한 주석궁 : 다시 지금 북한으로' (편 이름 없이)
+  const items=()=>[...ui.ov.querySelectorAll(H.cf?'div.cf [data-f]':H.v==='single'?'div.sp>[data-f]':'div.hm [data-f]')].filter(b=>b.style.display!=='none');
+  function focus(){const L=items();H.f=Math.max(0,Math.min(H.f,L.length - 1));ui.ov.querySelectorAll('[data-f]').forEach(b=>b.classList.toggle('f',b===L[H.f]));}
+  function home(v){
+    if(!ui.ov) return;
+    H.v=v==='single'?'single':'home';H.cf=0;H.mn=0;const n=saved();
+    ui.ov.classList.toggle('vs',H.v==='single');ui.ov.classList.remove('vc');ui.mn.classList.remove('on');
+    ui.ct.style.display=n?'':'none';ui.ctl.textContent=n?chName(n):'';
+    H.f=0;focus();
+ }
+  function ask(v){// 처음부터 확인 (이어하기 기록이 지워짐)
+    H.cf=v?1:0;ui.ov.classList.toggle('vc',!!v);
+    if(v) ui.cfp.textContent=`이어하기 기록(스토리 ${saved()})이 지워집니다. 처음부터 시작할까요?`;
+    H.f=v?1:items().indexOf(ui.nw);focus();// 확인은 '취소'에서 시작
+ }
+  function back(){// Android 뒤로 가기 (mod_touch): 확인 → 싱글 칸 → 홈. 처리했으면 true (홈에서는 false = 앱의 종료 안내)
+    if(S.on||actN()||!ui.ov||ui.ov.style.display==='none') return false;
+    if(H.cf){ask(0);return true;}
+    if(H.v==='single'){home('home');return true;}
+    return false;
  }
   function start(){G.sfx.init();G.sfx.loop('engine',1,{gain:.3,rate:1.6});G.sfx.loop('cabin',1,{gain:.4});G.sfx.music('calm');go((+G.params.get('story')||1)<2&&G.params.get('scene')||'cruise');}
 
@@ -342,6 +397,13 @@
         S.st=1;
         if(!S.on&&!actN()){stage();const q=+G.params.get('story')||1;if(q>1) begin(q);else if(G.params.has('autostart')||G.params.has('scene')) start();}
      }
+      const raw=G.rawF===G.frame&&G.rawDt!=null?G.rawDt:dt;// 실제 시간 (스토리 5 슬로 모션과 무관)
+      if(H.mn>0){H.mn-=raw;if(H.mn<=0) ui.mn.classList.remove('on');}// 멀티 '준비 중' 안내
+      if(TR.n){// 장 넘김 카드 — 다른 길로 장면이 바뀌면(장면 점프 · 처음 화면 · 다시 시작) 취소
+        const st=TR.n===1?{on:S.on,S}:G['story' + TR.n];
+        if(!st||!st.on||!st.S||st.S.beat!=='end'||ui.end.style.display!=='grid'||!ui.end.querySelector('.tr')) TR.n=0;
+        else {TR.t+=raw;if(TR.t>=TRT||TR.go){advance();return;}}
+     }
       if(actN()) return;// 스토리 2~5 진행 중: 스토리 1 은 쉼
       const sk=S.on&&(G.keys.Space||G.keys.Tab)&&S.cm!=='fps'?4:1,sd=dt*sk;// Space 누르고 있으면 빨리 감기 (Tab 도 됨)
       if(S.on){
@@ -367,7 +429,8 @@
       if(G.frame % 6===0&&G.cam.target) G.sfx.listener(G.cam.pos,V3.norm(V3.sub(G.cam.target,G.cam.pos)));
    } catch (e){G.err('[story] ' + (e.stack||e));}
  }
-  G.story={S,go,start,news,title,begin,pick,credits,CH};
+  // 시험 훅 · 다른 모듈: begin(n) · go(장면) · title() · CH (엔딩 크레딧) · next(n) 장 넘김 · done() 캠페인 끝(저장 지움) · saved()/save(n) 이어하기 기록 · play(n) 캠페인 시작 · back() Android 뒤로 · H 홈 상태 · TR 장 넘김 상태
+  G.story={S,go,start,news,title,begin,CH,next,done,saved,save,play,back,H,TR};
   G.register('story',{
     init(){
       G.css(`#ov,#dl,#cap,#ttl,#vl,#bk,#sk,#end{position:absolute}
@@ -375,11 +438,19 @@
 #ov .tb{margin:0 0 1.1em;padding:.25em .9em .3em;font:600 max(11px,min(.95vw,1.56vh)) system-ui;letter-spacing:.28em;color:#dfe8f2;text-decoration:none;border:1px solid #fff5;border-radius:999px;background:#0006}#ov .tb b{color:#fff}#ov .tb:hover{color:#fff;border-color:#fff}
 #ov h1{margin:0;font:800 min(6.2vw,10.2vh)/.95 system-ui;letter-spacing:.05em;color:#fff}#ov h1 i{display:block;font-style:normal;color:#fff}
 #ov p{margin:.35em 0;font-size:max(15px,min(1.6vw,2.6vh))}
-#ov .ch{margin-top:.4em}#ov .ch>div{margin:.5em 0;padding:.1em 0 .1em 1em;border-left:3px solid #fff3;opacity:.5;cursor:pointer;pointer-events:auto;transition:opacity .3s,border-color .3s}#ov .ch>div.on{opacity:1;border-color:#fff}#ov .ch p{margin:.2em 0;font-size:max(13px,min(1.35vw,2.2vh))}#ov .ch p+p{font-size:max(11px,min(1.05vw,1.72vh));color:#aebccb}#ov .k{font-size:max(11px,min(1.05vw,1.72vh));color:#9fb1c4;line-height:1.7;margin-top:1.4em}#ov .k b{color:#dfe8f2;font-weight:600}
+#ov .k{font-size:max(11px,min(1.05vw,1.72vh));color:#9fb1c4;line-height:1.7;margin-top:1.4em}#ov .k b{color:#dfe8f2;font-weight:600}
 #ov button,#end button{margin:1.1em 0 .2em;padding:.5em 2.4em;font:700 max(18px,1.9vw) system-ui;letter-spacing:.3em;color:#0b0f14;background:#fff;border:0;border-radius:6px;cursor:pointer;box-shadow:0 6px 30px #fff4;pointer-events:auto}
-#ov>button{font-size:max(18px,min(1.9vw,3.1vh))}/* 5개 챕터가 16:9 보다 넓은 창(PC판 기본 1280×720 등)에도 들어가게: 글자 크기는 너비와 높이 중 작은 쪽을 따름 */
-#ov .dkb{display:flex;flex-wrap:wrap;gap:.7em;margin:.2em 0 0}#ov .dkb button{margin:.5em 0 0;padding:.35em 1.5em;font:600 max(11px,1.05vw) system-ui;letter-spacing:.22em;color:#dfe8f2;background:#0006;border:1px solid #fff5;border-radius:6px;box-shadow:none}#ov .dkb button:hover{color:#fff;border-color:#fff}/* 시작 아래 작은 버튼 줄: 크레딧 (PC판 · 앱은 설정 · 게임 종료도 — mod_desktop) · 좁은 화면에서는 두 줄로 */
-@media(max-height:620px){#ov .tb{margin-bottom:.6em}#ov .ch>div{margin:.25em 0}#ov .k{margin-top:.8em;line-height:1.5}#ov>button{margin-top:.7em}}
+#ov .hm,#ov .sp{display:grid;gap:.55em;margin:1.3em 0 .3em;font-size:max(18px,min(1.9vw,3.1vh))}#ov .sp{width:min(16em,80vw)}#ov .hm{min-width:9em}/* 홈: 싱글 · 멀티 / 싱글 칸: 이어하기 · 처음부터 · 뒤로 — 예전 '시 작'과 같은 큰 흰 버튼 · 글자 크기는 너비와 높이 중 작은 쪽 (16:9 보다 넓은 창 · PC판 기본 1280×720) */
+#ov .hm button,#ov .sp button{margin:0;font-size:1em}#ov.vs .hm,#ov:not(.vs) .sp,#ov.vs .dkb,#ov.vc .sp>button,#ov:not(.vc) .cf{display:none}/* 홈 · 싱글 칸(vs) · 처음부터 확인(vc) */#ov [data-f].f{outline:2px solid #fff;outline-offset:4px}
+#ov .mt{opacity:.62;box-shadow:none}#ov .mt small{display:inline-block;margin-left:.9em;padding:.15em .6em .2em;font:700 max(10px,.45em) system-ui;letter-spacing:.1em;vertical-align:.3em;border:1px solid currentColor;border-radius:999px}/* 멀티: 준비 중 (흐리게 · 작은 꼬리표) */
+#ov .mn{margin:0;font-size:max(12px,min(1.1vw,1.85vh));letter-spacing:.06em;color:#ffd27a;opacity:0;transition:opacity .25s;width:0;min-width:100%}#ov .mn.on{opacity:1}
+#ov .ct small{display:block;margin-top:.4em;font:600 max(11px,.5em)/1.35 system-ui;letter-spacing:.03em;color:#3d4955;white-space:normal}/* 이어하기 아랫줄: 이어 할 스토리 */
+#ov .sp .bk,#ov .cf .cn{justify-self:start;padding:.45em 1.5em;font:600 max(12px,.62em) system-ui;letter-spacing:.2em;color:#dfe8f2;background:#0006;border:1px solid #fff5;box-shadow:none}#ov .sp .bk:hover,#ov .cf .cn:hover{color:#fff;border-color:#fff}
+#ov .cf p{margin:0 0 .8em;font-size:max(13px,.62em);line-height:1.5;color:#ffd27a;word-break:keep-all}#ov .cf>div{display:flex;flex-wrap:wrap;gap:.7em}#ov .cf .cy{padding:.45em 1.8em;font-size:max(14px,.75em)}
+html[lang=en] #ov .hm button,html[lang=en] #ov .sp button{letter-spacing:.12em}
+#ov .lg{position:absolute;top:calc(64px + 2.3*max(11px,.85vw));right:12px;width:min(150px,16vw);height:auto;pointer-events:none;filter:drop-shadow(0 1px 6px #000c);-webkit-user-select:none;user-select:none}/* 개발사 로고 (보내 준 그림 그대로 · mod_logo): 오른쪽 위 언어 버튼 아래 — 아래 오른쪽은 버전 · 업데이트 알림 자리 */
+#ov .dkb{display:flex;flex-wrap:wrap;gap:.7em;margin:.2em 0 0}#ov .dkb button{margin:.5em 0 0;padding:.35em 1.5em;font:600 max(11px,1.05vw) system-ui;letter-spacing:.22em;color:#dfe8f2;background:#0006;border:1px solid #fff5;border-radius:6px;box-shadow:none}#ov .dkb button:hover{color:#fff;border-color:#fff}#ov .dkb:empty{display:none}/* 싱글 · 멀티 아래 작은 버튼 줄: PC판 · 앱의 설정 · 게임 종료 (mod_desktop 이 채움) · 좁은 화면에서는 두 줄로 */
+@media(max-height:620px){#ov .tb{margin-bottom:.6em}#ov .k{margin-top:.8em;line-height:1.5}#ov .hm,#ov .sp{margin-top:.8em}}
 #dl{left:50%;bottom:6vh;transform:translateX(-50%);width:min(820px,88vw);padding:.7em 1.4em .8em;background:#0a0e14d8;border-radius:8px;font:500 max(14px,2.4vh)/1.45 system-ui;color:#f2f4f7;text-align:center;opacity:0;transition:opacity .35s}
 #dl b{display:block;font-size:.66em;letter-spacing:.12em;margin-bottom:.2em}
 html:not(.touch) #dl{max-width:max(240px,calc(92vw - 356px - 2.8em))}/* 좁은 창(1000px 안팎): 대사창이 양옆 아래 HUD(왼쪽 체력 150px · 오른쪽 탄약/무기 칸 ≤170px, 둘 다 4vw 안쪽) 사이에 들어가게 */
@@ -388,24 +459,49 @@ html:not(.touch) #dl{max-width:max(240px,calc(92vw - 356px - 2.8em))}/* 좁은 �
 #vl{inset:0;background:radial-gradient(#fff0 20%,#e8eef4);opacity:0}#bk{inset:0;background:#000;opacity:0}
 #sk{right:2vw;bottom:2vh;padding:.3em .9em;font:12px system-ui;color:#cdd6e0;background:#0008;border:1px solid #fff3;border-radius:4px;pointer-events:auto;display:none}
 #end{inset:0;display:none;place-content:center;justify-items:center;text-align:center;background:radial-gradient(#000a,#000e);color:#e6ecf2;font:max(12px,2vh) system-ui;pointer-events:auto}
-#end h2{margin:0 0 .4em;font:800 5vw system-ui;letter-spacing:.08em}#end h2.r{color:#e03b3b}#end .c{font-style:italic;color:#aab8c6}`);
+#end h2{margin:0 0 .4em;font:800 5vw system-ui;letter-spacing:.08em}#end h2.r{color:#e03b3b}#end .c{font-style:italic;color:#aab8c6}
+#end:has(>.tr){background:radial-gradient(#0b1118,#020305);cursor:pointer}#end .tr{display:grid;justify-items:center;padding:0 6vw}#end .tr h2{font-size:min(5vw,9vh)}#end .tr>p{margin:0;color:#aebccb}/* 장 넘김 카드 (불투명) */
+#end .tr .nx{margin-top:2.2em;opacity:0;animation:trin .9s .8s ease-out forwards}#end .tr .nx small{display:block;font:600 max(11px,min(1vw,1.7vh)) system-ui;letter-spacing:.42em;margin-right:-.42em;color:#9fb1c4}
+#end .tr .nx b{display:block;margin:.9em 0 .25em;font:700 max(18px,min(2.4vw,4vh))/1.3 system-ui;letter-spacing:.04em;color:#fff}#end .tr .nx .ns{letter-spacing:.2em;margin-right:-.2em}#end .tr .nx p{margin:1em 0 0;color:#aebccb}
+#end .tr .ts{position:absolute;right:2vw;bottom:2vh;padding:.3em .9em;font:12px system-ui;color:#cdd6e0;background:#0008;border:1px solid #fff3;border-radius:4px}@keyframes trin{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}`);
       const nh=G.params.has('nohud');
       ui.vl=G.el('div',{id:'vl'});ui.bk=G.el('div',{id:'bk'});
-      ui.ov=G.el('div',{id:'ov',innerHTML:`<a class=tb href="https://tribe-gametopia.vercel.app/" target=_blank rel=noopener><b>GAMETOPIA</b> ↗</a><h1>SECOND<i>KOREAN WARS</i></h1><div class=ch>${CH.map((c,i)=>`<div${i?'':' class=on'}><p>${c[0]}</p><p>${c[1]}</p></div>`).join('')}</div><button>시 작</button>${G.credits?'<div class=dkb><button class=cr>크레딧</button></div>':''}<div class=k><b>컷신</b> 마우스: 둘러보기 · Space: 건너뛰기 (누르고 있으면 빨리 감기)<br><b>전투</b> WASD 이동 · 마우스 조준 · 왼쪽 클릭 사격 · 오른쪽 클릭 정조준 · R 재장전 · E 줍기 · Shift 달리기 · C 앉기<br><b>F2</b> 그래픽 설정 · Enter 시작</div>`});
+      const lg=G.logo&&G.logo.clkky;// 개발사 로고 (mod_logo — 없으면 빼고)
+      ui.ov=G.el('div',{id:'ov',innerHTML:`<a class=tb href="https://tribe-gametopia.vercel.app/" target=_blank rel=noopener><b>GAMETOPIA</b> ↗</a><h1>SECOND<i>KOREAN WARS</i></h1>`
+        + `<div class=hm><button class=sg data-f>싱글</button><button class=mt data-f>멀티<small>준비 중</small></button><p class=mn role=status>멀티플레이는 준비 중입니다</p></div>`
+        + `<div class=sp><button class=ct data-f>이어하기<small></small></button><button class=nw data-f>처음부터</button><div class=cf><p></p><div><button class=cy data-f>시작</button><button class=cn data-f>취소</button></div></div><button class=bk data-f>◂ 뒤로</button></div>`
+        + `<div class=dkb></div><div class=k><b>컷신</b> 마우스: 둘러보기 · Space: 건너뛰기 (누르고 있으면 빨리 감기)<br><b>전투</b> WASD 이동 · 마우스 조준 · 왼쪽 클릭 사격 · 오른쪽 클릭 정조준 · R 재장전 · E 줍기 · Shift 달리기 · C 앉기<br><b>F2</b> 그래픽 설정 · <b>↑ ↓ Enter</b> 선택 · <b>Esc</b> 뒤로</div>`
+        + (lg?`<img class=lg src="${lg.src}" alt="${lg.alt||'CLKKY STUDIO'}" width=${lg.w||800} height=${lg.h||612} draggable=false>`:'')});
+      const q=c=>ui.ov.querySelector(c);
+      Object.assign(ui,{sg:q('.sg'),mt:q('.mt'),mn:q('.mn'),ct:q('.ct'),ctl:q('.ct small'),nw:q('.nw'),cfp:q('.cf p'),cy:q('.cy'),cn:q('.cn'),back:q('.sp .bk')});
       ui.dl=G.el('div',{id:'dl'});ui.cap=G.el('div',{id:'cap'});ui.ttl=G.el('div',{id:'ttl'});
       ui.sk=G.el('div',{id:'sk',textContent:'Space · 건너뛰기 ▸'});ui.end=G.el('div',{id:'end'});
       if(nh) for(const k of ['dl','cap','ttl','sk']) ui[k].style.visibility='hidden';
-      ui.ov.querySelector('button').onclick=()=>begin(sel);
-      const cb=ui.ov.querySelector('button.cr');cb&&(cb.onclick=e=>{e.stopPropagation();credits();});
-      ui.ov.querySelectorAll('.ch>div').forEach((e,i)=>{e.onclick=()=>pick(i + 1);e.ondblclick=()=>begin(i + 1);});
+      // 홈 버튼 (마우스 · 손가락) — 버튼은 포커스를 잡지 않음 (Enter 가 버튼 기본 동작과 겹쳐 두 번 눌리지 않게) · 마우스를 올리면 그 버튼이 고른 것
+      ui.sg.onclick=()=>home('single');
+      ui.mt.onclick=()=>{H.mn=2.5;ui.mn.classList.add('on');};// 멀티: 준비 중 안내 2.5초 (화면은 그대로)
+      ui.ct.onclick=()=>{const n=saved();n?play(n):home('single');};
+      ui.nw.onclick=()=>saved()>=2?ask(1):play(1);
+      ui.cy.onclick=()=>play(1);ui.cn.onclick=()=>ask(0);ui.back.onclick=()=>home('home');
+      ui.ov.querySelectorAll('[data-f]').forEach(b=>b.tabIndex=-1);
+      ui.ov.addEventListener('mousedown',e=>{e.target.closest&&e.target.closest('button')&&e.preventDefault();});
+      ui.ov.addEventListener('mouseover',e=>{const b=e.target.closest&&e.target.closest('[data-f]'),i=b?items().indexOf(b):-1;if(i>=0&&i!==H.f){H.f=i;focus();}});
+      ui.end.addEventListener('click',()=>{TR.n&&trSkip();});// 장 넘김 카드: 클릭 · 탭 = 건너뛰기
+      home('home');
       ui.sk.onclick=()=>{S.nx=Math.min(S.nx,S.t);S.lineEnd=S.t;};
       // Space 한 번 = 건너뛰기 버튼 (스토리 1~5 공용 #sk, 보일 때만 · 일시정지 중 제외) · 누르고 있으면 빨리 감기
       addEventListener('keydown',e=>{if(e.code!=='Space'||e.repeat||G.paused)return;const b=document.getElementById('sk');if(b&&b.style.display==='block'&&b.style.visibility!=='hidden')b.click();});
       addEventListener('keydown',e=>{
-        if(S.on||actN()||ui.ov.style.display==='none') return;
-        if(e.code==='Enter'&&!e.repeat) begin(sel);// 누르고 있는 Enter(자동 반복 — 예: 크레딧을 Enter 로 건너뛰고 손을 안 뗌)로는 시작하지 않음
-        if(e.code==='ArrowUp') pick(sel>1?sel - 1:NCH);if(e.code==='ArrowDown') pick(sel % NCH + 1);
-        const d=+e.code.replace('Digit','');if(d>=1&&d<=NCH) pick(d);
+        const c=e.code,ent=c==='Enter'||c==='NumpadEnter';
+        if(TR.n){if((c==='Space'||ent)&&!G.paused){e.preventDefault();e.repeat||trSkip();}return;}// 장 넘김 카드: 새로 누른 Space · Enter = 건너뛰기
+        if(S.on||actN()||ui.ov.style.display==='none'||ui.ov.style.visibility==='hidden'||G.paused) return;
+        if(ent){// 고른 버튼 (홈 = 싱글 · 싱글 칸 = 이어하기, 없으면 처음부터) — 누르고 있는 Enter(자동 반복 — 예: 크레딧을 Enter 로 건너뛰고 손을 안 뗌)로는 아무 일 없음
+          e.preventDefault();if(e.repeat) return;
+          const a=document.activeElement;a&&a!==document.body&&ui.ov.contains(a)&&a.blur&&a.blur();
+          const b=items()[H.f];b&&b.click();return;
+       }
+        if(c==='Escape'||c==='Backspace'){if(H.cf||H.v==='single'){e.preventDefault();e.repeat||(H.cf?ask(0):home('home'));}return;}// 뒤로 (홈에서는 아무 일 없음)
+        if(c==='ArrowUp'||c==='ArrowDown'){e.preventDefault();const L=items();if(L.length){H.f=(H.f + (c==='ArrowDown'?1:L.length - 1)) % L.length;focus();}}
      });
       G.canvas.addEventListener('click',()=>{S.on&&S.beat!=='end'&&G.canvas.requestPointerLock&&G.canvas.requestPointerLock();});
       addEventListener('mousemove',e=>{

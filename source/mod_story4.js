@@ -214,6 +214,7 @@
  }
   function end(){
     S.beat='end';S.nx=1e9;showDl(0);S.radio=0;document.pointerLockElement&&document.exitPointerLock();
+    if(G.story&&G.story.next&&G.story.next(4)) return;// 캠페인: 끝 카드 대신 장 넘김 카드 → 스토리 5 (mod_story)
     const e=ui.end;if(!e) return;
     e.innerHTML='<h2>스토리 4 — 끝</h2><p class=c>폐허가 된 서강 : 고혁명의 배신 · 대한민국편</p><div><button>처음 화면</button> <button>다시 하기</button></div>';
     const b=e.querySelectorAll('button');
