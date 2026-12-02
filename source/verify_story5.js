@@ -440,18 +440,20 @@ function expected() {
       say(on.dt > 2.9 && on.layout <= off.layout + 4 && ms < .3, `credits scroll costs no per-frame layout: 60 animation frames rolling → LayoutCount +${on.layout} (same scene without credits +${off.layout}) · style recalcs ${on.style}/${off.style} · credits update ${ms} ms per frame`);
       await cdp.detach();
     }
-    // 4) 끝까지(정상 속도) → 검은 화면 → 끝 카드 · 음악 꺼짐 · 끝 카드 버튼 (처음 화면 · 다시 하기)
-    r = await p.evaluate(`(()=>{const C=G.credits,S5=G.story5,S=S5.S,o={};G.story5.go('credits');let i=0,fdEnd=0,uiEnd=1,seen=0,flash=[];
+    // 4) 끝까지(정상 속도) → 검은 화면 → 끝 카드 · 음악 꺼짐 · 끝 카드 버튼은 처음 화면 하나 (캠페인 끝 — 이어하기 기록 지움) · 다시 시작(start 훅) 하면 남는 것 없음
+    r = await p.evaluate(`(()=>{const C=G.credits,S5=G.story5,S=S5.S,o={};G.story.save(5);G.story5.go('credits');${STEP}${STEP}o.save0=G.story.saved();let i=2,fdEnd=0,uiEnd=1,seen=0,flash=[];
       for(;i<4000&&document.getElementById('end').style.display!=='grid';i++){${STEP}if(C.on){seen=1;fdEnd=+getComputedStyle(C.el.querySelector('.fd')).opacity;uiEnd=+getComputedStyle(C.el.querySelector('.ui')).opacity;}
         else if(seen){const bk=+document.getElementById('bk').style.opacity;if(bk<.95&&document.getElementById('end').style.display!=='grid')flash.push([i,+bk.toFixed(2)]);}}
       Object.assign(o,{secs:+(i*.05).toFixed(1),fdEnd,uiEnd,flash,beat:S.beat,on:C.on,music:G.sfx.mode(),bk:+document.getElementById('bk').style.opacity,end:document.getElementById('end').innerText.replace(/\\s+/g,' '),ends:C.D.ends.slice(-1)[0],cls:document.documentElement.classList.contains('cred'),crDisp:getComputedStyle(C.el).display});
-      document.querySelectorAll('#end button')[0].click();for(let j=0;j<3;j++){${STEP}}o.title={ov:document.getElementById('ov').style.display,on:S5.on,music:G.sfx.mode(),cr:C.on};
-      G.story.begin(5);S5.go('credits');for(let j=0;j<40;j++){${STEP}}C.skip();for(let j=0;j<3;j++){${STEP}}o.end2=document.getElementById('end').style.display;
-      document.querySelectorAll('#end button')[1].click();for(let j=0;j<3;j++){${STEP}}o.retry={beat:S.beat,on:S5.on,cr:C.on,music:G.sfx.mode(),cls:document.documentElement.classList.contains('cred'),timeK:G.timeK};
+      o.btns=[...document.querySelectorAll('#end button')].map(e=>e.textContent);o.save=G.story.saved();
+      document.querySelectorAll('#end button')[0].click();for(let j=0;j<3;j++){${STEP}}o.title={ov:document.getElementById('ov').style.display,on:S5.on,music:G.sfx.mode(),cr:C.on,view:G.story.H.v};
+      document.querySelector('#ov .sg').click();o.title.ct=document.querySelector('#ov .ct').style.display;G.story.title();
+      G.story.save(5);G.story.begin(5);S5.go('credits');for(let j=0;j<40;j++){${STEP}}C.skip();for(let j=0;j<3;j++){${STEP}}o.end2=document.getElementById('end').style.display;o.save2=G.story.saved();
+      document.getElementById('end').style.display='none';S5.start();for(let j=0;j<3;j++){${STEP}}o.retry={beat:S.beat,on:S5.on,cr:C.on,music:G.sfx.mode(),cls:document.documentElement.classList.contains('cred'),timeK:G.timeK};
       o.errs=G.errors.slice();return o;})()`);
-    say(r.secs >= 70 && r.secs <= 92 && r.fdEnd > .95 && r.uiEnd < .05 && !r.flash.length && r.beat === 'end' && !r.on && r.music === 'off' && r.bk > .95 && /스토리 5 — 끝/.test(r.end) && /처음 화면/.test(r.end) && /다시 하기/.test(r.end) && r.ends.skip === 0 && !r.cls && r.crDisp === 'none'
-      && r.title.ov === 'grid' && !r.title.on && r.title.music === 'calm' && !r.title.cr && r.end2 === 'grid' && r.retry.beat === 'intro' && r.retry.on && !r.retry.cr && r.retry.music === 'calm' && !r.retry.cls && r.retry.timeK === 1 && !r.errs.length,
-      `credits roll to the end at normal speed (${r.secs} s) → black (no lit frame between the fade and the card) → end card (music off) · 처음 화면 → title · 다시 하기 → Story 5 intro, nothing left over: ` + JSON.stringify(r));
+    say(r.secs >= 70 && r.secs <= 92 && r.fdEnd > .95 && r.uiEnd < .05 && !r.flash.length && r.beat === 'end' && !r.on && r.music === 'off' && r.bk > .95 && /스토리 5 — 끝/.test(r.end) && JSON.stringify(r.btns) === '["처음 화면"]' && !/다시 하기/.test(r.end) && r.save0 === 0 && r.save === 0 && r.save2 === 0 && r.ends.skip === 0 && !r.cls && r.crDisp === 'none'
+      && r.title.ov === 'grid' && !r.title.on && r.title.music === 'calm' && !r.title.cr && r.title.view === 'home' && r.title.ct === 'none' && r.end2 === 'grid' && r.retry.beat === 'intro' && r.retry.on && !r.retry.cr && r.retry.music === 'calm' && !r.retry.cls && r.retry.timeK === 1 && !r.errs.length,
+      `credits roll to the end at normal speed (${r.secs} s) → black (no lit frame between the fade and the card) → end card (music off, only 처음 화면, campaign save cleared when the credits start) · 처음 화면 → home (Single panel: no 이어하기) · restart → Story 5 intro, nothing left over: ` + JSON.stringify(r));
     // 5) 건너뛰기: Esc (PC판: 일시정지 메뉴가 아니라 건너뛰기) · Enter · '건너뛰기 ▸' 버튼 → 끝 카드
     r = await p.evaluate(`(()=>{const C=G.credits,S5=G.story5,S=S5.S,o={};
       const one=f=>{S5.go('credits');for(let j=0;j<60;j++){${STEP}}f();for(let j=0;j<3;j++){${STEP}}return {end:document.getElementById('end').style.display,beat:S.beat,on:C.on,menu:G.desktop.menu,paused:!!G.paused,music:G.sfx.mode(),skip:(C.D.ends.slice(-1)[0]||{}).skip};};
@@ -466,28 +468,19 @@ function expected() {
     say(['esc', 'enter', 'btn'].every(k => r[k].end === 'grid' && r[k].beat === 'end' && !r[k].on && r[k].menu === '' && !r[k].paused && r[k].skip === 1 && r[k].music === 'off') && /건너뛰기 ▸/.test(r.btnTxt)
       && r.held.menu === '' && !r.held.paused && r.held.end === 'grid' && r.held.beat === 'end' && !r.errs.length,
       'skip to the end card with Esc (not the pause menu) · Enter · the 건너뛰기 ▸ button · holding Esc (auto-repeat) does not open the pause menu: ' + JSON.stringify(r));
-    // 6) 처음 화면 '크레딧' 버튼 → 처음 화면 위 크레딧 (스토리 5 장면 없이) → 끝 · Esc → 처음 화면
-    r = await p.evaluate(`(()=>{const C=G.credits,o={};G.story.title();for(let j=0;j<3;j++){${STEP}}const b=document.querySelector('#ov .dkb .cr');o.btn=b&&b.textContent;o.row=[...document.querySelectorAll('#ov .dkb button')].map(e=>e.textContent);
-      b.click();for(let j=0;j<5;j++){${STEP}}o.on=C.on;o.from=C.S.from;o.t=C.el.className;o.ov=document.getElementById('ov').style.display;o.music=G.sfx.mode();o.s5=G.story5.on;o.scene=!!(G.palace.on||G.grounds.on||G.ruins.on);
-      dispatchEvent(new KeyboardEvent('keydown',{code:'Enter',bubbles:true,cancelable:true}));for(let j=0;j<3;j++){${STEP}}
-      for(let n=0;n<4;n++){dispatchEvent(new KeyboardEvent('keydown',{code:'Enter',repeat:true,bubbles:true,cancelable:true}));${STEP}}dispatchEvent(new KeyboardEvent('keyup',{code:'Enter',bubbles:true}));// Enter 를 누르고 있어도 스토리 1 이 시작되지 않음
-      o.after={on:C.on,ov:document.getElementById('ov').style.display,music:G.sfx.mode(),started:!!(G.story.S.on||G.story5.on)};
-      b.click();let i=0;G.keys.Space=true;for(;i<3000&&C.on;i++){${STEP}}G.keys.Space=false;o.full={secs:+(i*.05).toFixed(1),ov:document.getElementById('ov').style.display,music:G.sfx.mode(),skip:C.D.ends.slice(-1)[0].skip};
-      b.click();for(let j=0;j<5;j++){${STEP}}dispatchEvent(new KeyboardEvent('keydown',{code:'Escape',bubbles:true,cancelable:true}));for(let j=0;j<3;j++){${STEP}}o.esc={on:C.on,ov:document.getElementById('ov').style.display,menu:G.desktop.menu};
-      o.errs=G.errors.slice();return o;})()`);
-    say(r.btn === '크레딧' && JSON.stringify(r.row) === JSON.stringify(['설정', '크레딧', '게임 종료']) && r.on && r.from === 'title' && r.t === 'on t' && r.ov === 'none' && r.music === 'credits' && !r.s5 && !r.scene
-      && !r.after.on && r.after.ov === 'grid' && r.after.music === 'calm' && !r.after.started && r.full.ov === 'grid' && r.full.music === 'calm' && r.full.skip === 0 && r.full.secs > 15 && r.full.secs < 25
-      && !r.esc.on && r.esc.ov === 'grid' && r.esc.menu === '' && !r.errs.length,
-      'title screen 크레딧 button plays the credits over the title backdrop and returns (Enter skip · full roll at 4× · Esc): ' + JSON.stringify(r));
+    // 6) 처음 화면에 크레딧 미리 보기 버튼 없음 · 앱 줄은 설정 · 게임 종료 · 크레딧은 스토리 5 에서만 (from 's5')
+    r = await p.evaluate(`(()=>{G.story.title();for(let j=0;j<3;j++){${STEP}}return {cr:!!document.querySelector('#ov .cr'),row:[...document.querySelectorAll('#ov .dkb button')].map(e=>e.textContent),txt:document.getElementById('ov').innerText,from:G.credits.D.ends.map(e=>e.from),errs:G.errors.slice()};})()`);
+    say(!r.cr && JSON.stringify(r.row) === JSON.stringify(['설정', '게임 종료']) && !/크레딧/.test(r.txt) && r.from.every(f => f === 's5') && !r.errs.length,
+      'home has no 크레딧 (credits preview) button · app row 설정 · 게임 종료 · every credits roll came from Story 5: ' + JSON.stringify({ cr: r.cr, row: r.row, from: [...new Set(r.from)] }));
     // 7) 정리: 크레딧 중 처음 화면으로(일시정지 메뉴) · 장면 점프(전사 뒤 다시 하기 경로 = go) · 언어 바꾸기 → 남는 것 없음
     r = await p.evaluate(`(()=>{const C=G.credits,S5=G.story5,o={};G.story.begin(5);
       S5.go('credits');for(let j=0;j<40;j++){${STEP}}G.desktop.pause();G.desktop.toTitle();for(let j=0;j<3;j++){${STEP}}
-      o.title={on:C.on,cls:document.documentElement.classList.contains('cred'),disp:getComputedStyle(C.el).display,music:G.sfx.mode(),ov:document.getElementById('ov').style.display,timeK:G.timeK,s5:S5.on};
+      o.title={on:C.on,cls:document.documentElement.classList.contains('cred'),disp:getComputedStyle(C.el).display,music:G.sfx.mode(),ov:document.getElementById('ov').style.display,timeK:G.timeK,s5:S5.on,view:G.story.H.v};
       G.story.begin(5);S5.go('credits');for(let j=0;j<40;j++){${STEP}}S5.go('b2');for(let j=0;j<3;j++){${STEP}}o.jump={on:C.on,beat:S5.S.beat,cm:S5.S.cm,music:G.sfx.mode(),disp:getComputedStyle(C.el).display};
       S5.go('credits');for(let j=0;j<200;j++){${STEP}}const m0=C.D.measures,t0=C.S.t;G.i18n.set('en');for(let j=0;j<3;j++){${STEP}}o.en={m:C.D.measures-m0,ko:/[가-힣]/.test(C.el.innerText),t:+(C.S.t-t0).toFixed(2)};G.i18n.set('ko');for(let j=0;j<3;j++){${STEP}}o.ko=/Cast/.test(C.el.innerText)?'en left':'ok';
       S5.go('end');for(let j=0;j<3;j++){${STEP}}o.endJump={on:C.on,end:document.getElementById('end').style.display};
       o.errs=G.errors.slice();return o;})()`);
-    say(!r.title.on && !r.title.cls && r.title.disp === 'none' && r.title.music === 'calm' && r.title.ov === 'grid' && r.title.timeK === 1 && !r.title.s5 && !r.jump.on && r.jump.beat === 'b2' && r.jump.cm === 'fp' && r.jump.music === 'combat' && r.jump.disp === 'none'
+    say(!r.title.on && !r.title.cls && r.title.disp === 'none' && r.title.music === 'calm' && r.title.ov === 'grid' && r.title.view === 'home' && r.title.timeK === 1 && !r.title.s5 && !r.jump.on && r.jump.beat === 'b2' && r.jump.cm === 'fp' && r.jump.music === 'combat' && r.jump.disp === 'none'
       && r.en.m >= 1 && !r.en.ko && r.ko === 'ok' && !r.endJump.on && r.endJump.end === 'grid' && !r.errs.length,
       'no leftovers: 처음 화면 from the pause menu · scene jump (retry path) · go(end) · language switch mid-roll re-measures: ' + JSON.stringify(r));
     say(!logs.length, 'credits (ko · desktop): no console errors ' + JSON.stringify(logs.slice(0, 3)));
@@ -502,32 +495,32 @@ function expected() {
       [q, lg] = await open('&lang=ko', MODS5.replace('credits,', ''));
       s2 = await q.evaluate(`(()=>{${STEP}G.story.begin(5);const S5=G.story5,S=S5.S;S5.go('final');for(let i=0;i<4000&&S.g!=='kshot';i++){${STEP}}S5.fire();let i=0;
         for(;i<4000&&document.getElementById('end').style.display!=='grid';i++){${STEP}}return {secs:+(i*.05).toFixed(1),beat:S.beat,btn:!!document.querySelector('#ov .cr'),errs:G.errors.slice()};})()`);
-      say(s2.beat === 'end' && s2.secs < 30 && !s2.btn && !s2.errs.length && !lg.length, 'without mod_credits: the finale goes straight to the end card and the title has no 크레딧 button ' + JSON.stringify(s2) + JSON.stringify(lg.slice(0, 2)));
+      say(s2.beat === 'end' && s2.secs < 30 && !s2.btn && !s2.errs.length && !lg.length, 'without mod_credits: the finale goes straight to the end card (no 크레딧 button on the home either) ' + JSON.stringify(s2) + JSON.stringify(lg.slice(0, 2)));
       await q.close();
     }
-    // 9) 영어: 크레딧 글자 · 처음 화면 버튼 — 한국어 없음 · G.i18n.miss 비어 있음
+    // 9) 영어: 크레딧 글자 · 홈의 앱 줄 — 한국어 없음 · G.i18n.miss 비어 있음
     [p, logs] = await open('&lang=en&desktop');
-    r = await p.evaluate(`(()=>{${STEP}G.story.title();for(let j=0;j<3;j++){${STEP}}const o={btn:document.querySelector('#ov .cr').textContent};G.story.begin(5);G.story5.go('credits');for(let j=0;j<10;j++){${STEP}}
+    r = await p.evaluate(`(()=>{${STEP}G.story.title();for(let j=0;j<3;j++){${STEP}}const o={btn:[...document.querySelectorAll('#ov .dkb button')].map(e=>e.textContent).join(' · ')};G.story.begin(5);G.story5.go('credits');for(let j=0;j<10;j++){${STEP}}
       const el=G.credits.el;o.txt=el.innerText;o.all=el.textContent;o.h3=[...el.querySelectorAll('h3')].map(e=>e.textContent);o.ch=[...el.querySelectorAll('.c')].map(e=>e.textContent);o.meta=[...el.querySelectorAll('.r small')].slice(0,3).map(e=>e.textContent);
       o.who=[...el.querySelectorAll('.r b')].slice(0,3).map(e=>e.textContent);o.w=[...el.querySelectorAll('.w span')].map(e=>e.textContent);o.last=el.querySelector('.ty p').textContent;o.cr=el.querySelector('.ty small').textContent;o.sk=el.querySelector('.sk').textContent;
       o.all2=[...el.querySelectorAll('.r b')].map(e=>e.textContent);o.lgs=getComputedStyle(el.querySelector('.lg small')).display;o.side=[...el.querySelectorAll('.c span')].map(e=>e.innerText);
       o.miss=[...G.i18n.miss];o.errs=G.errors.slice();return o;})()`);
-    say(!KO.test(r.all) && !KO.test(r.btn) && !r.miss.length && r.btn === 'Credits' && r.h3.join('|') === 'Developer|Original Story · Screenplay · Game Design|Programming · Graphics · Sound|Chapters|Cast|In Memory|Weapons|How It Was Made'
+    say(!KO.test(r.all) && !KO.test(r.btn) && !r.miss.length && r.btn === 'Settings · Quit Game' && r.h3.join('|') === 'Developer|Original Story · Screenplay · Game Design|Programming · Graphics · Sound|Chapters|Cast|In Memory|Weapons|How It Was Made'
       && /^Story 1 — Seogang City/.test(r.ch[0]) && r.side[0] === 'Republic of Korea' && r.side.length === 5 && r.lgs === 'none' && r.all2.includes("Ri Ok-seon's guards") && r.who[0] === 'Staff Sgt. Kim Min-cheol' && r.meta[0] === 'PlayerStories 1 · 4 · 5' && r.w.includes('K7 SMG') && r.w.includes('Throwing knives · Dagger') && r.last === 'Thank you for playing' && r.cr === '© 2026 CLKKY STUDIO' && /Skip ▸/.test(r.sk) && !r.errs.length && !logs.length,
       `English credits: no Korean left (G.i18n.miss ${JSON.stringify(r.miss)}) · logo subtitle hidden (${r.lgs}) · ${JSON.stringify({ btn: r.btn, h3: r.h3, ch0: r.ch[0], side: r.side, who: r.who, meta: r.meta, last: r.last, sk: r.sk })}`);
     await p.close();
-    // 10) 터치 (휴대폰 가로 844×390 · 667×375 · 4:3 iPad): 건너뛰기 버튼 크기 · 자리(안전 영역 안) · 안내와 겹치지 않음 · 처음 화면 '크레딧' 버튼 · 손가락 탭 · 누르고 있기
+    // 10) 터치 (휴대폰 가로 844×390 · 667×375 · 4:3 iPad): 건너뛰기 버튼 크기 · 자리(안전 영역 안) · 안내와 겹치지 않음 · 홈 버튼(크레딧 없음) · 손가락 탭 · 누르고 있기
     for (const [w, h] of [[844, 390], [667, 375], [1024, 768]]) {
       [p, logs] = await open('&lang=ko&touch&desktop', MODS5, { width: w, height: h }, { hasTouch: true });
       r = await p.evaluate(`(()=>{${STEP}G.story.title();for(let j=0;j<3;j++){${STEP}}const R=e=>{if(!e)return null;const q=e.getBoundingClientRect();return {l:Math.round(q.left),t:Math.round(q.top),r:Math.round(q.right),b:Math.round(q.bottom),w:Math.round(q.width),h:Math.round(q.height)};};
-        const o={tb:R(document.querySelector('#ov .cr')),ch:[...document.querySelectorAll('#ov .ch>div')].map(R),lng:R(document.querySelector('#ov .lng'))};
+        const o={cr:!!document.querySelector('#ov .cr'),hm:[...document.querySelectorAll('#ov .hm button,#ov .dkb button')].map(R),lng:R(document.querySelector('#ov .lng')),lg:R(document.querySelector('#ov .lg'))};
         G.story.begin(5);G.story5.go('credits');for(let j=0;j<10;j++){${STEP}}G.mods.touch.prepare&&G.mods.touch.prepare();const el=G.credits.el;
         o.sk=R(el.querySelector('.sk'));o.hn=R([...el.querySelectorAll('.hn')].find(e=>e.offsetParent));o.hnTxt=[...el.querySelectorAll('.hn')].find(e=>e.offsetParent).textContent;o.kbd=getComputedStyle(el.querySelector('.sk kbd')).display;
         o.col=R(el.querySelector('.col'));o.vw=innerWidth;o.vh=innerHeight;o.set=G.touch.C.set;o.tcBtns=[...document.querySelectorAll('#tc .b.v')].map(e=>e.dataset.a);return o;})()`);
       const ov = (a, b) => a && b && a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b;
-      const okT = r.tb && r.tb.h >= 44 && r.tb.b <= r.vh && r.tb.r <= r.vw && !r.ch.some(c => ov(c, r.tb)) && (!r.lng || r.lng.b <= r.vh + 8);
+      const box4 = [...r.hm, r.lng, r.lg].filter(Boolean), okT = !r.cr && r.hm.length >= 3 && r.hm.every(b => b.h >= 44 && b.b <= r.vh && b.r <= r.vw && b.t >= 0 && b.l >= 0) && box4.every((a, i) => box4.every((c, j) => i === j || !ov(a, c))) && (!r.lng || r.lng.b <= r.vh + 8);
       const okS = r.sk.w >= 46 && r.sk.h >= 46 && r.sk.r <= r.vw - 10 && r.sk.b <= r.vh - 8 && r.sk.l >= 0 && r.sk.t >= 0 && !ov(r.sk, r.hn) && r.hn.l >= 0 && r.kbd === 'none' && /화면을 누르고 있으면/.test(r.hnTxt) && r.col.l >= 16 && r.col.r <= r.vw - 16 && r.set === '' && !r.tcBtns.filter(a => a !== 'pause').length;
-      say(okT && okS, `touch ${w}×${h}: title 크레딧 button ${JSON.stringify(r.tb)} (≥44 px, on screen, clear of the chapters), credits skip button ${JSON.stringify(r.sk)} (≥46 px, inside the safe margins, clear of the hint ${JSON.stringify(r.hn)}), column ${r.col.l}–${r.col.r} of ${r.vw}, no touch combat buttons`);
+      say(okT && okS, `touch ${w}×${h}: home buttons 싱글 · 멀티 · app row ${JSON.stringify(r.hm)} (≥44 px, on screen, clear of each other, the language toggle and the logo ${JSON.stringify(r.lg)}, no 크레딧), credits skip button ${JSON.stringify(r.sk)} (≥46 px, inside the safe margins, clear of the hint ${JSON.stringify(r.hn)}), column ${r.col.l}–${r.col.r} of ${r.vw}, no touch combat buttons`);
       // 손가락: 화면을 누르고 있기 = 4배 · 건너뛰기 버튼 탭 = 끝 카드
       const t0 = await p.evaluate(() => G.credits.S.t);
       await p.touchscreen.tap(w / 2, h / 2); // 짧은 탭은 건너뛰지 않음
@@ -538,25 +531,25 @@ function expected() {
       const after = await p.evaluate(`(()=>{for(let j=0;j<3;j++){${STEP}}return {on:G.credits.on,end:document.getElementById('end').style.display,errs:G.errors.slice()};})()`);
       say(box && ff[0] >= 3.9 && Math.abs(ff[1] - 1) < .01 && ff[2] && !after.on && after.end === 'grid' && !after.errs.length && !logs.length, `touch ${w}×${h}: press-and-hold ×4 (${ff[0]} s per 1 s), release ×1 (${ff[1]}), tap 건너뛰기 → end card: ` + JSON.stringify(after) + JSON.stringify(logs.slice(0, 2)));
       if (w === 844) {
-        // Android 뒤로 가기 (앱이 window.skwBack 호출 · false = 앱 종료 안내): 처음 화면 크레딧 = 건너뛰기 → 처음 화면 · 스토리 5 크레딧 = 일시정지 메뉴 (다른 장면과 같음)
-        const bb = await p.evaluate(`(()=>{G.story.title();for(let j=0;j<3;j++){${STEP}}document.querySelector('#ov .cr').click();for(let j=0;j<5;j++){${STEP}}
-          const o={on0:G.credits.on,ret:window.skwBack()};for(let j=0;j<3;j++){${STEP}}Object.assign(o,{on:G.credits.on,ov:document.getElementById('ov').style.display,menu:G.desktop.menu,music:G.sfx.mode()});
-          G.story.begin(5);G.story5.go('credits');for(let j=0;j<10;j++){${STEP}}o.s5={ret:window.skwBack(),menu:G.desktop.menu,on:G.credits.on,paused:!!G.paused};G.desktop.resume();
-          G.story.title();for(let j=0;j<3;j++){${STEP}}document.querySelector('#ov .cr').click();for(let j=0;j<5;j++){${STEP}}o.t0=G.credits.S.t;return o;})()`);
-        // 세로로 돌림 ("가로로 돌려 주세요" 화면): 처음 화면 크레딧도 멈춤 → 가로로 돌리면 이어서
-        await p.setViewportSize({ width: h, height: w }); await p.waitForTimeout(300);
-        const rot = await p.evaluate(`(()=>{const t=G.credits.S.t;for(let j=0;j<20;j++){${STEP}}return {por:G.touch.portrait(),d:+(G.credits.S.t-t).toFixed(2),on:G.credits.on};})()`);
-        await p.setViewportSize({ width: w, height: h }); await p.waitForTimeout(300);
-        const rot2 = await p.evaluate(`(()=>{const t=G.credits.S.t;for(let j=0;j<20;j++){${STEP}}const o={por:G.touch.portrait(),d:+(G.credits.S.t-t).toFixed(2),on:G.credits.on};G.credits.skip();for(let j=0;j<3;j++){${STEP}}o.ov=document.getElementById('ov').style.display;o.errs=G.errors.slice();return o;})()`);
-        say(bb.on0 && bb.ret === true && !bb.on && bb.ov === 'grid' && bb.menu === '' && bb.music === 'calm' && bb.s5.ret === true && bb.s5.menu === 'pause' && bb.s5.on && bb.s5.paused
-          && rot.por && rot.d === 0 && rot.on && !rot2.por && rot2.d === 1 && rot2.ov === 'grid' && !rot2.errs.length,
-          `touch ${w}×${h}: Android back closes title credits (back to the title, no exit prompt) · opens the pause menu over Story 5 credits · portrait holds title credits: ` + JSON.stringify({ bb, rot, rot2 }));
+        // Android 뒤로 가기 (앱이 window.skwBack 호출 · false = 앱 종료 안내): 홈 = false · 싱글 칸 · 처음부터 확인 = 닫기(true) · 스토리 5 크레딧 = 일시정지 메뉴 (다른 장면과 같음)
+        const bb = await p.evaluate(`(()=>{G.story.title();for(let j=0;j<3;j++){${STEP}}const H=G.story.H,o={home:window.skwBack()};
+          document.querySelector('#ov .sg').click();o.sp=window.skwBack();o.v1=H.v;
+          G.story.save(3);G.story.title();document.querySelector('#ov .sg').click();document.querySelector('#ov .nw').click();o.cf0=H.cf;o.cf=window.skwBack();o.cf1={cf:H.cf,v:H.v};o.sp2=window.skwBack();o.v2=H.v;G.story.save(0);
+          G.story.begin(5);G.story5.go('credits');for(let j=0;j<10;j++){${STEP}}o.s5={ret:window.skwBack(),menu:G.desktop.menu,on:G.credits.on,paused:!!G.paused};G.desktop.resume();return o;})()`);
+        // 세로로 돌림 ("가로로 돌려 주세요" 화면): 스토리 5 크레딧도 멈춤 (G.desktop.hold → G.paused · 실제 G.tick) → 가로로 돌리면 이어서
+        await p.setViewportSize({ width: h, height: w }); await p.waitForTimeout(400);
+        const rot = await p.evaluate(`(async()=>{const t=G.credits.S.t;await G.test.run(20,.05);return {por:G.touch.portrait(),paused:!!G.paused,d:+(G.credits.S.t-t).toFixed(2),on:G.credits.on};})()`);
+        await p.setViewportSize({ width: w, height: h }); await p.waitForTimeout(400);
+        const rot2 = await p.evaluate(`(async()=>{const t=G.credits.S.t;await G.test.run(20,.05);const o={por:G.touch.portrait(),paused:!!G.paused,d:+(G.credits.S.t-t).toFixed(2),on:G.credits.on};G.credits.skip();for(let j=0;j<3;j++){${STEP}}o.end=document.getElementById('end').style.display;o.errs=G.errors.slice();return o;})()`);
+        say(bb.home === false && bb.sp === true && bb.v1 === 'home' && bb.cf0 === 1 && bb.cf === true && bb.cf1.cf === 0 && bb.cf1.v === 'single' && bb.sp2 === true && bb.v2 === 'home'
+          && bb.s5.ret === true && bb.s5.menu === 'pause' && bb.s5.on && bb.s5.paused && rot.por && rot.paused && rot.d === 0 && rot.on && !rot2.por && !rot2.paused && Math.abs(rot2.d - 1) < .01 && rot2.end === 'grid' && !rot2.errs.length,
+          `touch ${w}×${h}: Android back — home → false (exit prompt) · confirm → Single panel → home (true) · opens the pause menu over Story 5 credits · portrait holds Story 5 credits: ` + JSON.stringify({ bb, rot, rot2 }));
       }
       if (w === 667) {
-        // 영어 · 앱(설정 · 크레딧 · 게임 종료): 휴대폰 좁은 화면에서도 버튼 한 줄 (한국어와 같음)
+        // 영어 · 앱(설정 · 게임 종료): 휴대폰 좁은 화면에서도 버튼 한 줄 (한국어와 같음) · 오른쪽 칸의 로고와 겹치지 않음
         const row = await p.evaluate(`(()=>{G.i18n.set('en');G.story.title();for(let j=0;j<3;j++){${STEP}}const b=[...document.querySelectorAll('#ov .dkb button')].map(e=>{const q=e.getBoundingClientRect();return [e.textContent,Math.round(q.top),Math.round(q.right),Math.round(q.height)];});
-          const ch=[...document.querySelectorAll('#ov .ch>div')].map(e=>Math.round(e.getBoundingClientRect().left));G.i18n.set('ko');return {b,ch:Math.min(...ch),vw:innerWidth};})()`);
-        say(row.b.length === 3 && new Set(row.b.map(x => x[1])).size === 1 && row.b.every(x => x[3] >= 44 && x[2] < row.ch), `touch ${w}×${h} English title: Settings · Credits · Quit Game on one row (≥44 px, left of the chapter list at ${row.ch}): ` + JSON.stringify(row.b));
+          const lg=document.querySelector('#ov .lg');const L=lg?Math.round(lg.getBoundingClientRect().left):innerWidth;G.i18n.set('ko');return {b,lg:L,vw:innerWidth};})()`);
+        say(row.b.length === 2 && JSON.stringify(row.b.map(x => x[0])) === '["Settings","Quit Game"]' && new Set(row.b.map(x => x[1])).size === 1 && row.b.every(x => x[3] >= 44 && x[2] < row.lg), `touch ${w}×${h} English home: Settings · Quit Game on one row (≥44 px, left of the logo at ${row.lg}): ` + JSON.stringify(row.b));
       }
       await p.close();
     }
