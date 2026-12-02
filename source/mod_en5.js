@@ -63,6 +63,9 @@
     '모델 · 텍스처 · 소리는 모두 코드로 만들었습니다':'Every model, texture and sound is generated in code',
     '스튜디오 로고 말고는 그림 · 소리 · 글꼴 파일 없이 HTML 한 파일':'One HTML file — no image, sound or font files apart from the studio logo',
     '플랫폼':'Platforms','PC (Electron) · Android (AndroidX WebKit) · iOS · 브라우저':'PC (Electron) · Android (AndroidX WebKit) · iOS · Browser',
+    // 영감을 받은 작품 (작품 이름 줄 'Call of Duty: Modern Warfare 4' 는 두 언어 같음) · 고지 문구는 제작자가 정한 글자 그대로
+    '영감을 받은 작품':'Inspired by',
+    '본 게임은 〈콜 오브 듀티: 모던 워페어〉 시리즈에서 영감을 받아 제작된 비상업적 독립 창작물이며, 원작 제작사(Activision)와는 무관합니다. 언급된 모든 상표 및 저작권은 각 원저작권자에게 있습니다.':'This is an independent, non-commercial fan project inspired by the Call of Duty: Modern Warfare series. It is not affiliated with, endorsed, or sponsored by Activision. All trademarks and copyrights belong to their respective owners.',
     '플레이해 주셔서 감사합니다':'Thank you for playing',
     'Space 누르고 있기 · 빨리 감기':'Hold Space · fast-forward','화면을 누르고 있으면 빨리 감기':'Press and hold the screen to fast-forward',
   });

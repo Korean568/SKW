@@ -242,9 +242,24 @@
      → 이어하기 = 그 스토리의 처음 · 스토리 5 를 마치면(엔딩 크레딧) 지움.
      시험 훅(G.story.begin · ?story=N · G.storyN.start)으로 시작할 때는 적지 않음. 브라우저 · PC판(Electron) · Android/iOS 앱 모두 localStorage —
      막혀 있으면(사생활 보호 모드 · 차단) 게임은 그대로, 이번 실행 동안만 기억 (mem) */
-  const SKEY='skw-campaign';let mem=0;
-  function saved(){let v;try {v=localStorage.getItem(SKEY);} catch (e){return mem;}const n=+v;return n>=1&&n<=5?n|0:mem;}
-  function save(n){mem=n>=1&&n<=5?n|0:0;try {mem?localStorage.setItem(SKEY,String(mem)):localStorage.removeItem(SKEY);} catch (e){}}
+  const SKEY='skw-campaign',OKEY='skw-progress';let mem=0,mig=0;
+  // 0.20 까지의 진행 기록 옮기기 (처음 읽을 때 한 번): 그때는 PC판 · 앱 · 브라우저(itch.io, web-shim 의 skwDesktop) 판에서 mod_desktop 이 끝낸 스토리 번호를 같은 localStorage 의 'skw-progress'(JSON 배열, 예 [1,2,3])에 적었음
+  //   → 새 저장이 없으면 이어하기 = 끝낸 가장 큰 번호 + 1 · 스토리 5 를 끝냈으면 저장 없음 (캠페인을 마쳤을 때 done() 과 같음) → 옛 기록은 지움 (새 저장이 이미 있으면 그대로 두고 옛 기록만 지움)
+  //   새 저장을 못 쓰면(저장소 예외) 옛 기록을 남겨 다음 실행에 다시 — 이번 실행은 mem 으로 이어하기
+  function migrate(){
+    mig=1;
+    try {
+      const o=localStorage.getItem(OKEY);if(o==null) return;
+      if(localStorage.getItem(SKEY)==null){
+        let a=null;try {a=JSON.parse(o);} catch (e){}
+        const hi=Array.isArray(a)?Math.max(0,...a.map(Number).filter(n=>Number.isInteger(n)&&n>=1&&n<=5)):0;
+        if(hi>=1&&hi<5){mem=hi + 1;localStorage.setItem(SKEY,String(mem));}
+      }
+      localStorage.removeItem(OKEY);
+    } catch (e){}
+  }
+  function saved(){mig||migrate();let v;try {v=localStorage.getItem(SKEY);} catch (e){return mem;}const n=+v;return n>=1&&n<=5?n|0:mem;}
+  function save(n){mig||migrate();mem=n>=1&&n<=5?n|0:0;try {mem?localStorage.setItem(SKEY,String(mem)):localStorage.removeItem(SKEY);} catch (e){}}
   function play(n){save(n);begin(n);}
   const done=()=>save(0);// 스토리 5 를 마침 (mod_story5: 엔딩 크레딧이 시작될 때 · 끝 카드) → 홈의 싱글 칸은 처음부터만
 
@@ -439,14 +454,13 @@
   G.register('story',{
     init(){
       G.css(`#ov,#dl,#cap,#ttl,#vl,#bk,#sk,#end{position:absolute}
-#ov{inset:0;display:grid;align-content:center;justify-items:start;padding:0 7vw;background:radial-gradient(min(205px,22vw) min(170px,18vw) at calc(100% - 12px - min(75px,8vw)) calc(64px + 2.3*max(11px,.85vw) + min(57px,6.1vw)),#0009,#0006 45%,#0000),linear-gradient(90deg,#000d,#0007 45%,#0000 78%);pointer-events:auto;color:#dfe8f2}/* 오른쪽 위 둥근 그늘 = 로고(#ov .lg) 뒤: 밝은 구름이 지나가도 흰 로고 · STUDIO 가 보임 (터치 배치는 mod_touch 의 배경) */
-#ov .tb{margin:0 0 1.1em;padding:.25em .9em .3em;font:600 max(11px,min(.95vw,1.56vh)) system-ui;letter-spacing:.28em;color:#dfe8f2;text-decoration:none;border:1px solid #fff5;border-radius:999px;background:#0006}#ov .tb b{color:#fff}#ov .tb:hover{color:#fff;border-color:#fff}
+#ov{inset:0;display:grid;align-content:center;justify-items:start;padding:0 7vw;background:radial-gradient(min(520px,50vw) min(420px,62vh) at 100% 0,#000a,#0009 35%,#0006 58%,#0003 80%,#0000),linear-gradient(90deg,#000d,#0007 45%,#0000 78%);pointer-events:auto;color:#dfe8f2}/* 오른쪽 위 모서리에서 퍼지는 그늘: 언어 버튼 · 로고(#ov .lg — 그늘 반지름의 약 .2~.6 자리) 뒤를 어둡게 해 밝은 구름이 지나가도 흰 로고 · STUDIO 가 보임 · 가운데 쪽으로 고르게 옅어져 왼쪽 그라데이션과 겹치며 이어짐 (떠 있는 얼룩 · 그 사이 밝은 띠 없음) — 터치 배치는 mod_touch 의 배경 */
 #ov h1{margin:0;font:800 min(6.2vw,10.2vh)/.95 system-ui;letter-spacing:.05em;color:#fff}#ov h1 i{display:block;font-style:normal;color:#fff}
 #ov p{margin:.35em 0;font-size:max(15px,min(1.6vw,2.6vh))}
 #ov .k{font-size:max(11px,min(1.05vw,1.72vh));color:#9fb1c4;line-height:1.7;margin-top:1.4em}#ov .k b{color:#dfe8f2;font-weight:600}
 #ov button,#end button{margin:1.1em 0 .2em;padding:.5em 2.4em;font:700 max(18px,1.9vw) system-ui;letter-spacing:.3em;color:#0b0f14;background:#fff;border:0;border-radius:6px;cursor:pointer;box-shadow:0 6px 30px #fff4;pointer-events:auto}
 #ov .hm,#ov .sp{display:grid;gap:.55em;margin:1.3em 0 .3em;font-size:max(18px,min(1.9vw,3.1vh))}#ov .sp{width:min(16em,80vw)}#ov .hm{min-width:9em}/* 홈: 싱글 · 멀티 / 싱글 칸: 이어하기 · 처음부터 · 뒤로 — 예전 '시 작'과 같은 큰 흰 버튼 · 글자 크기는 너비와 높이 중 작은 쪽 (16:9 보다 넓은 창 · PC판 기본 1280×720) */
-#ov .hm button,#ov .sp button{margin:0;font-size:1em}#ov>.tb{grid-area:1/1}#ov>h1{grid-area:2/1}#ov>.hm,#ov>.sp{grid-area:3/1;align-self:start}#ov>.dkb{grid-area:4/1}#ov>.k{grid-area:5/1}#ov.vs .hm,#ov:not(.vs) .sp,#ov.vs .dkb,#ov.vc .sp>button{visibility:hidden}#ov:not(.vc) .cf{display:none}#ov .sp{position:relative}#ov .cf{position:absolute;top:0;left:0;right:0}/* 홈 · 싱글 칸(vs) · 처음부터 확인(vc): 홈과 싱글 칸은 같은 칸(3행)에 겹치고 안 보이는 쪽은 visibility 로만 숨김, 확인은 싱글 칸 버튼 자리 위에 → 칸을 바꿔도 높이가 같아 제목 · 로고가 움직이지 않음 */#ov [data-f].f{outline:2px solid #fff;outline-offset:4px}
+#ov .hm button,#ov .sp button{margin:0;font-size:1em}#ov>h1{grid-area:1/1}#ov>.hm,#ov>.sp{grid-area:2/1;align-self:start}#ov>.dkb{grid-area:3/1}#ov>.k{grid-area:4/1}#ov.vs .hm,#ov:not(.vs) .sp,#ov.vs .dkb,#ov.vc .sp>button{visibility:hidden}#ov:not(.vc) .cf{display:none}#ov .sp{position:relative}#ov .cf{position:absolute;top:0;left:0;right:0}/* 홈 · 싱글 칸(vs) · 처음부터 확인(vc): 홈과 싱글 칸은 같은 칸(2행)에 겹치고 안 보이는 쪽은 visibility 로만 숨김, 확인은 싱글 칸 버튼 자리 위에 → 칸을 바꿔도 높이가 같아 제목 · 로고가 움직이지 않음 */#ov [data-f].f{outline:2px solid #fff;outline-offset:4px}
 #ov .mt{opacity:.62;box-shadow:none}#ov .mt small{display:inline-block;margin-left:.9em;padding:.15em .6em .2em;font:700 max(10px,.45em) system-ui;letter-spacing:.1em;vertical-align:.3em;border:1px solid currentColor;border-radius:999px}/* 멀티: 준비 중 (흐리게 · 작은 꼬리표) */
 #ov .mn{margin:0;font-size:max(12px,min(1.1vw,1.85vh));letter-spacing:.06em;color:#ffd27a;opacity:0;transition:opacity .25s;width:0;min-width:100%}#ov .mn.on{opacity:1}
 #ov .ct small{display:block;margin-top:.4em;font:600 max(11px,.5em)/1.35 system-ui;letter-spacing:.03em;color:#3d4955;white-space:normal;word-break:keep-all;text-wrap:balance}#ov .ct small span{display:inline-block}/* 이어하기 아랫줄: 이어 할 스토리 (조각 = ctl()) */
@@ -455,7 +469,7 @@
 html[lang=en] #ov .hm button,html[lang=en] #ov .sp button{letter-spacing:.12em}
 #ov .lg{position:absolute;top:calc(64px + 2.3*max(11px,.85vw));right:12px;width:min(150px,16vw);height:auto;pointer-events:none;filter:drop-shadow(0 1px 6px #000c);-webkit-user-select:none;user-select:none}/* 개발사 로고 (보내 준 그림 그대로 · mod_logo): 오른쪽 위 언어 버튼 아래 — 아래 오른쪽은 버전 · 업데이트 알림 자리 */
 #ov .dkb{display:flex;flex-wrap:wrap;gap:.7em;margin:.2em 0 0}#ov .dkb button{margin:.5em 0 0;padding:.35em 1.5em;font:600 max(11px,1.05vw) system-ui;letter-spacing:.22em;color:#dfe8f2;background:#0006;border:1px solid #fff5;border-radius:6px;box-shadow:none}#ov .dkb button:hover{color:#fff;border-color:#fff}#ov .dkb:empty{display:none}/* 싱글 · 멀티 아래 작은 버튼 줄: PC판 · 앱의 설정 · 게임 종료 (mod_desktop 이 채움) · 좁은 화면에서는 두 줄로 */
-@media(max-height:620px){#ov .tb{margin-bottom:.6em}#ov .k{margin-top:.8em;line-height:1.5}#ov .hm,#ov .sp{margin-top:.8em}}
+@media(max-height:620px){#ov .k{margin-top:.8em;line-height:1.5}#ov .hm,#ov .sp{margin-top:.8em}}
 #dl{left:50%;bottom:6vh;transform:translateX(-50%);width:min(820px,88vw);padding:.7em 1.4em .8em;background:#0a0e14d8;border-radius:8px;font:500 max(14px,2.4vh)/1.45 system-ui;color:#f2f4f7;text-align:center;opacity:0;transition:opacity .35s}
 #dl b{display:block;font-size:.66em;letter-spacing:.12em;margin-bottom:.2em}
 html:not(.touch) #dl{max-width:max(240px,calc(92vw - 356px - 2.8em))}/* 좁은 창(1000px 안팎): 대사창이 양옆 아래 HUD(왼쪽 체력 150px · 오른쪽 탄약/무기 칸 ≤170px, 둘 다 4vw 안쪽) 사이에 들어가게 */
@@ -472,7 +486,7 @@ html:not(.touch) #dl{max-width:max(240px,calc(92vw - 356px - 2.8em))}/* 좁은 �
       const nh=G.params.has('nohud');
       ui.vl=G.el('div',{id:'vl'});ui.bk=G.el('div',{id:'bk'});
       const lg=G.logo&&G.logo.clkky;// 개발사 로고 (mod_logo — 없으면 빼고)
-      ui.ov=G.el('div',{id:'ov',innerHTML:`<a class=tb href="https://tribe-gametopia.vercel.app/" target=_blank rel=noopener><b>GAMETOPIA</b> ↗</a><h1>SECOND<i>KOREAN WARS</i></h1>`
+      ui.ov=G.el('div',{id:'ov',innerHTML:`<h1>SECOND<i>KOREAN WARS</i></h1>`
         + `<div class=hm><button class=sg data-f>싱글</button><button class=mt data-f>멀티<small>준비 중</small></button><p class=mn role=status>멀티플레이는 준비 중입니다</p></div>`
         + `<div class=sp><button class=ct data-f>이어하기<small data-i18n-skip></small></button><button class=nw data-f>처음부터</button><div class=cf><p></p><div><button class=cy data-f>시작</button><button class=cn data-f>취소</button></div></div><button class=bk data-f>◂ 뒤로</button></div>`
         + `<div class=dkb></div><div class=k><b>컷신</b> 마우스: 둘러보기 · Space: 건너뛰기 (누르고 있으면 빨리 감기)<br><b>전투</b> WASD 이동 · 마우스 조준 · 왼쪽 클릭 사격 · 오른쪽 클릭 정조준 · R 재장전 · E 줍기 · Shift 달리기 · C 앉기<br><b>F2</b> 그래픽 설정 · <b>↑ ↓ Enter</b> 선택 · <b>Esc</b> 뒤로</div>`

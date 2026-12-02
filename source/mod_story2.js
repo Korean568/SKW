@@ -396,11 +396,13 @@
     if(n===9){S.fireT=1;const vs=VL().S;vs&&(vs.fire=1);S.cm=S.choice==='refuse'?'out':'pull';S.ct=20;}
     armsOn(n);
  }
+  // 제목 카드(#s2t) · 조작 안내(#s2h) · 목표(#s2o) · 선택 장면의 어두운 테두리(#s2v)를 바로 숨김 (CSS 의 서서히 사라짐 .6~2.5초 없이 — 처음 화면 · 다음 이야기 위에 남지 않게). 다음에 보일 때는 CSS 전환 그대로
+  function hideNow(){for(const e of [ui.t,ui.h,ui.o,ui.v]) if(e){e.style.transition='none';e.style.opacity=0;void e.offsetWidth;e.style.transition='';}}
   function init2(){// 공통 시작 상태
     const ov=$('ov');ov&&(ov.style.display='none');
     ui.dl=$('dl');ui.cap=$('cap');ui.ttl=$('ttl');ui.bk=$('bk');ui.end=$('end');ui.sk=$('sk');
     for(const e of [ui.cap,ui.ttl]) e&&(e.style.opacity=0);
-    ui.end&&(ui.end.style.display='none');ui.c.style.display='none';ui.v.style.opacity=0;ui.h.style.opacity=0;
+    ui.end&&(ui.end.style.display='none');ui.c.style.display='none';hideNow();// 다시 하기 · 장면 점프: 카드가 떠 있던 채(나중 숨김은 wait 와 함께 지워짐)로 남지 않게 — 'square' 의 card 가 다시 띄움
     G.cabin&&(G.cabin.on=false);G.village&&(G.village.on=true);
     S.on=1;S.t=0;S.lineEnd=0;S.spk=null;S.mv=0;S.choice=null;S.bkR=2;wait.length=0;gate(null);showDl(0);
     G.setEnv({sunEl:11,sunAz:125,cloud:1.6,haze:.7,cloudBase:800,cloudTop:3200,indoor:0,exposure:1.2});// 잿빛 흐린 늦가을 아침: 낮은 해는 구름에 거의 가림
@@ -410,7 +412,7 @@
   function stop(){
     S.on=0;gate(null);showDl(0);wait.length=0;G.people.fp.on=0;G.people.fp.kind='rok';G.people.fp.aim=0;
     G.village&&(G.village.on=false);const vs=VL().S;vs&&(vs.fire=0);
-    for(const k of ['c','p','m']) ui[k]&&(ui[k].style.display='none');ui.v&&(ui.v.style.opacity=0);ui.bk&&(ui.bk.style.opacity=0);
+    for(const k of ['c','p','m']) ui[k]&&(ui[k].style.display='none');ui.bk&&(ui.bk.style.opacity=0);hideNow();// 제목 카드 · 조작 안내 · 목표 · 테두리도 바로 (처음 화면으로 · 장 넘김: 카드를 숨길 later 는 wait 와 함께 지워짐)
     G.sfx.loop('sea',0);G.sfx.loop('wind',0);
     const a=AR();if(a&&a.bound){a.present(null);a.bot=false;a.unbind();}
  }

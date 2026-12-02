@@ -3,7 +3,7 @@
 // · 전사 → 다시 하기 · 홈(싱글 · 멀티 — 장 고르기 없음) · 영어 사전 빠짐 없음 · 터치 버튼 묶음 · G.errors · 콘솔 오류. mod_grounds 없이(대체 경로)도 끝까지
 // · 결말(finale): 리옥선이 쓰러진 뒤 김민철이 심장을 부여잡음 (실제 G.tick · 슬로 모션 중 실제 시간 3초 · Space 로 못 줄임) → 쓰러짐 (손이 화면 아래로 빠짐) → 3인칭: 김민철 가까이에서 시작해 리옥선까지 두 시신 (16:9 · 4:3 iPad · 가림 없음 · 다른 시신보다 크게) → 끝 카드 · 건너뛰기 · 마지막 총이 K7 이어도 빈 소총 · 다시 시작(start) 하면 결말 상태가 남지 않음
 // · 방탄판 (스토리 1 과 같음: HUD · F 교체 2초 · 예비 3 · 무방비 몸 2발 → 전사 → 다시 하기) · M134 자석 조준 (일부러 6° 빗겨 쏴도 명중)
-// · 엔딩 크레딧(credits): 3인칭 결말 뒤 → 크레딧 → 끝 카드(처음 화면만 · 이어하기 기록 지움) · 내용(이야기 5편 = G.story.CH · 개발사 로고 그림 그대로 · 등장인물 · 쓰러진 이들 · 무기 · 만든 방법 · 감사) · 마지막 줄까지 · 4배 빨리 · Esc/Enter/버튼
+// · 엔딩 크레딧(credits): 3인칭 결말 뒤 → 크레딧 → 끝 카드(처음 화면만 · 이어하기 기록 지움) · 내용(이야기 5편 = G.story.CH · 개발사 로고 그림 그대로 · 등장인물 · 쓰러진 이들 · 무기 · 만든 방법 · 영감을 받은 작품 · 감사) · 마지막 줄까지 · 4배 빨리 · Esc/Enter/버튼
 //   · 영어(한국어 없음) · 터치 배치 · 처음 화면에 '크레딧' 버튼 없음 · 음악 'credits' → 꺼짐 · 정리(다시 시작 · 처음 화면 · 장면 점프 · 언어) · 오류 없음
 //   · 저절로 끝날 때 밝은 장면이 한 프레임도 비치지 않음 · Android 뒤로 가기 = 일시정지 · 세로 화면 멈춤 · 영어 홈 버튼 한 줄
 //   (홈 · 싱글 칸 · 이어하기 · 장 넘김(캠페인)은 verify_home.js)
@@ -394,13 +394,16 @@ function expected() {
       G.canvas.requestPointerLock=rq;return o;})()`);
     say(r.gap >= 8.3 && r.gap <= 8.6 && r.cm === 'cred' && r.on && r.from === 's5' && r.music === 'credits' && r.fd > .9 && !r.hud && !r.dl && !r.ttl && !r.sk && !r.hint && !r.wh && !r.p && r.lock === 0 && r.menu === '' && r.timeK === 1 && r.crCls && r.inFront && r.bkAfter < .2 && !r.errs.length,
       `credits start ${r.gap} s after the 3rd-person ending shot begins (from black), music 'credits', scene keeps rendering behind (#bk ${r.bkAfter}), no HUD · dialogue · titles · skip hint · hints · pointer lock: ` + JSON.stringify(r));
-    // 2) 내용: 섹션 · 이야기 5편 = 처음 화면 글자 · 등장인물 · 쓰러진 이들(대본) · 무기(게임 표시 이름) · 만든 방법 · 마지막 줄
+    // 2) 내용: 섹션 · 이야기 5편 = 처음 화면 글자 · 등장인물 · 쓰러진 이들(대본) · 무기(게임 표시 이름) · 만든 방법 · 영감을 받은 작품(고지 글자 그대로) · 마지막 줄
     r = await p.evaluate(`(async()=>{const C=G.credits,el=C.el,T=q=>[...el.querySelectorAll(q)].map(e=>e.textContent.trim()),im=el.querySelector('.st img.ck');im&&await im.decode().catch(()=>0); // 그림(data URI)은 비동기로 풀림
       return {h3:T('h3'),h4:T('h4'),ch:T('.c'),ov:G.story.CH.map(c=>c[0]),who:T('.r b'),meta:T('.r small'),w:T('.w span'),m:T('.m'),n:T('.n'),lg:[...el.querySelectorAll('.lg b,.lg small')].map(e=>e.textContent).join(' '),
-        last:el.querySelector('.col').lastElementChild.querySelector('p').textContent,cr:(el.querySelector('.ty small')||{}).textContent,ck:(()=>{const v=el.querySelector('.st img.ck'),b=v&&v.getBoundingClientRect();return v?{alt:v.alt,nw:v.naturalWidth,nh:v.naturalHeight,same:v.getAttribute('src')===G.logo.clkky.src,png:/^data:image\\/png;base64,/.test(v.getAttribute('src')),w:Math.round(b.width),h:Math.round(b.height),want:Math.round(Math.min(innerWidth*.3,innerHeight*.4,400)),first:el.querySelector('.col section')===v.closest('section'),svg:!!el.querySelector('svg')}:null;})(),arms:Object.keys(G.arms.W).map(k=>G.arms.W[k].n)};})()`);
+        last:el.querySelector('.col').lastElementChild.querySelector('p').textContent,cr:(el.querySelector('.ty small')||{}).textContent,ck:(()=>{const v=el.querySelector('.st img.ck'),b=v&&v.getBoundingClientRect();return v?{alt:v.alt,nw:v.naturalWidth,nh:v.naturalHeight,same:v.getAttribute('src')===G.logo.clkky.src,png:/^data:image\\/png;base64,/.test(v.getAttribute('src')),w:Math.round(b.width),h:Math.round(b.height),want:Math.round(Math.min(innerWidth*.3,innerHeight*.4,400)),first:el.querySelector('.col section')===v.closest('section'),svg:!!el.querySelector('svg')}:null;})(),arms:Object.keys(G.arms.W).map(k=>G.arms.W[k].n),
+        iw:(()=>{const s=el.querySelector('section.iw');return s?{item:(s.querySelector('.m')||{}).textContent,lc:(s.querySelector('.lc')||{}).textContent,last:s.nextElementSibling===el.querySelector('.ty')}:null;})()};})()`);
     const FALL = ['김전부 이병', '김준호 국무위원장', '마을 사람들', '고위간부들', '리충성 최고령도자', '북측군인', '신영호 상병', '이자용 병장', '고혁명', '마스크 대령', '리옥선', '김민철 하사'];
     const iF = r.h3.indexOf('쓰러진 이들'), nCast = r.who.length - FALL.length, fallen = r.who.slice(nCast);
-    const CK = { h3: JSON.stringify(r.h3) === JSON.stringify(['개발사', '원작 · 각본 · 기획', '프로그래밍 · 그래픽 · 사운드', '이야기', '등장인물', '쓰러진 이들', '등장 무기', '만든 방법']) && iF === 5,
+    const CK = { h3: JSON.stringify(r.h3) === JSON.stringify(['개발사', '원작 · 각본 · 기획', '프로그래밍 · 그래픽 · 사운드', '이야기', '등장인물', '쓰러진 이들', '등장 무기', '만든 방법', '영감을 받은 작품']) && iF === 5,
+      // 영감을 받은 작품: 만든 방법 다음 · 마지막 카드(.ty) 앞 마지막 섹션 — 작품 이름 줄 + 고지 문구(제작자가 정한 글자 그대로)
+      inspired: !!r.iw && r.iw.last && r.iw.item === 'Call of Duty: Modern Warfare 4' && r.iw.lc === '본 게임은 〈콜 오브 듀티: 모던 워페어〉 시리즈에서 영감을 받아 제작된 비상업적 독립 창작물이며, 원작 제작사(Activision)와는 무관합니다. 언급된 모든 상표 및 저작권은 각 원저작권자에게 있습니다.',
       // 개발사 CLKKY STUDIO: 첫 섹션 · 로고 = 보내 준 그림 그대로 (mod_logo 의 PNG 800×612 · 다시 그린 벡터 없음) · 예전과 같은 크기 min(30vw,40vh,400px) · 마지막 카드 저작권 줄
       studio: !!r.ck && r.ck.alt === 'CLKKY STUDIO' && r.ck.nw === 800 && r.ck.nh === 612 && r.ck.same && r.ck.png && Math.abs(r.ck.w - r.ck.want) <= 1 && Math.abs(r.ck.h - r.ck.w * 612 / 800) <= 2 && r.ck.first && !r.ck.svg && r.cr === '© 2026 CLKKY STUDIO',
       logo: r.lg === 'SECOND KOREAN WARS 제 2차 한국전쟁', names: JSON.stringify(r.n) === JSON.stringify(['Korean568', 'Claude Code (Anthropic)']),
@@ -413,7 +416,7 @@ function expected() {
       arms: ['K2C1 소총', 'K7 기관단총', 'K14 저격소총', 'AKM 소총', 'RPG-7', 'M134 미니건', 'AUG A1 소총', 'M16 소총'].every(n => r.w.includes(n)) && r.w.every(n => r.arms.includes(n) || n === '투척단검 · 단검'),
       made: r.m.some(x => /WebGPU/.test(x)) && r.m.includes('스튜디오 로고 말고는 그림 · 소리 · 글꼴 파일 없이 HTML 한 파일') && !r.m.includes('그림 · 소리 · 글꼴 파일 없이 HTML 한 파일') && r.m.some(x => x === 'PC (Electron) · Android (AndroidX WebKit) · iOS · 브라우저'), last: r.last === '플레이해 주셔서 감사합니다' };
     say(Object.values(CK).every(Boolean),
-      (Object.values(CK).every(Boolean) ? '' : 'BAD ' + Object.keys(CK).filter(k => !CK[k]).join(',') + ' · ') + `credits content: studio ${JSON.stringify(r.ck)} '${r.cr}' · sections ${JSON.stringify(r.h3)} · chapters = G.story.CH ${r.ch.length}/5 · made ${JSON.stringify(r.m)} · cast ${nCast} (groups ${JSON.stringify(r.h4)}) · in memory ${JSON.stringify(fallen)} · weapons ${JSON.stringify(r.w)} · last line '${r.last}'`);
+      (Object.values(CK).every(Boolean) ? '' : 'BAD ' + Object.keys(CK).filter(k => !CK[k]).join(',') + ' · ') + `credits content: studio ${JSON.stringify(r.ck)} '${r.cr}' · sections ${JSON.stringify(r.h3)} · chapters = G.story.CH ${r.ch.length}/5 · made ${JSON.stringify(r.m)} · cast ${nCast} (groups ${JSON.stringify(r.h4)}) · in memory ${JSON.stringify(fallen)} · weapons ${JSON.stringify(r.w)} · inspired by ${JSON.stringify(r.iw)} · last line '${r.last}'`);
     // 3) 스크롤: 처음엔 글자 기둥이 화면 아래 · 마지막 줄이 화면 가운데에서 멈춤 (HOLD) · 레이아웃은 매 프레임 재지 않음 · 4배 빨리 (Space · Tab · 누르고 있기) · 정상 속도 전체 길이 70~90초
     r = await p.evaluate(`(()=>{const C=G.credits,S=C.S,K=C.K,el=C.el,ty=el.querySelector('.ty'),lg=el.querySelector('.lg'),o={len:K.len};
       const st=n=>{for(let i=0;i<n;i++){${STEP}}};const box=e=>{const q=e.getBoundingClientRect();return [Math.round(q.top),Math.round(q.bottom)];};
@@ -504,10 +507,12 @@ function expected() {
       const el=G.credits.el;o.txt=el.innerText;o.all=el.textContent;o.h3=[...el.querySelectorAll('h3')].map(e=>e.textContent);o.ch=[...el.querySelectorAll('.c')].map(e=>e.textContent);o.meta=[...el.querySelectorAll('.r small')].slice(0,3).map(e=>e.textContent);
       o.who=[...el.querySelectorAll('.r b')].slice(0,3).map(e=>e.textContent);o.w=[...el.querySelectorAll('.w span')].map(e=>e.textContent);o.last=el.querySelector('.ty p').textContent;o.cr=el.querySelector('.ty small').textContent;o.sk=el.querySelector('.sk').textContent;
       o.all2=[...el.querySelectorAll('.r b')].map(e=>e.textContent);o.lgs=getComputedStyle(el.querySelector('.lg small')).display;o.side=[...el.querySelectorAll('.c span')].map(e=>e.innerText);
+      o.iw=[...el.querySelectorAll('section.iw .m,section.iw .lc')].map(e=>e.textContent);
       o.miss=[...G.i18n.miss];o.errs=G.errors.slice();return o;})()`);
-    say(!KO.test(r.all) && !KO.test(r.btn) && !r.miss.length && r.btn === 'Settings · Quit Game' && r.h3.join('|') === 'Developer|Original Story · Screenplay · Game Design|Programming · Graphics · Sound|Chapters|Cast|In Memory|Weapons|How It Was Made'
+    say(!KO.test(r.all) && !KO.test(r.btn) && !r.miss.length && r.btn === 'Settings · Quit Game' && r.h3.join('|') === 'Developer|Original Story · Screenplay · Game Design|Programming · Graphics · Sound|Chapters|Cast|In Memory|Weapons|How It Was Made|Inspired by'
+      && JSON.stringify(r.iw) === JSON.stringify(['Call of Duty: Modern Warfare 4', 'This is an independent, non-commercial fan project inspired by the Call of Duty: Modern Warfare series. It is not affiliated with, endorsed, or sponsored by Activision. All trademarks and copyrights belong to their respective owners.'])
       && /^Story 1 — Seogang City/.test(r.ch[0]) && r.side[0] === 'Republic of Korea' && r.side.length === 5 && r.lgs === 'none' && r.all2.includes("Ri Ok-seon's guards") && r.who[0] === 'Staff Sgt. Kim Min-cheol' && r.meta[0] === 'PlayerStories 1 · 4 · 5' && r.w.includes('K7 SMG') && r.w.includes('Throwing knives · Dagger') && r.last === 'Thank you for playing' && r.cr === '© 2026 CLKKY STUDIO' && /Skip ▸/.test(r.sk) && !r.errs.length && !logs.length,
-      `English credits: no Korean left (G.i18n.miss ${JSON.stringify(r.miss)}) · logo subtitle hidden (${r.lgs}) · ${JSON.stringify({ btn: r.btn, h3: r.h3, ch0: r.ch[0], side: r.side, who: r.who, meta: r.meta, last: r.last, sk: r.sk })}`);
+      `English credits: no Korean left (G.i18n.miss ${JSON.stringify(r.miss)}) · logo subtitle hidden (${r.lgs}) · ${JSON.stringify({ btn: r.btn, h3: r.h3, ch0: r.ch[0], side: r.side, who: r.who, meta: r.meta, iw: r.iw, last: r.last, sk: r.sk })}`);
     await p.close();
     // 10) 터치 (휴대폰 가로 844×390 · 667×375 · 4:3 iPad): 건너뛰기 버튼 크기 · 자리(안전 영역 안) · 안내와 겹치지 않음 · 홈 버튼(크레딧 없음) · 손가락 탭 · 누르고 있기
     for (const [w, h] of [[844, 390], [667, 375], [1024, 768]]) {

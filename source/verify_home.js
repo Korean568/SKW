@@ -1,11 +1,11 @@
-// 홈 · 캠페인 검증 — node verify_home.js [home | keys | save | blocked | chain | s2 | logo | touch | en | shots] [--shots=<폴더>] (인자 없으면 shots 빼고 전부)
+// 홈 · 캠페인 검증 — node verify_home.js [home | keys | save | migrate | blocked | chain | s2 | logo | touch | en | shots] [--shots=<폴더>] (인자 없으면 shots 빼고 전부)
 // 홈: 싱글 · 멀티 (장 고르기 · 크레딧 미리 보기 없음) · 멀티 = 준비 중 안내 2.5초 · 싱글 칸(이어하기 · 처음부터 · 뒤로) · 처음부터 확인 · 키보드(Enter · Esc · Backspace · ↑ ↓ · 누르고 있기)
-//   · Esc 는 홈에서 일시정지 메뉴를 열지 않음 · 이어하기: 저장 없으면 숨김 · 있으면 이어 할 스토리 줄 · 새로고침해도 남음 · 저장소가 막혀도 동작
+//   · Esc 는 홈에서 일시정지 메뉴를 열지 않음 · 이어하기: 저장 없으면 숨김 · 있으면 이어 할 스토리 줄 · 새로고침해도 남음 · 0.20 진행 기록(skw-progress)을 옮김 · 저장소가 막혀도 동작
 // 캠페인: 장 넘김 카드 1→2 · 2→3(처형 · 거절 두 갈래) · 3→4 · 4→5 (4초 · Space · Enter · 클릭 · 탭 · 처음 .4초와 자동 반복은 무시 · 일시정지 중 멈춤 · 처음 화면으로 · 장면 점프 = 취소)
 //   · 스토리 5 크레딧 → 끝 카드 = 처음 화면만 · 이어하기 기록 지움
 // 로고: 홈 · 크레딧의 <img> (mod_logo 그림 그대로 · 800×612) · 다른 것과 겹치지 않음 (1920×1080 · 1280×720 · 1024×768 · 터치 844×390 · 667×375 · 한국어 · 영어 · 업데이트 알림 — 등장 애니메이션 없이 잼)
-// 배치: 홈 · 멀티 안내 · 싱글 칸 · 확인을 오가도 배지 · 제목 · 로고가 그대로 · 이어하기 줄은 ',' ':' 뒤에서만 줄 바꿈 · 장 넘김 카드가 뜨면 끝낸 스토리 다음 번호를 저장
-// 터치: 버튼 44px (배지 · 언어는 누르는 자리 44px) · 겹침 없음 (업데이트 알림은 언어 버튼 위) · Android 뒤로 · 탭으로 장 넘김 · 영어(G.i18n.miss 비어 있음) · G.errors · 콘솔 오류 없음
+// 배치: 홈 · 멀티 안내 · 싱글 칸 · 확인을 오가도 제목 · 로고가 그대로 · 이어하기 줄은 ',' ':' 뒤에서만 줄 바꿈 · 장 넘김 카드가 뜨면 끝낸 스토리 다음 번호를 저장
+// 터치: 버튼 44px (언어는 누르는 자리 44px) · 겹침 없음 (업데이트 알림은 언어 버튼 위) · Android 뒤로 · 탭으로 장 넘김 · 영어(G.i18n.miss 비어 있음) · G.errors · 콘솔 오류 없음
 // shots: 홈 · 싱글 칸 · 확인 · 멀티 안내 · 장 넘김 카드 · 크레딧 로고 스크린숏 (deviceScaleFactor 1, --shots 폴더에 — 저장소 안에 두지 말 것)
 const fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
@@ -25,12 +25,12 @@ const LIB = `const $q=s=>document.querySelector(s),$a=s=>[...document.querySelec
   const fc=()=>{const e=$q('#ov .f');return e?e.className.replace(/ ?\\bf\\b/,''):'';};
   const st=()=>({s1:G.story.S.on,on:[2,3,4,5].filter(n=>G['story'+n]&&G['story'+n].on),ov:getComputedStyle($q('#ov')).display,end:getComputedStyle($q('#end')).display,card:!!$q('#end .tr')&&$q('#end').style.display==='grid',save:G.story.saved(),tr:G.story.TR.n,view:H.v,cf:H.cf,menu:G.desktop?G.desktop.menu:'',paused:!!G.paused});
   const run=n=>{for(let i=0;i<n;i++)${STEP}};
-  // 홈에 보이는 낱낱의 것 (겹침 검사): 배지 · 제목 · 버튼 · 안내 · 앱 줄 · 언어 · 로고 · 버전 · 업데이트 알림 · 터치 안내 + 성능 알약
-  const parts=()=>['#ov a.tb','#ov h1','#ov .hm button','#ov .mn','#ov .sp>button','#ov .cf p','#ov .cf button','#ov .dkb button','#ov .k','#ov .tk','#ov .lng','#ov img.lg','#ov .dkv','#ov .dkup','#perf>div:first-child'].flatMap(s=>$a(s)).filter(vis).map(e=>({k:(e.className||e.tagName).toString().slice(0,12),...R(e)}));
+  // 홈에 보이는 낱낱의 것 (겹침 검사): 제목 · 버튼 · 안내 · 앱 줄 · 언어 · 로고 · 버전 · 업데이트 알림 · 터치 안내 + 성능 알약
+  const parts=()=>['#ov h1','#ov .hm button','#ov .mn','#ov .sp>button','#ov .cf p','#ov .cf button','#ov .dkb button','#ov .k','#ov .tk','#ov .lng','#ov img.lg','#ov .dkv','#ov .dkup','#perf>div:first-child'].flatMap(s=>$a(s)).filter(vis).map(e=>({k:(e.className||e.tagName).toString().slice(0,12),...R(e)}));
   const clash=L=>{const o=[];for(let i=0;i<L.length;i++)for(let j=i+1;j<L.length;j++)if(hit(L[i],L[j]))o.push(L[i].k+'×'+L[j].k);return o;};
   const toast=()=>{const o=$q('#ov');let t=$q('#ov .dkup');if(!t){t=document.createElement('div');t.className='dkup';t.innerHTML='<b>새 버전 0.21 준비됨</b><small>지금 적용하면 처음 화면으로 돌아갑니다</small><button>지금 적용</button><i title=닫기>×</i>';o.appendChild(t);}t.style.animation='none';return t;};
-  // 제목 · 배지 · 로고 자리 (홈 · 멀티 안내 · 싱글 칸 · 확인을 오가도 그대로여야 함)
-  const hdr=()=>{const g=e=>{const q=R(e);return q?q.l+','+q.t:'';};return [g($q('#ov a.tb')),g($q('#ov h1')),g($q('#ov img.lg'))].join(' ');};
+  // 제목 · 로고 자리 (홈 · 멀티 안내 · 싱글 칸 · 확인을 오가도 그대로여야 함)
+  const hdr=()=>{const g=e=>{const q=R(e);return q?q.l+','+q.t:'';};return [g($q('#ov h1')),g($q('#ov img.lg'))].join(' ');};
   // 이어하기 아랫줄: 조각(쉼표 · 쌍점 뒤에서 끊음)이 한 줄에 들어가면 그 안에서는 줄이 바뀌지 않음 (줄이 ':' 로 시작하지 않음 · 'Seogang / City' 없음) · 글자는 CH 그대로
   const ctl=()=>{const sm=$q('#ov .ct small'),cw=sm.getBoundingClientRect().width,lh=parseFloat(getComputedStyle(sm).lineHeight),sp=$a('#ov .ct small span').map(e=>{const q=e.getBoundingClientRect();return {t:e.textContent,w:Math.round(q.width),h:Math.round(q.height),y:Math.round(q.top)};});
     return {txt:sm.textContent,sp,lines:new Set(sp.map(x=>x.y)).size,bad:sp.filter(x=>x.h>lh*1.5&&x.w<cw-2).map(x=>x.t).concat(sp.filter(x=>/^[:,]/.test(x.t)).map(x=>x.t))};};`;
@@ -56,7 +56,7 @@ const TXT = `const txt=r=>{let s='';const w=document.createTreeWalker(r,5,{accep
     const [p, logs] = await open('&lang=ko&desktop');
     const r = await ev(p, `const o={};const nf=()=>$q('#ov .mn').classList.contains('on');
       o.hm=$a('#ov .hm button').map(e=>e.firstChild.nodeValue.trim());o.tag=$q('#ov .mt small').textContent;o.row=$a('#ov .dkb button').map(e=>e.textContent);
-      o.old={ch:!!$q('#ov .ch'),cr:!!$q('#ov .cr'),start:$a('#ov button').some(e=>/시 작/.test(e.textContent)),credits:/크레딧/.test($q('#ov').innerText)};
+      o.old={ch:!!$q('#ov .ch'),cr:!!$q('#ov .cr'),start:$a('#ov button').some(e=>/시 작/.test(e.textContent)),credits:/크레딧/.test($q('#ov').innerText),badge:!!$q('#ov .tb,#ov a[href]')||/GAMETOPIA/i.test($q('#ov').textContent)};
       o.v0={view:H.v,hm:vis($q('#ov .hm')),sp:vis($q('#ov .sp')),f:fc(),mt:+getComputedStyle($q('#ov .mt')).opacity};
       $q('#ov .mn').style.transition='none';$q('#ov .mt').click();o.mn={on:nf(),op:+getComputedStyle($q('#ov .mn')).opacity,txt:$q('#ov .mn').textContent,view:H.v,s:st()};run(40);o.mn.at2=nf();run(12);o.mn.at26=nf();
       $q('#ov .sg').click();o.sp={view:H.v,hm:vis($q('#ov .hm')),dkb:vis($q('#ov .dkb')),ct:vis($q('#ov .ct')),nw:vis($q('#ov .nw')),bk:vis($q('#ov .sp .bk')),cf:vis($q('#ov .cf')),f:fc(),nwTxt:$q('#ov .nw').textContent,bkTxt:$q('#ov .sp .bk').textContent};
@@ -64,8 +64,8 @@ const TXT = `const txt=r=>{let s='';const w=document.createTreeWalker(r,5,{accep
       $q('#ov .sg').click();$q('#ov .nw').click();o.nw={...st(),beat:G.story.S.beat,ls:localStorage.getItem('skw-campaign')};run(10);
       G.story.title();o.ttl={...st(),sp:vis($q('#ov .sp')),music:G.sfx.mode()};$q('#ov .sg').click();o.ttl.ct=vis($q('#ov .ct'));o.ttl.ctl=$q('#ov .ct small').textContent;o.ttl.f=fc();
       o.errs=G.errors.slice();return o;`);
-    say(JSON.stringify(r.hm) === '["싱글","멀티"]' && r.tag === '준비 중' && JSON.stringify(r.row) === '["설정","게임 종료"]' && !r.old.ch && !r.old.cr && !r.old.start && !r.old.credits
-      && r.v0.view === 'home' && r.v0.hm && !r.v0.sp && r.v0.f === 'sg' && r.v0.mt < 1, 'home: 싱글 · 멀티(흐림 · 준비 중 꼬리표) · 앱 줄 설정 · 게임 종료 · no chapter list / 시 작 / 크레딧: ' + JSON.stringify({ hm: r.hm, tag: r.tag, row: r.row, old: r.old, v0: r.v0 }));
+    say(JSON.stringify(r.hm) === '["싱글","멀티"]' && r.tag === '준비 중' && JSON.stringify(r.row) === '["설정","게임 종료"]' && !r.old.ch && !r.old.cr && !r.old.start && !r.old.credits && !r.old.badge
+      && r.v0.view === 'home' && r.v0.hm && !r.v0.sp && r.v0.f === 'sg' && r.v0.mt < 1, 'home: 싱글 · 멀티(흐림 · 준비 중 꼬리표) · 앱 줄 설정 · 게임 종료 · no chapter list / 시 작 / 크레딧 / GAMETOPIA badge: ' + JSON.stringify({ hm: r.hm, tag: r.tag, row: r.row, old: r.old, v0: r.v0 }));
     say(r.mn.on && r.mn.op > .9 && r.mn.txt === '멀티플레이는 준비 중입니다' && r.mn.view === 'home' && !r.mn.s.s1 && !r.mn.s.on.length && r.mn.s.ov === 'grid' && r.mn.at2 && !r.mn.at26, '멀티: does not navigate, shows 멀티플레이는 준비 중입니다 for ~2.5 s: ' + JSON.stringify(r.mn));
     say(r.sp.view === 'single' && !r.sp.hm && !r.sp.dkb && !r.sp.ct && r.sp.nw && r.sp.bk && !r.sp.cf && r.sp.f === 'nw' && r.sp.nwTxt === '처음부터' && r.sp.bkTxt === '◂ 뒤로' && r.back.view === 'home' && r.back.hm && r.back.f === 'sg',
       'Single panel without a save: only 처음부터 · ◂ 뒤로 (no 이어하기, no app row) · 뒤로 → home: ' + JSON.stringify({ sp: r.sp, back: r.back }));
@@ -124,6 +124,21 @@ const TXT = `const txt=r=>{let s='';const w=document.createTreeWalker(r,5,{accep
       && r.one.s1 === 1 && !r.one.cf && r.one.save === 1 && !r.errs.length && !logs.length,
       'save: 처음부터 over a Story 2 save → confirm (취소 keeps it · 시작 → Story 1, save 1) · a Story 1 save starts without asking: ' + JSON.stringify({ ask: r.ask, cancel: r.cancel, yes: r.yes, one: r.one, errs: r.errs, logs: logs.slice(0, 3) }));
     await p.close();
+  }
+
+  // 3b) 0.20 진행 기록 옮기기: 옛 'skw-progress'(끝낸 스토리 배열)만 있으면 이어하기 = 가장 큰 번호 + 1 · 스토리 5 를 끝냈으면 저장 없음 · 망가진 값은 버림
+  //     · 새 저장('skw-campaign')이 이미 있으면 그대로 · 어느 경우든 옛 기록은 지움 (페이지마다 새 저장소 — 넣는 것은 처음 한 번만)
+  if (want('migrate')) {
+    const out = [];
+    for (const [old, cur, exp] of [['[1,2]', null, 3], ['[3]', null, 4], ['[1,2,3,4]', null, 5], ['[1,2,3,4,5]', null, 0], ['[5]', null, 0], ['[1,2]', '4', 4], ['[]', null, 0], ['oops', null, 0]]) {
+      const init = `try{if(!sessionStorage.getItem('skw-mig-test')){sessionStorage.setItem('skw-mig-test','1');localStorage.setItem('skw-progress',${JSON.stringify(old)});${cur ? `localStorage.setItem('skw-campaign',${JSON.stringify(cur)});` : ''}}}catch(e){}`;
+      const [p, logs] = await open('&lang=ko&desktop', undefined, {}, init);
+      const r = await ev(p, `const o={save:G.story.saved(),ls:localStorage.getItem('skw-campaign'),left:localStorage.getItem('skw-progress')};$q('#ov .sg').click();o.ct=vis($q('#ov .ct'));o.errs=G.errors.slice();return o;`);
+      out.push({ old, cur, exp, ...r, logs: logs.slice(0, 2) });
+      await p.close();
+    }
+    say(out.every(c => c.save === c.exp && c.ls === (c.exp ? String(c.exp) : null) && c.left === null && c.ct === !!c.exp && !c.errs.length && !c.logs.length),
+      'migrate: 0.20 skw-progress → 이어하기 = highest finished + 1 (none after Story 5) · an existing skw-campaign wins · old key removed: ' + JSON.stringify(out.map(c => [c.old, c.cur, c.exp, c.save, c.ls, c.left === null ? 'gone' : c.left, c.ct, c.errs, c.logs])));
   }
 
   // 4) 저장소가 막힘 (localStorage 접근이 예외): 홈 · 싱글 칸(처음부터만) · 시작 · 이번 실행 동안은 이어하기 · 장 넘김 → 오류 없음
@@ -213,9 +228,9 @@ const TXT = `const txt=r=>{let s='';const w=document.createTreeWalker(r,5,{accep
         G.story.begin(5);G.story5.go('credits');run(3);const ck=G.credits.el.querySelector('img.ck');await ck.decode().catch(()=>0);o.cr={nw:ck.naturalWidth,alt:ck.alt,same:ck.getAttribute('src')===G.logo.clkky.src,w:R(ck).w,want:Math.round(Math.min(innerWidth*.3,innerHeight*.4,400)),made:[...G.credits.el.querySelectorAll('.m')].map(e=>e.textContent)[2]};
         o.miss=[...G.i18n.miss];o.errs=G.errors.slice();return o;`);
       const I = r.img, views = ['home0', 'single0', 'home', 'note', 'single', 'confirm', 'back', 'toast'];
-      say(r.home0.hd === r.single0.hd && ['note', 'single', 'confirm', 'back'].every(v => r[v].hd === r.home.hd) && r.toast.hd === r.home0.hd, `logo ${lang} ${w}×${h}: badge · title · logo stay put when switching home · 멀티 note · Single panel · confirm · back (and when the update toast appears): ` + JSON.stringify(views.map(v => [v, r[v].hd])));
+      say(r.home0.hd === r.single0.hd && ['note', 'single', 'confirm', 'back'].every(v => r[v].hd === r.home.hd) && r.toast.hd === r.home0.hd, `logo ${lang} ${w}×${h}: title · logo stay put when switching home · 멀티 note · Single panel · confirm · back (and when the update toast appears): ` + JSON.stringify(views.map(v => [v, r[v].hd])));
       say(r.ct.every(c => c.txt === c.want && !c.bad.length && c.sp.length >= 2), `logo ${lang} ${w}×${h}: 이어하기 line = CH title (no 편), lines break only after ':' / ',' (no line starts with ':'; a piece wraps only when it is wider than the button): ` + JSON.stringify(r.ct.map(c => [c.n, c.lines, c.bad, c.sp.map(x => x.t + '@' + x.y)])));
-      say(I.nw === 800 && I.nh === 612 && I.alt === 'CLKKY STUDIO' && I.same && I.png && I.vis && Math.abs(I.w - I.want) <= 1 && Math.abs(I.h - I.w * 612 / 800) <= 2 && views.every(v => r[v].n >= 8 && !r[v].clash.length && !r[v].out.length)
+      say(I.nw === 800 && I.nh === 612 && I.alt === 'CLKKY STUDIO' && I.same && I.png && I.vis && Math.abs(I.w - I.want) <= 1 && Math.abs(I.h - I.w * 612 / 800) <= 2 && views.every(v => r[v].n >= 7 && !r[v].clash.length && !r[v].out.length)
         && r.cr.nw === 800 && r.cr.alt === 'CLKKY STUDIO' && r.cr.same && Math.abs(r.cr.w - r.cr.want) <= 1 && r.cr.made === (lang === 'ko' ? '스튜디오 로고 말고는 그림 · 소리 · 글꼴 파일 없이 HTML 한 파일' : 'One HTML file — no image, sound or font files apart from the studio logo')
         && !r.miss.length && !r.errs.length && !logs.length,
         `logo ${lang} ${w}×${h}: home <img> = G.logo.clkky (800×612, ${I.w}×${I.h} px), nothing overlaps or leaves the screen (home · 멀티 note · Single panel · confirm · update toast), credits logo ${r.cr.w} px: ` + JSON.stringify(views.map(v => [v, r[v].n, r[v].clash, r[v].out])) + (r.errs.length || logs.length || r.miss.length ? ' ' + JSON.stringify([r.miss, r.errs, logs.slice(0, 3)]) : ''));
@@ -228,9 +243,9 @@ const TXT = `const txt=r=>{let s='';const w=document.createTreeWalker(r,5,{accep
     for (const lang of ['ko', 'en']) for (const [w, h] of [[844, 390], [667, 375], [1024, 768]]) {
       const [p, logs] = await open(`&lang=${lang}&touch&desktop`, { width: w, height: h }, { hasTouch: true });
       const r = await ev(p, `const o={};
-        // 누르는 자리: 보이는 버튼 · 언어 · 배지의 가운데가 그 자신 · 배지 · 언어는 위아래 ±21px 도 그 자신 (보이는 크기가 작아도 44px)
+        // 누르는 자리: 보이는 버튼 · 언어의 가운데가 그 자신 · 언어는 위아래 ±21px 도 그 자신 (보이는 크기가 작아도 44px)
         const own=(e,x,y)=>{const h=document.elementFromPoint(x,y);return !!h&&(h===e||e.contains(h));};
-        const taps=()=>{const o=[];for(const e of $a('#ov button,#ov .lng span,#ov a.tb').filter(vis)){const q=e.getBoundingClientRect(),x=q.left+q.width/2,y=q.top+q.height/2,k=(e.className||e.textContent).trim().slice(0,12);
+        const taps=()=>{const o=[];for(const e of $a('#ov button,#ov .lng span').filter(vis)){const q=e.getBoundingClientRect(),x=q.left+q.width/2,y=q.top+q.height/2,k=(e.className||e.textContent).trim().slice(0,12);
           if(!own(e,x,y))o.push(k+':centre');if(q.height<44&&!e.matches('button')&&!(own(e,x,y-21)&&own(e,x,y+21)))o.push(k+':'+Math.round(q.height));}return o;};
         const chk=()=>{const L=parts(),B=$a('#ov button').filter(e=>vis(e)&&!e.closest('.dkup')).map(e=>({k:e.className||e.textContent,...R(e)}));return {n:L.length,clash:clash(L),out:L.filter(x=>x.l<0||x.t<0||x.r>innerWidth||x.b>innerHeight).map(x=>x.k),small:B.filter(x=>x.h<44).map(x=>x.k+':'+x.h).concat(taps()),hd:hdr()};};
         o.home=chk();$q('#ov .mn').style.transition='none';$q('#ov .mt').click();o.note=chk();
@@ -244,11 +259,11 @@ const TXT = `const txt=r=>{let s='';const w=document.createTreeWalker(r,5,{accep
       const t = await ev(p, `run(2);return st();`);
       const views = ['home', 'note', 'single0', 'home3', 'single', 'confirm', 'toast', 'toastSp'], C = r.card;
       say(r.home.hd === r.note.hd && r.home.hd === r.single0.hd && r.home3.hd === r.single.hd && r.home3.hd === r.confirm.hd && r.toast.hd === r.toastSp.hd && r.toastX && r.ct.every(c => c.txt === c.want && !c.bad.length),
-        `touch ${lang} ${w}×${h}: badge · title · logo stay put across home · note · Single panel · confirm (and with the update toast, its × inside it: ${r.toastX}), 이어하기 line breaks only after ':' / ',': ` + JSON.stringify({ hd: views.map(v => [v, r[v].hd]), ct: r.ct.map(c => [c.n, c.lines, c.bad]) }));
-      say(views.every(v => r[v].n >= 6 && !r[v].clash.length && !r[v].out.length && !r[v].small.length) && r.back.home === false && r.back.sp === true && r.back.v === 'home' && r.back.cf === true && JSON.stringify(r.back.cfv) === '[0,"single"]'
+        `touch ${lang} ${w}×${h}: title · logo stay put across home · note · Single panel · confirm (and with the update toast, its × inside it: ${r.toastX}), 이어하기 line breaks only after ':' / ',': ` + JSON.stringify({ hd: views.map(v => [v, r[v].hd]), ct: r.ct.map(c => [c.n, c.lines, c.bad]) }));
+      say(views.every(v => r[v].n >= 5 && !r[v].clash.length && !r[v].out.length && !r[v].small.length) && r.back.home === false && r.back.sp === true && r.back.v === 'home' && r.back.cf === true && JSON.stringify(r.back.cfv) === '[0,"single"]'
         && C.ts.w >= 46 && C.ts.h >= 46 && C.ts.r <= C.vw - 10 && C.ts.b <= C.vh - 8 && C.tsTxt === (lang === 'ko' ? '건너뛰기 ▸' : 'Skip ▸') && C.back === true && C.menu === 'pause'
         && JSON.stringify(t.on) === '[2]' && !t.card && !r.miss.length && !r.errs.length && !logs.length,
-        `touch ${lang} ${w}×${h}: home · note · Single panel · confirm · update toast — buttons ≥44 px (badge · language: tap area ≥44 px), no overlap (toast clear of the language toggle and help), on screen · Android back (home false · panel/confirm close) · chapter card skip ${JSON.stringify(C.ts)} + Android back = pause · tap → Story 2: `
+        `touch ${lang} ${w}×${h}: home · note · Single panel · confirm · update toast — buttons ≥44 px (language: tap area ≥44 px), no overlap (toast clear of the language toggle and help), on screen · Android back (home false · panel/confirm close) · chapter card skip ${JSON.stringify(C.ts)} + Android back = pause · tap → Story 2: `
         + JSON.stringify(views.map(v => [v, r[v].n, r[v].clash, r[v].out, r[v].small])) + ' ' + JSON.stringify({ back: r.back, after: t }) + (r.errs.length || logs.length || r.miss.length ? ' ' + JSON.stringify([r.miss, r.errs, logs.slice(0, 3)]) : ''));
       await p.close();
     }

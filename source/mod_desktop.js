@@ -272,7 +272,7 @@ ${ios ? '<span>개인정보</span><div data-k=pp><button data-a=privacy>개인�
         root.addEventListener('click', e => { const a = e.target.closest('[data-a]'); if (a) return ACT[a.dataset.a](); const b = e.target.closest('[data-k] button'); b && onSet(b.parentNode.dataset.k, b.dataset.v); });
         root.addEventListener('input', e => { const k = e.target.parentNode.dataset.k; k && onSet(k, e.target.value, 1); });
         root.addEventListener('mouseover', e => { const a = e.target.closest('[data-a]'), i = items().indexOf(a); if (i >= 0) { sel = i; hi(); } });
-        // 타이틀: 설정 · 게임 종료 버튼, 버전, 외부 링크는 기본 브라우저로
+        // 타이틀: 설정 · 게임 종료 버튼, 버전
         const o = ov();
         if (o) {
           let bar = o.querySelector('.dkb'); // 처음 화면이 싱글 · 멀티 아래에 둔 작은 버튼 줄: 설정 · 게임 종료
@@ -282,8 +282,6 @@ ${ios ? '<span>개인정보</span><div data-k=pp><button data-a=privacy>개인�
           // 보이는 번호 = 0.xx (G.LABEL: 빌드가 게임 안에 넣음 — 옛 앱(1.2.0)이 받은 새 게임도 맞게) · 내부 semver(D.gameVersion)는 마우스를 올리면
           const lab = G.LABEL || (D && D.label);
           G.el('div', { className: 'dkv', textContent: D || lab ? 'v' + (lab || D.gameVersion || D.version) : 'dev · browser', title: D ? (D.gameVersion || D.version) + '' : '' }, o);
-          const a = o.querySelector('a.tb');
-          if (a && D && D.openExternal) a.addEventListener('click', e => { e.preventDefault(); quiet(D.openExternal(a.href)); });
         }
         // 게임 업데이트 상태: 새 앱은 껍데기가 알려 줌 · 옛 앱은 게임이 직접 확인 (3초 뒤, 그리고 30분마다)
         if (UP) try { UP.onStatus(uSet); quiet(UP.status().then(s => { uSet(s); uApplied(s); })); } catch (e) { G.err('[desktop] update ' + e); }
