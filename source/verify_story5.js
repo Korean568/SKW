@@ -401,12 +401,12 @@ function expected() {
         iw:(()=>{const s=el.querySelector('section.iw');return s?{item:(s.querySelector('.m')||{}).textContent,lc:(s.querySelector('.lc')||{}).textContent,last:s.nextElementSibling===el.querySelector('.ty')}:null;})()};})()`);
     const FALL = ['김전부 이병', '김준호 국무위원장', '마을 사람들', '고위간부들', '리충성 최고령도자', '북측군인', '신영호 상병', '이자용 병장', '고혁명', '마스크 대령', '리옥선', '김민철 하사'];
     const iF = r.h3.indexOf('쓰러진 이들'), nCast = r.who.length - FALL.length, fallen = r.who.slice(nCast);
-    const CK = { h3: JSON.stringify(r.h3) === JSON.stringify(['개발사', '원작 · 각본 · 기획', '프로그래밍 · 그래픽 · 사운드', '이야기', '등장인물', '쓰러진 이들', '등장 무기', '만든 방법', '영감을 받은 작품']) && iF === 5,
+    const CK = { h3: JSON.stringify(r.h3) === JSON.stringify(['개발사', '프로그래밍 · 그래픽 · 사운드', '이야기', '등장인물', '쓰러진 이들', '등장 무기', '만든 방법', '영감을 받은 작품']) && iF === 4,
       // 영감을 받은 작품: 만든 방법 다음 · 마지막 카드(.ty) 앞 마지막 섹션 — 작품 이름 줄 + 고지 문구(제작자가 정한 글자 그대로)
       inspired: !!r.iw && r.iw.last && r.iw.item === 'Call of Duty: Modern Warfare 4' && r.iw.lc === '본 게임은 〈콜 오브 듀티: 모던 워페어〉 시리즈에서 영감을 받아 제작된 비상업적 독립 창작물이며, 원작 제작사(Activision)와는 무관합니다. 언급된 모든 상표 및 저작권은 각 원저작권자에게 있습니다.',
       // 개발사 CLKKY STUDIO: 첫 섹션 · 로고 = 보내 준 그림 그대로 (mod_logo 의 PNG 800×612 · 다시 그린 벡터 없음) · 예전과 같은 크기 min(30vw,40vh,400px) · 마지막 카드 저작권 줄
       studio: !!r.ck && r.ck.alt === 'CLKKY STUDIO' && r.ck.nw === 800 && r.ck.nh === 612 && r.ck.same && r.ck.png && Math.abs(r.ck.w - r.ck.want) <= 1 && Math.abs(r.ck.h - r.ck.w * 612 / 800) <= 2 && r.ck.first && !r.ck.svg && r.cr === '© 2026 CLKKY STUDIO',
-      logo: r.lg === 'SECOND KOREAN WARS 제 2차 한국전쟁', names: JSON.stringify(r.n) === JSON.stringify(['Korean568', 'Claude Code (Anthropic)']),
+      logo: r.lg === 'SECOND KOREAN WARS 제 2차 한국전쟁', names: JSON.stringify(r.n) === JSON.stringify(['Claude Code (Anthropic)']),
       chapters: r.ch.length === 5 && JSON.stringify(r.ch) === JSON.stringify(r.ov), fallen: JSON.stringify(fallen) === JSON.stringify(FALL),
       cast: ['김민철 하사', '마스크 대령', '박창원 중위', '이자용 병장', '신영호 상병', '김전부 이병', '리충성 최고령도자', '동무', '리옥선', '고혁명', '고위간부들', '북측군인', '뉴스 앵커'].every(n => r.who.slice(0, nCast).includes(n)),
       player: r.meta[0] === '플레이어스토리 1 · 4 · 5' && r.meta.filter(m => m.startsWith('플레이어')).length === 3 && !/[()]/.test(r.meta.join('')),
@@ -509,7 +509,7 @@ function expected() {
       o.all2=[...el.querySelectorAll('.r b')].map(e=>e.textContent);o.lgs=getComputedStyle(el.querySelector('.lg small')).display;o.side=[...el.querySelectorAll('.c span')].map(e=>e.innerText);
       o.iw=[...el.querySelectorAll('section.iw .m,section.iw .lc')].map(e=>e.textContent);
       o.miss=[...G.i18n.miss];o.errs=G.errors.slice();return o;})()`);
-    say(!KO.test(r.all) && !KO.test(r.btn) && !r.miss.length && r.btn === 'Settings · Quit Game' && r.h3.join('|') === 'Developer|Original Story · Screenplay · Game Design|Programming · Graphics · Sound|Chapters|Cast|In Memory|Weapons|How It Was Made|Inspired by'
+    say(!KO.test(r.all) && !KO.test(r.btn) && !r.miss.length && r.btn === 'Settings · Quit Game' && r.h3.join('|') === 'Developer|Programming · Graphics · Sound|Chapters|Cast|In Memory|Weapons|How It Was Made|Inspired by'
       && JSON.stringify(r.iw) === JSON.stringify(['Call of Duty: Modern Warfare 4', 'This is an independent, non-commercial fan project inspired by the Call of Duty: Modern Warfare series. It is not affiliated with, endorsed, or sponsored by Activision. All trademarks and copyrights belong to their respective owners.'])
       && /^Story 1 — Seogang City/.test(r.ch[0]) && r.side[0] === 'Republic of Korea' && r.side.length === 5 && r.lgs === 'none' && r.all2.includes("Ri Ok-seon's guards") && r.who[0] === 'Staff Sgt. Kim Min-cheol' && r.meta[0] === 'PlayerStories 1 · 4 · 5' && r.w.includes('K7 SMG') && r.w.includes('Throwing knives · Dagger') && r.last === 'Thank you for playing' && r.cr === '© 2026 CLKKY STUDIO' && /Skip ▸/.test(r.sk) && !r.errs.length && !logs.length,
       `English credits: no Korean left (G.i18n.miss ${JSON.stringify(r.miss)}) · logo subtitle hidden (${r.lgs}) · ${JSON.stringify({ btn: r.btn, h3: r.h3, ch0: r.ch[0], side: r.side, who: r.who, meta: r.meta, iw: r.iw, last: r.last, sk: r.sk })}`);

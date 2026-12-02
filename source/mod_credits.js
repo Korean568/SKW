@@ -43,7 +43,6 @@
     const CH=(G.story&&Array.isArray(G.story.CH)&&G.story.CH.length===5?G.story.CH.map(c=>c[0]):CH0),W=G.arms&&G.arms.W||{};
     return `<div class=lg><b>SECOND</b><b>KOREAN WARS</b><small>제 2차 한국전쟁</small></div>`
       + `<section class=st><h3>개발사</h3>${CK()}</section>`
-      + `<section><h3>원작 · 각본 · 기획</h3><p class=n>Korean568</p></section>`
       + `<section><h3>프로그래밍 · 그래픽 · 사운드</h3><p class=n>Claude Code (Anthropic)</p></section>`
       + `<section><h3>이야기</h3>${CH.map(chap).join('')}</section>`
       + `<section><h3>등장인물</h3>${CAST.map(([g,L])=>`<h4>${g}</h4>${L.map(who).join('')}`).join('')}</section>`
