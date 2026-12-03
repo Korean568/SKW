@@ -562,7 +562,7 @@ html:not(.touch) #dl{max-width:max(240px,calc(92vw - 356px - 2.8em))}/* 좁은 �
         if(c==='ArrowUp'||c==='ArrowDown'){e.preventDefault();const L=items();if(L.length){H.f=(H.f + (c==='ArrowDown'?1:L.length - 1)) % L.length;focus();}}
         if((c==='ArrowLeft'||c==='ArrowRight')&&!H.cf&&items()[H.f]===ui.df){e.preventDefault();e.repeat||diff.step(c==='ArrowLeft'?-1:1);}// 난이도 줄: ← → 바꾸기
      });
-      G.canvas.addEventListener('click',()=>{S.on&&S.beat!=='end'&&G.canvas.requestPointerLock&&G.canvas.requestPointerLock();});
+      G.canvas.addEventListener('click',()=>{S.on&&S.beat!=='end'&&S.cm!=='fps'&&G.canvas.requestPointerLock&&G.canvas.requestPointerLock();}); // 전투(fps)는 mod_fps 가 고정을 요청 — 한 클릭에 두 번 요청하면 Blink 가 고정 없는 pointerlockchange 를 먼저 보내 PC판 일시정지 메뉴가 열림
       addEventListener('mousemove',e=>{
         if(!S.on||S.cm==='fps'||!(document.pointerLockElement===G.canvas||e.buttons)) return;
         S.yaw=cl(S.yaw - e.movementX*.0025,-2.2,2.2);S.pit=cl(S.pit - e.movementY*.0025,-.8,.6);S.mv=2.5;
