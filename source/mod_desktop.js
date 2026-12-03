@@ -9,6 +9,7 @@
     const KEY = 'skw-desktop-settings', TITLE = 'Second Korean Wars · 제 2차 한국전쟁';
     const ls = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem(k)); localStorage.setItem(k, JSON.stringify(v)); } catch (e) { return null; } };
     // 설정: q 그래픽('auto' | 등급 이름 'Very Low'…'Ultra' — 예전 저장값 LOW/MEDIUM/HIGH 도 G.tierOf 로 읽음) · scale 렌더 배율(0 = 자동 동적 해상도, 50~100 수동) · fs 전체 화면 · vol 소리 · sens 마우스 감도 · sub 자막(s|m|l)
+    //   (설정 화면 맨 위 '난이도' 줄은 엔딩을 본 사람만 보이고, 값은 cfg 가 아니라 mod_story 의 G.diff 가 'skw-diff' 에 따로 저장 — 이 모듈이 없는 판에서도 같은 값)
     const cfg = Object.assign({ q: 'auto', scale: 0, fs: null, vol: 1, sens: 1, sub: 'm' }, ls(KEY) || {});
     const save = () => ls(KEY, cfg);
     const dynURL = G.params.get('dyn'); // 주소로 준 ?dyn=0 은 존중
@@ -95,6 +96,7 @@
     /* ── 설정 화면 갱신 ── */
     function sync() {
       const r = ui.s, seg = (k, v) => r.querySelectorAll(`[data-k=${k}] button`).forEach(b => b.classList.toggle('on', b.dataset.v === String(v)));
+      const df = r.querySelector('[data-k=dif]'); if (df) { const on = !!(G.diff && G.diff.on); df.style.display = df.previousElementSibling.style.display = on ? '' : 'none'; on && seg('dif', G.diff.lv); } // 난이도: 엔딩을 본 사람만 (mod_story 의 G.diff)
       seg('q', G.qManual ? G.Q.name : 'auto'); r.querySelector('[data-k=q] .qa').textContent = ` (${autoName()})`; seg('sub', cfg.sub); G.i18n && seg('lang', G.lang); seg('sc', cfg.scale ? '' : 'auto');
       const sc = r.querySelector('[data-k=sc] input'); sc.value = cfg.scale || Math.round(G.dyn * 100);
       r.querySelector('[data-k=sc] output').textContent = scOut(cfg.scale || Math.round(G.dyn * 100));
@@ -113,6 +115,7 @@
       if (k === 'sens') cfg.sens = +v;
       if (k === 'sub') { cfg.sub = v; sub(); }
       if (k === 'lang') G.i18n && G.i18n.set(v); // 언어 (mod_i18n): 화면 글자는 사전이 바로 바꿈
+      if (k === 'dif') G.diff && G.diff.set(v); // 난이도 (mod_story · 'skw-diff' 에 따로 저장 — cfg 아님): 게임 중이면 다음 총알부터 바로
       save(); if (!input || k !== 'sc') sync(); else { ui.s.querySelector('[data-k=sc] output').textContent = scOut(v); ui.s.querySelector('[data-k=sc] button').classList.remove('on'); } // 밀면 바로 수동 (자동 표시를 끔)
     }
 
@@ -252,6 +255,7 @@ html.touch #ov .dkup{font-size:13px}html.touch #ov .dkup button{min-height:40px}
 <div class=m><div data-a=resume>계속하기</div><div data-a=set>설정</div><div data-a=title>처음 화면으로</div>${canQuit ? '<div data-a=quit>게임 종료</div>' : ''}</div>
 <div class=h><b>Esc</b> 계속하기 · <b>↑ ↓</b> 선택 · <b>Enter</b> 확인</div></div>
 <div class=s><div class=tb>SECOND <b>KOREAN</b> WARS</div><h2>설정</h2><div class=g>
+${G.diff ? '<span>난이도</span><div data-k=dif><button data-v=easy>쉬움</button><button data-v=normal>보통</button><button data-v=hard>어려움</button></div>' : ''}
 <span>그래픽</span><div data-k=q><button data-v=auto>자동<span class=qa data-i18n-skip></span></button>${G.TIER_NAMES.map((n, i) => `<button data-v="${n}" title="${i + 1}/10">${n}</button>`).join('')}</div>
 <span>렌더 배율</span><div data-k=sc><button data-v=auto>자동</button><input type=range min=50 max=100 step=5><output></output></div>
 <span>전체 화면</span><div data-k=fs><button data-v=1>켜기</button><button data-v=0>끄기</button></div>

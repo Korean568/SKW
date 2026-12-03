@@ -1,12 +1,15 @@
-// 홈 · 캠페인 검증 — node verify_home.js [home | keys | save | migrate | blocked | chain | s2 | logo | touch | en | shots] [--shots=<폴더>] (인자 없으면 shots 빼고 전부)
-// 홈: 싱글 · 멀티 (장 고르기 · 크레딧 미리 보기 없음) · 멀티 = 준비 중 안내 2.5초 · 싱글 칸(이어하기 · 처음부터 · 뒤로) · 처음부터 확인 · 키보드(Enter · Esc · Backspace · ↑ ↓ · 누르고 있기)
+// 홈 · 캠페인 검증 — node verify_home.js [home | keys | save | migrate | blocked | chain | s2 | logo | touch | en | ending | shots] [--shots=<폴더>] (인자 없으면 shots 빼고 전부)
+// 홈: 싱글 · 멀티 (장 고르기 없음 · 크레딧 버튼은 엔딩을 본 사람만) · 멀티 = 준비 중 안내 2.5초 · 싱글 칸(이어하기 · 처음부터 · 뒤로) · 처음부터 확인 · 키보드(Enter · Esc · Backspace · ↑ ↓ · 누르고 있기)
 //   · Esc 는 홈에서 일시정지 메뉴를 열지 않음 · 이어하기: 저장 없으면 숨김 · 있으면 이어 할 스토리 줄 · 새로고침해도 남음 · 0.20 진행 기록(skw-progress)을 옮김 · 저장소가 막혀도 동작
 // 캠페인: 장 넘김 카드 1→2 · 2→3(처형 · 거절 두 갈래) · 3→4 · 4→5 (4초 · Space · Enter · 클릭 · 탭 · 처음 .4초와 자동 반복은 무시 · 일시정지 중 멈춤 · 처음 화면으로 · 장면 점프 = 취소)
 //   · 스토리 5 크레딧 → 끝 카드 = 처음 화면만 · 이어하기 기록 지움
 // 로고: 홈 · 크레딧의 <img> (mod_logo 그림 그대로 · 800×612) · 다른 것과 겹치지 않음 (1920×1080 · 1280×720 · 1024×768 · 터치 844×390 · 667×375 · 한국어 · 영어 · 업데이트 알림 — 등장 애니메이션 없이 잼)
 // 배치: 홈 · 멀티 안내 · 싱글 칸 · 확인을 오가도 제목 · 로고가 그대로 · 이어하기 줄은 ',' ':' 뒤에서만 줄 바꿈 · 장 넘김 카드가 뜨면 끝낸 스토리 다음 번호를 저장
 // 터치: 버튼 44px (언어는 누르는 자리 44px) · 겹침 없음 (업데이트 알림은 언어 버튼 위) · Android 뒤로 · 탭으로 장 넘김 · 영어(G.i18n.miss 비어 있음) · G.errors · 콘솔 오류 없음
-// shots: 홈 · 싱글 칸 · 확인 · 멀티 안내 · 장 넘김 카드 · 크레딧 로고 스크린숏 (deviceScaleFactor 1, --shots 폴더에 — 저장소 안에 두지 말 것)
+// 엔딩을 본 사람(ending): 엔딩 전에는 크레딧 · 난이도 없음 (저장된 난이도가 있어도 보통) → 스토리 5 크레딧이 시작되면 켜짐(크레딧 도중에 나가도) · 새로고침 · 처음부터 · 캠페인 끝에도 그대로
+//   · 홈의 크레딧: Enter 로 열어도 같은 눌림으로 건너뛰지 않음 · Esc · Enter · 버튼 · 끝까지 · 마우스 → 홈 그대로 (고른 버튼 · 저장 · 음악 calm · 남는 막 없음 · 끝 카드 없음) · 누르고 있는 키 무시 · Android 뒤로 = 건너뛰기
+//   · 난이도 줄: 싱글 칸은 이어하기/처음부터에서 시작 · ↑ 로 줄 · ← → · Enter · ◂ ▸ 클릭 · 저장(새로고침) · 보통 = 배율 정확히 1 · 설정 줄(처음 화면 · 게임 중 일시정지 → 설정) · 저장소가 막혀도 이번 실행 동안
+// shots: 홈 · 싱글 칸 · 확인 · 멀티 안내 · 장 넘김 카드 · 크레딧 로고 · 엔딩을 본 홈 · 싱글 칸(난이도) · 홈에서 연 크레딧 스크린숏 (deviceScaleFactor 1, --shots 폴더에 — 저장소 안에 두지 말 것)
 const fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
 const FLAGS = ['--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--autoplay-policy=no-user-gesture-required'];
@@ -23,10 +26,11 @@ const LIB = `const $q=s=>document.querySelector(s),$a=s=>[...document.querySelec
   const hit=(a,b)=>a&&b&&a.l<b.r&&b.l<a.r&&a.t<b.b&&b.t<a.b;
   const K=(c,rp,t)=>dispatchEvent(new KeyboardEvent(t||'keydown',{code:c,key:c==='Space'?' ':c,repeat:!!rp,bubbles:true,cancelable:true}));
   const fc=()=>{const e=$q('#ov .f');return e?e.className.replace(/ ?\\bf\\b/,''):'';};
+  const shown=e=>!!e&&e.style.display!=='none'&&vis(e);
   const st=()=>({s1:G.story.S.on,on:[2,3,4,5].filter(n=>G['story'+n]&&G['story'+n].on),ov:getComputedStyle($q('#ov')).display,end:getComputedStyle($q('#end')).display,card:!!$q('#end .tr')&&$q('#end').style.display==='grid',save:G.story.saved(),tr:G.story.TR.n,view:H.v,cf:H.cf,menu:G.desktop?G.desktop.menu:'',paused:!!G.paused});
   const run=n=>{for(let i=0;i<n;i++)${STEP}};
   // 홈에 보이는 낱낱의 것 (겹침 검사): 제목 · 버튼 · 안내 · 앱 줄 · 언어 · 로고 · 버전 · 업데이트 알림 · 터치 안내 + 성능 알약
-  const parts=()=>['#ov h1','#ov .hm button','#ov .mn','#ov .sp>button','#ov .cf p','#ov .cf button','#ov .dkb button','#ov .k','#ov .tk','#ov .lng','#ov img.lg','#ov .dkv','#ov .dkup','#perf>div:first-child'].flatMap(s=>$a(s)).filter(vis).map(e=>({k:(e.className||e.tagName).toString().slice(0,12),...R(e)}));
+  const parts=()=>['#ov h1','#ov .hm button','#ov .mn','#ov .sp>button','#ov .sp>.df','#ov .cf p','#ov .cf button','#ov .dkb button','#ov .k','#ov .tk','#ov .lng','#ov img.lg','#ov .dkv','#ov .dkup','#perf>div:first-child'].flatMap(s=>$a(s)).filter(vis).map(e=>({k:(e.className||e.tagName).toString().slice(0,12),...R(e)}));
   const clash=L=>{const o=[];for(let i=0;i<L.length;i++)for(let j=i+1;j<L.length;j++)if(hit(L[i],L[j]))o.push(L[i].k+'×'+L[j].k);return o;};
   const toast=()=>{const o=$q('#ov');let t=$q('#ov .dkup');if(!t){t=document.createElement('div');t.className='dkup';t.innerHTML='<b>새 버전 0.21 준비됨</b><small>지금 적용하면 처음 화면으로 돌아갑니다</small><button>지금 적용</button><i title=닫기>×</i>';o.appendChild(t);}t.style.animation='none';return t;};
   // 제목 · 로고 자리 (홈 · 멀티 안내 · 싱글 칸 · 확인을 오가도 그대로여야 함)
@@ -55,7 +59,7 @@ const TXT = `const txt=r=>{let s='';const w=document.createTreeWalker(r,5,{accep
   if (want('home')) {
     const [p, logs] = await open('&lang=ko&desktop');
     const r = await ev(p, `const o={};const nf=()=>$q('#ov .mn').classList.contains('on');
-      o.hm=$a('#ov .hm button').map(e=>e.firstChild.nodeValue.trim());o.tag=$q('#ov .mt small').textContent;o.row=$a('#ov .dkb button').map(e=>e.textContent);
+      o.hm=$a('#ov .hm button').filter(e=>e.style.display!=='none').map(e=>e.firstChild.nodeValue.trim());o.hid={cd:!!$q('#ov .hm .cd')&&!shown($q('#ov .hm .cd')),df:!shown($q('#ov .sp .df')),seen:G.story.seen()};o.tag=$q('#ov .mt small').textContent;o.row=$a('#ov .dkb button').map(e=>e.textContent);
       o.old={ch:!!$q('#ov .ch'),cr:!!$q('#ov .cr'),start:$a('#ov button').some(e=>/시 작/.test(e.textContent)),credits:/크레딧/.test($q('#ov').innerText),badge:!!$q('#ov .tb,#ov a[href]')||/GAMETOPIA/i.test($q('#ov').textContent)};
       o.v0={view:H.v,hm:vis($q('#ov .hm')),sp:vis($q('#ov .sp')),f:fc(),mt:+getComputedStyle($q('#ov .mt')).opacity};
       $q('#ov .mn').style.transition='none';$q('#ov .mt').click();o.mn={on:nf(),op:+getComputedStyle($q('#ov .mn')).opacity,txt:$q('#ov .mn').textContent,view:H.v,s:st()};run(40);o.mn.at2=nf();run(12);o.mn.at26=nf();
@@ -64,8 +68,8 @@ const TXT = `const txt=r=>{let s='';const w=document.createTreeWalker(r,5,{accep
       $q('#ov .sg').click();$q('#ov .nw').click();o.nw={...st(),beat:G.story.S.beat,ls:localStorage.getItem('skw-campaign')};run(10);
       G.story.title();o.ttl={...st(),sp:vis($q('#ov .sp')),music:G.sfx.mode()};$q('#ov .sg').click();o.ttl.ct=vis($q('#ov .ct'));o.ttl.ctl=$q('#ov .ct small').textContent;o.ttl.f=fc();
       o.errs=G.errors.slice();return o;`);
-    say(JSON.stringify(r.hm) === '["싱글","멀티"]' && r.tag === '준비 중' && JSON.stringify(r.row) === '["설정","게임 종료"]' && !r.old.ch && !r.old.cr && !r.old.start && !r.old.credits && !r.old.badge
-      && r.v0.view === 'home' && r.v0.hm && !r.v0.sp && r.v0.f === 'sg' && r.v0.mt < 1, 'home: 싱글 · 멀티(흐림 · 준비 중 꼬리표) · 앱 줄 설정 · 게임 종료 · no chapter list / 시 작 / 크레딧 / GAMETOPIA badge: ' + JSON.stringify({ hm: r.hm, tag: r.tag, row: r.row, old: r.old, v0: r.v0 }));
+    say(JSON.stringify(r.hm) === '["싱글","멀티"]' && r.hid.cd && r.hid.df && r.hid.seen === 0 && r.tag === '준비 중' && JSON.stringify(r.row) === '["설정","게임 종료"]' && !r.old.ch && !r.old.cr && !r.old.start && !r.old.credits && !r.old.badge
+      && r.v0.view === 'home' && r.v0.hm && !r.v0.sp && r.v0.f === 'sg' && r.v0.mt < 1, 'home: 싱글 · 멀티(흐림 · 준비 중 꼬리표) · 앱 줄 설정 · 게임 종료 · no chapter list / 시 작 / GAMETOPIA badge · 크레딧 button and 난이도 row hidden before the ending: ' + JSON.stringify({ hm: r.hm, hid: r.hid, tag: r.tag, row: r.row, old: r.old, v0: r.v0 }));
     say(r.mn.on && r.mn.op > .9 && r.mn.txt === '멀티플레이는 준비 중입니다' && r.mn.view === 'home' && !r.mn.s.s1 && !r.mn.s.on.length && r.mn.s.ov === 'grid' && r.mn.at2 && !r.mn.at26, '멀티: does not navigate, shows 멀티플레이는 준비 중입니다 for ~2.5 s: ' + JSON.stringify(r.mn));
     say(r.sp.view === 'single' && !r.sp.hm && !r.sp.dkb && !r.sp.ct && r.sp.nw && r.sp.bk && !r.sp.cf && r.sp.f === 'nw' && r.sp.nwTxt === '처음부터' && r.sp.bkTxt === '◂ 뒤로' && r.back.view === 'home' && r.back.hm && r.back.f === 'sg',
       'Single panel without a save: only 처음부터 · ◂ 뒤로 (no 이어하기, no app row) · 뒤로 → home: ' + JSON.stringify({ sp: r.sp, back: r.back }));
@@ -130,15 +134,17 @@ const TXT = `const txt=r=>{let s='';const w=document.createTreeWalker(r,5,{accep
   //     · 새 저장('skw-campaign')이 이미 있으면 그대로 · 어느 경우든 옛 기록은 지움 (페이지마다 새 저장소 — 넣는 것은 처음 한 번만)
   if (want('migrate')) {
     const out = [];
-    for (const [old, cur, exp] of [['[1,2]', null, 3], ['[3]', null, 4], ['[1,2,3,4]', null, 5], ['[1,2,3,4,5]', null, 0], ['[5]', null, 0], ['[1,2]', '4', 4], ['[]', null, 0], ['oops', null, 0]]) {
+    for (const [old, cur, exp, end] of [['[1,2]', null, 3, 0], ['[3]', null, 4, 0], ['[1,2,3,4]', null, 5, 0], ['[1,2,3,4,5]', null, 0, 1], ['[5]', null, 0, 1], ['[1,2]', '4', 4, 0], ['[1,2,3,4,5]', '3', 3, 1], ['[5]', '2', 2, 1], ['[]', null, 0, 0], ['oops', null, 0, 0], ['[4,"5"]', null, 0, 1]]) {
       const init = `try{if(!sessionStorage.getItem('skw-mig-test')){sessionStorage.setItem('skw-mig-test','1');localStorage.setItem('skw-progress',${JSON.stringify(old)});${cur ? `localStorage.setItem('skw-campaign',${JSON.stringify(cur)});` : ''}}}catch(e){}`;
       const [p, logs] = await open('&lang=ko&desktop', undefined, {}, init);
-      const r = await ev(p, `const o={save:G.story.saved(),ls:localStorage.getItem('skw-campaign'),left:localStorage.getItem('skw-progress')};$q('#ov .sg').click();o.ct=vis($q('#ov .ct'));o.errs=G.errors.slice();return o;`);
-      out.push({ old, cur, exp, ...r, logs: logs.slice(0, 2) });
+      const r = await ev(p, `const o={save:G.story.saved(),ls:localStorage.getItem('skw-campaign'),left:localStorage.getItem('skw-progress'),end:localStorage.getItem('skw-ending'),seen:G.story.seen(),cd:shown($q('#ov .cd'))};$q('#ov .sg').click();o.ct=vis($q('#ov .ct'));o.df=shown($q('#ov .df'));o.lv=G.diff.lv;o.errs=G.errors.slice();return o;`);
+      out.push({ old, cur, exp, endW: end, ...r, logs: logs.slice(0, 2) });
       await p.close();
     }
     say(out.every(c => c.save === c.exp && c.ls === (c.exp ? String(c.exp) : null) && c.left === null && c.ct === !!c.exp && !c.errs.length && !c.logs.length),
       'migrate: 0.20 skw-progress → 이어하기 = highest finished + 1 (none after Story 5) · an existing skw-campaign wins · old key removed: ' + JSON.stringify(out.map(c => [c.old, c.cur, c.exp, c.save, c.ls, c.left === null ? 'gone' : c.left, c.ct, c.errs, c.logs])));
+    say(out.every(c => c.end === (c.endW ? '1' : null) && c.seen === c.endW && c.cd === !!c.endW && c.df === !!c.endW && c.lv === 'normal'),
+      'migrate: Story 5 in the 0.20 list (with or without an existing skw-campaign) = ending seen → skw-ending set before the old key goes, 크레딧 button and 난이도 row (보통) shown · no 5 = nothing unlocked: ' + JSON.stringify(out.map(c => [c.old, c.cur, c.end, c.seen, c.cd, c.df, c.lv])));
   }
 
   // 4) 저장소가 막힘 (localStorage 접근이 예외): 홈 · 싱글 칸(처음부터만) · 시작 · 이번 실행 동안은 이어하기 · 장 넘김 → 오류 없음
@@ -226,9 +232,12 @@ const TXT = `const txt=r=>{let s='';const w=document.createTreeWalker(r,5,{accep
         o.ct=[1,2,3,4,5].map(n=>{G.story.save(n);G.story.title();$q('#ov .sg').click();const t=G.story.CH[n-1][0],i=t.lastIndexOf(' · ');return {n,want:G.tr(i<0?t:t.slice(0,i)),...ctl()};});
         G.story.save(0);G.story.title();toast();o.toast=chk();
         G.story.begin(5);G.story5.go('credits');run(3);const ck=G.credits.el.querySelector('img.ck');await ck.decode().catch(()=>0);o.cr={nw:ck.naturalWidth,alt:ck.alt,same:ck.getAttribute('src')===G.logo.clkky.src,w:R(ck).w,want:Math.round(Math.min(innerWidth*.3,innerHeight*.4,400)),made:[...G.credits.el.querySelectorAll('.m')].map(e=>e.textContent)[2]};
+        // 엔딩을 본 뒤 (위 크레딧이 켬): 홈 = 싱글 · 멀티 · 크레딧 · 싱글 칸 = 난이도 줄 + 이어하기 · 처음부터 · 뒤로 · 확인
+        G.story.save(3);G.story.title();o.homeE=chk();o.homeE.cd=vis($q('#ov .cd'));$q('#ov .sg').click();o.singleE=chk();o.singleE.df=vis($q('#ov .df'));$q('#ov .nw').click();o.confirmE=chk();$q('#ov .cn').click();G.story.save(0);
         o.miss=[...G.i18n.miss];o.errs=G.errors.slice();return o;`);
-      const I = r.img, views = ['home0', 'single0', 'home', 'note', 'single', 'confirm', 'back', 'toast'];
-      say(r.home0.hd === r.single0.hd && ['note', 'single', 'confirm', 'back'].every(v => r[v].hd === r.home.hd) && r.toast.hd === r.home0.hd, `logo ${lang} ${w}×${h}: title · logo stay put when switching home · 멀티 note · Single panel · confirm · back (and when the update toast appears): ` + JSON.stringify(views.map(v => [v, r[v].hd])));
+      const I = r.img, views = ['home0', 'single0', 'home', 'note', 'single', 'confirm', 'back', 'toast', 'homeE', 'singleE', 'confirmE'];
+      say(r.home0.hd === r.single0.hd && ['note', 'single', 'confirm', 'back'].every(v => r[v].hd === r.home.hd) && r.toast.hd === r.home0.hd && r.homeE.hd === r.singleE.hd && r.homeE.hd === r.confirmE.hd && r.homeE.cd && r.singleE.df,
+        `logo ${lang} ${w}×${h}: title · logo stay put when switching home · 멀티 note · Single panel · confirm · back (and when the update toast appears; and after the ending with 크레딧 · 난이도 shown): ` + JSON.stringify(views.map(v => [v, r[v].hd])));
       say(r.ct.every(c => c.txt === c.want && !c.bad.length && c.sp.length >= 2), `logo ${lang} ${w}×${h}: 이어하기 line = CH title (no 편), lines break only after ':' / ',' (no line starts with ':'; a piece wraps only when it is wider than the button): ` + JSON.stringify(r.ct.map(c => [c.n, c.lines, c.bad, c.sp.map(x => x.t + '@' + x.y)])));
       say(I.nw === 800 && I.nh === 612 && I.alt === 'CLKKY STUDIO' && I.same && I.png && I.vis && Math.abs(I.w - I.want) <= 1 && Math.abs(I.h - I.w * 612 / 800) <= 2 && views.every(v => r[v].n >= 7 && !r[v].clash.length && !r[v].out.length)
         && r.cr.nw === 800 && r.cr.alt === 'CLKKY STUDIO' && r.cr.same && Math.abs(r.cr.w - r.cr.want) <= 1 && r.cr.made === (lang === 'ko' ? '스튜디오 로고 말고는 그림 · 소리 · 글꼴 파일 없이 HTML 한 파일' : 'One HTML file — no image, sound or font files apart from the studio logo')
@@ -238,9 +247,9 @@ const TXT = `const txt=r=>{let s='';const w=document.createTreeWalker(r,5,{accep
     }
   }
 
-  // 8) 터치 (휴대폰 가로 844×390 · 667×375 · 4:3 1024×768 · 앱 줄): 버튼 44px 이상 · 겹침 없음 · 화면 안 · Android 뒤로 · 탭으로 장 넘김 · 한국어 · 영어
+  // 8) 터치 (휴대폰 가로 844×390 · 667×375 · 4:3 1024×768 · 태블릿 1280×720 · 앱 줄): 버튼 44px 이상 · 겹침 없음 · 화면 안 · Android 뒤로 · 탭으로 장 넘김 · 한국어 · 영어
   if (want('touch')) {
-    for (const lang of ['ko', 'en']) for (const [w, h] of [[844, 390], [667, 375], [1024, 768]]) {
+    for (const lang of ['ko', 'en']) for (const [w, h] of [[844, 390], [667, 375], [1024, 768], [1280, 720]]) {
       const [p, logs] = await open(`&lang=${lang}&touch&desktop`, { width: w, height: h }, { hasTouch: true });
       const r = await ev(p, `const o={};
         // 누르는 자리: 보이는 버튼 · 언어의 가운데가 그 자신 · 언어는 위아래 ±21px 도 그 자신 (보이는 크기가 작아도 44px)
@@ -253,17 +262,23 @@ const TXT = `const txt=r=>{let s='';const w=document.createTreeWalker(r,5,{accep
         G.story.save(3);G.story.title();o.home3=chk();$q('#ov .sg').click();o.single=chk();$q('#ov .nw').click();o.confirm=chk();o.back.cf=window.skwBack();o.back.cfv=[H.cf,H.v];
         o.ct=[1,2,3,4,5].map(n=>{G.story.save(n);G.story.title();$q('#ov .sg').click();const t=G.story.CH[n-1][0],i=t.lastIndexOf(' · ');return {n,want:G.tr(i<0?t:t.slice(0,i)),...ctl()};});
         G.story.save(0);G.story.title();toast();o.toast=chk();o.toastX=(()=>{const t=R($q('#ov .dkup')),i=R($q('#ov .dkup i'));return i.l>=t.l&&i.r<=t.r&&i.t>=t.t&&i.b<=t.b;})();$q('#ov .sg').click();o.toastSp=chk();$q('#ov .dkup').remove();G.story.title();
+        // 엔딩을 본 뒤: 홈 크레딧 · 싱글 칸 난이도 줄(◂ ▸ 44px) · 확인 · Android 뒤로 = 홈에서 연 크레딧 건너뛰기 (앱 종료 안내 아님)
+        G.story.done();G.story.save(3);G.story.title();o.homeE=chk();o.homeE.cd=vis($q('#ov .cd'));$q('#ov .sg').click();o.singleE=chk();o.singleE.df=vis($q('#ov .df'));o.singleE.dfb=$a('#ov .df button').map(e=>R(e)).map(q=>q.w+'x'+q.h);
+        $q('#ov .nw').click();o.confirmE=chk();$q('#ov .cn').click();G.story.save(0);
+        G.story.title();o.back.crd={open:G.story.credits()};run(2);o.back.crd.on0=G.credits.on;o.back.crd.ret=window.skwBack();run(2);Object.assign(o.back.crd,{on:G.credits.on,ov:$q('#ov').style.display,view:H.v,music:G.sfx.mode(),from:(G.credits.D.ends.slice(-1)[0]||{}).from});o.back.home2=window.skwBack();
         G.story.play(1);run(3);G.story.go('end');run(10);await null;const ts=$q('#end .tr .ts');o.card={ts:R(ts),tsTxt:ts.textContent,vw:innerWidth,vh:innerHeight,back:window.skwBack(),menu:G.desktop.menu};G.desktop.resume();
         o.miss=[...G.i18n.miss];o.errs=G.errors.slice();return o;`);
       await p.touchscreen.tap(w / 2, h / 2); // 장 넘김 카드를 손가락으로 톡
       const t = await ev(p, `run(2);return st();`);
-      const views = ['home', 'note', 'single0', 'home3', 'single', 'confirm', 'toast', 'toastSp'], C = r.card;
-      say(r.home.hd === r.note.hd && r.home.hd === r.single0.hd && r.home3.hd === r.single.hd && r.home3.hd === r.confirm.hd && r.toast.hd === r.toastSp.hd && r.toastX && r.ct.every(c => c.txt === c.want && !c.bad.length),
-        `touch ${lang} ${w}×${h}: title · logo stay put across home · note · Single panel · confirm (and with the update toast, its × inside it: ${r.toastX}), 이어하기 line breaks only after ':' / ',': ` + JSON.stringify({ hd: views.map(v => [v, r[v].hd]), ct: r.ct.map(c => [c.n, c.lines, c.bad]) }));
+      const views = ['home', 'note', 'single0', 'home3', 'single', 'confirm', 'toast', 'toastSp', 'homeE', 'singleE', 'confirmE'], C = r.card, cr = r.back.crd;
+      say(r.home.hd === r.note.hd && r.home.hd === r.single0.hd && r.home3.hd === r.single.hd && r.home3.hd === r.confirm.hd && r.toast.hd === r.toastSp.hd && r.toastX && r.ct.every(c => c.txt === c.want && !c.bad.length)
+        && r.homeE.hd === r.singleE.hd && r.homeE.hd === r.confirmE.hd && r.homeE.cd && r.singleE.df,
+        `touch ${lang} ${w}×${h}: title · logo stay put across home · note · Single panel · confirm (and with the update toast, its × inside it: ${r.toastX}; and after the ending with 크레딧 · 난이도 ${JSON.stringify(r.singleE.dfb)}), 이어하기 line breaks only after ':' / ',': ` + JSON.stringify({ hd: views.map(v => [v, r[v].hd]), ct: r.ct.map(c => [c.n, c.lines, c.bad]) }));
       say(views.every(v => r[v].n >= 5 && !r[v].clash.length && !r[v].out.length && !r[v].small.length) && r.back.home === false && r.back.sp === true && r.back.v === 'home' && r.back.cf === true && JSON.stringify(r.back.cfv) === '[0,"single"]'
         && C.ts.w >= 46 && C.ts.h >= 46 && C.ts.r <= C.vw - 10 && C.ts.b <= C.vh - 8 && C.tsTxt === (lang === 'ko' ? '건너뛰기 ▸' : 'Skip ▸') && C.back === true && C.menu === 'pause'
+        && cr.open === true && cr.on0 && cr.ret === true && !cr.on && cr.ov === 'grid' && cr.view === 'home' && cr.music === 'calm' && cr.from === 'home' && r.back.home2 === false
         && JSON.stringify(t.on) === '[2]' && !t.card && !r.miss.length && !r.errs.length && !logs.length,
-        `touch ${lang} ${w}×${h}: home · note · Single panel · confirm · update toast — buttons ≥44 px (language: tap area ≥44 px), no overlap (toast clear of the language toggle and help), on screen · Android back (home false · panel/confirm close) · chapter card skip ${JSON.stringify(C.ts)} + Android back = pause · tap → Story 2: `
+        `touch ${lang} ${w}×${h}: home · note · Single panel · confirm · update toast — buttons ≥44 px (language: tap area ≥44 px), no overlap (toast clear of the language toggle and help), on screen · Android back (home false · panel/confirm close · home credits skip → home) · chapter card skip ${JSON.stringify(C.ts)} + Android back = pause · tap → Story 2: `
         + JSON.stringify(views.map(v => [v, r[v].n, r[v].clash, r[v].out, r[v].small])) + ' ' + JSON.stringify({ back: r.back, after: t }) + (r.errs.length || logs.length || r.miss.length ? ' ' + JSON.stringify([r.miss, r.errs, logs.slice(0, 3)]) : ''));
       await p.close();
     }
@@ -279,15 +294,103 @@ const TXT = `const txt=r=>{let s='';const w=document.createTreeWalker(r,5,{accep
       G.story.title();G.story.begin(4);G.story4.go('end');run(20);await null;o.c4=et();G.story.TR.t=1;$q('#end').click();run(2);o.s5=G.story5.on;G.story5.go('end');run(2);await null;o.fin=et();
       // 싱글 칸이 열린 채 언어를 바꾸면 이어하기 줄도 바뀜 (사전이 아니라 ctl() 이 다시 씀)
       G.story.save(3);G.story.title();$q('#ov .sg').click();G.i18n.set('ko');await null;o.swKo=$q('#ov .ct small').textContent;G.i18n.set('en');await null;o.swEn=$q('#ov .ct small').textContent;
-      G.story.title();await null;o.home2=txt(ov);o.miss=[...G.i18n.miss];o.errs=G.errors.slice();return o;`);
-    const all = [r.home, r.note, r.single, r.confirm, r.c1, r.c4, r.fin, r.home2].join(' | ');
+      G.story.title();await null;o.home2=txt(ov);
+      // 엔딩을 본 뒤: 크레딧 버튼 · 난이도 줄 (보통 = Medium — 자막 크기와 같은 말) · 설정 줄
+      G.story.done();G.story.title();await null;o.homeE=txt(ov);$q('#ov .sg').click();await null;const dft=()=>$q('#ov .df').innerText.replace(/\\s+/g,' ').trim();o.df=[dft()];
+      for(const l of ['hard','easy','normal']){G.diff.set(l);await null;o.df.push(dft());}o.singleE=txt(ov);o.aria=$a('#ov .df button').map(e=>e.getAttribute('aria-label'));
+      G.desktop.settings('title');await null;o.set=$q('#dk [data-k=dif]').previousElementSibling.textContent+' | '+$q('#dk [data-k=dif]').innerText.replace(/\\s+/g,' ');G.desktop.back();
+      G.story.credits();run(3);await null;o.cr=G.credits.el.innerText.replace(/\\s+/g,' ').slice(0,60);G.credits.skip();run(2);await null;
+      o.miss=[...G.i18n.miss];o.errs=G.errors.slice();return o;`);
+    const all = [r.home, r.note, r.single, r.confirm, r.c1, r.c4, r.fin, r.home2, r.homeE, r.singleE, r.set, r.cr].join(' | ');
     say(!KO.test(all) && !r.miss.length && /Single Player/.test(r.home) && /Multiplayer/.test(r.home) && /Coming soon/.test(r.home) && /Settings/.test(r.home) && /Graphics settings/.test(r.home) && /Select · Esc Back/.test(r.home)
       && r.note === 'Multiplayer is coming soon' && r.ct === 'Continue Story 3 — The Presidential Palace: Back to the Present' && /New Game/.test(r.single) && /◂ Back/.test(r.single)
       && /Your saved progress \(Story 3\) will be erased\. Start a new game\?/.test(r.confirm) && /Start Cancel/.test(r.confirm)
       && /^Story 1 — The End KPA killed 0 \/ 50 Next Chapter Story 2 — A North Korean Village: Five Days Earlier Democratic People's Republic of Korea Player: KPA soldier \(Comrade\) · AKM rifle Space · Skip ▸$/.test(r.c1)
       && /Story 4 — The End Next Chapter Story 5 — Outside the Presidential Palace, Seogang in Ruins: Revenge Republic of Korea Player: Staff Sgt\. Kim Min-cheol · K2C1 rifle · K7 SMG/.test(r.c4)
-      && /^Story 5 — The End .* Title Screen$/.test(r.fin) && r.s2 && r.s5 && r.swKo === '스토리 3 — 북한 주석궁 : 다시 지금 북한으로' && r.swEn === 'Story 3 — The Presidential Palace: Back to the Present' && !r.errs.length && !logs.length,
+      && /^Story 5 — The End .* Title Screen$/.test(r.fin) && r.s2 && r.s5 && !/Credits|Difficulty/.test(r.home + r.single) && /Single Player Multiplayer Coming soon Credits/.test(r.homeE)
+      && JSON.stringify(r.df) === JSON.stringify(['Difficulty ◂ Medium ▸', 'Difficulty ◂ Hard ▸', 'Difficulty ◂ Easy ▸', 'Difficulty ◂ Medium ▸']) && JSON.stringify(r.aria) === '["Lower difficulty","Raise difficulty"]' && r.set === 'Difficulty | Easy Medium Hard' && r.swKo === '스토리 3 — 북한 주석궁 : 다시 지금 북한으로' && r.swEn === 'Story 3 — The Presidential Palace: Back to the Present' && !r.errs.length && !logs.length,
       'English: home · 멀티 note · Single panel · confirm · chapter cards · final card have no Korean (G.i18n.miss ' + JSON.stringify(r.miss) + '): ' + JSON.stringify(r) + (logs.length ? ' ' + JSON.stringify(logs.slice(0, 3)) : ''));
+    await p.close();
+  }
+
+  // 11) 엔딩을 본 사람: 크레딧 버튼 · 난이도 줄 — 엔딩 전에는 없음 (저장된 난이도가 있어도 보통) → 스토리 5 크레딧이 시작되면(도중에 나가도) 켜짐 · 새로고침 · 처음부터 · 캠페인 끝에도 그대로
+  //     · 홈의 크레딧 (키보드 · 버튼 · 끝까지 · 마우스) → 홈 그대로 · 난이도 줄 (키보드 · 클릭 · 저장) · 설정 줄 (처음 화면 · 게임 중) · 저장소가 막혀도
+  if (want('ending')) {
+    const pre = `try{if(!sessionStorage.getItem('skw-e-test')){sessionStorage.setItem('skw-e-test','1');localStorage.setItem('skw-diff','hard');}}catch(e){}`;
+    let [p, logs] = await open('&lang=ko&desktop', undefined, {}, pre);
+    let r = await ev(p, `const o={};const lv=()=>({lv:G.diff.lv,m:[G.diff.dmg,G.diff.aim,G.diff.re],on:G.diff.on,ls:localStorage.getItem('skw-diff')});
+      // a) 엔딩 전
+      o.off={seen:G.story.seen(),end:localStorage.getItem('skw-ending'),cd:shown($q('#ov .cd')),txt:/크레딧|난이도/.test($q('#ov').innerText),...lv()};
+      G.diff.set('easy');G.diff.step(1);o.off.set=G.diff.lv;o.off.cr=G.story.credits();o.off.crOn=G.credits.on;
+      $q('#ov .sg').click();o.off.df=shown($q('#ov .df'));o.off.f=fc();o.off.items=$a('#ov .sp>[data-f]').filter(e=>e.style.display!=='none').map(e=>e.className.replace(/ ?\\bf\\b/,''));
+      K('ArrowLeft');K('ArrowRight');o.off.lr=G.diff.lv;G.desktop.settings('title');o.off.row=vis($q('#dk [data-k=dif]'));G.desktop.back();$q('#ov .sp .bk').click();K('ArrowDown');K('ArrowDown');o.off.wrap=fc();
+      // b) 스토리 5 결말 → 크레딧이 시작되는 순간 켜짐 → 크레딧 도중 처음 화면으로 (일시정지 메뉴)
+      G.story.save(4);G.story.begin(5);G.story5.go('credits');run(3);o.on={cr:G.credits.on,from:G.credits.S.from,end:localStorage.getItem('skw-ending'),seen:G.story.seen(),save:G.story.saved(),...lv()};
+      G.desktop.pause();G.desktop.toTitle();run(3);o.home={...st(),cr:G.credits.on,cd:shown($q('#ov .cd')),hm:$a('#ov .hm button').filter(e=>e.style.display!=='none').map(e=>e.firstChild.nodeValue.trim()),f:fc()};
+      K('ArrowDown');K('ArrowDown');o.home.f2=fc();K('ArrowDown');o.home.wrap=fc();K('ArrowUp');o.home.up=fc();
+      // c) 난이도 줄: 싱글 칸은 처음부터(저장 없음)에서 시작 · ↑ = 난이도 줄 · ← → · 자동 반복 무시 · Enter = 다음 (어려움 다음 쉬움) · 클릭 ◂ ▸ · 줄의 나머지
+      $q('#ov .sg').click();o.sp={df:shown($q('#ov .df')),dv:$q('#ov .df b').textContent,f:fc(),items:$a('#ov .sp>[data-f]').filter(e=>e.style.display!=='none').map(e=>e.className.replace(/ ?\\bf\\b/,''))};
+      K('ArrowUp');o.sp.up=fc();const seq=[];const rec=()=>seq.push([G.diff.lv,$q('#ov .df b').textContent,localStorage.getItem('skw-diff'),G.diff.dmg,G.diff.aim,G.diff.re]);
+      K('ArrowRight');rec();K('ArrowRight',1);rec();K('ArrowRight');rec();K('Enter');rec();K('Enter',1);rec();K('ArrowLeft');rec();
+      $q('#ov .df .du').click();rec();$q('#ov .df .dd').click();rec();$q('#ov .df b').click();rec();$q('#ov .df span').click();rec();o.sp.seq=seq;o.sp.view=H.v;o.sp.s1=G.story.S.on;
+      K('ArrowDown');o.sp.down=fc();K('ArrowUp');G.diff.set('normal');o.sp.normal={lv:G.diff.lv,exact:G.diff.dmg===1&&G.diff.aim===1&&G.diff.re===1,ls:localStorage.getItem('skw-diff')};
+      G.diff.set('hard');K('Escape');o.sp.esc={view:H.v,f:fc()};
+      // d) 홈의 크레딧 (저장 3 · 고른 버튼 크레딧): Enter 로 열어도 같은 눌림으로 건너뛰지 않음 · 누르고 있는 Enter 무시 · Esc = 건너뛰기 → 홈 그대로 · 누르고 있는 Esc 무시
+      G.story.save(3);G.story.title();run(2);const e0=G.credits.D.ends.length;K('ArrowDown');K('ArrowDown');o.cr={f:fc(),open:{}};
+      K('Enter');Object.assign(o.cr.open,{on:G.credits.on,from:G.credits.S.from,cls:G.credits.el.className,disp:getComputedStyle(G.credits.el).display,cred:document.documentElement.classList.contains('cred'),ov:$q('#ov').style.display,music:G.sfx.mode(),bg:getComputedStyle(G.credits.el.querySelector('.bg')).backgroundColor});
+      run(40);for(let n=0;n<3;n++){K('Enter',1);run(1);}o.cr.mid={on:G.credits.on,t:+G.credits.S.t.toFixed(2),ov:$q('#ov').style.display,s1:G.story.S.on};
+      K('Escape');run(1);for(let n=0;n<3;n++){K('Escape',1);run(1);}K('Escape',0,'keyup');
+      const after=()=>({...st(),f:fc(),cr:G.credits.on,cred:document.documentElement.classList.contains('cred'),disp:getComputedStyle(G.credits.el).display,music:G.sfx.mode(),cd:shown($q('#ov .cd')),lv:G.diff.lv});
+      o.cr.esc=after();
+      // 다시 Enter (고른 버튼 그대로 크레딧) → 건너뛰기 버튼 · 마우스 클릭으로 열기 → 새 Enter = 건너뛰기 · 끝까지 (저절로)
+      K('Enter');run(5);o.cr.again=G.credits.on;G.credits.el.querySelector('.sk').click();run(1);o.cr.btn=after();
+      $q('#ov .cd').click();run(5);o.cr.mouse=G.credits.on;K('Enter');run(1);K('Enter',0,'keyup');o.cr.enter=after();
+      G.story.credits();run(2);G.credits.S.t=G.credits.K.len-.3;run(10);o.cr.end=after();
+      o.cr.ends=G.credits.D.ends.slice(e0).map(e=>e.from+':'+e.skip);
+      // e) 시작이 막히는 때: 스토리 진행 중 · 이미 크레딧 중
+      G.story.begin(3);o.cr.busy=G.story.credits();G.story.title();run(2);o.cr.busyOn=G.credits.on;
+      o.errs=G.errors.slice();return o;`);
+    const O = r.off, N = r.on, Hm = r.home, P = r.sp, C = r.cr;
+    say(O.seen === 0 && O.end === null && !O.cd && !O.txt && O.lv === 'normal' && JSON.stringify(O.m) === '[1,1,1]' && !O.on && O.ls === 'hard' && O.set === 'normal' && O.cr === false && !O.crOn && !O.df && O.f === 'nw'
+      && JSON.stringify(O.items) === '["nw","bk"]' && O.lr === 'normal' && !O.row && O.wrap === 'sg',
+      'ending: before the ending there is no 크레딧 button, no 난이도 row (Single panel 처음부터 · 뒤로, settings row hidden), G.diff stays 보통 ×1 even with a stored skw-diff, set()/step()/credits() refused: ' + JSON.stringify(O));
+    say(N.cr && N.from === 's5' && N.end === '1' && N.seen === 1 && N.save === 0 && N.lv === 'normal' && JSON.stringify(N.m) === '[1,1,1]' && N.ls === null && !Hm.cr && Hm.ov === 'grid' && Hm.view === 'home' && JSON.stringify(Hm.hm) === '["싱글","멀티","크레딧"]' && Hm.cd
+      && Hm.f === 'sg' && Hm.f2 === 'cd' && Hm.wrap === 'sg' && Hm.up === 'cd',
+      'ending: unlocked the moment Story 5 hands over to the credits (skw-ending=1, campaign save cleared, stale skw-diff dropped → 보통) · leaving mid-roll → home 싱글 · 멀티 · 크레딧 (↑ ↓ wrap over three): ' + JSON.stringify({ N, Hm }));
+    const want = [['hard', '어려움', 'hard', 1.6, 1.3, .75], ['hard', '어려움', 'hard', 1.6, 1.3, .75], ['easy', '쉬움', 'easy', .5, .65, 1.4], ['normal', '보통', 'normal', 1, 1, 1], ['normal', '보통', 'normal', 1, 1, 1], ['easy', '쉬움', 'easy', .5, .65, 1.4],
+      ['normal', '보통', 'normal', 1, 1, 1], ['easy', '쉬움', 'easy', .5, .65, 1.4], ['normal', '보통', 'normal', 1, 1, 1], ['hard', '어려움', 'hard', 1.6, 1.3, .75]];
+    say(P.df && P.dv === '보통' && P.f === 'nw' && JSON.stringify(P.items) === '["df","nw","bk"]' && P.up === 'df' && JSON.stringify(P.seq) === JSON.stringify(want) && P.view === 'single' && !P.s1 && P.down === 'nw' && P.normal.lv === 'normal' && P.normal.exact && P.normal.ls === 'normal' && P.esc.view === 'home',
+      'ending: Single panel 난이도 ◂ 보통 ▸ above 처음부터 (focus starts on 처음부터, ↑ reaches the row) · → / ← / Enter (wraps) / ◂ ▸ / row clicks change it at once and save skw-diff · held keys ignored · 보통 = exactly 1 · 1 · 1: ' + JSON.stringify(P));
+    const home = x => x.ov === 'grid' && x.view === 'home' && !x.cr && !x.cred && x.disp === 'none' && x.end === 'none' && !x.card && x.save === 3 && !x.s1 && !x.on.length && x.menu === '' && !x.paused && x.music === 'calm' && x.cd && x.lv === 'hard';
+    say(C.f === 'cd' && C.open.on && C.open.from === 'home' && C.open.cls === 'on h' && C.open.disp === 'block' && C.open.cred && C.open.ov === 'none' && C.open.music === 'credits' && /^rgba\(5, 8, 12, 0\.9/.test(C.open.bg)
+      && C.mid.on && C.mid.t > 1.5 && C.mid.ov === 'none' && !C.mid.s1 && home(C.esc) && C.esc.f === 'cd' && C.again && home(C.btn) && C.mouse && home(C.enter) && home(C.end)
+      && JSON.stringify(C.ends) === '["home:1","home:1","home:1","home:0"]' && C.busy === false && !C.busyOn && !r.errs.length && !logs.length,
+      'ending: home 크레딧 — Enter opens the full roll over a dark backdrop (the same press does not skip it, held Enter ignored), Esc / 건너뛰기 / a fresh Enter / the end return to the home exactly as it was (view, highlighted 크레딧, save 3, 난이도, music calm, no #cr / html.cred / end card / pause menu; held Esc ignored) · refused while a story runs: ' + JSON.stringify(C) + (r.errs.length || logs.length ? ' ' + JSON.stringify([r.errs, logs.slice(0, 3)]) : ''));
+    // f) 새로고침: 엔딩 표시 · 난이도(어려움) 그대로 → 처음부터 → 처음 화면 · 캠페인 끝(done)에도 그대로 · 설정 줄 (처음 화면 · 게임 중 일시정지 → 설정: 바로 적용)
+    await p.reload(); await p.waitForFunction(() => window.G && (G.ready || G.dead), null, { timeout: 180000 });
+    r = await ev(p, `run(3);const o={boot:{seen:G.story.seen(),lv:G.diff.lv,m:[G.diff.dmg,G.diff.aim,G.diff.re],cd:shown($q('#ov .cd')),save:G.story.saved()}};$q('#ov .sg').click();o.boot.dv=$q('#ov .df b').textContent;o.boot.f=fc();
+      $q('#ov .nw').click();$q('#ov .cy').click();run(3);o.nw={s1:G.story.S.on,save:G.story.saved()};G.story.title();run(2);o.nw.cd=shown($q('#ov .cd'));o.nw.seen=G.story.seen();
+      G.story.done();G.story.title();o.done={seen:G.story.seen(),end:localStorage.getItem('skw-ending'),cd:shown($q('#ov .cd')),lv:G.diff.lv,save:G.story.saved()};
+      const seg=()=>$a('#dk [data-k=dif] button').filter(e=>e.classList.contains('on')).map(e=>e.dataset.v).join();
+      G.desktop.settings('title');o.set={row:vis($q('#dk [data-k=dif]')),label:vis($q('#dk [data-k=dif]').previousElementSibling),first:$q('#dk .g>span').textContent,on:seg(),btn:$a('#dk [data-k=dif] button').map(e=>e.textContent)};
+      $q('#dk [data-k=dif] [data-v=easy]').click();o.set.easy={lv:G.diff.lv,on:seg(),ls:localStorage.getItem('skw-diff'),dmg:G.diff.dmg};G.desktop.back();$q('#ov .sg').click();o.set.dv=$q('#ov .df b').textContent;$q('#ov .sp .bk').click();
+      G.story.begin(5);G.story5.go('b2');run(5);G.desktop.pause();o.play={menu:G.desktop.menu};G.desktop.settings('pause');o.play.row=vis($q('#dk [data-k=dif]'));o.play.on=seg();
+      $q('#dk [data-k=dif] [data-v=hard]').click();o.play.hard={lv:G.diff.lv,on:seg(),dmg:G.diff.dmg};G.desktop.back();G.desktop.resume();
+      const S5=G.story5,S=S5.S;S.plate=100;S.spare=3;S.body=0;const pl0=S.plate;S5.hurt(10);o.play.hit=+(pl0-S.plate).toFixed(3);G.story.title();run(2);
+      o.errs=G.errors.slice();return o;`);
+    say(r.boot.seen === 1 && r.boot.lv === 'hard' && JSON.stringify(r.boot.m) === '[1.6,1.3,0.75]' && r.boot.cd && r.boot.save === 3 && r.boot.dv === '어려움' && r.boot.f === 'ct'
+      && r.nw.s1 === 1 && r.nw.save === 1 && r.nw.cd && r.nw.seen === 1 && r.done.seen === 1 && r.done.end === '1' && r.done.cd && r.done.lv === 'hard' && r.done.save === 0,
+      'ending: survives a reload (크레딧 · 난이도 어려움 · save 3 → Single panel starts on 이어하기), 처음부터 and the campaign end (done) — the flag is never cleared: ' + JSON.stringify({ boot: r.boot, nw: r.nw, done: r.done }));
+    say(r.set.row && r.set.label && r.set.first === '난이도' && r.set.on === 'hard' && JSON.stringify(r.set.btn) === '["쉬움","보통","어려움"]' && r.set.easy.lv === 'easy' && r.set.easy.on === 'easy' && r.set.easy.ls === 'easy' && r.set.easy.dmg === .5 && r.set.dv === '쉬움'
+      && r.play.menu === 'pause' && r.play.row && r.play.on === 'easy' && r.play.hard.lv === 'hard' && r.play.hard.on === 'hard' && r.play.hard.dmg === 1.6 && r.play.hit === 16 && !r.errs.length && !logs.length,
+      'ending: 설정 shows 난이도 쉬움 · 보통 · 어려움 first (from the title and from the pause menu during Story 5), a click applies at once (next hit in battle 2: 10 → 16 plate on 어려움) and the Single panel follows: ' + JSON.stringify({ set: r.set, play: r.play, errs: r.errs, logs: logs.slice(0, 3) }));
+    await p.close();
+    // g) 저장소가 막힘: 엔딩 · 난이도는 이번 실행 동안만 (오류 없음)
+    [p, logs] = await open('&lang=ko&desktop', undefined, {}, () => { Object.defineProperty(window, 'localStorage', { configurable: true, get() { throw new DOMException('blocked', 'SecurityError'); } }); });
+    r = await ev(p, `const o={s0:G.story.seen(),cd0:shown($q('#ov .cd'))};G.story.done();G.story.title();o.s1=G.story.seen();o.cd1=shown($q('#ov .cd'));G.diff.set('hard');o.lv=G.diff.lv;o.dmg=G.diff.dmg;
+      $q('#ov .sg').click();o.dv=$q('#ov .df b').textContent;$q('#ov .sp .bk').click();o.cr=G.story.credits();run(3);G.credits.skip();run(2);o.after={ov:$q('#ov').style.display,on:G.credits.on};o.errs=G.errors.slice();return o;`);
+    say(r.s0 === 0 && !r.cd0 && r.s1 === 1 && r.cd1 && r.lv === 'hard' && r.dmg === 1.6 && r.dv === '어려움' && r.cr === true && r.after.ov === 'grid' && !r.after.on && !r.errs.length && !logs.length,
+      'ending: storage blocked → the flag and 난이도 live in memory for this run (no errors): ' + JSON.stringify(r) + JSON.stringify(logs.slice(0, 3)));
     await p.close();
   }
 
@@ -298,15 +401,22 @@ const TXT = `const txt=r=>{let s='';const w=document.createTreeWalker(r,5,{accep
     const VIEWS = [['home', ''], ['single', `G.story.save(3);G.story.title();$q('#ov .sg').click();`], ['confirm', `G.story.save(3);G.story.title();$q('#ov .sg').click();$q('#ov .nw').click();`],
       ['multi', `G.story.save(0);G.story.title();$q('#ov .mt').click();`], ['card', `G.story.save(0);G.story.play(1);run(3);G.story.go('end');run(3);`],
       // 크레딧: 개발사 로고가 화면 가운데에 오는 때로 (스크롤은 처음엔 일정한 속도: 진행 = t / (SCROLL - DEC/2))
-      ['credits', `G.story.begin(5);G.story5.go('credits');run(3);{const C=G.credits,S=C.S,ck=C.el.querySelector('img.ck');await ck.decode().catch(()=>0);run(1);const c=ck.offsetTop+ck.offsetHeight/2;S.t=(innerHeight/2-c-S.y0)/(S.y1-S.y0)*(C.K.SCROLL-C.K.DEC/2);run(1);}`]];
+      ['credits', `G.story.begin(5);G.story5.go('credits');run(3);{const C=G.credits,S=C.S,ck=C.el.querySelector('img.ck');await ck.decode().catch(()=>0);run(1);const c=ck.offsetTop+ck.offsetHeight/2;S.t=(innerHeight/2-c-S.y0)/(S.y1-S.y0)*(C.K.SCROLL-C.K.DEC/2);run(1);}`],
+      // 엔딩을 본 뒤: 홈(크레딧) · 싱글 칸(난이도 · 이어하기) · 확인 · 홈에서 연 크레딧(로고가 가운데) → 건너뛴 뒤 홈 · 게임 중 일시정지 → 설정(난이도 줄)
+      ['home-ending', `G.story.done();G.story.save(3);G.story.title();`], ['single-ending', `G.story.done();G.story.save(3);G.story.title();$q('#ov .sg').click();G.diff.set('hard');`],
+      ['confirm-ending', `G.story.done();G.story.save(3);G.story.title();$q('#ov .sg').click();$q('#ov .nw').click();`],
+      ['credits-home', `G.diff.set('normal');G.story.save(3);G.story.title();K('ArrowDown');K('ArrowDown');K('Enter');run(3);{const C=G.credits,S=C.S,ck=C.el.querySelector('img.ck');await ck.decode().catch(()=>0);run(1);const c=ck.offsetTop+ck.offsetHeight/2;S.t=(innerHeight/2-c-S.y0)/(S.y1-S.y0)*(C.K.SCROLL-C.K.DEC/2);run(1);}`],
+      ['home-after-credits', `K('Escape');run(1);K('Escape',0,'keyup');`],
+      ['settings-play', `G.story.begin(5);G.story5.go('b2');run(5);G.desktop.pause();G.desktop.settings('pause');`, `G.desktop.back();G.desktop.resume();G.story.title();`]];
     const SIZES = [[1920, 1080, ''], [1280, 720, ''], [1024, 768, ''], [844, 390, 'touch'], [667, 375, 'touch']];
     let n = 0;
     for (const lang of ['ko', 'en']) for (const [w, h, t] of SIZES) {
       const [p, logs] = await open(`&lang=${lang}&desktop${t ? '&touch' : ''}`, { width: w, height: h }, t ? { hasTouch: true } : {});
-      for (const [v, js] of VIEWS) {
-        if (v === 'credits' && t && w === 667) continue;
+      for (const [v, js, after] of VIEWS) {
+        if ((v === 'credits' || v === 'credits-home' || v === 'home-after-credits') && t && w === 667) continue;
         await ev(p, js + `run(2);const im=$q('#cr.on img.ck')||$q('#ov img.lg');im&&await im.decode().catch(()=>0);`); await snap(p, `${v}-${lang}-${w}x${h}`); n++;
         if (v === 'card' || v === 'credits') await ev(p, `G.story.title();run(2);`);
+        if (after) await ev(p, after + `run(2);`);
       }
       const e = await p.evaluate(() => G.errors.slice()); say(!e.length && !logs.length, `shots ${lang} ${w}×${h}: no errors ` + JSON.stringify([e, logs.slice(0, 3)]));
       await p.close();

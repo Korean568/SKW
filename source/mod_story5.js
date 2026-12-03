@@ -4,6 +4,7 @@
    — 어느 것이 없어도 대체값(KF · 평지 · 구 판정)으로 끝까지 진행한다. 세계 시간 배율 G.timeK (슬로 모션), 대사 시계는 G.rawDt */
 {
   const PP=G.people,{sin,cos,atan,atan2,hypot:H,min:mn,max:mx,abs:ab,PI,sqrt,exp,asin}=Math,cl=G.clamp,R=Math.random;
+  const dif=k=>G.diff?G.diff[k]:1;// 난이도 배율 (mod_story 의 G.diff: dmg 적 총탄 · 대공포 피해 · aim 적 · 대공포 명중 확률 · re 적 반응 지연 — 보통 = 1, 엔딩을 안 봤으면 늘 보통)
   const BEATS=['intro','heli','tower','b1','jump','b2','door','b3','final','credits','end'];
   // 대본: [화자,대사,연출?] / '#' 장소 / '!' 연출,대기초 / '?' 관문 / '@' 장면 — 괄호 지문은 연출로만 (대사칸에 쓰지 않음) · 이 이야기에는 해설이 없다
   const SC=[
@@ -368,7 +369,7 @@
       ray:(o,d,t)=>rayFriendly(o,d,t),
       onHit:(P,part,dmg)=>{const e=E2.find(x=>x.P===P);if(!e||P.dead) return 0;S.hm=1;if(dmgE2(e,part==='head'?999:part==='limb'?dmg*.6:dmg,1)) return 2;P.pose='hit';return 1;},
       onBlast:(p,r,f)=>{let k=0;for(const e of E2.slice()){if(e.P.dead) continue;const c=chest(e.P),d=V3.dist(c,p);if(d<r&&los(p,c)&&dmgE2(e,f(d),1)) k++;}if(k) S.hm=1;return k;},
-      hurtSelf:(d,b)=>hurt(d,b),allow:()=>footFree()?S.pw>0?RPA:ON:OFF,busyE:()=>false,people:()=>PP.list.map(P=>P.p.slice())};
+      hurtSelf:(d,b)=>hurt(d,b,1),allow:()=>footFree()?S.pw>0?RPA:ON:OFF,busyE:()=>false,people:()=>PP.list.map(P=>P.p.slice())};
  }
   function adCut(){// 컷신: 총은 보이지만 조작 없음
     return{story:5,hits:'safe',hud:'lite',eye:()=>G.cam.pos.slice(),fwd:()=>nrm(sub(G.cam.target,G.cam.pos)),solid:(o,d,m)=>sray(o,d,m),ground:(x,z)=>sgnd(x,z),collide:(p,r)=>scol(p,r),
@@ -829,10 +830,10 @@
  }
   /* ── 방탄판 (mod_fps 와 같은 규칙): 재생 없음 · 총탄은 방탄판이 받음 → 0 이면 무방비: 몸 2발 = 전사 (머리 15% · 앉으면 7% = 즉사) ── */
   function fresh(){S.plate=100;S.spare=3;S.body=0;S.pw=0;}
-  function hurt(d,body){// body: 로켓 폭발 2.5 m 안 (방탄판 0 + 몸 1발)
+  function hurt(d,body,self){// body: 로켓 폭발 2.5 m 안 (방탄판 0 + 몸 1발) · self: 자기 로켓 (난이도와 무관 — 적 총탄 · 대공포만 난이도 dmg 배율)
     if(G.params.has('god')||S.dead||S.beat==='end'||S.mode===''&&S.beat!=='b1'||S.mode==='k7') return;
     if(S.beat==='b1'){if(S.t<S.hcd) return;S.hcd=S.t + .7;}
-    d*=S.bot?.3:1;D.pl.n++;if(D.pl[S.beat]!=null) D.pl[S.beat]=+(D.pl[S.beat] + d).toFixed(1);
+    d*=(S.bot?.3:1)*(self?1:dif('dmg'));D.pl.n++;if(D.pl[S.beat]!=null) D.pl[S.beat]=+(D.pl[S.beat] + d).toFixed(1);
     S.ht=S.t;S.red=mx(S.red,.55);S.shake=mx(S.shake,.25);sfx('hit',{gain:.6});
     if(body){S.plate=0;bodyHit(0);} else if(S.plate>0) S.plate=mx(0,S.plate - d);else bodyHit(R()<(me.cr>.5?.07:.15));
  }
@@ -866,7 +867,7 @@
      }
       P.aim=dp;P.look=dp;P.yaw+=wrap(yawTo(P.p,dp) - P.yaw)*mn(1,dt*4);
       if(!B.live) continue;
-      if((e.lt-=dt)<=0){e.lt=.5;const v=los(eye(P),dp);if(v&&!e.los) e.re=.4 + R()*.6;e.los=v;}
+      if((e.lt-=dt)<=0){e.lt=.5;const v=los(eye(P),dp);if(v&&!e.los) e.re=(.4 + R()*.6)*dif('re');e.los=v;}
       e.ht-=dt;
       if(e.los){
         e.re-=dt;e.bt-=dt;
@@ -885,7 +886,7 @@
         if((a.fl-=dt)<=0){a.fl=.4;const r=6 + R()*8,u=nrm([R() - .5,R() - .5,R() - .5]),p=V3.add(Hh.p,V3.mul(u,r));strip(()=>{fx('flash',p,{size:.35});fx('smoke',p,{size:.5});});}
         if(a.ft<=0&&a.hit){hurt(8 + R()*4);S.shake=mx(S.shake,.3);}
      } else if((a.cd-=dt)<=0){
-        a.cd=3.5 + R()*2.5;if(d<220&&los(m,Hh.p)){a.ft=1.6;a.hit=R()<.35;}
+        a.cd=3.5 + R()*2.5;if(d<220&&los(m,Hh.p)){a.ft=1.6;a.hit=R()<pAA();}
      }
    }
     // 목표 · 표지
@@ -893,10 +894,14 @@
     if(B.k100>=0&&B.t - B.k100>600) for(const s of STR()) if(sAlive(s.id)){wreckS(s.id);structDown(s.id);D.b1.forced++;}
     D.b1.maxP=mx(D.b1.maxP,PP.list.length);
  }
+  // 적 명중 확률 (× 난이도 aim): 1번째 전투 보병 (거리 · 화질 단계마다 살아 있는 적 상한이 달라도(10/16/24) 받는 피해는 같게) · 대공포 한 연사 · 2 · 3번째 전투 (노출 · 앉기 · 이동 · 거리 — mod_fps 와 같음)
+  const p1=d=>.028*cl(70/d,.5,1.5)*CAPA[0]/(CAPA[lv()]||16)*dif('aim'),pAA=()=>.35*dif('aim');
+  const p2=(base,d)=>cl(base + .045*(S.ex||0),base,.24)*(me.cr>.5?.6:1)*(S.v>2.5?.65:1)*(d<7?1.3:d>22?.55:1)*dif('aim');
+  const react=lo=>(lo + R()*.6)*dif('re');// 적이 문 · 플레이어를 보고(표적을 바꾸고) 첫 발까지 (× 난이도 re)
   function shot1(e,dp){// 북한군 사격: 예광탄은 문 쪽으로 (2~5 m 빗나감) · 명중은 확률
     const[o]=muz(e.P),d=V3.dist(o,dp),miss=2 + R()*3,u=nrm([R() - .5,R() - .5,R() - .5]),tp=V3.add(dp,V3.mul(u,miss)),dd=nrm(sub(tp,o));
     tracer(o,dd,420);strip(()=>fx('muzzle',o,{size:.025,dir:dd}));sfx('r762',{pos:o,gain:.5});
-    if(R()<.028*cl(70/d,.5,1.5)*CAPA[0]/(CAPA[lv()]||16)) hurt(3 + R()*3);// 화질 단계마다 살아 있는 적 상한이 달라도(10/16/24) 받는 피해는 같게
+    if(R()<p1(d)) hurt(3 + R()*3);
  }
   function botB1(dt){
     const a=AR(),I=a.inp;
@@ -968,7 +973,7 @@
         if(!S.dead&&los(ey,pe)) o.push({pl:1,p:pe});
         for(const a of AL){const c=chest(a.P);if(V3.dist(c,ey)<40&&los(ey,c)) o.push({a,p:c});}
         const pk=o.length?o[0].pl&&R()<.6?o[0]:o[(R()*o.length)|0]:null;
-        if(pk&&(!e.tg||!!e.tg.pl!==!!pk.pl||e.tg.a!==pk.a)) e.re=.5 + R()*.6;e.tg=pk;
+        if(pk&&(!e.tg||!!e.tg.pl!==!!pk.pl||e.tg.a!==pk.a)) e.re=react(.5);e.tg=pk;
      }
       const tg=e.tg;
       if(tg){
@@ -999,7 +1004,7 @@
  }
   function shot2(e,tg,base,dmg0,dmgR){// 적 사격 (mod_fps shotE): 노출이 길수록 정확
     const[o]=muz(e.P),d=V3.dist(o,tg.p);let hit=0;
-    if(tg.pl){const acc=cl(base + .045*(S.ex||0),base,.24)*(me.cr>.5?.6:1)*(S.v>2.5?.65:1)*(d<7?1.3:d>22?.55:1);hit=R()<acc;if(hit) hurt(dmg0 + R()*dmgR);}
+    if(tg.pl){const acc=p2(base,d);hit=R()<acc;if(hit) hurt(dmg0 + R()*dmgR);}
     else if(R()<.12){tg.a.P.pose='hit';hit=1;}
     const miss=hit?.05:.35 + d*.03,tp=[tg.p[0] + (R() - .5)*miss*2,tg.p[1] + (R() - .6)*miss,tg.p[2] + (R() - .5)*miss*2],dd=nrm(sub(tp,o));
     tracer(o,dd,320);strip(()=>fx('muzzle',o,{size:.025,dir:dd}));G.addLight(o,[1,.7,.35],2.2,4,.05);sfx('r762',{pos:o,gain:.7});
@@ -1007,7 +1012,7 @@
  }
   function hench(e,dt){// 3번째 전투: 집무실 안의 두 부하 (폭발 4.4초 뒤부터, 보일 때만 쏨)
     const P=e.P,pe=[me.p[0],me.p[1] + me.eh - .1,me.p[2]];
-    if((e.scan-=dt)<=0){e.scan=.3;const v=!S.dead&&los(eye(P),pe);if(v&&!e.tg) e.re=.5 + R()*.6;e.tg=v?{pl:1,p:pe}:null;}
+    if((e.scan-=dt)<=0){e.scan=.3;const v=!S.dead&&los(eye(P),pe);if(v&&!e.tg) e.re=react(.5);e.tg=v?{pl:1,p:pe}:null;}
     if(!e.tg) return 0;e.tg.p=pe;P.aim=pe;P.look=pe;P.yaw+=wrap(yawTo(P.p,pe) - P.yaw)*mn(1,dt*6);
     if(S.t<S.blast + 4.4) return 1;
     e.re-=dt;e.bt-=dt;
@@ -1338,6 +1343,7 @@
    } catch (e){G.err('[story5] ' + (e.stack||e));}
  }
   const api=G.story5={S,go,start,stop,me,W,D,SC,E,E2,H:Hh,get on(){return !!S.on;},get bot(){return !!S.bot;},set bot(v){S.bot=!!v;},retry,fire:()=>fireK7(0),hurt};
+  api.dif={hurt:(d,b,s)=>hurt(d,b,s),p1:d=>p1(d),pAA:()=>pAA(),p2:(b,d)=>p2(b,d),react:lo=>react(lo)};// 테스트 훅 (verify_diff): 게임이 쓰는 바로 그 함수
   G.register('story5',{
     init(){
       G.css(`#s5t,#s5k,#s5h,#s5p,#s5c,#s5d,#s5v,#s5m,#s5b,#s5g,#s5e{position:absolute}

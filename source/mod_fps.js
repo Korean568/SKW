@@ -5,6 +5,7 @@
   // 추락 시 뒤쪽 동체의 상대 변환 (mod_cabin 과 같은 상수) — 뒤 동체 바닥 높이 계산용
   const TZ=-6.45,TR=M4.mul(M4.trs([-.5,.85,TZ-1.3],.1,.03,-.16),M4.trs([0,-1,-TZ])),TRI=M4.invert(TR);
   const AR=G.arms; // 무기 · 탄약 · 사격 · 바닥 총은 mod_arms (이 모듈은 적 · 아군 · 방탄판 · 피해 · HUD 틀)
+  const dif=k=>G.diff?G.diff[k]:1; // 난이도 배율 (mod_story 의 G.diff: dmg 적 총탄 피해 · aim 적 명중 확률 · re 적 반응 지연 — 보통 = 1, 엔딩을 안 봤으면 늘 보통)
   const ONA={free:1,fire:1,ads:1,sw:1,use:1,rl:1},RPA={free:1,fire:0,ads:0,sw:0,use:1,rl:0},OFFA={free:0,fire:0,ads:0,sw:0,use:0,rl:0};
   const DROP1={k2:12,k2c1:4,k2c:10,k2a:10,m16:10,aug:8,akm:6,k7:8,k14:6,rpg7:4,m134:3}; // 바닥 총 가중치 (§4.2 · 중화기 1개 · K14 1개)
   const D={ht:0,mh:100,pk:0,get sh(){return AR.D.shots;}}; // 검증용 통계
@@ -14,6 +15,7 @@
   Object.defineProperty(G,'fps',{get:()=>F,set:v=>{if(typeof v==='number'&&v===v)F.rate=v;},configurable:true});
   const pl={p:[0,0,0],yaw:0,pit:0,vy:0,cr:0,bob:0,bobA:0,ins:1,ads:0,hurt:9,ex:0,sw:[0,0],dead:0,end:0,mv:0,run:0,air:0,rp:0,iv:0,bn:0,bt:0};
   F.pl=pl;F.E=()=>E; // 테스트 훅: 플레이어 상태 · 적 목록
+  F.dif={hurt:dm=>hurt(dm),pHit:d=>pHit(d),react:()=>react()}; // 테스트 훅 (verify_diff): 적 총탄 피해 · 명중 확률 · 반응 지연 — 게임이 쓰는 바로 그 함수
   const inp={f:0,s:0,run:0,cr:0,use:0},mouse={dx:0,dy:0};
   let fires=[],kp={},E=[],A=[],posts=[],routes={},occ={},dir={t:0,n:0},o0={},ui={},hud={t:0,hm:0,dd:0,dA:0},T=0;
   const v3=(a,b,s=1)=>[a[0]+b[0]*s,a[1]+b[1]*s,a[2]+b[2]*s],nrm=a=>{const l=hypot(...a)||1;return[a[0]/l,a[1]/l,a[2]/l];};
@@ -126,9 +128,9 @@
   const inF=()=>fires.some(f=>f[3]>G.time&&hypot(f[0]-pl.p[0],f[2]-pl.p[2])<1.25&&pl.p[1]<f[1]+2&&pl.p[1]>f[1]-1.6); // 불 1.25 m 안
   const safe=()=>G.params.has('god')||pl.dead||T<pl.iv;
   function bodyHit(head){S.body++;hud.fl=1;if(head||S.body>=2)die();}
-  function hurt(dm){ // 총탄: 방탄판이 받는다 → 0 이면 머리(즉사) 또는 몸(2발 사망)
+  function hurt(dm){ // 적 총탄: 방탄판이 받는다 (난이도 dmg 배율) → 0 이면 머리(즉사) 또는 몸(2발 사망) — 자기 로켓(hurtSelf) · 불은 난이도와 무관
     if(safe())return;D.ht++;hud.dd=hud.fl=1;G.sfx.play('hit',{gain:.6});
-    if(S.plate>0)S.plate=max(0,S.plate-dm);else bodyHit(R()<(pl.cr>.5?.07:.15));
+    if(S.plate>0)S.plate=max(0,S.plate-dm*dif('dmg'));else bodyHit(R()<(pl.cr>.5?.07:.15));
     D.mh=min(D.mh,S.plate);
   }
   function die(){
@@ -207,7 +209,7 @@
       if(!pl.dead&&los(eye,pe))opts.push({pl:1,p:pe});
       for(const a of A){const c=chest(a.P);if(hypot(...V3.sub(c,eye))<40&&los(eye,c))opts.push({a,p:c});}
       const pick=opts.length?(opts[0].pl&&R()<(AR.quiet?.35:.65)?opts[0]:opts[(R()*opts.length)|0]):null; // K7 소음기: 덜 눈에 띈다
-      if(pick&&(!e.tg||!!e.tg.pl!==!!pick.pl||e.tg.a!==pick.a))e.re=.5+R()*.6; // 반응 지연 0.5~1.1초
+      if(pick&&(!e.tg||!!e.tg.pl!==!!pick.pl||e.tg.a!==pick.a))e.re=react(); // 반응 지연 0.5~1.1초 (× 난이도 re)
       e.tg=pick;
     }
     const tg=e.tg;
@@ -223,11 +225,13 @@
     P.pose=tg&&e.bt>0&&e.nb>0?'fire':e.cpose;
     if(e.ht<=0||(e.bn>=3&&e.wi<e.path.length-1)){free(e);e.st='go';e.t=0;e.wi=min(e.wi+1,e.path.length-1);e.bn=0;}
   }
+  const react=()=>(.5+R()*.6)*dif('re');
+  const pHit=d=>cl(.035+pl.ex*.045,.035,.26)*(pl.cr>.5?.6:1)*(pl.mv>3?.65:1)*(d<7?1.3:d>22?.55:1)*dif('aim'); // 플레이어 명중 확률 (노출 · 앉기 · 이동 · 거리) × 난이도 aim
   function shotE(e,tg){ // 적 사격: 명중은 확률(노출 시간이 길수록 정확), 예광탄은 항상 보인다
     const m=PP.muzzle(e.P),o=[m[0],m[1],m[2]],d=hypot(...V3.sub(tg.p,o));
     let hit=0;
     if(tg.pl){
-      const acc=cl(.035+pl.ex*.045,.035,.26)*(pl.cr>.5?.6:1)*(pl.mv>3?.65:1)*(d<7?1.3:d>22?.55:1);
+      const acc=pHit(d);
       hit=R()<acc;
       if(hit){hurt(6+R()*6);hud.dA=atan2(o[0]-pl.p[0],o[2]-pl.p[2]);}
     }else if(R()<.12){tg.a.P.pose='hit';hit=1;}

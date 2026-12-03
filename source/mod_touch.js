@@ -201,7 +201,7 @@
     document.addEventListener('visibilitychange', () => { if (document.hidden && G.desktop && ctx().n && !G.desktop.menu) { release(1); G.desktop.pause(); } }); // 앱이 뒤로 가면 일시정지
 
     /* ── 안드로이드 뒤로 가기 (앱이 호출): true = 게임이 처리함 · false = 홈(앱이 종료 안내) ──
-          홈의 싱글 칸 · 처음부터 확인 = 닫기 (홈으로 — 앱 종료 안내가 아님) · 스토리 · 장 넘김 카드 · 스토리 5 크레딧 = 일시정지 메뉴 */
+          홈의 싱글 칸 · 처음부터 확인 = 닫기 · 홈에서 연 크레딧 = 건너뛰기 (홈으로 — 앱 종료 안내가 아님: G.story.back) · 스토리 · 장 넘김 카드 · 스토리 5 크레딧 = 일시정지 메뉴 */
     window.skwBack = () => {
       try {
         const d = G.desktop, m = d && d.menu, st = G.story;
@@ -293,7 +293,7 @@ html[lang=en] #tc .b{font-size:11px;letter-spacing:.02em}html[lang=en] #tc .b[da
 html.touch #lk,html.touch #s2h,html.touch #s3h,html.touch #s4h,html.touch #s5k,html.touch #s3n,html.touch #ov .k,html.touch #fd button+small,html.touch #s3d button+small,html.touch #s2c small{display:none!important}
 html.touch #ov{grid-template-columns:auto minmax(0,1fr);column-gap:4vw;align-items:center;align-content:safe center;overflow-y:auto;padding:calc(36px + var(--st)) calc(5vw + var(--sr)) calc(24px + var(--sb)) calc(5vw + var(--sl));background:linear-gradient(90deg,#000d,#000a 60%,#0007)}
 html.touch #ov h1{grid-column:1;grid-row:1;font-size:clamp(32px,5.2vw,84px)}
-html.touch #ov .hm,html.touch #ov .sp{grid-column:1;grid-row:2;margin:.8em 0 .1em;font-size:clamp(17px,2vw,26px)}html.touch #ov .hm button,html.touch #ov .sp button{min-height:44px;box-sizing:border-box}html.touch #ov .hm>button,html.touch #ov .sp>.ct,html.touch #ov .sp>.nw{padding:.55em 2.2em}/* 싱글 · 멀티 / 싱글 칸: 손가락 44px 이상 */
+html.touch #ov .hm,html.touch #ov .sp{grid-column:1;grid-row:2;margin:.8em 0 .1em;font-size:clamp(17px,2vw,26px)}html.touch #ov .hm button,html.touch #ov .sp button{min-height:44px;box-sizing:border-box}html.touch #ov .hm>button,html.touch #ov .sp>.ct,html.touch #ov .sp>.nw{padding:.55em 2.2em}html.touch #ov .sp .df button{min-width:44px;padding:0 .6em;font-size:19px}/* 싱글 · 멀티 · 크레딧 / 싱글 칸(난이도 ◂ ▸ 포함): 손가락 44px 이상 */
 html.touch #ov .dkb{grid-column:1;grid-row:3;max-width:42vw;gap:.5em}html.touch #ov .dkb button{min-height:44px;padding:.6em 1.05em;letter-spacing:.14em;font-size:clamp(13px,1.3vw,17px)}html.touch[lang=en] #ov .dkb button{padding-left:.6em;padding-right:.6em;letter-spacing:.03em}/* 설정 · 게임 종료 (앱) — 영어 낱말은 길어 자간 · 여백을 줄임 · 더 좁으면 두 줄 */
 html.touch #ov .tk{grid-column:2;grid-row:2;justify-self:end;align-self:end;margin:0 0 .3em;text-align:right;max-width:min(42vw,30em);font-size:clamp(11px,1.25vw,15px);line-height:1.6;color:#9fb1c4}html.touch #ov .tk b{color:#dfe8f2;font-weight:600}
 html.touch #ov .lg{position:static;grid-column:2;grid-row:1;justify-self:end;align-self:center;width:min(150px,16vw)}/* 오른쪽 칸: 로고(제목 옆) · 터치 조작 안내(싱글 · 멀티 옆) · 언어(설정 줄 옆) — 왼쪽 칸은 짧게 (844×390 에서도 아래 버전 글자와 겹치지 않게) */
@@ -322,9 +322,9 @@ html.touch #s5p{font-size:clamp(18px,5vh,26px)}html.touch #s5p[data-k]{pointer-e
 html.touch #dk{align-content:safe center;overflow-y:auto;padding:calc(10px + var(--st)) calc(6vw + var(--sr)) calc(10px + var(--sb)) calc(6vw + var(--sl));font-size:clamp(14px,1.5vw,20px);touch-action:pan-y}
 html.touch #dk .h{display:none}html.touch #dk h2{font-size:clamp(28px,4.4vw,64px)}html.touch #dk .tb{margin-bottom:.7em;font-size:11px}
 html.touch #dk .m{margin-top:.5em}html.touch #dk .m>div{display:flex;align-items:center;min-height:48px;box-sizing:border-box;margin:.15em 0;padding:.3em 2em .3em 1em;font-size:1.3em}
-html.touch #dk .g{gap:.45em 1.4em;margin-top:.6em}html.touch #dk .g button{min-width:52px;min-height:40px;padding:.5em 1em}html.touch #dk input[type=range]{width:clamp(150px,24vw,300px);height:38px}
+html.touch #dk .g{gap:.45em 1.4em;margin-top:.6em}html.touch #dk .g button{min-width:52px;min-height:40px;padding:.5em 1em}html.touch #dk .g [data-k=dif] button{min-height:44px}html.touch #dk input[type=range]{width:clamp(150px,24vw,300px);height:38px}
 html.touch #dk .bk{position:absolute;top:calc(12px + var(--st));right:calc(6vw + var(--sr));min-height:46px;margin:0;padding:.6em 1.8em;font-size:1.05em}html.touch #dk .s h2{min-height:48px}/* 설정 제목 줄 = 오른쪽 위 돌아가기 버튼 높이 (그래픽 10단계 버튼 줄이 그 아래에서 시작) */
-@media(max-height:520px){html.touch #dk .tb{display:none}html.touch #ov .hm,html.touch #ov .sp{gap:.45em;margin-top:.6em}html.touch #ov .sp{grid-template-columns:minmax(0,1fr) auto}html.touch #ov .sp>.ct{grid-column:1/-1}html.touch #ov .sp>.nw{padding-left:.8em;padding-right:.8em}}/* 낮은 가로 화면(휴대폰): 싱글 칸의 처음부터 · ◂ 뒤로 를 한 줄로 — 홈과 싱글 칸이 한 칸에 겹쳐 있어(mod_story) 가장 높은 칸(이어하기 두 줄)이 화면에 들어가게 */
+@media(max-height:520px){html.touch #dk .tb{display:none}html.touch #ov .hm,html.touch #ov .sp{gap:.45em;margin-top:.6em}html.touch #ov .sp{grid-template-columns:minmax(0,1fr) auto}html.touch #ov .sp>.ct,html.touch #ov .sp>.df{grid-column:1/-1}html.touch #ov .sp>.nw{padding-left:.8em;padding-right:.8em}html.touch #ov.ed{padding-top:calc(28px + var(--st))}html.touch #ov.ed h1{font-size:clamp(28px,4.4vw,38px)}html.touch #ov.ed .hm,html.touch #ov.ed .sp{gap:.35em;margin-top:.35em}html.touch #ov.ed .dkb button{margin-top:.25em}}/* 낮은 가로 화면(휴대폰): 엔딩을 본 뒤(#ov.ed — 크레딧 버튼 · 난이도 줄)는 제목 · 위 여백 · 칸 사이를 조금 줄여 아래 설정 줄이 버전 글자(.dkv)와 겹치지 않게 · 싱글 칸의 처음부터 · ◂ 뒤로 를 한 줄로 — 홈과 싱글 칸이 한 칸에 겹쳐 있어(mod_story) 가장 높은 칸(이어하기 두 줄)이 화면에 들어가게 */
 @media(max-height:380px){html.touch #am b,html.touch #wh b{font-size:24px}html.touch #am small,html.touch #wh small{font-size:10px;line-height:1.25}html.touch #am u,html.touch #wh u{line-height:1.15}html.touch #am em,html.touch #wh em{font-size:11px}html.touch #ov{padding-top:calc(30px + var(--st))}html.touch #ov .tk{display:none}html.touch #ov h1{font-size:clamp(28px,4.6vw,40px)}}
 #tc .b.dim{opacity:.42}#tc .b.lk,#tc .b.lk.dn{background:#4a4f5699;border-color:#9aa3ad;color:#c4cbd3;transform:none}
 #tcw{position:absolute;right:calc(132px + var(--sr));top:calc(96px + var(--st));display:none;gap:6px;pointer-events:none}#tcw.v{display:flex}

@@ -1,13 +1,15 @@
 'use strict';
-/* CREDITS — 엔딩 크레딧: 스토리 5 결말(3인칭 장면) 뒤 (캠페인의 끝 — 처음 화면에서 미리 보는 길은 없음)
-   G.credits.play({from:'s5', onEnd(skipped)}) → true (시작함) · stop() 조용히 치움(onEnd 없음 · 음악은 부른 쪽이) · skip() 건너뛰기(onEnd(true)) · on · S · D(시험용)
+/* CREDITS — 엔딩 크레딧: 스토리 5 결말(3인칭 장면) 뒤 (캠페인의 끝) · 홈의 '크레딧' 버튼 (엔딩을 본 사람만 — mod_story)
+   G.credits.play({from:'s5'|'home', onEnd(skipped)}) → true (시작함) · stop() 조용히 치움(onEnd 없음 · 음악은 부른 쪽이) · skip() 건너뛰기(onEnd(true)) · on · S · D(시험용)
    내용은 대본(story1~5.txt)과 게임 코드에서 나온 사실만 — 새 사건 · 대사 · 설정을 만들지 않는다:
      제목 · 개발사(CLKKY STUDIO 로고 — 보내 준 그림 그대로: mod_logo 의 G.logo.clkky) · 만든 사람 · 이야기 5편(장 넘김 카드와 같은 글자: G.story.CH — 편 이름은 아랫줄로) · 등장인물(계급은 게임 표기 · 나오는 이야기 · 플레이어) · 쓰러진 이들(대본에 죽는다고 적힌 인물만)
      · 등장 무기(게임 표시 이름: G.arms.W[id].n) · 만든 방법 · 영감을 받은 작품(제작자가 정한 고지 문구 그대로 — 비상업 독립 창작물 · 원작 제작사와 무관 · 상표/저작권 고지) · 감사 인사
    글자는 한국어로 두고 영어는 mod_i18n 사전(mod_i18n.js · mod_en5.js)이 바꾼다 (DOM 글자 → 자동).
    스크롤은 transform 만 (매 프레임 레이아웃 없음 — 높이는 시작 · 창 크기 · 언어가 바뀔 때만 잼). 타이머(setTimeout) 없음 — 모두 update 에서.
-   조작: Space · Tab 또는 화면 · 마우스를 누르고 있기 = 4배 빨리 · Esc · Enter · '건너뛰기 ▸' = 끝 (스토리 5 끝 카드) · Android 뒤로 가기 = 일시정지 메뉴 (다른 장면과 같음 — mod_touch)
-   휴대폰을 세로로 돌리면("가로로 돌려 주세요" 화면) 멈춤 — G.paused (일시정지 경로) */
+   조작: Space · Tab 또는 화면 · 마우스를 누르고 있기 = 4배 빨리 · Esc · Enter · '건너뛰기 ▸' = 끝 (스토리 5 = 끝 카드, 홈 = 홈 그대로)
+     · Android 뒤로 가기: 스토리 5 = 일시정지 메뉴 (다른 장면과 같음 — mod_touch) · 홈 = 건너뛰기 (G.story.back)
+   휴대폰을 세로로 돌리면("가로로 돌려 주세요" 화면) 멈춤 — 스토리 5 는 G.paused (일시정지 경로), 홈에서 연 크레딧은 여기서 (진행 중인 스토리가 없어 G.desktop.hold 가 멈추지 않음)
+   홈에서 열면(.h) 뒤 배경이 거의 불투명 (처음 화면 비행 장면 위 — 결말 장면을 비추는 반투명 막 대신) */
 {
   const SCROLL=75,DEC=6,HOLD=4.5,OUT=2.6,IN=2.2;// 초: 스크롤(끝 DEC 초 동안 감속해 마지막 줄이 화면 가운데에 멈춤) · 멈춤 · 검게 · 처음 검은 막이 걷힘 → 모두 ≈ 82초
   // 스크롤 거리는 잰 높이(measure: 글자 기둥 맨 위 → .ty 가운데)라 섹션을 더해도 시간은 그대로 (조금 빨라질 뿐) · .ty 위 60vh 틈 덕분에 마지막 섹션(영감을 받은 작품)은 멈춤 전에 화면 위로 다 지나감
@@ -73,8 +75,8 @@
   function play(o){
     o=o||{};if(!el) return false;
     stop();
-    Object.assign(S,{on:1,from:'s5',t:0,ff:1,hold:0,dirty:1,out:0,ty:'',fo:'',onEnd:typeof o.onEnd==='function'?o.onEnd:null});
-    el.className='on';document.documentElement.classList.add('cred');fd.style.opacity=1;S.fo='1';ui.style.opacity='';col.style.transform=`translate3d(0,${el.clientHeight||innerHeight}px,0)`;
+    Object.assign(S,{on:1,from:o.from==='home'?'home':'s5',t:0,ff:1,hold:0,dirty:1,out:0,ty:'',fo:'',onEnd:typeof o.onEnd==='function'?o.onEnd:null});
+    el.className='on' + (S.from==='home'?' h':'');document.documentElement.classList.add('cred');fd.style.opacity=1;S.fo='1';ui.style.opacity='';col.style.transform=`translate3d(0,${el.clientHeight||innerHeight}px,0)`;
     try {G.sfx.init();G.sfx.music('credits',1.2);} catch (e){G.err('[credits] ' + e);}
     document.pointerLockElement&&document.exitPointerLock&&document.exitPointerLock();
     D.plays++;D.maxFF=1;
@@ -94,6 +96,7 @@
       G.css(`#cr{position:absolute;inset:0;z-index:15;display:none;overflow:hidden;pointer-events:auto;touch-action:none;cursor:default;color:#dfe8f2;font-family:system-ui,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;text-align:center;-webkit-user-select:none;user-select:none}#cr.on{display:block}
 #cr .bg,#cr .eg{position:absolute;inset:0;pointer-events:none}#cr .bg{background:linear-gradient(#000b 0,#0008 30%,#0008 70%,#000b 100%)}/* 결말 장면을 어둡게 — 흐림(backdrop-filter)은 쓰지 않음: 움직이는 장면 위 화면 전체 흐림은 매 프레임 다시 계산돼 프레임이 크게 느려짐 */
 #cr .eg{background:linear-gradient(#000 0,#000 18px,#0000 max(84px,14%),#0000 calc(100% - max(136px,20%)),#000 calc(100% - 66px),#000 100%)}/* 글자 위 가장자리 막: 올라오는 글자가 아래 띠(건너뛰기 버튼 · 안내)에 닿기 전에 · 위 끝에서 사라짐 */
+#cr.h .bg{background:#05080ce8}#cr.h .eg{background:linear-gradient(#05080c 0,#05080c 18px,#05080c00 max(84px,14%),#05080c00 calc(100% - max(136px,20%)),#05080c calc(100% - 66px),#05080c 100%)}/* 홈에서 연 크레딧: 처음 화면 비행 장면 위로 거의 불투명한 어두운 막 */
 #cr .col{position:absolute;top:0;left:max(16px,env(safe-area-inset-left,0px));right:max(16px,env(safe-area-inset-right,0px));max-width:max(820px,46vw);margin:0 auto;will-change:transform;text-shadow:0 1px 6px #000c;word-break:keep-all;overflow-wrap:break-word;text-wrap:balance}/* 한국어는 낱말 단위로 줄바꿈 · 줄 길이를 고르게 (외톨이 낱말 없음) */
 #cr .lg{margin:0 -30vw 30vh}#cr .lg b{display:block;font:800 min(7vw,11vh)/.95 system-ui;letter-spacing:.05em;color:#fff;white-space:nowrap}#cr .lg small{display:block;margin-top:1em;font:600 max(12px,min(1.5vw,2.5vh)) system-ui;letter-spacing:.5em;margin-right:-.5em;color:#aebccb}html[lang=en] #cr .lg small{display:none}
 #cr section{margin:0 0 20vh}#cr h3{margin:0 0 1.6em;font:600 max(12px,min(1.05vw,1.8vh)) system-ui;letter-spacing:.42em;margin-right:-.42em;color:#9fb1c4;text-transform:uppercase}
@@ -132,6 +135,7 @@ html.touch #cr h3{font-size:max(13px,min(1.05vw,1.8vh))}html.touch #cr h4{font-s
     update(dt){
       if(!S.on) return;
       try {
+        if(S.from==='home'&&G.touch&&G.touch.portrait&&G.touch.portrait()) return;// 홈에서 연 크레딧: 세로 화면("가로로 돌려 주세요")에서는 멈춤 (스토리 5 크레딧은 G.paused 로 이미 멈춤)
         const raw=G.rawF===G.frame&&G.rawDt!=null?G.rawDt:dt,k=G.keys||{},ff=k.Space||k.Tab||S.hold?4:1;
         S.ff=ff;D.maxFF=Math.max(D.maxFF,ff);S.t+=raw*ff;
         if(S.dirty) measure();

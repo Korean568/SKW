@@ -2,6 +2,7 @@
 /* STORY 3 — 북한 주석궁 : 다시 지금 북한으로 (조선민주주의인민공화국편) · 흐름 · 1인칭 · 단검/투척단검 호위전 · 엔딩 */
 {
   const PP=G.people,{sin,cos,atan2,hypot:H,min:mn,max:mx,abs:ab,PI}=Math,cl=G.clamp,R=Math.random;
+  const dif=k=>G.diff?G.diff[k]:1;// 난이도 배율 (mod_story 의 G.diff: dmg 적 총탄 피해 · aim 'me' 적의 명중 확률 · re 'me' 적의 반응 지연 — 보통 = 1)
   const BEATS=['meet','leave','storm','call','escort','escort2','office','ambush','shot','end'];
   const ME='리충성 최고령도자';
   // 대본: [화자,대사,연출?] / '*' 해설 / '!' 연출,대기초 / '?' 조작 관문 / '@' 장면. 괄호 지문은 연출로만 (대사칸에 쓰지 않음)
@@ -151,15 +152,17 @@
     for(let j=0;j<w[1];j++){const q=pick(me.p,0,4.5,24)||pick(me.p,0,3,1e9);if(q){const e=spawnE(q,'me');e.t=1.2;}}
  }
   function kill(e){const P=e.P;P.hp=0;P.dead=true;P.pose='dead';P.aim=null;P.look=null;S.kills++;}
-  function hurt(d,from){
+  function hurt(d,from){// 적 총탄 ('me' 적만 — shoot): 회복(5초 뒤)은 그대로
     if(S.dead||S.beat==='end') return;
-    me.hp-=d*(S.bot?.35:1);me.ht=S.t;S.hu=1;S.sh=mx(S.sh,.25);
+    me.hp-=d*(S.bot?.35:1)*dif('dmg');me.ht=S.t;S.hu=1;S.sh=mx(S.sh,.25);
     if(me.hp<=0){me.hp=0;S.dead=1;S.walk=0;ui.fd&&(ui.fd.style.display='grid');document.pointerLockElement&&document.exitPointerLock();sfx('gun',{gain:.6,rate:.6});if(S.bot) later(1.6,retry);}
  }
   function retry(){if(!S.dead) return;ui.fd&&(ui.fd.style.display='none');go(S.seg===2?'escort2':'escort');}
+  const pHit=()=>(S.bot?.18:.3)*dif('aim');// 'me' 적 한 발의 명중 확률 × 난이도 aim
+  const react=()=>(1.1 + R()*.6)*dif('re');// 'me' 적이 멈춰 서서 첫 발까지 (× 난이도 re) — 고혁명 몫('ko') · 위험('th')은 그대로
   function shoot(e,T){// 적 사격: 'me' 만 명중 가능
     let m;try {m=PP.muzzle(e.P);} catch (x){m=[...eye(e.P),0,0,1];}
-    const o=[m[0],m[1],m[2]],hit=e.k==='me'&&R()<(S.bot?.18:.3);
+    const o=[m[0],m[1],m[2]],hit=e.k==='me'&&R()<pHit();
     let d=nrm([T[0] - o[0],T[1] - .2 - o[1],T[2] - o[2]]);
     if(!hit){const s=e.k==='ko'?.05:.09;d=nrm([d[0] + (R() - .5)*s,d[1] + (R() - .3)*s,d[2] + (R() - .5)*s]);}
     try {G.fx.tracer(o,d,320,0);G.fx.burst('muzzle',o,{size:.025,dir:d});
@@ -175,7 +178,7 @@
       const mine=e.k!=='ko',T=mine?eyeMe():eye(W.ko),ey=eye(P),see=los(ey,T),d=dxz(P.p,T);
       if(e.st===0){// 접근: 고혁명 몫은 문에서 한 발, 플레이어 몫은 보일 때까지 달려옴
         let g=e.k==='ko'?(e.life>5&&!see?navTo(P.p,W.ko.p):e.to||P.p):see&&d<(e.k==='th'?40:8.5)?null:navTo(P.p,T);
-        if(!g||dxz(P.p,g)<.3){if(e.k!=='ko'||see||e.life>9){e.st=1;e.t=e.k==='me'?1.1 + R()*.6:.6 + R()*.6;}else e.to=null;}
+        if(!g||dxz(P.p,g)<.3){if(e.k!=='ko'||see||e.life>9){e.st=1;e.t=e.k==='me'?react():.6 + R()*.6;}else e.to=null;}
         else {const dx=g[0] - P.p[0],dz=g[2] - P.p[2],l=H(dx,dz)||1,s=mn(l,(e.k==='me'?3.1:2.6)*dt);P.p=col([P.p[0] + dx/l*s,P.p[1],P.p[2] + dz/l*s],.28);P.yaw+=wrap(atan2(dx,dz) - P.yaw)*mn(1,dt*8);P.pose='run';P.aim=null;}
         continue;
      }
@@ -600,6 +603,7 @@
    } catch (e){G.err('[story3] ' + (e.stack||e));}
  }
   const api=G.story3={S,go,start,stop,me,kn,E,W,stab,toss,act,SC,get on(){return !!S.on;},get bot(){return !!S.bot;},set bot(v){S.bot=!!v;}};
+  api.dif={hurt:d=>hurt(d),pHit:()=>pHit(),react:()=>react()};// 테스트 훅 (verify_diff): 게임이 쓰는 바로 그 함수
   G.register('story3',{
     init(){
       try {const m=knifeMesh();if(G.addMesh){G.addMesh('s3knife',m.k);G.addMesh('s3kedge',m.e);G.addMesh('s3kstk',m.s);G.addMesh('s3kglint',m.g);}} catch (e){G.err('[story3] knife ' + e);}
