@@ -702,7 +702,7 @@
     D.end3={t0:+S.t.toFixed(2),me:P.p.map(v=>+v.toFixed(2)),ok:O?O.p.map(v=>+v.toFixed(2)):null};
  }
   function credits(){// 엔딩 크레딧: 3인칭 결말 장면을 계속 그리며(카메라가 두 시신 위에서 천천히 더 올라가며 돎 — cam3) 그 위로 글자가 올라감 → 끝나거나 건너뛰면 검은 화면 → 끝 카드
-    G.story&&G.story.done&&G.story.done();// 캠페인을 마침 (크레딧 도중 처음 화면으로 가도) → 이어하기 기록 지움
+    S.jmp||G.story&&G.story.done&&G.story.done();// 캠페인을 마침 (크레딧 도중 처음 화면으로 가도) → 이어하기 기록 지움 · 엔딩을 봄 (주소 장면 점프로 온 판은 아님 — start)
     S.crDone=0;S.crT0=S.t;S.cm='cred';S.mode='';S.walk=0;S.fix=null;S.tk=1;S.tkA=null;G.timeK=1;S.slowV=0;S.red=0;
     showDl(0);showP(0);ui.ttl&&(ui.ttl.style.opacity=0);for(const k of ['t','k']) ui[k].style.opacity=0;S.hintT=0;
     document.pointerLockElement&&document.exitPointerLock();
@@ -745,7 +745,7 @@
   function end(){
     S.beat='end';S.nx=1e9;S.tk=1;G.timeK=1;showDl(0);showP(0);document.pointerLockElement&&document.exitPointerLock();
     G.credits&&G.credits.on&&G.credits.stop();
-    G.story&&G.story.done&&G.story.done();// 캠페인 끝: 이어하기 기록 지움 (홈의 싱글 칸은 처음부터만)
+    S.jmp||G.story&&G.story.done&&G.story.done();// 캠페인 끝: 이어하기 기록 지움 (홈의 싱글 칸은 처음부터만) · 주소 장면 점프로 온 판은 아님
     const e=ui.end;if(!e) return;
     e.innerHTML='<h2>스토리 5 — 끝</h2><p class=c>주석궁 외부, 폐허가 된 서강시 : 복수 · 대한민국편</p><div><button>처음 화면</button></div>';// 마지막 카드: 처음 화면만 (캠페인 — 다시 하기 · 장 고르기 없음)
     e.querySelector('button').onclick=()=>{e.style.display='none';G.story&&G.story.title?G.story.title():(stop(),location.reload());};
@@ -1312,7 +1312,7 @@
     kitOff();propOff();W.gun=null;
     G.sfx.init();G.sfx.music('calm');for(const l of LOOPS) loop(l,0);
  }
-  function start(){const sc=!S.st&&G.params.get('story')==='5'&&G.params.get('scene');S.st=1;resetD();go(sc&&BEATS.includes(sc)?sc:'intro');}
+  function start(){const sc=!S.st&&G.params.get('story')==='5'&&G.params.get('scene'),j=!!(sc&&BEATS.includes(sc));S.st=1;S.jmp=j&&sc!=='intro';resetD();go(j?sc:'intro');}// S.jmp: 주소 장면 점프(?story=5&scene=…)로 들어온 판 — 결말 · 크레딧을 봐도 캠페인을 마친 것이 아님 (done 안 부름: 이어하기 저장 · 엔딩을 본 표시 그대로)
   function stop(){
     S.on=0;showDl(0);wait.length=0;S.tk=1;G.timeK=1;
     const ru=G.ruins;if(ru){if(hasExt()) ru.ext=null;ru.on=false;}

@@ -193,6 +193,18 @@ function expected() {
     r = await p.evaluate(`(()=>{for(let i=0;i<20;i++){${STEP}}return {on:G.story5.on,beat:G.story5.S.beat,mode:G.story5.S.mode,palace:!!G.palace.on,ov:document.getElementById('ov').style.display,errs:G.errors.slice()};})()`);
     say(r.on && r.beat === 'b2' && r.palace && r.ov === 'none' && !r.errs.length && !logs.length, '?story=5&scene=b2 boots straight into battle 2: ' + JSON.stringify(r));
     await p.close();
+    // 주소 장면 점프로 결말에 바로 가면(?story=5&scene=end · credits) 캠페인을 마친 것이 아님: 엔딩을 본 표시가 켜지지 않고 이어하기 저장도 그대로 → 같은 실행에서 캠페인으로 들어온 스토리 5 는 평소대로
+    for (const sc of ['end', 'credits']) {
+      const q = await b.newPage({ viewport: { width: 960, height: 540 } }), lg = [];
+      q.on('console', m => (m.type() === 'error' || m.type() === 'warning') && !/CONTEXT_LOST|404|Failed to load/.test(m.text()) && lg.push(m.text().slice(0, 200))); q.on('pageerror', e => lg.push('pageerror ' + e.message));
+      await q.addInitScript(() => { try { localStorage.setItem('skw-campaign', '3'); } catch (e) { } });
+      await q.goto(`http://localhost:${PORT}/source/dev.html?step&q=LOW&mods=${MODS5}&lang=ko&story=5&scene=${sc}`); await q.waitForFunction(() => window.G && (G.ready || G.dead), null, { timeout: 180000 });
+      const h = await q.evaluate(`(()=>{for(let i=0;i<20;i++){${STEP}}const o={beat:G.story5.S.beat,cr:G.credits.on,end:document.getElementById('end').style.display,ending:localStorage.getItem('skw-ending'),save:localStorage.getItem('skw-campaign'),seen:G.story.seen()};
+        G.story.title();G.story.play(5);G.story5.go('credits');for(let i=0;i<3;i++){${STEP}}o.camp={cr:G.credits.on,ending:localStorage.getItem('skw-ending'),save:G.story.saved(),seen:G.story.seen()};o.errs=G.errors.slice();return o;})()`);
+      say((sc === 'end' ? h.beat === 'end' && h.end === 'grid' : h.cr) && h.ending === null && h.save === '3' && h.seen === 0 && h.camp.cr && h.camp.ending === '1' && h.camp.save === 0 && h.camp.seen === 1 && !h.errs.length && !lg.length,
+        `?story=5&scene=${sc} (URL jump) does not count as finishing the campaign: no ending flag, save 3 kept · then Story 5 from the campaign (play 5) → credits unlock as usual: ` + JSON.stringify(h));
+      await q.close();
+    }
   }
   // h) 영어: 모든 장면 · HUD · 과열 · 전사 카드 · 시한폭탄 · 쏴라 · 끝 카드 · 처음 화면 · 일시정지 이름 → G.i18n.miss 비어 있음
   if (want('en')) {

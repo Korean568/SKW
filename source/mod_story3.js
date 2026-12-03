@@ -232,7 +232,7 @@
     if(!b) return;
     const P=b.P,u=dir2(P.p,me.p),bk=fw(P.yaw)[0]*u[0] + fw(P.yaw)[2]*u[2]<-.2;
     P.hp-=bk?100:55;mark();sfx('hit',{gain:.5,rate:.42});
-    if(P.hp<=0) kill(b);else {P.pose='hit';b.t+=.7;b.st=1;}
+    if(P.hp<=0) kill(b);else {P.pose='hit';if(b.st===0) b.t*=dif('re');b.t+=.7;b.st=1;}// 다가오던 적(st 0)이 맞아 멈추면 첫 발까지의 타이머(생성 때 값)도 난이도 반응 배율 (react() 처럼 · 보통 = ×1 그대로) · 비틀거림 .7초는 그대로
  }
   function toss(){
     if(kn.cd>0||kn.n<=0||kn.ta>0) return;kn.n--;kn.cd=.5;kn.ta=.01;kn.pend=1;
@@ -254,7 +254,7 @@
       const tw=wray(k.p,d,l);
       if(h&&h.t<=tw){
         const e=E.find(x=>x.P===h.P&&!x.P.dead);
-        if(e){h.P.hp-=h.part==='limb'?60:100;mark();sfx('hit',{gain:.45,rate:.5});if(h.P.hp<=0) kill(e);else {h.P.pose='hit';e.st=1;}
+        if(e){h.P.hp-=h.part==='limb'?60:100;mark();sfx('hit',{gain:.45,rate:.5});if(h.P.hp<=0) kill(e);else {h.P.pose='hit';if(e.st===0) e.t*=dif('re');e.st=1;}// 단검처럼: 다가오던 적이 멈추면 첫 발 타이머 × 난이도 반응 배율
           drop([h.P.p[0] + d[0]*.4,0,h.P.p[2] + d[2]*.4],k.yaw);}
         else drop([k.p[0] + d[0]*(h.t - .3),0,k.p[2] + d[2]*(h.t - .3)]);
         kn.fly.splice(i,1);continue;

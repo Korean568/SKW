@@ -83,8 +83,9 @@
     return true;
   }
   function stop(){if(!S.on) return;S.on=0;S.hold=0;S.onEnd=null;el&&(el.className='');document.documentElement.classList.remove('cred');}
+  let eat=0;// 롤 위를 누른 채(빨리 감기) 롤이 끝나면: 그 손가락 · 마우스를 뗄 때 생기는 click 한 번은 버림 — 롤이 닫힌 자리에 나온 홈 버튼(싱글 · 크레딧)이나 끝 카드 버튼이 눌리지 않게 (새로 누르면 풀림)
   function finish(skip){
-    if(!S.on) return;const f=S.onEnd;D.ends.push({from:S.from,skip:skip?1:0,t:+S.t.toFixed(2)});
+    if(!S.on) return;const f=S.onEnd;eat=S.hold?1:0;D.ends.push({from:S.from,skip:skip?1:0,t:+S.t.toFixed(2)});
     stop();try {G.sfx.music('off',skip?.25:1.2);} catch (e){}
     if(f) try {f(!!skip);} catch (e){G.err('[credits] onEnd ' + (e.stack||e));}
   }
@@ -124,6 +125,8 @@ html.touch #cr h3{font-size:max(13px,min(1.05vw,1.8vh))}html.touch #cr h4{font-s
       // 누르고 있기 = 빨리 감기 (마우스 · 손가락 — 건너뛰기 버튼 제외)
       el.addEventListener('pointerdown',e=>{if(!S.on||e.target.closest('button')) return;S.hold=1;});
       for(const t of ['pointerup','pointercancel','blur']) addEventListener(t,()=>{S.hold=0;});
+      addEventListener('click',e=>{if(!eat) return;eat=0;e.preventDefault();e.stopImmediatePropagation();},true);// finish 의 eat: 롤에서 시작한 누름의 click 은 아무 데도 닿지 않음
+      addEventListener('pointerdown',()=>{eat=0;},true);addEventListener('pointerup',()=>{eat&&setTimeout(()=>{eat=0;},400);},true);// 새 누름 · 뗀 뒤 click 이 안 오면(끌기) 풀림
       el.addEventListener('contextmenu',e=>e.preventDefault());
       addEventListener('keydown',e=>{if(!S.on||G.paused||e.repeat) return;if(e.code==='Escape'||e.code==='Enter'||e.code==='NumpadEnter'){e.preventDefault();sw=e.code;skip();}});
       // 건너뛴 키를 누르고 있으면: 그 키의 자동 반복이 뒤 화면에 닿지 않게 (Esc → 끝 카드 위 일시정지 메뉴 · Enter → 끝 카드 뒤 처음 화면의 버튼) — 손을 떼면 풀림
