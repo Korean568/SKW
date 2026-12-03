@@ -10,6 +10,9 @@
 //   크레딧 시작 때 저장 지움 · 크레딧 82초 1배속 · 구역 전부 화면에 · 끝 카드 → 처음 화면(저장 없음) · 스토리 5 전투 숫자 · K7 은 클릭으로 ·
 //   pageerror · console.error · G.errors 없음 · 플레이어가 열지 않은 일시정지 메뉴 없음 · 주석궁 실내의 적이 벽 · 기둥 안에 서 있지 않음 ·
 //   진행 없음(--stall) · 같은 전투 처음부터 다시 6번 이상(전사 반복) · 전체 시간(--wall) 이면 실패 + 스크린숏
+//   엔딩을 본 사람(0.21): 엔딩 전 홈은 싱글 · 멀티뿐 (크레딧 버튼 · 싱글 칸 난이도 줄 없음 · skw-ending 없음 — 처음 실행 · 새로고침 뒤 · 스토리마다 시작 때) → 스토리 5 가 크레딧으로
+//   넘어갈 때 켜짐 (그 전에 켜지면 실패) → 끝 카드 → 처음 화면: 홈에 크레딧 · 싱글 칸 맨 위 난이도 ◂ 보통 ▸ · 이어하기 기록 없음. 난이도는 캠페인 내내 보통 (G.diff 배율 1 · 1 · 1, 매 프레임)
+// 3번째 전투(봇): 집무실 문 안에서 부하를 쏨 · 안 보이면 방 안으로 · 바닥 총은 가진 총이 모두 비었을 때만 경로점을 따라 (2번째 전투는 40발 아래면)
 // 옵션: --from-build <html>  이미 빌드한 스토리 게임 (기본: desktop/scripts/build-story.js 로 지금 소스를 빌드 = PC판 · 업데이트와 같은 파일)
 //       --dev               빌드 대신 dev.html + 스토리 빌드와 같은 모듈 목록 (build.js 에서 읽어 비교)
 //       --out <폴더>         스크린숏 pt_*.png · 결과 JSON (기본: 운영체제 임시 폴더/skw-campaign — 저장소 안에 두지 말 것)
@@ -124,11 +127,22 @@ function pageDriver(o) {
   const pray = (o2, d, m) => { const P = G.palace; let t = m; try { if (P && P.K && P.ray) t = P.ray(o2, d, m); } catch (e) { } return Number.isFinite(t) ? min(t, m) : m; };
   const pgnd = (x, z) => { const P = G.palace; let y = 0; try { if (P && P.K && P.ground) y = P.ground(x, z); } catch (e) { } return Number.isFinite(y) ? y : 0; };
   const plos = (a, b, tol) => { const d = sub(b, a), l = len(d) || 1; return pray(a, [d[0] / l, d[1] / l, d[2] / l], l) >= l - (tol || .25); };
-  function pnav(p, g) {
-    if (plos([p[0], p[1] + 1.1, p[2]], [g[0], pgnd(g[0], g[2]) + 1.1, g[2]])) return g;
+  // s = 길 상태 (지금 향하는 경로점 번호 ni) — 게임 navTo 처럼 기억함. 예전에는 매 프레임 가장 가까운 경로점에서 1 m 넘으면 그 점으로 되돌아가
+  //   (경로점 사이가 6 m 넘는 홀에서) 1 m 경계를 오가며 돌기만 함 → 스토리 3 호위전에서 보이지 않는 곳의 투척단검을 주우러 가다 고혁명(7 m 안에서만 감)이 기다려 진행 없음
+  function pnav(p, g, s) {
+    s = s || {};
+    if (plos([p[0], p[1] + 1.1, p[2]], [g[0], pgnd(g[0], g[2]) + 1.1, g[2]])) { s.ni = null; return g; }
     const k = G.palace && G.palace.K, P = k && k.path; if (!P || P.length < 2) return g;
     const near = q => { let b = 0, bd = 1e9; P.forEach((w, i) => { const d = dxz(w, q); if (d < bd) { bd = d; b = i; } }); return b; };
-    const a = near(p), b = near(g); if (dxz(p, P[a]) > 1) return P[a]; return P[a + Math.sign(b - a)] || g;
+    const b = near(g); if (s.ni == null || !P[s.ni] || dxz(p, P[s.ni]) > 8) s.ni = near(p);
+    if (dxz(p, P[s.ni]) < .6) { if (s.ni === b) return g; s.ni += Math.sign(b - s.ni); }
+    return P[s.ni];
+  }
+  function ppath(p, g) { // 경로점 목록: 보이면 곧장, 아니면 가까운 경로점부터 목표에 가까운 경로점까지 차례로 → 목표 (pnav 처럼 매 프레임 고르면 1 m 경계에서 오감)
+    if (plos([p[0], p[1] + 1.1, p[2]], [g[0], pgnd(g[0], g[2]) + 1.1, g[2]])) return [g];
+    const k = G.palace && G.palace.K, P = k && k.path; if (!P || P.length < 2) return [g];
+    const near = q => { let b = 0, bd = 1e9; P.forEach((w, i) => { const d = dxz(w, q); if (d < bd) { bd = d; b = i; } }); return b; };
+    const a = near(p), b = near(g), o = []; for (let i = a; ; i += Math.sign(b - a)) { o.push(P[i]); if (i === b) break; } o.push(g); return o;
   }
 
   /* ── 스토리 1: 컷신은 손대지 않음 · 기내 전투 ── */
@@ -215,12 +229,15 @@ function pageDriver(o) {
         const eY = wrap(yawTo(me.p, tq) - me.yaw), eP = atan2(tq[1] - ey[1], dxz(tq, ey)) - me.pit, ok = abs(eY) < .06;
         if (bd < 1.5) { busy = 1; aim(eY, eP, k); if (ok && kn.cd <= 0) click(0, 2); }
         else if (see && kn.n > 0 && bd < 18) { busy = 1; aim(eY, eP, k); if (ok && kn.cd <= 0 && kn.ta <= 0) click(2, 2); }
-        else goal = bd < 6 ? b.P.p : pnav(me.p, b.P.p); // 가까운데 안 보이면 곧장 달려듦 (단검 거리로) · 멀면 복도 경로점
+        else goal = bd < 6 ? b.P.p : pnav(me.p, b.P.p, st); // 가까운데 안 보이면 곧장 달려듦 (단검 거리로) · 멀면 복도 경로점
       } else if (kn.n < 6 && kn.fl.length) {
-        let f = null, fd = 1e9; for (const q of kn.fl) { const d = dxz(q.p, me.p); if (d < fd) { fd = d; f = q; } }
-        if (fd < 16) goal = pnav(me.p, f.p);
+        let f = null, fd = 1e9; for (const q of kn.fl) { if (st.kSkip && st.kSkip.has(q)) continue; const d = dxz(q.p, me.p); if (d < fd) { fd = d; f = q; } }
+        if (f !== st.kf) { st.kf = f; st.kT = st.kS = st.kN = 0; st.kP = me.p.slice(); } // 같은 단검을 6초 동안 제자리 · 2.2 m 안에서 2초 넘게 못 주움 · 30초 → 그 단검은 두고 감 (사람처럼)
+        else if (f) { st.kT += C.dt; st.kN = fd < 2.2 ? st.kN + C.dt : 0; if (dxz(me.p, st.kP) > .3) { st.kP = me.p.slice(); st.kS = 0; } else st.kS += C.dt;
+          if (st.kS > 6 || st.kN > 2 || st.kT > 30) { const q = G.palace.collide([f.p[0], 0, f.p[2]], .05); E('knifeSkip', { p: f.p.map(v => +v.toFixed(2)), me: me.p.map(v => +v.toFixed(2)), inWall: +H(q[0] - f.p[0], q[2] - f.p[2]).toFixed(2), stuck: +st.kS.toFixed(1), near: +st.kN.toFixed(1), t: +st.kT.toFixed(1) }); (st.kSkip || (st.kSkip = new WeakSet())).add(f); st.kf = null; f = null; } }
+        if (f && fd < 16) { goal = fd < 2 ? f.p : pnav(me.p, f.p, st); if (fd < 2.2 && C.eCd <= 0) { tap('KeyE', 3); C.eCd = .4; } } // 2.2 m 안: E 줍기 (밟지 못하는 자리)
       }
-      if (!goal && !busy && W.ko && dxz(me.p, W.ko.p) >= 2.8) goal = pnav(me.p, W.ko.p);
+      if (!goal && !busy && W.ko && dxz(me.p, W.ko.p) >= 2.8) goal = pnav(me.p, W.ko.p, st);
       if (goal) { if (st.ng && st.ngT > 0 && dxz(st.ng, goal) > .5 && dxz(me.p, st.ng) > .6) goal = st.ng; else { st.ng = goal; st.ngT = .5; } st.ngT -= C.dt; } // 길 목표는 .5초 지킴 (두 경로점 사이에서 제자리 돌기 없음)
       if (goal) want = walkTo(st, me, goal, k, { run: 1 });
     } else if (S.g === 'toko') {
@@ -280,12 +297,31 @@ function pageDriver(o) {
     else if (mag === 0 && pool > 0 && A.st.rl <= 0) tap('KeyR', 3);
     if (S.plate <= 10 && S.spare > 0 && S.pw <= 0) tap('KeyF', 3);
     let ammo = 0; { const seen = {}; for (const q of iv.slot) if (q) { ammo += iv.mag[q] | 0; const c = A.W[q].cal; if (!seen[c]) { seen[c] = 1; ammo += iv.pool[c] | 0; } } }
-    // 걸을 곳: 2번째 전투 = 홀 안 세 곳을 돌며 · 문 앞 표지 · 3번째 전투 = 집무실 문 앞 (게임 목표 표지와 같은 자리)
+    // 걸을 곳: 2번째 전투 = 홀 안 세 곳을 돌며 · 문 앞 표지 · 3번째 전투 = 집무실 문 안 (게임 목표 표지와 같은 자리) — 거기서 남은 부하가 안 보이면 그 부하 쪽으로 (사람처럼 방 안으로 들어가 찾음)
     let goal = null;
     if (S.beat === 'b2') { const WP = [[18.4, 0, 32], [14, 0, 35], [22, 0, 35]]; if ((st.wT = (st.wT || 0) - C.dt) <= 0 || dxz(me.p, WP[(st.wi | 0) % 3]) < .5) { st.wT = 6; st.wi = (st.wi | 0) + 1; } goal = WP[st.wi % 3]; }
     else if (S.g === 'atDoor' || S.beat === 'door') { for (const q of [[19, 0, 40], [19, 0, 46], [19.2, 0, 55.4]]) if (me.p[2] < q[2] - .5) { goal = q; break; } goal = goal || [19.2, 0, 55.4]; }
-    else if (S.beat === 'b3') goal = me.p[2] < 59.8 ? [19, 0, 60.2] : [19, 0, 61.4];
-    if (ammo < 40 && A.drops && A.drops.list.length) { let it = null, d0 = 1e9; for (const q of A.drops.list) { const d = dxz(q.p, me.p); if (d < d0) { d0 = d; it = q; } } if (it) { goal = it.p; if (A.drops.near && C.eCd <= 0) { tap('KeyE', 3); C.eCd = .4; } } }
+    else if (S.beat === 'b3') {
+      goal = me.p[2] < 59.8 ? [19, 0, 60.2] : [19, 0, 61.4];
+      st.hunt = b ? 0 : (st.hunt || 0) + (me.p[2] >= 59.8 ? C.dt : 0);
+      if (st.hunt > 1.5) { let h = null, hd = 1e9; for (const e of S5.E2) if (e.hench && !e.P.dead) { const d = dxz(e.P.p, me.p); if (d < hd) { hd = d; h = e; } } if (h) goal = hd > 1.2 ? h.P.p : null; } // 집무실 안 (경로점 없음): 곧장 (막히면 walkTo 의 옆걸음)
+    }
+    // 바닥 총 줍기: 2번째 전투(25명)는 40발 아래면 · 3번째 전투(부하 2명)는 가진 총이 모두 비었을 때만 — 예전에는 3번째 전투에서도 40발 아래면 장전된 K7 을 든 채 집무실을 떠나
+    //   홀의 총을 주우러 오가다(18발짜리를 주워도 40 아래라 다시) 벽에 막혀 240초 진행 없음. 길 = 복도 경로점 목록(ppath) · 6초 동안 제자리이거나 1 m 안에서 3초 넘게 못 주운 총
+    //   (벽 너머 · 가득 찬 같은 총 등)과 40초 넘게 못 간 총은 다시 고르지 않음 · 총알이 하나도 없으면 빈 총으로 겨누고 서 있지 않고 주우러 감
+    const low = S.beat === 'b3' ? ammo <= 0 : ammo < 40;
+    if (ammo <= 0) b = null;
+    if (low && A.drops && A.drops.list.length) {
+      const skip = st.skip || (st.skip = new WeakSet());
+      let it = null, d0 = 1e9; for (const q of A.drops.list) { if (skip.has(q) || abs(q.p[1] - me.p[1]) > 1.2) continue; const d = dxz(q.p, me.p); if (d < d0) { d0 = d; it = q; } }
+      if (it !== st.dk) { st.dk = it; st.dT = st.dS = st.dN = 0; st.dP = me.p.slice(); st.dW = it ? ppath(me.p, it.p) : null; }
+      else if (it) {
+        st.dT += C.dt; st.dN = d0 < 1 ? st.dN + C.dt : 0;
+        if (dxz(me.p, st.dP) > .3) { st.dP = me.p.slice(); st.dS = 0; } else st.dS += C.dt;
+        if (st.dS > 6 || st.dN > 3 || st.dT > 40) { E('dropSkip', { p: it.p.map(v => +v.toFixed(1)), id: it.id, stuck: +st.dS.toFixed(1), near: +st.dN.toFixed(1), t: +st.dT.toFixed(1) }); skip.add(it); st.dk = null; it = null; }
+      }
+      if (it) { const P = st.dW; while (P.length > 1 && dxz(me.p, P[0]) < .75) P.shift(); goal = P[0]; if (A.drops.near && C.eCd <= 0) { tap('KeyE', 3); C.eCd = .4; } }
+    }
     if (b) {
       const v = sub(b, ey), eY = wrap(atan2(v[0], v[2]) - me.yaw), eP = atan2(v[1], H(v[0], v[2])) - me.pit;
       aim(eY, eP, k); btn(2, bd > 10 ? 1 : 0);
@@ -317,7 +353,9 @@ function pageDriver(o) {
   /* ── 관찰: 장면 · 관문 · 장 넘김 카드 · 전사 · 크레딧 · 스크린숏 때 · 멈춤 ── */
   const cur = () => G.story.S.on ? 1 : [2, 3, 4, 5].find(n => G['story' + n] && G['story' + n].on) || 0;
   const SS = n => n === 1 ? G.story.S : n ? G['story' + n].S : null;
-  const BSHOT = { 1: { fight: 8 }, 2: { drag: 6, choice: 1.5 }, 3: { escort: 8 }, 4: { talk: 3 }, 5: { b1: 20, b2: 12, b3: 3, final: 6 } }; // 장면 안 스크린숏 (장면 시작 뒤 게임초)
+  const dSt = () => { const d = G.diff; return d ? [d.lv, d.dmg, d.aim, d.re, d.on ? 1 : 0] : null; }; // 난이도: 단계 · 피해 · 명중 · 반응 배율 · 켜짐(엔딩을 봄)
+  const endSt = () => ({ seen: G.story.seen ? G.story.seen() : null, end: localStorage.getItem('skw-ending'), dls: localStorage.getItem('skw-diff'), diff: dSt() });
+  const BSHOT = { 1: { fight: 8 }, 2: { drag: 6, choice: 1.5, execute: 10, refuse: 4 }, 3: { escort: 8 }, 4: { talk: 3 }, 5: { b1: 20, b2: 12, b3: 3, final: 6 } }; // 장면 안 스크린숏 (장면 시작 뒤 게임초)
   function shot(name) { if (C.shots[name]) return false; need({ k: 'shot', name }); return true; }
   function kills(n) {
     if (n === 1) return G.fps && G.fps.on ? G.fps.S.kills : 0;
@@ -327,7 +365,7 @@ function pageDriver(o) {
   }
   function observe() {
     const n = cur(), TR = G.story.TR, S = SS(n);
-    if (n !== C.story) { E('story', { to: n, save: G.story.saved(), beat: S ? S.beat : '' }); C.story = n; C.sT0 = C.gt; C.beat = ''; C.gate = ''; C.st = {}; C.chose = 0; C.kT = 0; C.kDone = 0; releaseAll(); }
+    if (n !== C.story) { E('story', Object.assign({ to: n, save: G.story.saved(), beat: S ? S.beat : '' }, endSt())); C.story = n; C.sT0 = C.gt; C.beat = ''; C.gate = ''; C.st = {}; C.chose = 0; C.kT = 0; C.kDone = 0; releaseAll(); }
     if (S && S.beat !== C.beat) { C.beat = S.beat; C.bT0 = C.gt; E('beat', { save: G.story.saved() }); C.st = Object.assign({}, { tg: null }); }
     const g = S ? S.g || '' : ''; if (g !== C.gate) { C.gate = g; g && E('gate', { g }); }
     if (TR.n && !C.card) { C.card = TR.n; C.cardT0 = C.gt; releaseAll(); E('card', { n: TR.n, save: G.story.saved(), ls: localStorage.getItem('skw-campaign'), text: txt($('end')) }); }
@@ -349,14 +387,17 @@ function pageDriver(o) {
         C.inW.set(e, w);
       }
     }
+    // 난이도: 캠페인 내내 보통 (배율 1 · 1 · 1) — 엔딩 전에는 잠겨 있고, 엔딩 뒤에도 이 시험은 바꾸지 않음
+    const d = G.diff; if (!C.diffBad && (!d || d.lv !== 'normal' || d.dmg !== 1 || d.aim !== 1 || d.re !== 1)) { C.diffBad = 1; E('diffBad', { diff: dSt() }); }
     // 크레딧: 구역마다 화면에 들어왔는지
     const K = G.credits;
     if (K && K.on) {
-      if (!C.cr) { C.cr = { t0: C.gt, seen: {}, secs: [] }; E('credits', { save: G.story.saved(), ls: localStorage.getItem('skw-campaign') }); }
+      if (!C.cr) { C.cr = { t0: C.gt, seen: {}, secs: [] }; E('credits', Object.assign({ save: G.story.saved(), ls: localStorage.getItem('skw-campaign'), from: K.S.from }, endSt())); }
       if (G.frame % 10 === 0) { const col = K.el && K.el.querySelector('.col'); if (col) [...col.children].forEach((c, i) => { const r = c.getBoundingClientRect(), nm = (c.querySelector('h3') || c).textContent.trim().slice(0, 14) || c.className; C.cr.secs[i] = nm; if (r.bottom > innerHeight * .1 && r.top < innerHeight * .9 && C.cr.seen[i] == null) C.cr.seen[i] = +(K.S.t).toFixed(1); }); C.cr.ff = max(C.cr.ff || 1, K.S.ff); }
       if (K.S.t >= 3 && shot('credits_start')) return;
       if (K.S.t >= K.K.SCROLL + 1.5 && shot('credits_end')) return;
-    } else if (C.cr && !C.cr.t1) { C.cr.t1 = C.gt; E('creditsEnd', { dur: +(C.gt - C.cr.t0).toFixed(2), ends: K.D.ends.slice(-1)[0], seen: C.cr.seen, secs: C.cr.secs }); }
+    } else if (!C.cr && !C.seenEarly && G.story.seen && G.story.seen()) { C.seenEarly = 1; E('seenEarly', endSt()); } // 엔딩을 본 표시는 크레딧이 시작될 때 처음 켜져야 함
+    else if (C.cr && !C.cr.t1) { C.cr.t1 = C.gt; E('creditsEnd', { dur: +(C.gt - C.cr.t0).toFixed(2), ends: K.D.ends.slice(-1)[0], seen: C.cr.seen, secs: C.cr.secs }); }
     // 끝 카드
     if (n === 5 && S.beat === 'end' && disp('end') === 'grid') { if (shot('final_card')) return; return need({ k: 'final' }); }
     // 진행 없음
@@ -385,8 +426,8 @@ function pageDriver(o) {
     try {
       if (n === 1 && G.fps.on) { const pl = G.fps.pl; Object.assign(o2, { p: r(pl.p), yaw: +pl.yaw.toFixed(2), kills: G.fps.S.kills, plate: G.fps.S.plate | 0, spare: G.fps.S.spare, live: G.fps.E().filter(e => !e.P.dead).map(e => r(e.P.p)) }); }
       if (n === 2 || n === 3 || n === 5) { const M = G['story' + n], me = M.me, S = M.S; Object.assign(o2, { p: r(me.p), yaw: +wrap(me.yaw).toFixed(2), pit: +me.pit.toFixed(2), beat: S.beat, g: S.g, walk: S.walk, mode: S.mode, cm: S.cm }); }
-      if (n === 3) { const S3 = G.story3; o2.ko = r(S3.W.ko.p); o2.ki = S3.S.ki; o2.hp = Math.round(S3.me.hp); o2.foes = S3.E.filter(e => !e.P.dead).map(e => ({ k: e.k, st: e.st, p: r(e.P.p) })); }
-      if (n === 5) { const S5 = G.story5, me = S5.me, ey = [me.p[0], me.p[1] + me.eh, me.p[2]]; o2.plate = S5.S.plate | 0; o2.foes = S5.E2.filter(e => !e.P.dead).map(e => { const h = PPeye(e.P); return { hench: !!e.hench, p: r(e.P.p), pose: e.P.pose, vis: e.P.vis, myLos: +(pray(ey, nrm(sub(h, ey)), len(sub(h, ey))) - len(sub(h, ey))).toFixed(2), theirLos: +(pray(h, nrm(sub(ey, h)), len(sub(ey, h))) - len(sub(ey, h))).toFixed(2), tg: !!e.tg }; }); }
+      if (n === 3) { const S3 = G.story3; o2.ko = r(S3.W.ko.p); o2.ki = S3.S.ki; o2.hp = Math.round(S3.me.hp); o2.foes = S3.E.filter(e => !e.P.dead).map(e => ({ k: e.k, st: e.st, p: r(e.P.p) })); o2.kn = S3.kn.n; o2.fl = S3.kn.fl.map(q => r(q.p)); }
+      if (n === 5) { const S5 = G.story5, me = S5.me, ey = [me.p[0], me.p[1] + me.eh, me.p[2]]; o2.plate = S5.S.plate | 0; { const A = G.arms; o2.gun = [A.cur, A.mag, A.pool]; o2.drops = A.drops ? A.drops.list.map(q => r(q.p)) : []; } o2.foes = S5.E2.filter(e => !e.P.dead).map(e => { const h = PPeye(e.P); return { hench: !!e.hench, p: r(e.P.p), pose: e.P.pose, vis: e.P.vis, myLos: +(pray(ey, nrm(sub(h, ey)), len(sub(h, ey))) - len(sub(h, ey))).toFixed(2), theirLos: +(pray(h, nrm(sub(ey, h)), len(sub(ey, h))) - len(sub(ey, h))).toFixed(2), tg: !!e.tg }; }); }
     } catch (e) { o2.err = String(e); }
     return o2;
   };
@@ -464,7 +505,11 @@ if (require.main === module) (async () => {
     await p.evaluate(nm => { __cp.shots[nm] = 1; __cp.unsnap(); }, name); R.shotNames.push(name); vlog(`  [shot] ${path.basename(f)}`);
   };
   const home = () => p.evaluate(() => { const ov = document.getElementById('ov'), H = G.story.H, vis = e => e && e.style.display !== 'none' && getComputedStyle(e).visibility !== 'hidden';
-    return { ov: getComputedStyle(ov).display, view: H.v, cf: H.cf, save: G.story.saved(), ls: localStorage.getItem('skw-campaign'), items: [...ov.querySelectorAll(H.cf ? 'div.cf [data-f]' : H.v === 'single' ? 'div.sp>[data-f]' : 'div.hm [data-f]')].filter(vis).map(b => b.classList[0] + (b.classList.contains('f') ? '*' : '')), ctl: ov.querySelector('.ct small').textContent, any: G.story.S.on || [2, 3, 4, 5].some(n => G['story' + n].on), end: document.getElementById('end').style.display, menu: G.desktop ? G.desktop.menu : '', music: G.sfx && G.sfx.mode ? G.sfx.mode() : '' }; });
+    return { ov: getComputedStyle(ov).display, view: H.v, cf: H.cf, save: G.story.saved(), ls: localStorage.getItem('skw-campaign'), items: [...ov.querySelectorAll(H.cf ? 'div.cf [data-f]' : H.v === 'single' ? 'div.sp>[data-f]' : 'div.hm [data-f]')].filter(vis).map(b => b.classList[0] + (b.classList.contains('f') ? '*' : '')), ctl: ov.querySelector('.ct small').textContent, any: G.story.S.on || [2, 3, 4, 5].some(n => G['story' + n].on), end: document.getElementById('end').style.display, menu: G.desktop ? G.desktop.menu : '', music: G.sfx && G.sfx.mode ? G.sfx.mode() : '',
+      cd: !!ov.querySelector('.hm .cd') && vis(ov.querySelector('.hm .cd')), df: vis(ov.querySelector('.sp .df')), dfv: (ov.querySelector('.sp .df b') || {}).textContent || '', // 크레딧 버튼 · 난이도 줄 (엔딩을 본 뒤에만)
+      seen: G.story.seen(), ending: localStorage.getItem('skw-ending'), dls: localStorage.getItem('skw-diff'), diff: G.diff ? [G.diff.lv, G.diff.dmg, G.diff.aim, G.diff.re, G.diff.on ? 1 : 0] : null }; });
+  const NORMAL = on => JSON.stringify(['normal', 1, 1, 1, on ? 1 : 0]); // 보통 · 배율 1 · 1 · 1 (on = 엔딩을 봐서 난이도가 열림)
+  const locked0 = x => !x.cd && !x.df && x.seen === 0 && x.ending === null && x.dls === null && JSON.stringify(x.diff) === NORMAL(0); // 엔딩 전: 크레딧 · 난이도 없음 · 보통
   const realClick = async sel => { await p.click(sel, { timeout: 8000 }); R.clicks.push(sel); vlog(`  [click] ${sel}`); };
 
   // 2) 부팅 → 홈 (저장 없음) → 싱글 → 처음부터
@@ -472,11 +517,11 @@ if (require.main === module) (async () => {
   say(!info.dead && info.mode === 'story' && !info.has.length, `부팅: mode ${info.mode} · ${info.label} (내부 ${info.ver}) · 그래픽 ${info.Q} · 모듈 ${info.mods.length}개${info.has.length ? ' · 없음 ' + info.has : ''}`);
   if (opt('dev', false)) { const want = storyMods(), got = await p.evaluate(() => [...document.scripts].map(s => (s.src.match(/mod_(\w+)\.js/) || [])[1]).filter(Boolean)); say(JSON.stringify(got) === JSON.stringify(want), `dev.html 모듈 = 스토리 빌드 모듈 (${got.length})`); }
   let h = await home();
-  say(h.ov === 'grid' && h.view === 'home' && h.save === 0 && h.ls === null && !h.any, `홈: 처음 실행 (저장 없음) ${JSON.stringify(h)}`);
+  say(h.ov === 'grid' && h.view === 'home' && h.save === 0 && h.ls === null && !h.any && JSON.stringify(h.items) === '["sg*","mt"]' && locked0(h), `홈: 처음 실행 (저장 없음) · 싱글 · 멀티만 (크레딧 없음) · 난이도 보통 ×1 잠김 ${JSON.stringify(h)}`);
   await shoot('home_start');
   await realClick('#ov .sg'); await p.evaluate(() => __cp.ticks(2));
   h = await home();
-  say(h.view === 'single' && JSON.stringify(h.items) === JSON.stringify(['nw*', 'bk']), `싱글 칸: 이어하기 없음 · 처음부터(고름) · 뒤로 ${JSON.stringify(h.items)}`);
+  say(h.view === 'single' && JSON.stringify(h.items) === JSON.stringify(['nw*', 'bk']) && locked0(h), `싱글 칸: 난이도 줄 없음 · 이어하기 없음 · 처음부터(고름) · 뒤로 ${JSON.stringify(h.items)}`);
   await realClick('#ov .nw');
   if ((await home()).cf) { log('  처음부터 확인 → 시작'); await realClick('#ov .cy'); }
   const s1 = await p.evaluate(() => ({ on: G.story.S.on, beat: G.story.S.beat, save: G.story.saved(), ls: localStorage.getItem('skw-campaign'), ov: document.getElementById('ov').style.display }));
@@ -531,12 +576,12 @@ if (require.main === module) (async () => {
       gtOff = pre.st.gt; seg = 1; R.preReload = pre;
       await boot();
       h = await home();
-      say(h.ov === 'grid' && h.view === 'home' && h.save === 3 && h.ls === '3' && !h.any, `새로고침 → 홈 · 저장 3 (${h.ls})`);
+      say(h.ov === 'grid' && h.view === 'home' && h.save === 3 && h.ls === '3' && !h.any && JSON.stringify(h.items) === '["sg*","mt"]' && locked0(h), `새로고침 → 홈 · 저장 3 (${h.ls}) · 싱글 · 멀티만 (크레딧 없음 · 난이도 보통 잠김) ${JSON.stringify(h.items)}`);
       await shoot('home_after_reload');
       await p.keyboard.press('Enter'); await p.evaluate(() => __cp.ticks(2));
       h = await home();
       const ctl = await p.evaluate(() => { const t = G.story.CH[2][0], i = t.lastIndexOf(' · '); return i < 0 ? t : t.slice(0, i); });
-      say(h.view === 'single' && JSON.stringify(h.items) === JSON.stringify(['ct*', 'nw', 'bk']) && h.ctl.replace(/\s+/g, ' ') === ctl, `Enter → 싱글 칸: 이어하기(고름) '${h.ctl}' · 처음부터 · 뒤로`);
+      say(h.view === 'single' && JSON.stringify(h.items) === JSON.stringify(['ct*', 'nw', 'bk']) && h.ctl.replace(/\s+/g, ' ') === ctl && locked0(h), `Enter → 싱글 칸: 이어하기(고름) '${h.ctl}' · 처음부터 · 뒤로 (난이도 줄 없음)`);
       await p.keyboard.press('Enter');
       const s3 = await p.evaluate(() => ({ on: G.story3.on, beat: G.story3.S.beat, save: G.story.saved(), ov: document.getElementById('ov').style.display, s1: G.story.S.on }));
       say(s3.on && s3.beat === 'meet' && s3.save === 3 && s3.ov === 'none' && !s3.s1, `Enter(이어하기) → 스토리 3 처음(${s3.beat}) · 저장 ${s3.save}`);
@@ -549,10 +594,13 @@ if (require.main === module) (async () => {
       await realClick('#end button'); await p.evaluate(() => __cp.ticks(3));
       h = await home();
       say(h.ov === 'grid' && h.view === 'home' && !h.any && h.end === 'none' && h.save === 0 && h.ls === null, `처음 화면 → 홈 (저장 없음) ${JSON.stringify({ ov: h.ov, view: h.view, end: h.end, music: h.music })}`);
+      say(JSON.stringify(h.items) === '["sg*","mt","cd"]' && h.cd && h.seen === 1 && h.ending === '1' && JSON.stringify(h.diff) === NORMAL(1), `엔딩 뒤 홈: 싱글 · 멀티 · 크레딧 (엔딩 본 표시 ${h.ending}) · 난이도 ${JSON.stringify(h.diff)} ${JSON.stringify(h.items)}`);
+      await shoot('home_final');
       await p.keyboard.press('Enter'); await p.evaluate(() => __cp.ticks(2));
       h = await home();
-      say(h.view === 'single' && JSON.stringify(h.items) === JSON.stringify(['nw*', 'bk']), `싱글 칸: 이어하기 없음 · 처음부터만 ${JSON.stringify(h.items)}`);
-      await shoot('home_final');
+      say(h.view === 'single' && JSON.stringify(h.items) === JSON.stringify(['df', 'nw*', 'bk']) && h.df && h.dfv === '보통' && JSON.stringify(h.diff) === NORMAL(1) && h.dls === null && h.save === 0 && h.ls === null,
+        `엔딩 뒤 싱글 칸: 난이도 ◂ ${h.dfv} ▸ · 이어하기 없음 · 처음부터(고름) · 뒤로 · 저장 없음 · 보통 = 1 · 1 · 1 ${JSON.stringify({ items: h.items, diff: h.diff })}`);
+      await shoot('single_final');
       done = true;
     }
     else if (nd.k === 'stall' || nd.k === 'fail') { fatal = nd.why; R.diag = await p.evaluate(() => __cp.diag()).catch(e => String(e)); log('  상태: ' + JSON.stringify(R.diag)); await shoot(nd.k === 'stall' ? 'stall' : 'fail').catch(() => 0); }
@@ -581,7 +629,10 @@ if (require.main === module) (async () => {
   }
   const s1card = cards.find(e => e.n === 1); say(!!s1card && /사살한 북한군 50 \/ 50/.test(s1card.text), `스토리 1 카드: 사살한 북한군 50 / 50`);
   const cr = EV.find(e => e.k === 'credits'), cre = EV.find(e => e.k === 'creditsEnd');
-  say(!!cr && cr.save === 0 && cr.ls === null, `크레딧 시작 때 이어하기 기록 지움 (저장 ${cr && cr.save})`);
+  say(!!cr && cr.save === 0 && cr.ls === null && cr.from === 's5', `크레딧 시작 때 이어하기 기록 지움 (저장 ${cr && cr.save} · ${cr && cr.from})`);
+  say(!!cr && cr.seen === 1 && cr.end === '1' && JSON.stringify(cr.diff) === NORMAL(1) && !EV.some(e => e.k === 'seenEarly'), `엔딩 본 표시는 스토리 5 가 크레딧으로 넘어갈 때 켜짐 (그 전에는 없음) · 난이도 열림 · 보통 ${cr ? JSON.stringify({ seen: cr.seen, end: cr.end, diff: cr.diff }) : ''}${EV.some(e => e.k === 'seenEarly') ? ' 일찍 켜짐 ' + JSON.stringify(EV.find(e => e.k === 'seenEarly')) : ''}`);
+  { const ss = EV.filter(e => e.k === 'story' && e.to), bad2 = ss.filter(e => e.seen !== 0 || e.end !== null || e.dls !== null || JSON.stringify(e.diff) !== NORMAL(0)), db = EV.find(e => e.k === 'diffBad');
+    say(ss.length > 0 && !bad2.length && !db, `난이도: 캠페인 내내 보통 × 1 · 1 · 1 (스토리 시작 ${ss.length}번 · 엔딩 전에는 잠김 · 매 프레임 확인)${bad2.length ? ' ' + JSON.stringify(bad2.map(e => [e.to, e.seen, e.end, e.diff])) : ''}${db ? ' 바뀜 ' + JSON.stringify(db) : ''}`); }
   const secs = cre ? cre.secs.length : 0, seen = cre ? Object.keys(cre.seen).length : 0;
   say(!!cre && cre.ends && cre.ends.skip === 0 && cre.ends.t >= 82 && cre.dur >= 82 && secs > 0 && seen === secs && st.cr && st.cr.ff === 1 && R.final && R.final.maxFF === 1,
     `엔딩 크레딧 끝까지 (건너뛰기 없음 · 1배속): ${cre ? `${cre.dur} s · ${JSON.stringify(cre.ends)} · 구역 ${seen}/${secs} 화면에 들어옴` : '없음'}`);
@@ -598,6 +649,6 @@ if (require.main === module) (async () => {
   log(`게임 시간 ${st.gt != null ? st.gt.toFixed(1) : '?'} s · 벽 ${wall()} · 스크린숏 ${R.shots.length}개 (${OUT})`);
   fs.writeFileSync(path.join(OUT, 'campaign_result.json'), JSON.stringify({ pass: !bad, fails, diag: R.diag, kind, dt: DT, choice: CHOICE, stories: R.stories, final: R.final, preReload: R.preReload && { save: R.preReload.save, beat: R.preReload.beat }, needs: R.needs, locks: R.locks, clicks: R.clicks, state: st, shots: R.shots, events: EV, wallS: (Date.now() - W0) / 1000 }, null, 1));
   await browser.close();
-  log(bad ? `\n실패 ${bad}개:\n  ${fails.join('\n  ')}` : '\n전체 통과: 스토리 1~5 · 엔딩 크레딧 · 끝 카드 · 처음 화면 (건너뛰기 없음)');
+  log(bad ? `\n실패 ${bad}개:\n  ${fails.join('\n  ')}` : '\n전체 통과: 스토리 1~5 · 엔딩 크레딧 · 끝 카드 · 처음 화면 (크레딧 · 난이도 열림) (건너뛰기 없음)');
   process.exit(bad ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
