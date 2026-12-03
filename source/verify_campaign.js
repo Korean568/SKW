@@ -1,24 +1,34 @@
-// 캠페인 통째 플레이 검증 (건너뛰기 없음) — node verify_campaign.js [--from-build <html>] [--verbose]
+// 캠페인 통째 플레이 검증 (건너뛰기 없음) — node verify_campaign.js [--from-build <html>] [--label 1.01] [--verbose]
 //   홈 → 싱글 → 처음부터 → 스토리 1 → 2 → (새로고침 · 이어하기) → 3 → 4 → 5 → 엔딩 크레딧 → 끝 카드 → 처음 화면.
-//   입력은 플레이어와 같은 길로만: 실제 마우스 클릭(홈 버튼 · 포인터 고정 · 전사 카드 · 끝 카드) · Enter(새로고침 뒤 이어하기) ·
+//   한 번 부르면 캠페인 전체를 두 번 (기본 --choice both): 스토리 2 처형(execute) · 그래픽 HIGH(가장 촘촘한 전투 — 적 · 시신 상한이 가장 큼) → 거절(refuse) · LOW. 둘 다 통과해야 종료 코드 0.
+//   입력은 플레이어와 같은 길로만: 실제 마우스 클릭(홈 버튼 · 포인터 고정 · 전사 카드 · 끝 카드) · Enter(홈 · 새로고침 뒤 이어하기) ·
 //   게임 중에는 KeyboardEvent(WASD · Shift · C · E · R · F · 숫자) · MouseEvent(mousedown/up · 포인터 고정 상태의 mousemove movementX/Y)를 캔버스에 보냄.
 //   상태는 읽기만 (어디를 보고 · 어디로 걸을지 정하려고) — 장면 점프(go · begin · play · next · ?story · ?scene) · 건너뛰기(Space · Tab · Enter · Esc · #sk · 카드 · 크레딧)
 //   · 봇 플래그 · god · 순간 이동 · 피해 배율 · G.arms.inp 직접 쓰기 없음. 대사는 게임 시계대로 (빨리 감기 없음).
-//   시간: 실제 루프(G.tick)와 같은 순서(일시정지 · 슬로 모션 timeK · rawDt · update · 점광 수명 · people.prepare)로 그리기만 빼고 한 프레임씩 (기본 1/60초) — 크게 건너뛰는 dt 없음.
-//   스토리 4 는 보기만 하는 이야기라 입력 없음 (관문은 스스로 끝남). 스토리 2 는 --choice 한 갈래 (두 갈래는 두 번 돌려서).
-// 판정: 스토리 순서 · 스토리마다 BEATS(소스에서 읽음) 전부 차례대로 · 장 넘김 카드 4장(글자 · 저장 n+1 · 4초) · 새로고침 뒤 이어하기 ·
-//   크레딧 시작 때 저장 지움 · 크레딧 82초 1배속 · 구역 전부 화면에 · 끝 카드 → 처음 화면(저장 없음) · 스토리 5 전투 숫자 · K7 은 클릭으로 ·
-//   pageerror · console.error · G.errors 없음 · 플레이어가 열지 않은 일시정지 메뉴 없음 · 주석궁 실내의 적이 벽 · 기둥 안에 서 있지 않음 ·
-//   진행 없음(--stall) · 같은 전투 처음부터 다시 6번 이상(전사 반복) · 전체 시간(--wall) 이면 실패 + 스크린숏
+//   시간: 실제 루프(G.tick)와 같은 순서(일시정지 · 슬로 모션 timeK · rawDt · update · 점광 수명 · people.prepare)로 한 프레임씩 (기본 1/60초, 0.05 초과는 거부 — 실제 루프의 상한) —
+//   --draw 프레임마다(기본 120 = 2게임초) · 장면 · 관문 · 스토리가 바뀔 때는 실제 G.tick 으로 그리기까지 (장면마다 셰이더 · 바인드 그룹 오류가 G.errors 로 잡히게).
+//   포인터 고정을 기다리는 동안에도 게임은 실제 시간(60 fps)대로 흐름 (손은 놓고) — 다시 고정하는 사이 공짜로 멈추지 않음.
+//   스토리 4: 대치 장면에서 자유롭게 움직일 때 둘러보기 · 엄폐 구역 안 바닥 총으로 걸어가 E 줍기 · 그 총으로 바꾸기 · 조준 · 쏘기(막힘) · 재장전 · 제자리로 (관문은 NPC 가 끝냄).
+// 판정: 스토리 순서 · 스토리마다 BEATS(소스에서 읽음) 전부 차례대로 · 대본 줄 전부 (스토리 2 는 고른 갈래 — 다른 갈래 줄만 뺌) · 같은 줄에서 다음 줄 시각(S.nx)이나 대사 끝(lineEnd)이
+//   당겨지지 않음 (#sk · Space 건너뛰기) · 이야기 시계가 1배속을 넘지 않음 (빨리 감기) · 스토리 5 는 대사 줄 전부가 실제로 화면에 (D.lines) ·
+//   스스로 끝나는 시간 제한이 있는 관문은 시간 제한 전에 제 조건으로 (스토리 3 toko 25 s · 스토리 4 landed 25 · arrived 40 · 스토리 5 hover1 25 · roof 30 · landed 25 · atDoor 45 —
+//   atDoor 의 시간 제한은 문으로 옮김 = 순간 이동) · 스토리 1 대체 소탕(S.fb) · 스토리 5 문 이동(S.adT) · 1번째 전투 강제(b1.forced) · K7 자동 발사 없음 ·
+//   장 넘김 카드 4장(글자 · 저장 n+1 · 4초) · 새로고침 뒤 이어하기 · 크레딧 시작 때 저장 지움 · 크레딧 82초 1배속 · 구역 전부 화면에 · 끝 카드 → 처음 화면(저장 없음) ·
+//   스토리 5 전투 숫자 · pageerror · console.error · G.errors · GPU 장치 잃음 없음 · 플레이어가 열지 않은 일시정지 메뉴 없음 · 주석궁 실내의 적 · 던진 단검 · 바닥 총이 벽 · 기둥 안에 있지 않음 ·
+//   페이지에 들어온 건너뛰기 · 빨리 감기 입력(창 capture 에서 기록한 Space · Tab · Enter · Esc · Backspace 키, #cr · #sk · #end 누름)은 홈의 Enter 와 끝 카드의 '처음 화면'뿐 ·
+//   진행 없음(--stall) · 같은 전투 처음부터 다시 6번 이상(전사 반복) · 전체 시간(--wall) 이면 실패 + 스크린숏 · 게임 이름표(--label) · 플레이한 파일의 sha256 을 결과에
 //   엔딩을 본 사람(0.21): 엔딩 전 홈은 싱글 · 멀티뿐 (크레딧 버튼 · 싱글 칸 난이도 줄 없음 · skw-ending 없음 — 처음 실행 · 새로고침 뒤 · 스토리마다 시작 때) → 스토리 5 가 크레딧으로
 //   넘어갈 때 켜짐 (그 전에 켜지면 실패) → 끝 카드 → 처음 화면: 홈에 크레딧 · 싱글 칸 맨 위 난이도 ◂ 보통 ▸ · 이어하기 기록 없음. 난이도는 캠페인 내내 보통 (G.diff 배율 1 · 1 · 1, 매 프레임)
-// 3번째 전투(봇): 집무실 문 안에서 부하를 쏨 · 안 보이면 방 안으로 · 바닥 총은 가진 총이 모두 비었을 때만 경로점을 따라 (2번째 전투는 40발 아래면)
+// 봇의 한계: 표적 · 길은 게임 상태에서 읽고(벽 너머의 적 자리도) 조준은 거의 정확함 — 이 시험은 '건너뛰기 없이 처음부터 끝까지 갈 수 있다'를 보이는 것이지 사람이 보통으로 깰 수 있다는 증거가 아님
+//   (난이도 균형은 verify_diff · 사람의 플레이로). 3번째 전투: 집무실 문 안에서 부하를 쏨 · 안 보이면 방 안으로 · 바닥 총은 가진 총이 모두 비었을 때만 경로점을 따라 (2번째 전투는 40발 아래면)
 // 옵션: --from-build <html>  이미 빌드한 스토리 게임 (기본: desktop/scripts/build-story.js 로 지금 소스를 빌드 = PC판 · 업데이트와 같은 파일)
 //       --dev               빌드 대신 dev.html + 스토리 빌드와 같은 모듈 목록 (build.js 에서 읽어 비교)
-//       --out <폴더>         스크린숏 pt_*.png · 결과 JSON (기본: 운영체제 임시 폴더/skw-campaign — 저장소 안에 두지 말 것)
-//       --choice execute|refuse  스토리 2 선택 (기본 execute) · --dt <초> (기본 1/60) · --wall <분> 전체 제한 (기본 20)
+//       --label <이름표>     게임의 G.LABEL 이 이것이어야 함 (배포 전: --label 1.01) · 기본은 빌드한 이름표와 같은지만
+//       --out <폴더>         스크린숏 pt_*.png · 결과 JSON (기본: 운영체제 임시 폴더/skw-campaign — 저장소 안에 두지 말 것 · 두 번 돌리면 <폴더>/execute · <폴더>/refuse)
+//       --choice both|execute|refuse  스토리 2 선택 (기본 both = 두 번) · --q <그래픽,…> 판마다 (기본 both 는 HIGH,LOW · 한 번은 LOW)
+//       --dt <초> (기본 1/60, 최대 0.05) · --draw <프레임> 그리기 간격 (기본 120) · --wall <분> 판마다 전체 제한 (기본 20)
 //       --stall <게임초> 진행 없음 한도 (기본 240) · --verbose 장면 · 관문 · 전사 기록을 모두 출력
-// 종료 코드 0 = 처음부터 끝까지 통과
+// 종료 코드 0 = 모든 판이 처음부터 끝까지 통과
 'use strict';
 const fs = require('fs'), path = require('path'), http = require('http'), os = require('os');
 const { chromium } = require('playwright');
@@ -40,9 +50,20 @@ function pageDriver(o) {
     ev: [], need: null, held: {}, mb: 0, acc: [0, 0], tapQ: {}, btnQ: {}, bad: [], nKeys: 0, nMouse: 0, nMove: 0,
     story: -1, beat: '', gate: '', card: 0, cardT0: 0, sT0: 0, shots: Object.assign({}, old && old.shots, o.shots || {}),
     sig: '', progT: o.gt || 0, dead: 0, inW: new WeakMap(), deaths: [], retries: {}, cr: null, st: {}, eCd: 0, notes: [], chose: 0, kT: 0, kDone: 0, lastNeed: 0,
+    tk: 0, draws: 0, lastDraw: G.frame, drawN: o.draw || 120, drawQ: 1, lockAt: null, lockRT: 0, lockN: 0, ln: null, s4: null, gEl: 0, covDone: {},
   };
   const E = (k, x) => C.ev.push(Object.assign({ k, t: +C.gt.toFixed(2), wall: Date.now(), story: C.story, beat: C.beat }, x || {}));
   const need = x => { C.need = x; };
+  // 페이지에 들어온 건너뛰기 · 빨리 감기 · 일시정지 입력을 창 capture 에서 모두 기록 (이 드라이버 것 · Node 의 실제 키 · 클릭 모두 — 게임이 전파를 막아도 먼저 봄)
+  //   어디서 눌렸는지: home(홈 · 싱글 칸) · card(장 넘김 카드) · credits · endcard(스토리 5 끝 카드) · menu(일시정지 메뉴) · game. 허용은 Node 쪽 판정에서 (홈의 Enter · 끝 카드의 '처음 화면')
+  if (!window.__cpIn) {
+    const IN = window.__cpIn = [], FB = new Set(['Space', 'Tab', 'Escape', 'Enter', 'NumpadEnter', 'Backspace']);
+    const ctx = () => { const on = G.story.S.on || [2, 3, 4, 5].some(n => G['story' + n] && G['story' + n].on); if (G.desktop && G.desktop.menu) return 'menu'; if (G.story.TR.n) return 'card'; if (G.credits && G.credits.on) return 'credits';
+      if (G.story5 && G.story5.on && G.story5.S.beat === 'end' && disp('end') === 'grid') return 'endcard'; return !on && disp('ov') !== 'none' ? 'home' : 'game'; };
+    const t = () => window.__cp ? +window.__cp.gt.toFixed(2) : 0;
+    addEventListener('keydown', e => { if (FB.has(e.code)) IN.push({ k: e.code, x: ctx(), tr: e.isTrusted ? 1 : 0, rp: e.repeat ? 1 : 0, t: t() }); }, true);
+    addEventListener('pointerdown', e => { const g = e.target && e.target.closest ? e.target.closest('#cr,#sk,#end') : null; if (g) IN.push({ k: 'press #' + g.id + (e.target.closest('button') ? ' ' + e.target.closest('button').textContent.trim().slice(0, 12) : ''), x: ctx(), tr: e.isTrusted ? 1 : 0, t: t() }); }, true);
+  }
 
   /* ── 시간: G.tick 과 같은 순서 (그리기만 뺌) ── */
   function tick() {
@@ -55,9 +76,15 @@ function pageDriver(o) {
     G.lights = G.lights.filter(l => (l.life -= G.dt) > 0);
     const pp = G.mods.people; pp && pp.prepare && pp.prepare();
     if (!G.paused) C.gt += C.dt;
+    C.tk++;
+  }
+  function drawTick() { // 실제 G.tick (update + 그리기) — 장면마다 GPU 오류(uncapturederror → G.errors)가 드러나게
+    try { G.tick(C.dt); } catch (e) { need({ k: 'fail', why: 'G.tick: ' + (e.stack || e) }); }
+    if (!G.paused) C.gt += C.dt;
+    C.tk++; C.draws++; C.lastDraw = G.frame; C.drawQ = 0;
   }
   C.ticks = n => { for (let i = 0; i < n; i++) tick(); };
-  C.frame = async () => { await G.test.run(1, C.dt); C.gt += G.paused ? 0 : C.dt; }; // 한 프레임 그려서 #snap 으로 (스크린숏) — 찍은 뒤 C.unsnap 으로 숨김 (뒤의 클릭을 막지 않게)
+  C.frame = async () => { await G.test.run(1, C.dt); C.gt += G.paused ? 0 : C.dt; C.tk++; }; // 한 프레임 그려서 #snap 으로 (스크린숏) — 찍은 뒤 C.unsnap 으로 숨김 (뒤의 클릭을 막지 않게)
   C.unsnap = () => { const s = $('snap'); s && (s.style.display = 'none'); };
 
   /* ── 입력 (플레이어 장치와 같은 이벤트) ── */
@@ -97,7 +124,9 @@ function pageDriver(o) {
     C.eCd -= C.dt;
   }
   const locked = () => document.pointerLockElement === G.canvas;
-  function needLock() { releaseAll(); need({ k: 'lock' }); }
+  // 포인터 고정: 한 번 요청(실제 클릭)한 뒤 1.5 게임초 동안은 손을 놓고 기다림 (그동안 게임은 실제 시간대로 — C.run) · 그래도 안 되면 다시 클릭 · 11번 연속 실패면 중단
+  function needLock() { releaseAll(); if (C.lockAt == null || C.gt - C.lockAt > 1.5) { if (++C.lockN > 10) return need({ k: 'fail', why: '포인터 고정이 계속 실패 (' + C.lockN + '번)' }); need({ k: 'lock' }); } }
+  C.lockReq = () => { C.lockAt = C.gt; C.lockRT = performance.now(); };
   // 걷기: 목표 쪽으로 몸을 돌리고 W (막히면 옆걸음) · 싸울 때는 보는 쪽은 그대로 두고 WASD 로 목표 쪽 (moveDir)
   function moveDir(me, g, want) {
     const dx = g[0] - me.p[0], dz = g[2] - me.p[2], L = H(dx, dz); if (L < .25) return 0;
@@ -220,7 +249,9 @@ function pageDriver(o) {
     const k = S.lock ? .0012 : .0022, st = C.st, ey = [me.p[0], me.p[1] + me.eh, me.p[2]];
     if ((S.g || '') !== st.g) { st.g = S.g || ''; st.path = (S.path || []).map(q => q.slice()); }
     let want = {};
-    if (S.g === 'seg' || S.fight) {
+    // toko(고혁명에게 달려가라)도 남은 적이 있으면 싸움 — 관문은 적이 모두 쓰러지고 고혁명 2.6 m 안이어야 제 조건으로 끝남 (아니면 25초 시간 제한)
+    const toko = S.g === 'toko', foes = toko && S3.E.some(e => !e.P.dead);
+    if (S.g === 'seg' || S.fight || foes) {
       let b = null, bd = 1e9;
       for (const e of S3.E) { if (e.P.dead || e.k === 'ko' && e.st === 0) continue; const d = dxz(e.P.p, me.p); if (e.k !== 'ko' && d < bd || e.k === 'ko' && d < 9 && d < bd) { bd = d; b = e; } }
       let goal = null, busy = 0;
@@ -237,10 +268,10 @@ function pageDriver(o) {
           if (st.kS > 6 || st.kN > 2 || st.kT > 30) { const q = G.palace.collide([f.p[0], 0, f.p[2]], .05); E('knifeSkip', { p: f.p.map(v => +v.toFixed(2)), me: me.p.map(v => +v.toFixed(2)), inWall: +H(q[0] - f.p[0], q[2] - f.p[2]).toFixed(2), stuck: +st.kS.toFixed(1), near: +st.kN.toFixed(1), t: +st.kT.toFixed(1) }); (st.kSkip || (st.kSkip = new WeakSet())).add(f); st.kf = null; f = null; } }
         if (f && fd < 16) { goal = fd < 2 ? f.p : pnav(me.p, f.p, st); if (fd < 2.2 && C.eCd <= 0) { tap('KeyE', 3); C.eCd = .4; } } // 2.2 m 안: E 줍기 (밟지 못하는 자리)
       }
-      if (!goal && !busy && W.ko && dxz(me.p, W.ko.p) >= 2.8) goal = pnav(me.p, W.ko.p, st);
+      if (!goal && !busy && W.ko && dxz(me.p, W.ko.p) >= (toko ? 1.6 : 2.8)) goal = pnav(me.p, W.ko.p, st);
       if (goal) { if (st.ng && st.ngT > 0 && dxz(st.ng, goal) > .5 && dxz(me.p, st.ng) > .6) goal = st.ng; else { st.ng = goal; st.ngT = .5; } st.ngT -= C.dt; } // 길 목표는 .5초 지킴 (두 경로점 사이에서 제자리 돌기 없음)
       if (goal) want = walkTo(st, me, goal, k, { run: 1 });
-    } else if (S.g === 'toko') {
+    } else if (toko) {
       want = W.ko && dxz(me.p, W.ko.p) > 1.6 ? walkTo(st, me, W.ko.p, k, { run: 1 }) : {};
     } else if (S.g) {
       want = follow(st, me, k) || {};
@@ -318,7 +349,7 @@ function pageDriver(o) {
       else if (it) {
         st.dT += C.dt; st.dN = d0 < 1 ? st.dN + C.dt : 0;
         if (dxz(me.p, st.dP) > .3) { st.dP = me.p.slice(); st.dS = 0; } else st.dS += C.dt;
-        if (st.dS > 6 || st.dN > 3 || st.dT > 40) { E('dropSkip', { p: it.p.map(v => +v.toFixed(1)), id: it.id, stuck: +st.dS.toFixed(1), near: +st.dN.toFixed(1), t: +st.dT.toFixed(1) }); skip.add(it); st.dk = null; it = null; }
+        if (st.dS > 6 || st.dN > 3 || st.dT > 40) { const q = G.palace && G.palace.collide ? G.palace.collide([it.p[0], 0, it.p[2]], .05) : it.p; E('dropSkip', { p: it.p.map(v => +v.toFixed(2)), id: it.id, inWall: +H(q[0] - it.p[0], q[2] - it.p[2]).toFixed(2), stuck: +st.dS.toFixed(1), near: +st.dN.toFixed(1), t: +st.dT.toFixed(1) }); skip.add(it); st.dk = null; it = null; }
       }
       if (it) { const P = st.dW; while (P.length > 1 && dxz(me.p, P[0]) < .75) P.shift(); goal = P[0]; if (A.drops.near && C.eCd <= 0) { tap('KeyE', 3); C.eCd = .4; } }
     }
@@ -334,6 +365,44 @@ function pageDriver(o) {
       if (goal && dxz(me.p, goal) > .4) Object.assign(want, walkTo(st, me, goal, k));
       else aim(0, -.04 - me.pit, k);
     }
+    keys(want);
+  }
+  /* ── 스토리 4: 대치 장면에서 자유롭게 움직일 때 (게임의 free(): 1인칭 · 밝음 · 집무실 컷 아님) — 사람처럼 둘러보고 · 엄폐 구역(4.5 m) 안 바닥 총을 주워 바꿔 들고 · 조준 · 쏘기(막힘) · 재장전 · 제자리로 ── */
+  function d4() {
+    const S4 = G.story4, S = S4.S, me = S4.me, A = G.arms;
+    if (!S.on) return releaseAll();
+    if (!(S.cm === 'fp' && S.bk < .5 && !S.cut && S.beat !== 'end' && G.people.fp.on && A && A.bound)) return releaseAll();
+    if (!locked()) return needLock();
+    const k = .0022 * A.view.sens, s = C.s4, iv = A.inv, want = {};
+    if (!s.o) { s.o = (me.o || me.p).slice(); s.y0 = me.yaw; s.cur0 = A.cur; s.free0 = +C.gt.toFixed(2); }
+    s.t += C.dt; s.free += C.dt; s.yMin = min(s.yMin, me.yaw - s.y0); s.yMax = max(s.yMax, me.yaw - s.y0); if (s.lp) s.walk += dxz(me.p, s.lp); s.lp = me.p.slice(); s.curs[A.cur] = 1;
+    const ph = n => { s.ph = n; s.t = 0; E('s4', { what: 'phase', ph: n, p: me.p.map(v => +v.toFixed(2)), cur: A.cur }); };
+    const K = G.ruins && G.ruins.K, meet = K && K.meet;
+    if (s.ph === 0) { aim(wrap(s.y0 + .95 * sin(s.t * 2.2) - me.yaw), -.05 - me.pit, k, 4); if (s.t > 3) ph(1); } // 둘러보기 (좌우 약 ±0.95 rad)
+    else if (s.ph === 1) { // 가까운 바닥 총 (엄폐 구역 안 · 8초 안에 못 주우면 다음 총)
+      let it = null, d0 = 1e9; for (const q of A.drops.list) { if (s.skip.has(q) || dxz(q.p, s.o) > 4.3) continue; const d = dxz(q.p, me.p); if (d < d0) { d0 = d; it = q; } }
+      if (!it || s.t > 30) { E('s4', { what: 'noDrop', left: A.drops.list.length }); ph(3); }
+      else {
+        if (it !== s.it) { s.it = it; s.itT = 0; }
+        s.itT += C.dt;
+        if (s.itT > 8) { E('s4', { what: 'dropSkip', id: it.id, p: it.p.map(v => +v.toFixed(2)) }); s.skip.add(it); s.it = null; }
+        else {
+          if (d0 > .7) Object.assign(want, walkTo(C.st, me, it.p, k, { pit: -.45 })); else aim(wrap(yawTo(me.p, it.p) - me.yaw), -.55 - me.pit, k, 6);
+          if (A.drops.near === it && C.eCd <= 0) { tap('KeyE', 3); C.eCd = .5; }
+        }
+      }
+      if (s.it && !A.drops.list.includes(s.it)) { s.picked.push(s.it.id); E('s4', { what: 'pick', id: s.it.id, slot: iv.slot.indexOf(s.it.id), slots: iv.slot.slice() }); s.it = null; ph(2); }
+    } else if (s.ph === 2) { // 주운 총으로 바꾸기 → 조준 → 쏘기(대치 장면이라 막힘) → 재장전 → 처음 총으로
+      const id = s.picked[s.picked.length - 1], sl = iv.slot.indexOf(id);
+      if (s.t < .5 && sl >= 0 && A.cur !== id) tap('Digit' + (sl + 1), 4);
+      if (meet) aim(wrap(yawTo(me.p, meet) - me.yaw), .02 - me.pit, k, 4);
+      btn(2, s.t > 1 && s.t < 2.4 ? 1 : 0); if (A.inp && A.inp.ads) s.ads = 1;
+      if (s.t > 1.7 && !s.fire) { s.fire = 1; click(0, 2); }
+      if (s.t > 2.6 && !s.rl) { s.rl = 1; tap('KeyR', 3); }
+      if (s.t > 3.4 && !s.bk) { s.bk = 1; const j = iv.slot.indexOf(s.cur0); j >= 0 && A.cur !== s.cur0 && tap('Digit' + (j + 1), 4); }
+      if (s.t > 4) ph(3);
+    } else if (s.ph === 3) { if (dxz(me.p, s.o) > .5 && s.t < 12) Object.assign(want, walkTo(C.st, me, s.o, k)); else ph(4); } // 제자리로
+    else if (meet) aim(wrap(yawTo(me.p, meet) - me.yaw), .02 - me.pit, k, 3); // 만남 지점(고혁명) 쪽을 봄
     keys(want);
   }
   function d5() {
@@ -363,12 +432,49 @@ function pageDriver(o) {
     if (n === 5) { const S = G.story5.S; return S.b1.kills + ':' + S.b1.sd + ':' + S.b2.kills + ':' + S.b3.kills; }
     return 0;
   }
+  /* ── 대본 줄: 지나간 줄(S.i 가 지나간 자리 — 한 프레임에 여러 줄이면 그 사이 전부, '>' 갈래는 그 갈래로) · 같은 줄에서 S.nx · lineEnd 가 당겨짐(건너뛰기) · 이야기 시계 1배속 초과(빨리 감기) ── */
+  const scriptOf = n => n === 1 ? G.STORY : G['story' + n] && G['story' + n].SC;
+  const atIdx = (SC, b) => SC.findIndex(l => l[0] === '@' && l[1] === b), f3 = v => typeof v === 'number' ? +v.toFixed(3) : v;
+  function lineTrack(n, S) {
+    const SC = scriptOf(n); if (!Array.isArray(SC)) return;
+    let L = C.ln; if (!L) L = C.ln = { n, cov: new Set(), li: max(0, atIdx(SC, S.beat)), nx: S.nx, le: S.lineEnd, t: S.t, tk: C.tk, cut: [], fast: 0, fastMax: 0, jumps: [] }; // 첫 장면의 '@' 줄부터 (시작 프레임에 이미 지나간 줄도)
+    const i = S.i;
+    if (i !== L.li) {
+      if (i > L.li) {
+        let k = L.li, guard = 0;
+        while (k < i && guard++ < 5000) { L.cov.add(k); const l = SC[k]; if (l && l[0] === '>') { let b; try { b = typeof l[1] === 'function' ? l[1]() : l[1]; } catch (e) { } const j = atIdx(SC, b); if (j > k) { k = j; continue; } } k++; }
+        if (k !== i && L.jumps.length < 20) L.jumps.push([L.li, i, k]); // 대본에 없는 앞으로 건너뛰기
+      } // 뒤로(전사 뒤 다시 하기 = go) 는 표시만 옮김
+      L.li = i;
+    } else if (L.nx < 1e8 && S.nx < L.nx - 1e-9 || S.lineEnd < L.le - 1e-9) { if (L.cut.length < 20) L.cut.push({ i, beat: S.beat, nx: [f3(L.nx), f3(S.nx)], le: [f3(L.le), f3(S.lineEnd)], t: f3(S.t) }); }
+    L.nx = S.nx; L.le = S.lineEnd;
+    const dT = S.t - L.t, lim = (C.tk - L.tk) * C.dt; if (dT > 0 && dT > lim * 1.0001 + 1e-6) { L.fast++; L.fastMax = max(L.fastMax, lim > 0 ? dT / lim : 99); }
+    L.t = S.t; L.tk = C.tk;
+  }
+  function covInfo(n) {
+    const SC = scriptOf(n), L = C.ln && C.ln.n === n ? C.ln : null; if (!Array.isArray(SC) || !L) return { n, err: '대본 · 기록 없음' };
+    let ex = [-1, -1]; // 스토리 2: 고르지 않은 갈래의 줄 ('@갈래' 부터 다음 '@' 앞까지)
+    if (n === 2) { const a = atIdx(SC, C.choice === 'execute' ? 'refuse' : 'execute'); let b = SC.findIndex((l, j) => j > a && l[0] === '@'); if (b < 0) b = SC.length; ex = [a, b]; }
+    const miss = []; for (let j = 0; j < SC.length; j++) if (!L.cov.has(j) && !(j >= ex[0] && j < ex[1])) miss.push([j, String(SC[j][0]).slice(0, 8), String(typeof SC[j][1] === 'function' ? 'fn' : SC[j][1]).slice(0, 28)]);
+    const o = { n, len: SC.length, ex, vis: L.cov.size, miss, cut: L.cut, fast: L.fast, fastMax: f3(L.fastMax), jumps: L.jumps };
+    if (n === 5) { const said = new Set(G.story5.D.lines.map(x => x[0] + '|' + x[1])), sp = SC.filter(l => typeof l[1] === 'string' && !['@', '!', '?', '>', '#', '*'].includes(l[0])); o.lines = { said: said.size, want: sp.length, miss: sp.filter(l => !said.has(l[0] + '|' + l[1])).map(l => l[0] + ': ' + l[1].slice(0, 20)) }; }
+    return o;
+  }
   function observe() {
     const n = cur(), TR = G.story.TR, S = SS(n);
-    if (n !== C.story) { E('story', Object.assign({ to: n, save: G.story.saved(), beat: S ? S.beat : '' }, endSt())); C.story = n; C.sT0 = C.gt; C.beat = ''; C.gate = ''; C.st = {}; C.chose = 0; C.kT = 0; C.kDone = 0; releaseAll(); }
-    if (S && S.beat !== C.beat) { C.beat = S.beat; C.bT0 = C.gt; E('beat', { save: G.story.saved() }); C.st = Object.assign({}, { tg: null }); }
-    const g = S ? S.g || '' : ''; if (g !== C.gate) { C.gate = g; g && E('gate', { g }); }
-    if (TR.n && !C.card) { C.card = TR.n; C.cardT0 = C.gt; releaseAll(); E('card', { n: TR.n, save: G.story.saved(), ls: localStorage.getItem('skw-campaign'), text: txt($('end')) }); }
+    if (n !== C.story) {
+      if (C.story > 0 && C.ln && !C.covDone[C.story]) { C.covDone[C.story] = 1; E('cov', covInfo(C.story)); }
+      E('story', Object.assign({ to: n, save: G.story.saved(), beat: S ? S.beat : '' }, endSt())); C.story = n; C.sT0 = C.gt; C.beat = ''; C.gate = ''; C.st = {}; C.chose = 0; C.kT = 0; C.kDone = 0; C.ln = null; C.drawQ = 1;
+      C.s4 = n === 4 ? { ph: 0, t: 0, free: 0, walk: 0, yMin: 0, yMax: 0, curs: {}, picked: [], skip: new WeakSet() } : null; releaseAll();
+    }
+    if (S && S.beat !== C.beat) { C.beat = S.beat; C.bT0 = C.gt; E('beat', { save: G.story.saved() }); C.st = Object.assign({}, { tg: null }); C.drawQ = 1; }
+    if (S && n) lineTrack(n, S);
+    // 관문: 끝날 때 몇 초 걸렸는지 (시간 제한이 있는 관문은 그 전에 제 조건으로 끝나야 함 — Node 판정) · 스토리 5 atDoor 의 문 이동(S.adT)
+    const g = S ? S.g || '' : ''; if (g && S && Number.isFinite(S.gt)) C.gEl = S.t - S.gt;
+    if (g !== C.gate) { if (C.gate) E('gateEnd', { g: C.gate, el: +C.gEl.toFixed(2), adT: n === 5 ? G.story5.S.adT | 0 : undefined }); C.gate = g; C.gEl = 0; C.drawQ = 1; g && E('gate', { g }); }
+    if (n === 1 && G.story.S.fb && !C.fbE) { C.fbE = 1; E('assist', { what: '스토리 1 대체 소탕 S.fb (전투 모듈 없이 분대가 끝냄)' }); }
+    if (n === 5 && G.story5.S.adT && !C.adE) { C.adE = 1; E('assist', { what: '스토리 5 atDoor 시간 제한 — 문 앞으로 옮김 S.adT (순간 이동)' }); }
+    if (TR.n && !C.card) { C.card = TR.n; C.cardT0 = C.gt; C.drawQ = 1; releaseAll(); E('card', { n: TR.n, save: G.story.saved(), ls: localStorage.getItem('skw-campaign'), text: txt($('end')) }); }
     if (C.card && !TR.n) { E('cardEnd', { n: C.card, dur: +(C.gt - C.cardT0).toFixed(3), next: cur() }); C.card = 0; }
     if (C.card && C.gt - C.cardT0 >= 1.8 && shot('card' + C.card)) return;
     if (n && C.gt - C.sT0 >= 6 && shot('s' + n + '_start' + (n === 3 && C.seg ? '_resumed' : ''))) return; // 제목 카드가 걷힌 뒤
@@ -392,14 +498,14 @@ function pageDriver(o) {
     // 크레딧: 구역마다 화면에 들어왔는지
     const K = G.credits;
     if (K && K.on) {
-      if (!C.cr) { C.cr = { t0: C.gt, seen: {}, secs: [] }; E('credits', Object.assign({ save: G.story.saved(), ls: localStorage.getItem('skw-campaign'), from: K.S.from }, endSt())); }
+      if (!C.cr) { C.cr = { t0: C.gt, seen: {}, secs: [] }; C.drawQ = 1; E('credits', Object.assign({ save: G.story.saved(), ls: localStorage.getItem('skw-campaign'), from: K.S.from }, endSt())); }
       if (G.frame % 10 === 0) { const col = K.el && K.el.querySelector('.col'); if (col) [...col.children].forEach((c, i) => { const r = c.getBoundingClientRect(), nm = (c.querySelector('h3') || c).textContent.trim().slice(0, 14) || c.className; C.cr.secs[i] = nm; if (r.bottom > innerHeight * .1 && r.top < innerHeight * .9 && C.cr.seen[i] == null) C.cr.seen[i] = +(K.S.t).toFixed(1); }); C.cr.ff = max(C.cr.ff || 1, K.S.ff); }
       if (K.S.t >= 3 && shot('credits_start')) return;
       if (K.S.t >= K.K.SCROLL + 1.5 && shot('credits_end')) return;
     } else if (!C.cr && !C.seenEarly && G.story.seen && G.story.seen()) { C.seenEarly = 1; E('seenEarly', endSt()); } // 엔딩을 본 표시는 크레딧이 시작될 때 처음 켜져야 함
     else if (C.cr && !C.cr.t1) { C.cr.t1 = C.gt; E('creditsEnd', { dur: +(C.gt - C.cr.t0).toFixed(2), ends: K.D.ends.slice(-1)[0], seen: C.cr.seen, secs: C.cr.secs }); }
     // 끝 카드
-    if (n === 5 && S.beat === 'end' && disp('end') === 'grid') { if (shot('final_card')) return; return need({ k: 'final' }); }
+    if (n === 5 && S.beat === 'end' && disp('end') === 'grid') { if (shot('final_card')) return; if (!C.covDone[5]) { C.covDone[5] = 1; E('cov', covInfo(5)); } return need({ k: 'final' }); }
     // 진행 없음
     const sig = [n, S && S.beat, S && S.i, g, TR.n, kills(n), K && K.on ? K.S.t | 0 : 0].join('|');
     if (sig !== C.sig) { C.sig = sig; C.progT = C.gt; }
@@ -408,24 +514,29 @@ function pageDriver(o) {
   }
   function drive() {
     if (G.story.TR.n || G.credits && G.credits.on) return releaseAll(); // 장 넘김 카드 · 크레딧: 손대지 않음 (4초 · 82초 그대로)
-    const n = C.story; if (n === 1) d1(); else if (n === 2) d2(); else if (n === 3) d3(); else if (n === 5) d5(); else releaseAll(); // 스토리 4 는 보기만 하는 이야기 (관문은 스스로 끝남)
+    const n = C.story; if (n === 1) d1(); else if (n === 2) d2(); else if (n === 3) d3(); else if (n === 4) d4(); else if (n === 5) d5(); else releaseAll();
   }
   C.run = budget => {
-    const t0 = performance.now(); C.need = null; let n = 0;
+    const t0 = performance.now(); C.need = null; let n = 0, wait = 0;
     while (!C.need && performance.now() - t0 < budget) {
+      // 포인터 고정 요청 뒤 (브라우저가 고정을 주기를 기다림): 게임은 실제 시간대로 60 fps — 16.7 ms 가 안 지났으면 돌려줘서 브라우저가 이벤트를 처리하게
+      if (locked()) { C.lockAt = null; C.lockN = 0; }
+      else if (C.lockAt != null && C.gt - C.lockAt <= 1.5) { const now = performance.now(); if (now - C.lockRT < 1000 / 60) { wait = 1; break; } C.lockRT = max(C.lockRT + 1000 / 60, now - 200); }
       try { observe(); if (C.need) break; drive(); if (C.need) break; } catch (e) { need({ k: 'fail', why: 'driver: ' + (e.stack || e) }); break; }
-      tick(); afterTick(); n++;
+      if (C.drawQ || G.frame - C.lastDraw >= C.drawN) drawTick(); else tick();
+      afterTick(); n++;
     }
     const S = SS(cur());
-    return { need: C.need, n, ev: C.ev.splice(0), gt: +C.gt.toFixed(2), story: cur(), beat: S ? S.beat : '', gate: S ? S.g || '' : '', locked: locked(), errs: G.errors.length, bad: C.bad.length, paused: !!G.paused };
+    return { need: C.need, n, wait, ev: C.ev.splice(0), gt: +C.gt.toFixed(2), story: cur(), beat: S ? S.beat : '', gate: S ? S.g || '' : '', locked: locked(), errs: G.errors.length, bad: C.bad.length, paused: !!G.paused };
   };
-  C.state = () => ({ held: Object.keys(C.held).filter(k => C.held[k]), mb: C.mb, nKeys: C.nKeys, nMouse: C.nMouse, nMove: C.nMove, bad: C.bad.slice(), deaths: C.deaths, retries: C.retries, cr: C.cr, gt: C.gt });
+  C.state = () => ({ held: Object.keys(C.held).filter(k => C.held[k]), mb: C.mb, nKeys: C.nKeys, nMouse: C.nMouse, nMove: C.nMove, bad: C.bad.slice(), deaths: C.deaths, retries: C.retries, cr: C.cr, gt: C.gt, draws: C.draws, inp: (window.__cpIn || []).slice() });
   C.release = releaseAll;
   C.diag = () => { // 멈춤 · 실패 보고용: 지금 스토리의 플레이어 · 적 상태 (읽기만)
     const n = cur(), r = v => v && v.map ? v.map(x => +(+x).toFixed(2)) : v, o2 = { story: n, held: Object.keys(C.held).filter(k => C.held[k]), mb: C.mb, locked: locked() };
     try {
       if (n === 1 && G.fps.on) { const pl = G.fps.pl; Object.assign(o2, { p: r(pl.p), yaw: +pl.yaw.toFixed(2), kills: G.fps.S.kills, plate: G.fps.S.plate | 0, spare: G.fps.S.spare, live: G.fps.E().filter(e => !e.P.dead).map(e => r(e.P.p)) }); }
       if (n === 2 || n === 3 || n === 5) { const M = G['story' + n], me = M.me, S = M.S; Object.assign(o2, { p: r(me.p), yaw: +wrap(me.yaw).toFixed(2), pit: +me.pit.toFixed(2), beat: S.beat, g: S.g, walk: S.walk, mode: S.mode, cm: S.cm }); }
+      if (n === 4) { const M = G.story4, me = M.me, S = M.S; Object.assign(o2, { p: r(me.p), o: r(me.o), yaw: +wrap(me.yaw).toFixed(2), beat: S.beat, g: S.g, cm: S.cm, cut: !!S.cut, gun: [G.arms.cur, G.arms.mag, G.arms.pool], drops: G.arms.drops.list.map(q => [q.id, r(q.p)]), s4: C.s4 && { ph: C.s4.ph, t: +C.s4.t.toFixed(1), picked: C.s4.picked } }); }
       if (n === 3) { const S3 = G.story3; o2.ko = r(S3.W.ko.p); o2.ki = S3.S.ki; o2.hp = Math.round(S3.me.hp); o2.foes = S3.E.filter(e => !e.P.dead).map(e => ({ k: e.k, st: e.st, p: r(e.P.p) })); o2.kn = S3.kn.n; o2.fl = S3.kn.fl.map(q => r(q.p)); }
       if (n === 5) { const S5 = G.story5, me = S5.me, ey = [me.p[0], me.p[1] + me.eh, me.p[2]]; o2.plate = S5.S.plate | 0; { const A = G.arms; o2.gun = [A.cur, A.mag, A.pool]; o2.drops = A.drops ? A.drops.list.map(q => r(q.p)) : []; } o2.foes = S5.E2.filter(e => !e.P.dead).map(e => { const h = PPeye(e.P); return { hench: !!e.hench, p: r(e.P.p), pose: e.P.pose, vis: e.P.vis, myLos: +(pray(ey, nrm(sub(h, ey)), len(sub(h, ey))) - len(sub(h, ey))).toFixed(2), theirLos: +(pray(h, nrm(sub(ey, h)), len(sub(ey, h))) - len(sub(ey, h))).toFixed(2), tg: !!e.tg }; }); }
     } catch (e) { o2.err = String(e); }
@@ -437,11 +548,18 @@ function pageDriver(o) {
 /* ───────── Node 쪽 ───────── */
 const argv = process.argv.slice(2);
 const opt = (k, d) => { const i = argv.indexOf('--' + k); if (i < 0) return d; const v = argv[i + 1]; return v === undefined || v.startsWith('--') ? true : v; };
-const VERBOSE = !!opt('verbose', false), DT = +opt('dt', 1 / 60), WALL = +opt('wall', 20) * 60e3, STALL = +opt('stall', 240), CHOICE = opt('choice', 'execute') === 'refuse' ? 'refuse' : 'execute';
+const VERBOSE = !!opt('verbose', false), DT = +opt('dt', 1 / 60), WALL = +opt('wall', 20) * 60e3, STALL = +opt('stall', 240), DRAW = Math.max(1, +opt('draw', 120) | 0), WANT_LABEL = opt('label', '');
+const CH = String(opt('choice', 'both')), RUNS = CH === 'both' ? ['execute', 'refuse'] : [CH === 'refuse' ? 'refuse' : 'execute'];
+const QS = String(opt('q', RUNS.length > 1 ? 'HIGH,LOW' : 'LOW')).split(',').map(x => x.trim()).filter(Boolean);
 const OUT = path.resolve(String(opt('out', path.join(os.tmpdir(), 'skw-campaign'))));
+if (!(DT > 0 && DT <= .05)) { console.error(`--dt ${opt('dt')} 거부: 0 < dt ≤ 0.05 (실제 루프는 한 프레임을 0.05초로 자름 — 더 크면 플레이한 것이 아님)`); process.exit(2); }
 const beatsOf = f => { const m = fs.readFileSync(path.join(SRC, f), 'utf8').match(/const BEATS\s*=\s*\[([^\]]*)\]/); return m ? m[1].match(/'([^']+)'/g).map(x => x.slice(1, -1)) : []; };
 const BEATS = { 1: beatsOf('mod_story.js'), 2: beatsOf('mod_story2.js'), 3: beatsOf('mod_story3.js'), 4: beatsOf('mod_story4.js'), 5: beatsOf('mod_story5.js') };
 const storyMods = () => { const s = fs.readFileSync(path.join(SRC, 'build.js'), 'utf8'), L = n => s.match(new RegExp(`const ${n} = \\[([^\\]]*)\\]`))[1].match(/'([^']+)'/g).map(x => x.slice(1, -1)); const N = L('NAVAL'); return L('ALL').filter(m => !N.includes(m)); };
+// 시간 제한이 있는 관문 (게임초 — 이 시간이 지나면 게임이 스스로 끝냄: 그 전에 제 조건으로 끝나야 함). 소스의 GT 표와 같은 값
+const TIMEOUT = { 3: { toko: 25 }, 4: { landed: 25, arrived: 40 }, 5: { hover1: 25, roof: 30, landed: 25, atDoor: 45 } };
+// 건너뛰기 · 빨리 감기 입력 중 허용: 홈(싱글 칸)의 Enter · 끝 카드의 '처음 화면' 버튼 (· 예상 밖 일시정지 메뉴의 Enter — 그 자체가 실패)
+const inpOK = e => e.tr && (e.k === 'Enter' && (e.x === 'home' || e.x === 'menu') || /^press #end 처음 화면/.test(e.k) && e.x === 'endcard');
 
 function serve(root) {
   const MIME = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', json: 'application/json', png: 'image/png', css: 'text/css', gz: 'application/gzip' };
@@ -457,45 +575,27 @@ function serve(root) {
   });
 }
 
-module.exports = { pageDriver }; // 디버그 도구가 같은 드라이버를 쓰도록
-if (require.main === module) (async () => {
+/* 한 판: 새 브라우저 문맥(저장소 비어 있음 = 처음 실행) → 홈 → … → 끝 카드 → 처음 화면. 돌려줌 { bad, fails, line } */
+async function campaign(browser, G0, CHOICE, Q, OUT) {
   const W0 = Date.now(), wall = () => ((Date.now() - W0) / 1000).toFixed(0) + ' s';
   fs.mkdirSync(OUT, { recursive: true });
   for (const f of fs.readdirSync(OUT)) if (/^pt_.*\.png$/.test(f)) fs.rmSync(path.join(OUT, f));
   let bad = 0; const fails = [], say = (ok, m) => { if (!ok) { bad++; fails.push(m); } console.log((ok ? 'PASS ' : 'FAIL ') + m); };
   const log = (...a) => console.log(...a), vlog = (...a) => VERBOSE && console.log(...a);
-
-  // 1) 게임 파일: 지금 소스로 스토리 게임 빌드 (PC판 · 자동 업데이트와 같은 build-story.js) · 또는 --from-build · --dev
-  let root, page, kind;
-  if (opt('dev', false)) {
-    const mods = storyMods();
-    root = REPO; page = `source/dev.html?mods=${mods.join(',')}&`; kind = `dev.html (스토리 빌드 모듈 ${mods.length}개: ${mods.join(',')})`;
-  } else if (opt('from-build', false)) {
-    const f = path.resolve(String(opt('from-build')));
-    if (!fs.existsSync(f)) { console.error('없는 파일: ' + f); process.exit(2); }
-    root = path.dirname(f); page = path.basename(f) + '?'; kind = 'build ' + f;
-  } else {
-    const t = Date.now(), b = require(path.join(REPO, 'desktop', 'scripts', 'build-story.js'))();
-    const f = path.join(OUT, 'campaign_story.html'); fs.writeFileSync(f, b.html);
-    root = OUT; page = 'campaign_story.html?'; kind = `build-story.js ${b.label} (내부 ${b.version}) · 오프닝 태그 ${b.openingRemoved}개 뺌 · ${((Date.now() - t) / 1000).toFixed(1)} s → ${f}`;
-  }
-  log(`게임: ${kind}`);
-  log(`설정: dt ${DT.toFixed(4)} · 스토리 2 선택 ${CHOICE} · 진행 없음 한도 ${STALL} 게임초 · 전체 ${WALL / 60e3}분 · 출력 ${OUT}`);
-  const PORT = await serve(root), URL = `http://127.0.0.1:${PORT}/${page}step&q=LOW&lang=ko&desktop`;
-
-  const browser = await chromium.launch({ args: FLAGS });
+  log(`\n══ 판: 스토리 2 ${CHOICE} · 그래픽 ${Q} · dt ${DT.toFixed(4)} · 그리기 ${DRAW}프레임마다 · 진행 없음 한도 ${STALL} 게임초 · 전체 ${WALL / 60e3}분 · 출력 ${OUT}`);
+  const URL = `http://127.0.0.1:${G0.port}/${G0.page}step&q=${encodeURIComponent(Q)}&lang=ko&desktop`;
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 }); // 새 문맥 = 저장소 비어 있음 (처음 실행)
   const p = await ctx.newPage(), errs = [];
-  p.on('console', m => { if (m.type() === 'error') errs.push('console.error ' + m.text().slice(0, 300)); else if (m.type() === 'warning' && VERBOSE) log('  [warn] ' + m.text().slice(0, 160)); });
+  p.on('console', m => { const t = m.text(); if (m.type() === 'error') errs.push('console.error ' + t.slice(0, 300)); else if (m.type() === 'warning' && /\[SKW\] GPU/.test(t)) errs.push('GPU ' + t.slice(0, 300)); else if (m.type() === 'warning' && VERBOSE) log('  [warn] ' + t.slice(0, 160)); });
   p.on('pageerror', e => errs.push('pageerror ' + (e.stack || e.message).slice(0, 400)));
   p.on('crash', () => errs.push('page crashed'));
 
-  const EV = [], R = { stories: [], shots: [], shotNames: [], needs: {}, locks: 0, menus: 0, clicks: [] };
+  const EV = [], R = { stories: [], shots: [], shotNames: [], needs: {}, locks: 0, menus: 0, clicks: [], inp: [], lost: [] };
   let gtOff = 0, seg = 0, shotN = 0, done = false, fatal = '';
   const boot = async () => {
     await p.goto(URL); await p.waitForFunction(() => window.G && (G.ready || G.dead), null, { timeout: 180000 });
-    const info = await p.evaluate(() => ({ dead: !!G.dead, mode: G.mode, label: G.LABEL, ver: G.VERSION, Q: G.Q && G.Q.name, mods: Object.keys(G.mods), has: ['story', 'story2', 'story3', 'story4', 'story5', 'credits', 'fps', 'arms', 'cabin', 'village', 'palace', 'ruins', 'grounds', 'desktop', 'people'].filter(k => !G[k]) }));
-    await p.evaluate(pageDriver, { dt: DT, choice: CHOICE, stall: STALL, gt: gtOff, seg, reloaded: seg > 0, shots: Object.fromEntries(R.shotNames.map(n => [n, 1])) });
+    const info = await p.evaluate(() => ({ dead: !!G.dead, mode: G.mode, label: G.LABEL, ver: G.VERSION, Q: G.Q && G.Q.name, lv: G.Q && G.Q.level, mods: Object.keys(G.mods), has: ['story', 'story2', 'story3', 'story4', 'story5', 'credits', 'fps', 'arms', 'cabin', 'village', 'palace', 'ruins', 'grounds', 'desktop', 'people'].filter(k => !G[k]) }));
+    await p.evaluate(pageDriver, { dt: DT, choice: CHOICE, stall: STALL, draw: DRAW, gt: gtOff, seg, reloaded: seg > 0, shots: Object.fromEntries(R.shotNames.map(n => [n, 1])) });
     await p.evaluate(() => { __cp.ticks(3); const im = document.querySelector('#ov img.lg'); return im && im.decode().catch(() => 0); });
     return info;
   };
@@ -512,10 +612,11 @@ if (require.main === module) (async () => {
   const locked0 = x => !x.cd && !x.df && x.seen === 0 && x.ending === null && x.dls === null && JSON.stringify(x.diff) === NORMAL(0); // 엔딩 전: 크레딧 · 난이도 없음 · 보통
   const realClick = async sel => { await p.click(sel, { timeout: 8000 }); R.clicks.push(sel); vlog(`  [click] ${sel}`); };
 
-  // 2) 부팅 → 홈 (저장 없음) → 싱글 → 처음부터
+  // 1) 부팅 → 홈 (저장 없음) → 싱글 → 처음부터
   const info = await boot();
-  say(!info.dead && info.mode === 'story' && !info.has.length, `부팅: mode ${info.mode} · ${info.label} (내부 ${info.ver}) · 그래픽 ${info.Q} · 모듈 ${info.mods.length}개${info.has.length ? ' · 없음 ' + info.has : ''}`);
-  if (opt('dev', false)) { const want = storyMods(), got = await p.evaluate(() => [...document.scripts].map(s => (s.src.match(/mod_(\w+)\.js/) || [])[1]).filter(Boolean)); say(JSON.stringify(got) === JSON.stringify(want), `dev.html 모듈 = 스토리 빌드 모듈 (${got.length})`); }
+  const wantLabel = WANT_LABEL || G0.label;
+  say(!info.dead && info.mode === 'story' && !info.has.length && (!wantLabel || info.label === wantLabel), `부팅: mode ${info.mode} · ${info.label} (내부 ${info.ver})${wantLabel ? ' · 이름표 기대 ' + wantLabel : ''} · 그래픽 ${info.Q} (단계 ${info.lv}) · 모듈 ${info.mods.length}개${info.has.length ? ' · 없음 ' + info.has : ''}`);
+  if (G0.dev) { const want = storyMods(), got = await p.evaluate(() => [...document.scripts].map(s => (s.src.match(/mod_(\w+)\.js/) || [])[1]).filter(Boolean)); say(JSON.stringify(got) === JSON.stringify(want), `dev.html 모듈 = 스토리 빌드 모듈 (${got.length})`); }
   let h = await home();
   say(h.ov === 'grid' && h.view === 'home' && h.save === 0 && h.ls === null && !h.any && JSON.stringify(h.items) === '["sg*","mt"]' && locked0(h), `홈: 처음 실행 (저장 없음) · 싱글 · 멀티만 (크레딧 없음) · 난이도 보통 ×1 잠김 ${JSON.stringify(h)}`);
   await shoot('home_start');
@@ -527,15 +628,14 @@ if (require.main === module) (async () => {
   const s1 = await p.evaluate(() => ({ on: G.story.S.on, beat: G.story.S.beat, save: G.story.saved(), ls: localStorage.getItem('skw-campaign'), ov: document.getElementById('ov').style.display }));
   say(s1.on && s1.beat === 'cruise' && s1.save === 1 && s1.ls === '1' && s1.ov === 'none', `처음부터 → 스토리 1 (${s1.beat}) · 저장 ${s1.save}`);
 
-  // 3) 플레이: 페이지 안에서 한 프레임씩 · 실제 클릭이 필요하면 여기서
-  let last = { gt: 0 }, lockFail = 0, lastLog = 0;
-  const lockNow = async () => {
+  // 2) 플레이: 페이지 안에서 한 프레임씩 · 실제 클릭이 필요하면 여기서
+  let last = { gt: 0 }, lastLog = 0, centreFail = 0;
+  const lockNow = async () => { // 플레이어처럼 화면 가운데(캔버스)를 클릭 → 기다리지 않음 (페이지가 실제 시간대로 게임을 돌리며 고정을 기다림 — C.run)
     const at = await p.evaluate(() => { const e = document.elementFromPoint(innerWidth / 2, innerHeight / 2); return e === G.canvas ? '' : (e ? e.tagName + '#' + e.id + '.' + e.className : 'null'); });
-    if (at) { lockFail++; vlog(`  [lock] 화면 가운데가 캔버스가 아님: ${at}`); if (lockFail > 40) fatal = '포인터 고정 클릭 불가: 가운데 ' + at; await p.evaluate(() => __cp.ticks(1)); return; }
-    await p.mouse.click(640, 360); R.locks++; await p.waitForTimeout(120); // 사람처럼: 누른 뒤 잠깐 (그 사이 브라우저가 이벤트를 처리)
-    for (let i = 0; i < 30; i++) { if (await p.evaluate(() => document.pointerLockElement === G.canvas)) { lockFail = 0; return; } await p.waitForTimeout(50); }
-    lockFail++; vlog('  [lock] 포인터 고정 안 됨 — 다시'); if (lockFail > 10) fatal = '포인터 고정이 계속 실패';
+    if (at) { centreFail++; vlog(`  [lock] 화면 가운데가 캔버스가 아님: ${at}`); if (centreFail > 40) fatal = '포인터 고정 클릭 불가: 가운데 ' + at; await p.evaluate(() => __cp.ticks(1)); return; }
+    centreFail = 0; await p.mouse.click(640, 360); R.locks++; await p.evaluate(() => __cp.lockReq());
   };
+  const collect = async () => { try { const x = await p.evaluate(() => ({ inp: (window.__cpIn || []).slice(), lost: G.lostWhy || '' })); R.inp.push(...x.inp); x.lost && R.lost.push(x.lost); } catch (e) { } };
   while (!done && !fatal) {
     if (Date.now() - W0 > WALL) { fatal = `전체 시간 한도 ${WALL / 60e3}분 초과`; break; }
     const r = await p.evaluate(b => __cp.run(b), 150);
@@ -549,8 +649,10 @@ if (require.main === module) (async () => {
       else if (e.k === 'inWall') log(`${tag} [!] 적이 벽 · 기둥 안: ${e.kind}@${e.p.join(',')} (${e.off} m)`);
       else if (e.k === 'death') log(`${tag} ✝ 전사 (처치 ${e.kills}${e.spare != null ? ' · 예비 방탄판 ' + e.spare : ''})`);
       else if (e.k === 'credits' || e.k === 'creditsEnd') log(`${tag} ${e.k === 'credits' ? '♪ 엔딩 크레딧 시작 (저장 ' + e.save + ')' : '♪ 크레딧 끝 ' + e.dur + ' s ' + JSON.stringify(e.ends)}`);
+      else if (e.k === 'knifeSkip' || e.k === 'dropSkip' || e.k === 'assist' || e.k === 's4' && /Skip|noDrop/.test(e.what)) log(`${tag} [봇이 두고 감 · 도움] ${e.k} ${JSON.stringify(Object.fromEntries(Object.entries(e).filter(([k]) => !['k', 't', 'wall', 'story', 'beat', 'seg'].includes(k))))}`);
+      else if (e.k === 'cov') log(`${tag} ≡ 대본 줄 ${e.vis}/${e.len}${e.ex && e.ex[0] >= 0 ? ` (다른 갈래 ${e.ex[1] - e.ex[0]}줄 뺌)` : ''} · 빠진 줄 ${e.miss ? e.miss.length : '?'} · 당겨짐 ${e.cut ? e.cut.length : '?'} · 빨리 감김 ${e.fast}${e.lines ? ` · 스토리 5 대사 ${e.lines.said}/${e.lines.want}` : ''}`);
       else if (e.k === 'beat') vlog(`${tag} · 장면 ${e.beat}`);
-      else vlog(`${tag} · ${e.k} ${JSON.stringify(Object.fromEntries(Object.entries(e).filter(([k]) => !['k', 't', 'wall', 'story', 'beat'].includes(k))))}`);
+      else vlog(`${tag} · ${e.k} ${JSON.stringify(Object.fromEntries(Object.entries(e).filter(([k]) => !['k', 't', 'wall', 'story', 'beat', 'seg'].includes(k))))}`);
     }
     if (r.gt - lastLog > 60) { lastLog = r.gt; vlog(`  … t=${r.gt} 벽 ${wall()} S${r.story} ${r.beat} ${r.gate}`); }
     if (errs.length) { fatal = '페이지 오류: ' + errs[0]; break; }
@@ -559,7 +661,7 @@ if (require.main === module) (async () => {
     if (nd.k === 'lock') await lockNow();
     else if (nd.k === 'click') {
       log(`  t=${r.gt.toFixed(1).padStart(7)} S${r.story} ${r.beat} 전사 카드 → '${nd.why}' 클릭`); await realClick(nd.sel);
-      for (let i = 0; i < 20 && !(await p.evaluate(() => document.pointerLockElement === G.canvas)); i++) await p.waitForTimeout(30); // 버튼이 포인터 고정도 다시 요청함
+      await p.evaluate(() => __cp.lockReq()); // 버튼이 포인터 고정도 다시 요청함 — 기다리는 동안 게임은 실제 시간대로
     }
     else if (nd.k === 'shot') await shoot(nd.name);
     else if (nd.k === 'menu') { // 플레이어가 열지 않은 일시정지 메뉴 = 게임 버그로 기록 (실패) · 플레이어처럼 메뉴의 Enter(계속하기 — 건너뛰기 아님)로 닫고 계속
@@ -570,8 +672,9 @@ if (require.main === module) (async () => {
       if (await p.evaluate(() => G.desktop.menu)) { fatal = '일시정지 메뉴가 닫히지 않음'; }
     }
     else if (nd.k === 'reload') {
-      // 4) 중간 새로고침 → 이어하기 (실제 플레이어 경로: 2→3 카드 뒤 스토리 3 이 막 시작한 때)
+      // 3) 중간 새로고침 → 이어하기 (실제 플레이어 경로: 2→3 카드 뒤 스토리 3 이 막 시작한 때)
       const pre = await p.evaluate(() => ({ save: G.story.saved(), ls: localStorage.getItem('skw-campaign'), beat: G.story3.S.beat, st: __cp.state() }));
+      await collect();
       log(`  t=${r.gt.toFixed(1).padStart(7)} ⟳ 새로고침 (스토리 3 ${pre.beat} · 저장 ${pre.save})`);
       gtOff = pre.st.gt; seg = 1; R.preReload = pre;
       await boot();
@@ -587,7 +690,7 @@ if (require.main === module) (async () => {
       say(s3.on && s3.beat === 'meet' && s3.save === 3 && s3.ov === 'none' && !s3.s1, `Enter(이어하기) → 스토리 3 처음(${s3.beat}) · 저장 ${s3.save}`);
     }
     else if (nd.k === 'final') {
-      // 5) 끝 카드 → 처음 화면
+      // 4) 끝 카드 → 처음 화면
       const fc = await p.evaluate(() => { const e = document.getElementById('end'); return { text: e.innerText.replace(/\s+/g, ' ').trim(), btn: [...e.querySelectorAll('button')].map(b => b.textContent), save: G.story.saved(), ls: localStorage.getItem('skw-campaign'), ends: G.credits.D.ends.slice(), maxFF: G.credits.D.maxFF, len: G.credits.K.len }; });
       R.final = fc;
       say(/스토리 5 — 끝/.test(fc.text) && JSON.stringify(fc.btn) === JSON.stringify(['처음 화면']) && fc.save === 0 && fc.ls === null, `끝 카드: '${fc.text}' · 버튼 ${JSON.stringify(fc.btn)} · 저장 ${fc.save}`);
@@ -606,19 +709,37 @@ if (require.main === module) (async () => {
     else if (nd.k === 'stall' || nd.k === 'fail') { fatal = nd.why; R.diag = await p.evaluate(() => __cp.diag()).catch(e => String(e)); log('  상태: ' + JSON.stringify(R.diag)); await shoot(nd.k === 'stall' ? 'stall' : 'fail').catch(() => 0); }
   }
   const st = await p.evaluate(() => Object.assign(__cp.state(), { errors: G.errors.slice(), lost: G.lostWhy || '', s5: G.story5 && G.story5.D ? { beats: G.story5.D.beats, lines: G.story5.D.lines.length, b1: G.story5.D.b1, b2: G.story5.D.b2, b3: G.story5.D.b3, kshot: G.story5.D.kshot, deaths: G.story5.D.deaths, tkMin: G.story5.D.tkMin } : null })).catch(e => ({ err: String(e) }));
+  if (st.inp) R.inp.push(...st.inp); if (st.lost) R.lost.push(st.lost);
   if (fatal) { say(false, '진행 중단: ' + fatal + ` (t=${last.gt} S${last.story} ${last.beat} ${last.gate})`); await shoot('stop').catch(() => 0); }
 
-  // 6) 판정: 스토리 순서 · 장면 · 장 넘김 카드 · 저장 · 크레딧 · 오류 · 건너뛰기 없음
+  // 5) 판정: 스토리 순서 · 장면 · 대본 줄 · 관문 · 장 넘김 카드 · 저장 · 크레딧 · 오류 · 건너뛰기 없음
+  say(!st.err && Array.isArray(st.bad), `마지막 상태 읽음${st.err ? ' — ' + st.err : ''}`);
   const starts = EV.filter(e => e.k === 'story' && e.to).map(e => e.to);
   say(JSON.stringify(starts) === JSON.stringify([1, 2, 3, 3, 4, 5]), `스토리 순서 1→2→3(새로고침 · 이어하기 3)→4→5: ${starts.join('→')}`);
   for (const n of [1, 2, 3, 4, 5]) {
-    const evs = EV.filter(e => e.story === n && (n !== 3 || e.seg === 1)), beats = evs.filter(e => e.k === 'beat').map(e => e.beat), first = [...new Set(beats)];
+    const mine = e => e.story === n && (n !== 3 || e.seg === 1);
+    const evs = EV.filter(mine), beats = evs.filter(e => e.k === 'beat').map(e => e.beat), first = [...new Set(beats)];
     const exp = BEATS[n].filter(b => !(n === 2 && b === (CHOICE === 'execute' ? 'refuse' : 'execute')));
     const t0 = (EV.find(e => e.k === 'story' && e.to === n && (n !== 3 || e.seg === 1)) || {}), t1 = (EV.find(e => e.k === 'story' && e.to === n + 1) || EV.find(e => e.k === 'creditsEnd' && n === 5) || {});
-    const deaths = EV.filter(e => e.k === 'death' && e.story === n && (n !== 3 || e.seg === 1)).length;
+    const deaths = EV.filter(e => e.k === 'death' && mine(e)).length;
     R.stories.push({ n, beats, game: t1.t != null && t0.t != null ? +(t1.t - t0.t).toFixed(1) : null, wall: t1.wall && t0.wall ? +((t1.wall - t0.wall) / 1000).toFixed(1) : null, deaths });
     log(`스토리 ${n}: ${beats.join(' → ')}  (게임 ${R.stories[n - 1].game} s · 벽 ${R.stories[n - 1].wall} s · 전사 ${deaths})`);
     say(JSON.stringify(first) === JSON.stringify(exp), `스토리 ${n} 장면 전부 차례대로 (${exp.length}개${n === 2 ? ' · ' + CHOICE : ''})${JSON.stringify(first) === JSON.stringify(exp) ? '' : ' 기대 ' + exp.join(',') + ' / 실제 ' + first.join(',')}`);
+    const cv = EV.find(e => e.k === 'cov' && e.n === n && (n !== 3 || e.seg === 1));
+    say(!!cv && !cv.err && !cv.miss.length && !cv.cut.length && !cv.fast && !cv.jumps.length && (n !== 5 || cv.lines && !cv.lines.miss.length && cv.lines.said >= cv.lines.want),
+      `스토리 ${n} 대본 줄 전부 게임 시계대로: ${cv ? cv.err || `${cv.vis}/${cv.len}줄${cv.ex[0] >= 0 ? ` (고르지 않은 갈래 ${cv.ex[1] - cv.ex[0]}줄 뺌)` : ''} · 빠진 줄 ${cv.miss.length}${cv.miss.length ? ' ' + JSON.stringify(cv.miss.slice(0, 6)) : ''} · 당겨진 줄(건너뛰기) ${cv.cut.length}${cv.cut.length ? ' ' + JSON.stringify(cv.cut.slice(0, 3)) : ''} · 1배속 넘음 ${cv.fast}${cv.fast ? ' (최대 ×' + cv.fastMax + ')' : ''} · 대본 밖 건너뜀 ${cv.jumps.length}${cv.lines ? ` · 대사 ${cv.lines.said}/${cv.lines.want}${cv.lines.miss.length ? ' 빠짐 ' + JSON.stringify(cv.lines.miss.slice(0, 4)) : ''}` : ''}` : '기록 없음'}`);
+    const TO = TIMEOUT[n]; if (TO) {
+      const ge = evs.filter(e => e.k === 'gateEnd' && TO[e.g] != null), over = ge.filter(e => e.el + 2 * DT >= TO[e.g] || e.g === 'atDoor' && e.adT);
+      const miss = Object.keys(TO).filter(g => !ge.some(e => e.g === g));
+      say(!over.length && !miss.length, `스토리 ${n} 시간 제한 관문이 제 조건으로 (시간 제한 전): ${ge.map(e => `${e.g} ${e.el} s/${TO[e.g]}${e.adT ? ' 문 이동!' : ''}`).join(' · ')}${miss.length ? ' · 끝나지 않음 ' + miss.join(',') : ''}`);
+    }
+  }
+  const assist = EV.filter(e => e.k === 'assist');
+  say(!assist.length, `게임의 대신 끝내기 · 옮기기 없음 (스토리 1 대체 소탕 · 스토리 5 문 이동)${assist.length ? ' ' + JSON.stringify(assist.map(e => e.what)) : ''}`);
+  { // 스토리 4: 플레이어 조작 (둘러보기 · 걷기 · 줍기 · 바꾸기 · 조준 · 쏘기 막힘 · 재장전)
+    const s4 = EV.filter(e => e.story === 4 && e.k === 's4'), pick = s4.find(e => e.what === 'pick'), phs = s4.filter(e => e.what === 'phase').map(e => e.ph);
+    R.s4 = { phases: phs, pick: pick && { id: pick.id, slot: pick.slot, slots: pick.slots }, skips: s4.filter(e => /Skip|noDrop/.test(e.what)).length };
+    say(!!pick && JSON.stringify(phs) === '[1,2,3,4]', `스토리 4 조작: 둘러보기 → 바닥 총 ${pick ? pick.id + ' 주움 (칸 ' + pick.slot + ')' : '못 주움'} → 바꿔 들고 조준 · 쏘기(막힘) · 재장전 → 제자리 · 고혁명 쪽 (단계 ${phs.join('→')})`);
   }
   const cards = EV.filter(e => e.k === 'card'), cardEnds = EV.filter(e => e.k === 'cardEnd');
   for (const n of [1, 2, 3, 4]) {
@@ -639,16 +760,55 @@ if (require.main === module) (async () => {
   if (cre) vlog('  크레딧 구역 (처음 보인 크레딧 시각): ' + cre.secs.map((s, i) => `${s}@${cre.seen[i]}`).join(' · '));
   say(!!st.s5 && st.s5.b1.kills >= 100 && st.s5.b1.sd >= 12 && !st.s5.b1.forced && st.s5.b2.kills >= 25 && st.s5.b3.kills >= 2 && st.s5.kshot && st.s5.kshot.auto === 0,
     `스토리 5 전투: 1번째 ${st.s5 && st.s5.b1.kills}명 · 구조물 ${st.s5 && st.s5.b1.sd} (강제 ${st.s5 && st.s5.b1.forced}) · 2번째 ${st.s5 && st.s5.b2.kills} (아군 ${st.s5 && st.s5.b2.ally}) · 3번째 ${st.s5 && st.s5.b3.kills} · K7 ${JSON.stringify(st.s5 && st.s5.kshot)}`);
-  say(!st.bad || !st.bad.length, `건너뛰기 · 빨리 감기 키를 보낸 적 없음 ${st.bad && st.bad.length ? JSON.stringify(st.bad.slice(0, 5)) : ''}`);
-  say(!errs.length && st.errors && !st.errors.length, `오류 없음 (pageerror · console.error · G.errors)${errs.length || (st.errors && st.errors.length) ? ' ' + JSON.stringify(errs.concat(st.errors || []).slice(0, 4)) : ''}`);
+  say(Array.isArray(st.bad) && !st.bad.length, `드라이버가 건너뛰기 · 빨리 감기 키를 만든 적 없음 ${st.bad && st.bad.length ? JSON.stringify(st.bad.slice(0, 5)) : ''}`);
+  { const badIn = R.inp.filter(e => !inpOK(e)), cnt = {}; for (const e of R.inp) { const k = e.k + '@' + e.x; cnt[k] = (cnt[k] || 0) + 1; }
+    say(!!st.inp && !badIn.length, `페이지에 들어온 건너뛰기 · 빨리 감기 · 일시정지 입력은 허용된 것뿐 (홈의 Enter · 끝 카드 '처음 화면'): ${JSON.stringify(cnt)}${badIn.length ? ' 허용 밖 ' + JSON.stringify(badIn.slice(0, 5)) : ''}`); }
+  say(!errs.length && st.errors && !st.errors.length, `오류 없음 (pageerror · console.error · G.errors · 그린 프레임 ${st.draws})${errs.length || (st.errors && st.errors.length) ? ' ' + JSON.stringify(errs.concat(st.errors || []).slice(0, 4)) : ''}`);
+  say(!R.lost.length && !errs.some(e => /^GPU/.test(e)), `GPU 장치 잃음 없음 (새로고침 앞뒤 모두)${R.lost.length ? ' ' + JSON.stringify(R.lost) : ''}`);
   say(!R.menus, `예상 밖 일시정지 메뉴 없음 (${R.menus})`);
   const inW = EV.filter(e => e.k === 'inWall');
   say(!inW.length, `적이 벽 · 기둥 안에 서 있지 않음 (주석궁 실내 · 2초 넘게)${inW.length ? ' ' + inW.map(e => `S${e.story} ${e.beat} ${e.kind}@${e.p.join(',')} (${e.off} m 안)`).join(' · ') : ''}`);
+  const gave = EV.filter(e => e.k === 'knifeSkip' || e.k === 'dropSkip'), walled = gave.filter(e => e.inWall > .05);
+  say(!walled.length, `던진 단검 · 바닥 총이 벽 · 기둥 안에 있지 않음 (봇이 두고 간 것 ${gave.length}개${gave.length ? ': ' + gave.map(e => `${e.k} ${e.id || ''}@${e.p.join(',')} 벽 ${e.inWall} m`).join(' · ') : ''})`);
   const deaths = EV.filter(e => e.k === 'death');
-  log(`전사 ${deaths.length}번${deaths.length ? ': ' + deaths.map(e => `S${e.story} ${e.beat}@${e.t}`).join(' · ') : ''} · 포인터 고정 클릭 ${R.locks} · 실제 클릭 ${R.clicks.length} · 키 ${st.nKeys} · 마우스 버튼 ${st.nMouse} · 마우스 이동 ${st.nMove}`);
+  log(`전사 ${deaths.length}번${deaths.length ? ': ' + deaths.map(e => `S${e.story} ${e.beat}@${e.t}`).join(' · ') : ''} · 포인터 고정 클릭 ${R.locks} · 실제 클릭 ${R.clicks.length} · 키 ${st.nKeys} · 마우스 버튼 ${st.nMouse} · 마우스 이동 ${st.nMove} · 그린 프레임 ${st.draws}`);
   log(`게임 시간 ${st.gt != null ? st.gt.toFixed(1) : '?'} s · 벽 ${wall()} · 스크린숏 ${R.shots.length}개 (${OUT})`);
-  fs.writeFileSync(path.join(OUT, 'campaign_result.json'), JSON.stringify({ pass: !bad, fails, diag: R.diag, kind, dt: DT, choice: CHOICE, stories: R.stories, final: R.final, preReload: R.preReload && { save: R.preReload.save, beat: R.preReload.beat }, needs: R.needs, locks: R.locks, clicks: R.clicks, state: st, shots: R.shots, events: EV, wallS: (Date.now() - W0) / 1000 }, null, 1));
+  fs.writeFileSync(path.join(OUT, 'campaign_result.json'), JSON.stringify({ pass: !bad, fails, diag: R.diag, kind: G0.kind, label: info.label, version: info.ver, sha256: G0.sha, choice: CHOICE, q: Q, qName: info.Q, qLevel: info.lv, dt: DT, draw: DRAW, stories: R.stories, deaths: deaths.length, s4: R.s4, final: R.final, preReload: R.preReload && { save: R.preReload.save, beat: R.preReload.beat }, needs: R.needs, locks: R.locks, clicks: R.clicks, inputs: R.inp, state: Object.assign({}, st, { inp: undefined }), shots: R.shots, events: EV, wallS: (Date.now() - W0) / 1000 }, null, 1));
+  await ctx.close();
+  const line = `스토리 2 ${CHOICE} · 그래픽 ${info.Q} (단계 ${info.lv}) · 전사 ${deaths.length} · 게임 ${st.gt != null ? st.gt.toFixed(0) : '?'} s · 벽 ${wall()} · ` + R.stories.map(x => `S${x.n} ${x.game}/${x.wall}`).join(' ');
+  log(bad ? `판 실패 ${bad}개 (${line})` : `판 통과 (${line})`);
+  return { bad, fails, line, label: info.label, ver: info.ver };
+}
+
+module.exports = { pageDriver }; // 디버그 도구가 같은 드라이버를 쓰도록
+if (require.main === module) (async () => {
+  const W0 = Date.now();
+  fs.mkdirSync(OUT, { recursive: true });
+  // 게임 파일: 지금 소스로 스토리 게임 빌드 (PC판 · 자동 업데이트와 같은 build-story.js) · 또는 --from-build · --dev — 플레이한 바이트의 sha256 을 결과에 (배포 파일과 비교용)
+  const G0 = { label: '', sha: '', dev: !!opt('dev', false) };
+  const sha = buf => require('crypto').createHash('sha256').update(buf).digest('hex');
+  if (G0.dev) {
+    const mods = storyMods();
+    G0.root = REPO; G0.page = `source/dev.html?mods=${mods.join(',')}&`; G0.kind = `dev.html (스토리 빌드 모듈 ${mods.length}개: ${mods.join(',')})`; G0.sha = 'dev';
+  } else if (opt('from-build', false)) {
+    const f = path.resolve(String(opt('from-build')));
+    if (!fs.existsSync(f)) { console.error('없는 파일: ' + f); process.exit(2); }
+    G0.root = path.dirname(f); G0.page = path.basename(f) + '?'; G0.kind = 'build ' + f; G0.sha = sha(fs.readFileSync(f));
+  } else {
+    const t = Date.now(), b = require(path.join(REPO, 'desktop', 'scripts', 'build-story.js'))();
+    const f = path.join(OUT, 'campaign_story.html'); fs.writeFileSync(f, b.html);
+    G0.root = OUT; G0.page = 'campaign_story.html?'; G0.label = b.label; G0.sha = sha(b.html); G0.kind = `build-story.js ${b.label} (내부 ${b.version}) · 오프닝 태그 ${b.openingRemoved}개 뺌 · ${((Date.now() - t) / 1000).toFixed(1)} s → ${f}`;
+  }
+  console.log(`게임: ${G0.kind}\n  sha256 ${G0.sha}`);
+  console.log(`판 ${RUNS.length}개: ${RUNS.map((c, i) => `${c} · ${QS[i] || QS[0]}`).join(' / ')} · dt ${DT.toFixed(4)}${WANT_LABEL ? ' · 이름표 ' + WANT_LABEL : ''}`);
+  G0.port = await serve(G0.root);
+  const browser = await chromium.launch({ args: FLAGS });
+  const res = [];
+  for (let i = 0; i < RUNS.length; i++) res.push(await campaign(browser, G0, RUNS[i], QS[i] || QS[0], RUNS.length > 1 ? path.join(OUT, RUNS[i]) : OUT));
   await browser.close();
-  log(bad ? `\n실패 ${bad}개:\n  ${fails.join('\n  ')}` : '\n전체 통과: 스토리 1~5 · 엔딩 크레딧 · 끝 카드 · 처음 화면 (크레딧 · 난이도 열림) (건너뛰기 없음)');
+  const bad = res.reduce((a, r) => a + r.bad, 0), lab = res[0] ? `${res[0].label} (내부 ${res[0].ver})` : '?';
+  console.log(bad ? `\n실패 ${bad}개:\n  ${res.flatMap((r, i) => r.fails.map(f => `[${RUNS[i]}] ${f}`)).join('\n  ')}`
+    : `\n전체 통과 (${lab} · sha256 ${String(G0.sha).slice(0, 16)}… · dt ${DT.toFixed(4)} · 벽 ${((Date.now() - W0) / 1000).toFixed(0)} s): 스토리 1~5 · 엔딩 크레딧 · 끝 카드 · 처음 화면 (크레딧 · 난이도 열림) — 건너뛰기 없음 · 판 ${res.length}개:\n  ${res.map(r => r.line).join('\n  ')}`
+      + (RUNS.length < 2 ? '\n  (스토리 2 의 다른 갈래는 이 실행에서 플레이하지 않음 — 배포 전에는 --choice both)' : ''));
   process.exit(bad ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

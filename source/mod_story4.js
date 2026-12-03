@@ -398,7 +398,7 @@
       ui.sk&&(ui.sk.style.display=S.beat!=='end'?'block':'none');
    } catch (e){G.err('[story4] ' + (e.stack||e));}
  }
-  const api=G.story4={S,go,start,stop,me,get on(){return !!S.on;},get bot(){return !!S.bot;},set bot(v){S.bot=!!v;}};
+  const api=G.story4={S,go,start,stop,me,SC,get on(){return !!S.on;},get bot(){return !!S.bot;},set bot(v){S.bot=!!v;}};
   G.register('story4',{
     init(){
       G.css(`#s4t,#s4h{position:absolute}

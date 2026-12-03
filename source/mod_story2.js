@@ -433,7 +433,7 @@
       ui.sk&&(ui.sk.style.display=S.beat!=='end'&&!S.walk&&S.g!=='choice'?'block':'none');
    } catch (e){G.err('[story2] ' + (e.stack||e));}
  }
-  const api=G.story2={S,go,start,stop,choose,botChoice:'execute',get on(){return !!S.on;},get bot(){return !!S.bot;},set bot(v){S.bot=!!v;},me};
+  const api=G.story2={S,go,start,stop,choose,SC,botChoice:'execute',get on(){return !!S.on;},get bot(){return !!S.bot;},set bot(v){S.bot=!!v;},me};
   G.register('story2',{
     init(){
       G.css(`#s2o,#s2h,#s2p,#s2m,#s2c,#s2t,#s2v{position:absolute}
