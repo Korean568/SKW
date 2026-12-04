@@ -72,7 +72,7 @@
   add({
     // 인물
     '김민철':'Kim Min-cheol','김민철 하사':'Staff Sgt. Kim Min-cheol','마스크 대령':'Colonel Mask','박창원':'Park Chang-won','박창원 중위':'1st Lt. Park Chang-won',
-    '이자용':'Lee Ja-yong','이자용 병장':'Sgt. Lee Ja-yong','신영호':'Shin Yeong-ho','신영호 상병':'Cpl. Shin Yeong-ho','김전부':'Kim Jeon-bu','김전부 이병':'Pvt. Kim Jeon-bu',
+    '이자용':'Lee Ja-yong','이자용 병장':'Sgt. Lee Ja-yong','신영호':'Shin Yeong-ho','신영호 상병':'Cpl. Shin Yeong-ho','김전부':'Kim Jeon-bu','김전부 일병':'PFC Kim Jeon-bu',
     '뉴스 앵커':'News Anchor','리옥선':'Ri Ok-seon','고혁명':'Ko Hyeok-myeong','동무':'Comrade','리충성':'Ri Chung-seong','김준호':'Kim Jun-ho',
     '고위간부들':'Senior Officials','무전':'RADIO',
     '김준호 국무위원장':'Chairman Kim Jun-ho','리옥선의 부하들':"Ri Ok-seon's guards",'고혁명의 부하들':"Ko Hyeok-myeong's men",'북한군 병사들':'KPA troops','마을 사람들':'Villagers','여객기 승객들':'Airliner passengers',// 엔딩 크레딧 등장인물 (리옥선의 부하 = 스토리 5 HUD 의 "Ri Ok-seon's guards" 와 같은 말)

@@ -420,7 +420,7 @@ function expected() {
       return {h3:T('h3'),h4:T('h4'),ch:T('.c'),ov:G.story.CH.map(c=>c[0]),who:T('.r b'),meta:T('.r small'),w:T('.w span'),m:T('.m'),n:T('.n'),lg:[...el.querySelectorAll('.lg b,.lg small')].map(e=>e.textContent).join(' '),
         last:el.querySelector('.col').lastElementChild.querySelector('p').textContent,cr:(el.querySelector('.ty small')||{}).textContent,ck:(()=>{const v=el.querySelector('.st img.ck'),b=v&&v.getBoundingClientRect();return v?{alt:v.alt,nw:v.naturalWidth,nh:v.naturalHeight,same:v.getAttribute('src')===G.logo.clkky.src,png:/^data:image\\/png;base64,/.test(v.getAttribute('src')),w:Math.round(b.width),h:Math.round(b.height),want:Math.round(Math.min(innerWidth*.3,innerHeight*.4,400)),first:el.querySelector('.col section')===v.closest('section'),svg:!!el.querySelector('svg')}:null;})(),arms:Object.keys(G.arms.W).map(k=>G.arms.W[k].n),
         iw:(()=>{const s=el.querySelector('section.iw');return s?{item:(s.querySelector('.m')||{}).textContent,lc:(s.querySelector('.lc')||{}).textContent,last:s.nextElementSibling===el.querySelector('.ty')}:null;})()};})()`);
-    const FALL = ['김전부 이병', '김준호 국무위원장', '마을 사람들', '고위간부들', '리충성 최고령도자', '북측군인', '신영호 상병', '이자용 병장', '고혁명', '마스크 대령', '리옥선', '김민철 하사'];
+    const FALL = ['김전부 일병', '김준호 국무위원장', '마을 사람들', '고위간부들', '리충성 최고령도자', '북측군인', '신영호 상병', '이자용 병장', '고혁명', '마스크 대령', '리옥선', '김민철 하사'];
     const iF = r.h3.indexOf('쓰러진 이들'), nCast = r.who.length - FALL.length, fallen = r.who.slice(nCast);
     const CK = { h3: JSON.stringify(r.h3) === JSON.stringify(['개발사', '프로그래밍 · 그래픽 · 사운드', '이야기', '등장인물', '쓰러진 이들', '등장 무기', '만든 방법', '영감을 받은 작품']) && iF === 4,
       // 영감을 받은 작품: 만든 방법 다음 · 마지막 카드(.ty) 앞 마지막 섹션 — 작품 이름 줄 + 고지 문구(제작자가 정한 글자 그대로)
@@ -429,7 +429,7 @@ function expected() {
       studio: !!r.ck && r.ck.alt === 'CLKKY STUDIO' && r.ck.nw === 800 && r.ck.nh === 612 && r.ck.same && r.ck.png && Math.abs(r.ck.w - r.ck.want) <= 1 && Math.abs(r.ck.h - r.ck.w * 612 / 800) <= 2 && r.ck.first && !r.ck.svg && r.cr === '© 2026 CLKKY STUDIO',
       logo: r.lg === 'SECOND KOREAN WARS 제 2차 한국전쟁', names: JSON.stringify(r.n) === JSON.stringify(['Claude Code (Anthropic)']),
       chapters: r.ch.length === 5 && JSON.stringify(r.ch) === JSON.stringify(r.ov), fallen: JSON.stringify(fallen) === JSON.stringify(FALL),
-      cast: ['김민철 하사', '마스크 대령', '박창원 중위', '이자용 병장', '신영호 상병', '김전부 이병', '리충성 최고령도자', '동무', '리옥선', '고혁명', '고위간부들', '북측군인', '뉴스 앵커'].every(n => r.who.slice(0, nCast).includes(n)),
+      cast: ['김민철 하사', '마스크 대령', '박창원 중위', '이자용 병장', '신영호 상병', '김전부 일병', '리충성 최고령도자', '동무', '리옥선', '고혁명', '고위간부들', '북측군인', '뉴스 앵커'].every(n => r.who.slice(0, nCast).includes(n)),
       player: r.meta[0] === '플레이어스토리 1 · 4 · 5' && r.meta.filter(m => m.startsWith('플레이어')).length === 3 && !/[()]/.test(r.meta.join('')),
       // 나오는 이야기: 이름 있는 인물은 대본에 그 이야기에서 이름이 나올 때만 (스토리 4 대본에는 이자용 · 신영호가 없음) · 뉴스 · 해설로만 언급되면 덧붙임
       stories: r.meta[r.who.indexOf('이자용 병장')] === '스토리 1 · 5' && r.meta[r.who.indexOf('신영호 상병')] === '스토리 1 · 5' && r.meta[r.who.indexOf('리충성 최고령도자')] === '플레이어스토리 3스토리 1 · 2 · 4 는 뉴스 · 해설로만 언급'

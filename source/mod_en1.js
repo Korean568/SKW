@@ -14,8 +14,8 @@ if(G.i18n){
     '그래픽 설정 ·':'Graphics settings ·',// 처음 화면 맨 아랫줄: F2 그래픽 설정 · ↑ ↓ Enter 선택(mod_enui) · Esc 뒤로(mod_i18n)
 
     /* ── 스토리 1 대본: 해설 · 장면 제목 ── */
-    '주인공 김민철 하사는 마스크 대령과 박창원 중위, 이자용 병장, 신영호 상병, 김전부 이병과 함께 휴가를 내고 비행기를 탄다.':
-      'Staff Sgt. Kim Min-cheol boards a flight home on leave with Colonel Mask, 1st Lt. Park Chang-won, Sgt. Lee Ja-yong, Cpl. Shin Yeong-ho and Pvt. Kim Jeon-bu.',
+    '주인공 김민철 하사는 마스크 대령과 박창원 중위, 이자용 병장, 신영호 상병, 김전부 일병과 함께 휴가를 내고 비행기를 탄다.':
+      'Staff Sgt. Kim Min-cheol boards a flight home on leave with Colonel Mask, 1st Lt. Park Chang-won, Sgt. Lee Ja-yong, Cpl. Shin Yeong-ho and PFC Kim Jeon-bu.',
     '이륙 15분 후':'15 minutes after takeoff',
 
     /* ── 스토리 1 대본: 대사 ── */
