@@ -15,7 +15,7 @@
 //   스스로 끝나는 시간 제한이 있는 관문은 시간 제한 전에 제 조건으로 (스토리 3 toko 25 s · 스토리 4 landed 25 · arrived 40 · 스토리 5 hover1 25 · roof 30 · landed 25 · atDoor 45 —
 //   atDoor 의 시간 제한은 문으로 옮김 = 순간 이동) · 스토리 1 대체 소탕(S.fb) · 스토리 5 문 이동(S.adT) · 1번째 전투 강제(b1.forced) · K7 자동 발사 없음 ·
 //   장 넘김 카드 4장(글자 · 저장 n+1 · 4초) · 새로고침 뒤 이어하기 · 크레딧 시작 때 저장 지움 · 크레딧 102초 1배속 · 구역 전부 화면에 · 끝 카드 → 처음 화면(저장 없음) ·
-//   대사 목소리(mod_voice): 스토리마다 녹음 줄 전부 클립이 시작 (36 · 9/10 · 19 · 16 · 25) · 디코드 전에 소리 없이 지나간 줄 · 끝나기 전에 끊긴 클립 없음 ·
+//   대사 목소리(mod_voice): 스토리마다 녹음 줄 전부 클립이 시작 (36 · 9/10 · 19 · 16 · 26) · 디코드 전에 소리 없이 지나간 줄 · 끝나기 전에 끊긴 클립 없음 ·
 //   스토리 5 전투 숫자 · pageerror · console.error · G.errors · GPU 장치 잃음 없음 · 플레이어가 열지 않은 일시정지 메뉴 없음 · 주석궁 실내의 적 · 던진 단검 · 바닥 총이 벽 · 기둥 안에 있지 않음 ·
 //   페이지에 들어온 건너뛰기 · 빨리 감기 입력(창 capture 에서 기록한 Space · Tab · Enter · Esc · Backspace 키, #cr · #sk · #end 누름)은 홈의 Enter 와 끝 카드의 '처음 화면'뿐 ·
 //   진행 없음(--stall) · 같은 전투 처음부터 다시 6번 이상(전사 반복) · 전체 시간(--wall) 이면 실패 + 스크린숏 · 게임 이름표(--label) · 플레이한 파일의 sha256 을 결과에
@@ -753,7 +753,7 @@ async function campaign(browser, G0, CHOICE, Q, OUT) {
     say(!!cv && !cv.err && !cv.miss.length && !cv.cut.length && !cv.fast && !cv.jumps.length && (n !== 5 || cv.lines && !cv.lines.miss.length && cv.lines.said >= cv.lines.want),
       `스토리 ${n} 대본 줄 전부 게임 시계대로: ${cv ? cv.err || `${cv.vis}/${cv.len}줄${cv.ex[0] >= 0 ? ` (고르지 않은 갈래 ${cv.ex[1] - cv.ex[0]}줄 뺌)` : ''} · 빠진 줄 ${cv.miss.length}${cv.miss.length ? ' ' + JSON.stringify(cv.miss.slice(0, 6)) : ''} · 당겨진 줄(건너뛰기) ${cv.cut.length}${cv.cut.length ? ' ' + JSON.stringify(cv.cut.slice(0, 3)) : ''} · 1배속 넘음 ${cv.fast}${cv.fast ? ' (최대 ×' + cv.fastMax + ')' : ''} · 대본 밖 건너뜀 ${cv.jumps.length}${cv.lines ? ` · 대사 ${cv.lines.said}/${cv.lines.want}${cv.lines.miss.length ? ' 빠짐 ' + JSON.stringify(cv.lines.miss.slice(0, 4)) : ''}` : ''}` : '기록 없음'}`);
     { // 대사 목소리: 녹음 줄마다 클립이 시작 (줄마다 한 번 — 다시 하기로 줄이 다시 나오면 다시) · 디코드 전에 지나간 줄 없음 · 끝나기 전에 끊긴 클립 없음
-      const v = cv && cv.voice, VN = { 1: 36, 2: CHOICE === 'refuse' ? 10 : 9, 3: 19, 4: 16, 5: 25 };
+      const v = cv && cv.voice, VN = { 1: 36, 2: CHOICE === 'refuse' ? 10 : 9, 3: 19, 4: 16, 5: 26 };
       say(!!v && v.want === VN[n] && !v.lack.length && !v.extra.length && v.start === v.said && v.uniq === v.want && !v.miss.length && !v.cut.length,
         `스토리 ${n} 대사 목소리: 클립 ${v ? `${v.uniq}/${v.want}줄 시작 (기대 ${VN[n]}) · 부름 ${v.said} = 시작 ${v.start} · 소리 없이 지나감 ${v.miss.length}${v.miss.length ? ' ' + JSON.stringify(v.miss.slice(0, 4)) : ''} · 끊김 ${v.cut.length}${v.cut.length ? ' ' + JSON.stringify(v.cut.slice(0, 4)) : ''}${v.lack.length ? ' · 안 남 ' + JSON.stringify(v.lack.slice(0, 6)) : ''}${v.extra.length ? ' · 다른 갈래 ' + JSON.stringify(v.extra) : ''}` : '기록 없음'}`);
     }

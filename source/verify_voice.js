@@ -1,6 +1,6 @@
 // 대사 목소리 검증 (mod_voice) — node verify_voice.js [data | decode | lines | real | stops | mix | settings] (인자 없으면 전부)
-//   data     녹음 줄 107개 (스토리 1 36 · 2 11 · 3 19 · 4 16 · 5 25): 키마다 대본(G.STORY · G.storyN.SC)의 그 줄과 화자 · 대사가 같음 · 해설 · 장면 제목 · 괄호 지문 없음 ·
-//            녹음이 없는 대사 줄은 스토리 5 SC[50] 하나뿐 · 스프라이트 안 클립이 겹치지 않음 · MP3 합계 2 MB 아래
+//   data     녹음 줄 108개 (스토리 1 36 · 2 11 · 3 19 · 4 16 · 5 26): 키마다 대본(G.STORY · G.storyN.SC)의 그 줄과 화자 · 대사가 같음 · 해설 · 장면 제목 · 괄호 지문 없음 ·
+//            녹음이 없는 대사 줄 없음 (스토리 5 SC[50] 은 같은 성우의 다른 대사에서 잘라 이음) · 스프라이트 안 클립이 겹치지 않음 · MP3 합계 2 MB 아래
 //   decode   브라우저에서 스프라이트 5개 디코드 · 길이 = 데이터 len · 클립마다 [시작, 시작 + 길이] 안에 소리 · 사이 틈은 무음 · 앞뒤 여백이 작음 (클립 길이가 맞음)
 //   lines    스토리 1~5 (스토리 2 는 처형 · 거절 두 갈래)를 봇으로 끝까지 (?step): 녹음 줄마다 그 줄에서 정확히 한 번 시작 (대사칸 = 녹음 대사) · 목소리가 끝날 때까지
 //            대사칸이 보이고 다음 줄은 클립 끝 + .25 초 뒤 (S.t) · lineEnd ≥ 클립 끝 · 끊김 · 소리 없이 지나감 없음 · 목소리 동안 음악 덕킹 (켬 → 끔)
@@ -14,7 +14,7 @@ const { chromium } = require('playwright');
 const FLAGS = ['--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--autoplay-policy=no-user-gesture-required'];
 const MODS = 'gpu,sky,post,mesh,fx,audio,i18n,logo,people,guns,arms,cabin,fps,village,story2,palace,story3,ruins,story4,grounds,story5,story,credits,voice,desktop,touch,en1,en2,en3,en4,en5,enui,enarms';
 const STEP = `{const dt=.05;G.time+=dt;G.dt=dt;G.frame++;G.lights.length=0;for(const m of G.order)m.update&&m.update(dt);G.mods.people.prepare&&G.mods.people.prepare();}`;
-const COUNT = { 1: 36, 2: 11, 3: 19, 4: 16, 5: 25 };
+const COUNT = { 1: 36, 2: 11, 3: 19, 4: 16, 5: 26 };
 const IGN = /CONTEXT_LOST|404|Failed to load|GPU 장치 잃음 \(자동화 브라우저라 무시\)/; // 자동화 브라우저(swiftshader)의 장치 잃음은 게임이 스스로 무시한다고 알림
 const only = process.argv.slice(2).filter(a => !a.startsWith('--'));
 const want = k => !only.length || only.includes(k);
@@ -49,9 +49,9 @@ const DECODE = `G.sfx.init();for(const n of [1,2,3,4,5])G.voice.load(n);{const t
       }
       return o;
     });
-    say(JSON.stringify(r.n) === JSON.stringify(COUNT) && r.keys === 107 && r.rows === 107, `107 recorded lines, one key each: per story ${JSON.stringify(r.n)} · keys ${r.keys}`);
+    say(JSON.stringify(r.n) === JSON.stringify(COUNT) && r.keys === 108 && r.rows === 108, `108 recorded lines, one key each: per story ${JSON.stringify(r.n)} · keys ${r.keys}`);
     say(!r.bad.length && !r.paren.length, `every key = that script line (same speaker · same text, a dialogue line — no narration, scene title or parenthesised action): bad ${JSON.stringify(r.bad.slice(0, 4))} · paren ${JSON.stringify(r.paren)}`);
-    say(r.unv.length === 1 && r.unv[0][0] === 's5:50', `only unrecorded dialogue line: ${JSON.stringify(r.unv)}`);
+    say(!r.unv.length, `every dialogue line has a clip (s5:50 spliced from the same actor's other takes): unrecorded ${JSON.stringify(r.unv)}`);
     say(!r.over.length, `clips in each sprite are in order with ≥ .1 s gaps and inside the sprite: ${JSON.stringify(r.over)}`);
     say(r.bytes > 1e6 && r.bytes < 2 * 1024 * 1024, `MP3 total ${r.bytes} B (${(r.bytes / 1048576).toFixed(2)} MiB, budget 2 MB)`);
     say(!logs.length, `no console errors ${JSON.stringify(logs.slice(0, 3))}`);
