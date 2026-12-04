@@ -56,6 +56,11 @@
     // 엔딩 크레딧 (mod_credits) — 인물 이름 · 무기 이름 · 이야기 제목은 공용 사전(mod_i18n · mod_enarms)에, '스토리 1 · 4 · 5' 는 mod_i18n 패턴
     '제 2차 한국전쟁':'Second Korean Wars',// 영어에서는 로고 아래 이 줄을 숨김 (로고 SECOND KOREAN WARS 가 곧 영어 제목)
     '개발사':'Developer','프로그래밍 · 그래픽 · 사운드':'Programming · Graphics · Sound',
+    // 만든 사람들 — 이름은 가린 글자(*) 그대로 두고 로마자로 (성은 흔히 쓰는 표기 · 이름은 게임 인물처럼 국어의 로마자 표기법)
+    '총괄':'Executive','총괄 디렉터':'Executive Director','성우':'Voice Cast','연출':'Direction','스토리 기획':'Story','더빙 대본':'Dubbing Script',
+    '제작 지원':'Production Support','제작 공간 지원':'Production Space','구름반':'Gureumban',
+    '박창원 / 신영호':'Park Chang-won / Shin Yeong-ho','이자용 / 고혁명':'Lee Ja-yong / Ko Hyeok-myeong','북한병사들':'KPA soldiers',
+    '조*준':'Cho *-jun','권*현':'Kwon *-hyeon','신*우':'Shin *-u','권*민':'Kwon *-min','김*민':'Kim *-min','김*윤':'Kim *-yun','김*윤, 신*우, 조*준':'Kim *-yun, Shin *-u, Cho *-jun',
     '이야기':'Chapters','등장인물':'Cast','대한민국 국군':'Republic of Korea Armed Forces','조선민주주의인민공화국':"Democratic People's Republic of Korea",'그 밖의 인물':'Others',
     '뉴스 속보로만 전해짐':'Only reported in the breaking news','스토리 1 · 2 · 4 는 뉴스 · 해설로만 언급':'Stories 1 · 2 · 4: mentioned only in the news and narration',
     '쓰러진 이들':'In Memory','등장 무기':'Weapons','투척단검 · 단검':'Throwing knives · Dagger',// '단검' 하나는 터치 버튼(STAB)과 겹침 → 한 줄 통째로

@@ -11,7 +11,7 @@
    휴대폰을 세로로 돌리면("가로로 돌려 주세요" 화면) 멈춤 — 스토리 5 는 G.paused (일시정지 경로), 홈에서 연 크레딧은 여기서 (진행 중인 스토리가 없어 G.desktop.hold 가 멈추지 않음)
    홈에서 열면(.h) 뒤 배경이 거의 불투명 (처음 화면 비행 장면 위 — 결말 장면을 비추는 반투명 막 대신) */
 {
-  const SCROLL=75,DEC=6,HOLD=4.5,OUT=2.6,IN=2.2;// 초: 스크롤(끝 DEC 초 동안 감속해 마지막 줄이 화면 가운데에 멈춤) · 멈춤 · 검게 · 처음 검은 막이 걷힘 → 모두 ≈ 82초
+  const SCROLL=95,DEC=6,HOLD=4.5,OUT=2.6,IN=2.2;// 초 (만든 사람들 칸이 늘어 75 → 95 — 글자가 지나가는 빠르기는 예전과 비슷): 스크롤(끝 DEC 초 동안 감속해 마지막 줄이 화면 가운데에 멈춤) · 멈춤 · 검게 · 처음 검은 막이 걷힘 → 모두 ≈ 102초
   // 스크롤 거리는 잰 높이(measure: 글자 기둥 맨 위 → .ty 가운데)라 섹션을 더해도 시간은 그대로 (조금 빨라질 뿐) · .ty 위 60vh 틈 덕분에 마지막 섹션(영감을 받은 작품)은 멈춤 전에 화면 위로 다 지나감
   const S={on:0,from:'',t:0,ff:1,hold:0,dirty:1,y0:0,y1:0,out:0,ty:'',fo:'',onEnd:null};
   const D={plays:0,ends:[],maxFF:1,measures:0};// 시험용
@@ -36,22 +36,32 @@
   // 등장 무기: 무기 엔진의 표시 이름 (mod_arms 의 W[id].n — K5 권총은 인물이 드는 권총) + 스토리 3 의 칼
   const ARMS=[['k2c1','K2C1 소총'],['k2','K2 소총'],['k2a','K2A 소총'],['k2c','K2C 카빈'],['k7','K7 기관단총'],['k14','K14 저격소총'],['k5','K5 권총'],['m16','M16 소총'],['aug','AUG A1 소총'],
     ['akm','AKM 소총'],['rpg7','RPG-7'],['m134','M134 미니건']];
+  // 만든 사람들 (제작자가 보내 준 크레딧 글자 그대로 — 이름의 * 도 그대로): [역할, 이름]
+  const DIRECT=[['총괄 디렉터','조*준']],PLAN=[['스토리 기획','조*준'],['더빙 대본','조*준']],SUPPORT=[['제작 공간 지원','구름반']];
+  const VOICE=[['김민철 하사','권*현'],['마스크 대령','신*우'],['박창원 / 신영호','권*민'],['김전부','김*민'],['이자용 / 고혁명','김*윤'],['리충성','조*준'],['리옥선','신*우'],
+    ['뉴스 앵커','김*윤'],['고위간부들','김*윤, 신*우, 조*준'],['북한병사들','김*민']];
   // 개발사 CLKKY STUDIO 로고: 스튜디오가 보내 준 그림 그대로 (mod_logo 의 PNG — 다시 그리거나 벡터로 옮기지 않음) · 크기 속성으로 그림이 풀리기 전에도 자리를 잡음 (스크롤 길이 측정)
   const CK=()=>{const L=G.logo&&G.logo.clkky;return L?`<img class=ck src="${L.src}" alt="${L.alt||'CLKKY STUDIO'}" width=${L.w||800} height=${L.h||612} draggable=false>`:'<p class=n>CLKKY STUDIO</p>';};
   const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#' + c.charCodeAt(0) + ';');
   const who=([n,st,pl,note])=>`<div class=r><b>${esc(n)}</b><small>${pl?'<em>플레이어</em>':''}<span>스토리 ${st}</span>${note?`<i>${esc(note)}</i>`:''}</small></div>`;
   const chap=c=>{const i=c.lastIndexOf(' · ');return i<0?`<p class=c>${esc(c)}</p>`:`<p class=c>${esc(c.slice(0,i))}<span><i> · </i>${esc(c.slice(i + 3))}</span></p>`;};// 편 이름(대한민국편 …)은 아랫줄 — 글자(textContent)는 장 넘김 카드 · 이어하기 줄과 같음 (G.story.CH)
+  const role=L=>L.map(([r,n])=>`<h4>${esc(r)}</h4><p class=n>${esc(n)}</p>`).join('');// 역할(작은 글자) · 이름(큰 글자)
+  const voice=([r,n])=>`<div class=v><small>${esc(r)}</small><b>${esc(n)}</b></div>`;
   function html(){
     const CH=(G.story&&Array.isArray(G.story.CH)&&G.story.CH.length===5?G.story.CH.map(c=>c[0]):CH0),W=G.arms&&G.arms.W||{};
     return `<div class=lg><b>SECOND</b><b>KOREAN WARS</b><small>제 2차 한국전쟁</small></div>`
       + `<section class=st><h3>개발사</h3>${CK()}</section>`
+      + `<section><h3>총괄</h3>${role(DIRECT)}</section>`
       + `<section><h3>프로그래밍 · 그래픽 · 사운드</h3><p class=n>Claude Code (Anthropic)</p></section>`
+      + `<section><h3>성우</h3>${VOICE.map(voice).join('')}</section>`
+      + `<section><h3>연출</h3>${role(PLAN)}</section>`
       + `<section><h3>이야기</h3>${CH.map(chap).join('')}</section>`
       + `<section><h3>등장인물</h3>${CAST.map(([g,L])=>`<h4>${g}</h4>${L.map(who).join('')}`).join('')}</section>`
       + `<section><h3>쓰러진 이들</h3>${FALLEN.map(who).join('')}</section>`
       + `<section><h3>등장 무기</h3><div class=w>${ARMS.map(([id,n])=>`<span>${esc(W[id]&&W[id].n||n)}</span>`).join('')}<span>투척단검 · 단검</span></div></section>`
       + `<section><h3>만든 방법</h3><p class=m>자체 제작 WebGPU 엔진</p><p class=m>모델 · 텍스처 · 음악 · 효과음은 모두 코드로 만들었습니다</p><p class=m>스튜디오 로고 · 목소리 녹음 말고는 그림 · 소리 · 글꼴 파일 없이 HTML 한 파일</p>`
       + `<h4>플랫폼</h4><p class=m>PC (Electron) · Android (AndroidX WebKit) · iOS · 브라우저</p></section>`
+      + `<section><h3>제작 지원</h3>${role(SUPPORT)}</section>`
       + `<section class=iw><h3>영감을 받은 작품</h3><p class=m>Call of Duty: Modern Warfare 4</p>`// 고지 문구는 제작자가 정한 글자 그대로 (영어: mod_en5 사전) — 한 글자 마디(텍스트 노드 하나)로 두어야 사전이 통째로 바꿈
       + `<p class=lc>본 게임은 〈콜 오브 듀티: 모던 워페어〉 시리즈에서 영감을 받아 제작된 비상업적 독립 창작물이며, 원작 제작사(Activision)와는 무관합니다. 언급된 모든 상표 및 저작권은 각 원저작권자에게 있습니다.</p></section>`
       + `<div class=ty><p>플레이해 주셔서 감사합니다</p><small>© 2026 CLKKY STUDIO</small></div>`;
@@ -108,6 +118,7 @@
 #cr .r small{display:block;margin-top:.3em;font:400 max(11px,min(1.02vw,1.75vh)) system-ui;letter-spacing:.1em;color:#9fb1c4}#cr .r small span+span:before{content:' · '}#cr .r small i{display:block;margin-top:.15em;font-style:normal;opacity:.85}
 #cr .r em{display:inline-block;margin-right:.7em;padding:0 .5em;font-style:normal;font-weight:700;letter-spacing:.08em;color:#0b0f14;background:#dfe8f2;border-radius:3px;text-shadow:none}
 #cr .w{display:flex;flex-wrap:wrap;justify-content:center;gap:.7em 1.8em;font:600 max(14px,min(1.45vw,2.4vh)) system-ui;letter-spacing:.05em;color:#eef3f8}
+#cr .v{margin:0 0 1.05em}#cr .v small{display:block;font:400 max(11px,min(1.02vw,1.75vh)) system-ui;letter-spacing:.1em;color:#9fb1c4}#cr .v b{display:block;margin-top:.25em;font:700 max(16px,min(1.95vw,3.2vh))/1.25 system-ui;letter-spacing:.04em;color:#fff}
 #cr .m{margin:.55em 0;font:500 max(14px,min(1.45vw,2.4vh))/1.4 system-ui;color:#eef3f8}
 #cr .lc{max-width:min(38em,100%);margin:1.6em auto 0;font:400 max(11px,min(.9vw,1.55vh))/1.7 system-ui;letter-spacing:.02em;color:#9fb1c4;opacity:.85;text-wrap:pretty}/* 영감을 받은 작품의 고지: 작은 법적 글자 (이름보다 작고 흐리게 · 좁은 줄 너비로 여러 줄 · 한국어는 낱말 단위 줄바꿈 — .col 의 keep-all) */
 #cr .ty{margin:60vh -30vw 0;padding-bottom:2vh;font:800 max(22px,min(3.6vw,6vh))/1.2 system-ui;letter-spacing:.1em;color:#fff}/* 좌우로 넓혀 한 줄로 (가운데는 그대로) */
@@ -116,7 +127,7 @@
 #cr .ui{position:absolute;z-index:2;right:max(2vw,calc(12px + env(safe-area-inset-right,0px)));bottom:max(2vh,calc(10px + env(safe-area-inset-bottom,0px)));display:flex;align-items:center;gap:1.1em;max-width:calc(100vw - 32px)}
 #cr .hn{font:max(12px,min(.8vw,1.45vh)) system-ui;letter-spacing:.05em;color:#9fb1c4;opacity:.75;text-align:right}html.touch #cr .hn.k,html:not(.touch) #cr .hn.t{display:none}
 #cr .sk{flex:none;margin:0;padding:.3em .9em;font:max(12px,min(.85vw,1.5vh)) system-ui;color:#cdd6e0;background:#0008;border:1px solid #fff3;border-radius:4px;cursor:pointer;pointer-events:auto;white-space:nowrap}#cr .sk:hover{color:#fff;border-color:#fff8}#cr .sk kbd{font:inherit;opacity:.65;margin-right:.6em}
-html.touch #cr h3{font-size:max(13px,min(1.05vw,1.8vh))}html.touch #cr h4{font-size:max(12px,min(.92vw,1.6vh))}html.touch #cr .r small{font-size:max(12px,min(1.02vw,1.75vh))}html.touch #cr .lc{font-size:max(12px,min(.9vw,1.55vh))}html.touch #cr .sk{min-height:46px;min-width:46px;box-sizing:border-box;padding:.8em 1.3em;font-size:15px;border-radius:9px;border-color:#fff7;touch-action:none}html.touch #cr .sk kbd{display:none}html.touch #cr .hn{font-size:13px}`);
+html.touch #cr h3{font-size:max(13px,min(1.05vw,1.8vh))}html.touch #cr h4{font-size:max(12px,min(.92vw,1.6vh))}html.touch #cr .r small{font-size:max(12px,min(1.02vw,1.75vh))}html.touch #cr .v small{font-size:max(12px,min(1.02vw,1.75vh))}html.touch #cr .lc{font-size:max(12px,min(.9vw,1.55vh))}html.touch #cr .sk{min-height:46px;min-width:46px;box-sizing:border-box;padding:.8em 1.3em;font-size:15px;border-radius:9px;border-color:#fff7;touch-action:none}html.touch #cr .sk kbd{display:none}html.touch #cr .hn{font-size:13px}`);
       el=G.el('div',{id:'cr',innerHTML:`<div class=bg></div><div class=col>${html()}</div><div class=eg></div><div class=fd></div><div class=ui><span class="hn k">Space 누르고 있기 · 빨리 감기</span><span class="hn t">화면을 누르고 있으면 빨리 감기</span><button class=sk type=button tabindex=-1><kbd>Esc</kbd>건너뛰기 ▸</button></div>`});
       col=el.querySelector('.col');fd=el.querySelector('.fd');last=el.querySelector('.ty');ui=el.querySelector('.ui');
       const sk=el.querySelector('.sk');

@@ -417,17 +417,20 @@ function expected() {
       `credits start ${r.gap} s after the 3rd-person ending shot begins (from black), music 'credits', scene keeps rendering behind (#bk ${r.bkAfter}), no HUD · dialogue · titles · skip hint · hints · pointer lock: ` + JSON.stringify(r));
     // 2) 내용: 섹션 · 이야기 5편 = 처음 화면 글자 · 등장인물 · 쓰러진 이들(대본) · 무기(게임 표시 이름) · 만든 방법 · 영감을 받은 작품(고지 글자 그대로) · 마지막 줄
     r = await p.evaluate(`(async()=>{const C=G.credits,el=C.el,T=q=>[...el.querySelectorAll(q)].map(e=>e.textContent.trim()),im=el.querySelector('.st img.ck');im&&await im.decode().catch(()=>0); // 그림(data URI)은 비동기로 풀림
-      return {h3:T('h3'),h4:T('h4'),ch:T('.c'),ov:G.story.CH.map(c=>c[0]),who:T('.r b'),meta:T('.r small'),w:T('.w span'),m:T('.m'),n:T('.n'),lg:[...el.querySelectorAll('.lg b,.lg small')].map(e=>e.textContent).join(' '),
+      return {h3:T('h3'),h4:T('h4'),vr:T('.v small'),vn:T('.v b'),ch:T('.c'),ov:G.story.CH.map(c=>c[0]),who:T('.r b'),meta:T('.r small'),w:T('.w span'),m:T('.m'),n:T('.n'),lg:[...el.querySelectorAll('.lg b,.lg small')].map(e=>e.textContent).join(' '),
         last:el.querySelector('.col').lastElementChild.querySelector('p').textContent,cr:(el.querySelector('.ty small')||{}).textContent,ck:(()=>{const v=el.querySelector('.st img.ck'),b=v&&v.getBoundingClientRect();return v?{alt:v.alt,nw:v.naturalWidth,nh:v.naturalHeight,same:v.getAttribute('src')===G.logo.clkky.src,png:/^data:image\\/png;base64,/.test(v.getAttribute('src')),w:Math.round(b.width),h:Math.round(b.height),want:Math.round(Math.min(innerWidth*.3,innerHeight*.4,400)),first:el.querySelector('.col section')===v.closest('section'),svg:!!el.querySelector('svg')}:null;})(),arms:Object.keys(G.arms.W).map(k=>G.arms.W[k].n),
         iw:(()=>{const s=el.querySelector('section.iw');return s?{item:(s.querySelector('.m')||{}).textContent,lc:(s.querySelector('.lc')||{}).textContent,last:s.nextElementSibling===el.querySelector('.ty')}:null;})()};})()`);
     const FALL = ['김전부 일병', '김준호 국무위원장', '마을 사람들', '고위간부들', '리충성 최고령도자', '북측군인', '신영호 상병', '이자용 병장', '고혁명', '마스크 대령', '리옥선', '김민철 하사'];
     const iF = r.h3.indexOf('쓰러진 이들'), nCast = r.who.length - FALL.length, fallen = r.who.slice(nCast);
-    const CK = { h3: JSON.stringify(r.h3) === JSON.stringify(['개발사', '프로그래밍 · 그래픽 · 사운드', '이야기', '등장인물', '쓰러진 이들', '등장 무기', '만든 방법', '영감을 받은 작품']) && iF === 4,
+    const CK = { h3: JSON.stringify(r.h3) === JSON.stringify(['개발사', '총괄', '프로그래밍 · 그래픽 · 사운드', '성우', '연출', '이야기', '등장인물', '쓰러진 이들', '등장 무기', '만든 방법', '제작 지원', '영감을 받은 작품']) && iF === 7,
+      // 만든 사람들 (제작자가 보내 준 크레딧 그대로 — 이름의 * 그대로): 성우 [역할 → 이름]
+      voice: JSON.stringify(r.vr) === JSON.stringify(['김민철 하사', '마스크 대령', '박창원 / 신영호', '김전부', '이자용 / 고혁명', '리충성', '리옥선', '뉴스 앵커', '고위간부들', '북한병사들'])
+        && JSON.stringify(r.vn) === JSON.stringify(['권*현', '신*우', '권*민', '김*민', '김*윤', '조*준', '신*우', '김*윤', '김*윤, 신*우, 조*준', '김*민']),
       // 영감을 받은 작품: 만든 방법 다음 · 마지막 카드(.ty) 앞 마지막 섹션 — 작품 이름 줄 + 고지 문구(제작자가 정한 글자 그대로)
       inspired: !!r.iw && r.iw.last && r.iw.item === 'Call of Duty: Modern Warfare 4' && r.iw.lc === '본 게임은 〈콜 오브 듀티: 모던 워페어〉 시리즈에서 영감을 받아 제작된 비상업적 독립 창작물이며, 원작 제작사(Activision)와는 무관합니다. 언급된 모든 상표 및 저작권은 각 원저작권자에게 있습니다.',
       // 개발사 CLKKY STUDIO: 첫 섹션 · 로고 = 보내 준 그림 그대로 (mod_logo 의 PNG 800×612 · 다시 그린 벡터 없음) · 예전과 같은 크기 min(30vw,40vh,400px) · 마지막 카드 저작권 줄
       studio: !!r.ck && r.ck.alt === 'CLKKY STUDIO' && r.ck.nw === 800 && r.ck.nh === 612 && r.ck.same && r.ck.png && Math.abs(r.ck.w - r.ck.want) <= 1 && Math.abs(r.ck.h - r.ck.w * 612 / 800) <= 2 && r.ck.first && !r.ck.svg && r.cr === '© 2026 CLKKY STUDIO',
-      logo: r.lg === 'SECOND KOREAN WARS 제 2차 한국전쟁', names: JSON.stringify(r.n) === JSON.stringify(['Claude Code (Anthropic)']),
+      logo: r.lg === 'SECOND KOREAN WARS 제 2차 한국전쟁', names: JSON.stringify(r.n) === JSON.stringify(['조*준', 'Claude Code (Anthropic)', '조*준', '조*준', '구름반']),
       chapters: r.ch.length === 5 && JSON.stringify(r.ch) === JSON.stringify(r.ov), fallen: JSON.stringify(fallen) === JSON.stringify(FALL),
       cast: ['김민철 하사', '마스크 대령', '박창원 중위', '이자용 병장', '신영호 상병', '김전부 일병', '리충성 최고령도자', '동무', '리옥선', '고혁명', '고위간부들', '북측군인', '뉴스 앵커'].every(n => r.who.slice(0, nCast).includes(n)),
       player: r.meta[0] === '플레이어스토리 1 · 4 · 5' && r.meta.filter(m => m.startsWith('플레이어')).length === 3 && !/[()]/.test(r.meta.join('')),
@@ -450,7 +453,7 @@ function expected() {
       st(Math.round((K.SCROLL+K.HOLD/2-S.t)/.05));o.tyMid=box(ty);o.lgEnd=box(lg);o.h=innerHeight;o.mN=C.D.measures-o.m0;o.music=G.sfx.mode();o.on=C.on;
       return o;})()`);
     const mid = (r.tyMid[0] + r.tyMid[1]) / 2;
-    say(r.lg0[0] >= r.h * .85 && Math.abs(mid - r.h / 2) < r.h * .06 && r.lgEnd[1] < 0 && r.ffSpace >= 3.9 && r.ffTab >= 3.9 && r.ffHold >= 3.9 && Math.abs(r.ff1 - 1) < .01 && r.len >= 70 && r.len <= 90 && r.mN === 0 && r.on && r.music === 'credits',
+    say(r.lg0[0] >= r.h * .85 && Math.abs(mid - r.h / 2) < r.h * .06 && r.lgEnd[1] < 0 && r.ffSpace >= 3.9 && r.ffTab >= 3.9 && r.ffHold >= 3.9 && Math.abs(r.ff1 - 1) < .01 && r.len >= 90 && r.len <= 110 && r.mN === 0 && r.on && r.music === 'credits',
       `credits scroll from below the screen to the last line held at the centre (${mid}/${r.h / 2}), ${r.len} s at normal speed, 4× with Space ${r.ffSpace} · Tab ${r.ffTab} · press-and-hold ${r.ffHold} (1 s of steps), no re-measure while rolling: ` + JSON.stringify(r));
     // 3b) 성능: 실제 애니메이션 프레임 60개 동안 스크롤해도 레이아웃이 매 프레임 생기지 않음 (transform 만) — 같은 장면(3인칭 결말 끝)에서 크레딧 없이 잰 값과 비교
     {
@@ -475,7 +478,7 @@ function expected() {
       G.story.save(5);G.story.begin(5);S5.go('credits');for(let j=0;j<40;j++){${STEP}}C.skip();for(let j=0;j<3;j++){${STEP}}o.end2=document.getElementById('end').style.display;o.save2=G.story.saved();
       document.getElementById('end').style.display='none';S5.start();for(let j=0;j<3;j++){${STEP}}o.retry={beat:S.beat,on:S5.on,cr:C.on,music:G.sfx.mode(),cls:document.documentElement.classList.contains('cred'),timeK:G.timeK};
       o.errs=G.errors.slice();return o;})()`);
-    say(r.secs >= 70 && r.secs <= 92 && r.fdEnd > .95 && r.uiEnd < .05 && !r.flash.length && r.beat === 'end' && !r.on && r.music === 'off' && r.bk > .95 && /스토리 5 — 끝/.test(r.end) && JSON.stringify(r.btns) === '["처음 화면"]' && !/다시 하기/.test(r.end) && r.save0 === 0 && r.save === 0 && r.save2 === 0 && r.ends.skip === 0 && !r.cls && r.crDisp === 'none'
+    say(r.secs >= 90 && r.secs <= 112 && r.fdEnd > .95 && r.uiEnd < .05 && !r.flash.length && r.beat === 'end' && !r.on && r.music === 'off' && r.bk > .95 && /스토리 5 — 끝/.test(r.end) && JSON.stringify(r.btns) === '["처음 화면"]' && !/다시 하기/.test(r.end) && r.save0 === 0 && r.save === 0 && r.save2 === 0 && r.ends.skip === 0 && !r.cls && r.crDisp === 'none'
       && r.title.ov === 'grid' && !r.title.on && r.title.music === 'calm' && !r.title.cr && r.title.view === 'home' && r.title.ct === 'none' && r.end2 === 'grid' && r.retry.beat === 'intro' && r.retry.on && !r.retry.cr && r.retry.music === 'calm' && !r.retry.cls && r.retry.timeK === 1 && !r.errs.length,
       `credits roll to the end at normal speed (${r.secs} s) → black (no lit frame between the fade and the card) → end card (music off, only 처음 화면, campaign save cleared when the credits start) · 처음 화면 → home (Single panel: no 이어하기) · restart → Story 5 intro, nothing left over: ` + JSON.stringify(r));
     // 5) 건너뛰기: Esc (PC판: 일시정지 메뉴가 아니라 건너뛰기) · Enter · '건너뛰기 ▸' 버튼 → 끝 카드
@@ -531,7 +534,7 @@ function expected() {
       o.all2=[...el.querySelectorAll('.r b')].map(e=>e.textContent);o.lgs=getComputedStyle(el.querySelector('.lg small')).display;o.side=[...el.querySelectorAll('.c span')].map(e=>e.innerText);
       o.iw=[...el.querySelectorAll('section.iw .m,section.iw .lc')].map(e=>e.textContent);
       o.miss=[...G.i18n.miss];o.errs=G.errors.slice();return o;})()`);
-    say(!KO.test(r.all) && !KO.test(r.btn) && !r.miss.length && r.btn === 'Settings · Quit Game' && r.h3.join('|') === 'Developer|Programming · Graphics · Sound|Chapters|Cast|In Memory|Weapons|How It Was Made|Inspired by'
+    say(!KO.test(r.all) && !KO.test(r.btn) && !r.miss.length && r.btn === 'Settings · Quit Game' && r.h3.join('|') === 'Developer|Executive|Programming · Graphics · Sound|Voice Cast|Direction|Chapters|Cast|In Memory|Weapons|How It Was Made|Production Support|Inspired by'
       && JSON.stringify(r.iw) === JSON.stringify(['Call of Duty: Modern Warfare 4', 'This is an independent, non-commercial fan project inspired by the Call of Duty: Modern Warfare series. It is not affiliated with, endorsed, or sponsored by Activision. All trademarks and copyrights belong to their respective owners.'])
       && /^Story 1 — Seogang City/.test(r.ch[0]) && r.side[0] === 'Republic of Korea' && r.side.length === 5 && r.lgs === 'none' && r.all2.includes("Ri Ok-seon's guards") && r.who[0] === 'Staff Sgt. Kim Min-cheol' && r.meta[0] === 'PlayerStories 1 · 4 · 5' && r.w.includes('K7 SMG') && r.w.includes('Throwing knives · Dagger') && r.last === 'Thank you for playing' && r.cr === '© 2026 CLKKY STUDIO' && /Skip ▸/.test(r.sk) && !r.errs.length && !logs.length,
       `English credits: no Korean left (G.i18n.miss ${JSON.stringify(r.miss)}) · logo subtitle hidden (${r.lgs}) · ${JSON.stringify({ btn: r.btn, h3: r.h3, ch0: r.ch[0], side: r.side, who: r.who, meta: r.meta, iw: r.iw, last: r.last, sk: r.sk })}`);

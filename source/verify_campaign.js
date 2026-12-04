@@ -14,7 +14,7 @@
 //   당겨지지 않음 (#sk · Space 건너뛰기) · 이야기 시계가 1배속을 넘지 않음 (빨리 감기) · 스토리 5 는 대사 줄 전부가 실제로 화면에 (D.lines) ·
 //   스스로 끝나는 시간 제한이 있는 관문은 시간 제한 전에 제 조건으로 (스토리 3 toko 25 s · 스토리 4 landed 25 · arrived 40 · 스토리 5 hover1 25 · roof 30 · landed 25 · atDoor 45 —
 //   atDoor 의 시간 제한은 문으로 옮김 = 순간 이동) · 스토리 1 대체 소탕(S.fb) · 스토리 5 문 이동(S.adT) · 1번째 전투 강제(b1.forced) · K7 자동 발사 없음 ·
-//   장 넘김 카드 4장(글자 · 저장 n+1 · 4초) · 새로고침 뒤 이어하기 · 크레딧 시작 때 저장 지움 · 크레딧 82초 1배속 · 구역 전부 화면에 · 끝 카드 → 처음 화면(저장 없음) ·
+//   장 넘김 카드 4장(글자 · 저장 n+1 · 4초) · 새로고침 뒤 이어하기 · 크레딧 시작 때 저장 지움 · 크레딧 102초 1배속 · 구역 전부 화면에 · 끝 카드 → 처음 화면(저장 없음) ·
 //   대사 목소리(mod_voice): 스토리마다 녹음 줄 전부 클립이 시작 (36 · 9/10 · 19 · 16 · 25) · 디코드 전에 소리 없이 지나간 줄 · 끝나기 전에 끊긴 클립 없음 ·
 //   스토리 5 전투 숫자 · pageerror · console.error · G.errors · GPU 장치 잃음 없음 · 플레이어가 열지 않은 일시정지 메뉴 없음 · 주석궁 실내의 적 · 던진 단검 · 바닥 총이 벽 · 기둥 안에 있지 않음 ·
 //   페이지에 들어온 건너뛰기 · 빨리 감기 입력(창 capture 에서 기록한 Space · Tab · Enter · Esc · Backspace 키, #cr · #sk · #end 누름)은 홈의 Enter 와 끝 카드의 '처음 화면'뿐 ·
@@ -36,6 +36,7 @@ const fs = require('fs'), path = require('path'), http = require('http'), os = r
 const { chromium } = require('playwright');
 const SRC = __dirname, REPO = path.join(SRC, '..');
 const FLAGS = ['--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--autoplay-policy=no-user-gesture-required'];
+const G_CRED_LEN = 102; // 크레딧 1배속 길이 (mod_credits K.len = 95 + 4.5 + 2.6 s)
 
 /* ───────── 페이지 안 드라이버 (이 함수 하나가 그대로 페이지에 들어감 — 바깥 변수 없음) ───────── */
 function pageDriver(o) {
@@ -531,7 +532,7 @@ function pageDriver(o) {
     if (G.desktop && G.desktop.menu) return need({ k: 'menu', menu: G.desktop.menu });
   }
   function drive() {
-    if (G.story.TR.n || G.credits && G.credits.on) return releaseAll(); // 장 넘김 카드 · 크레딧: 손대지 않음 (4초 · 82초 그대로)
+    if (G.story.TR.n || G.credits && G.credits.on) return releaseAll(); // 장 넘김 카드 · 크레딧: 손대지 않음 (4초 · 102초 그대로)
     const n = C.story; if (n === 1) d1(); else if (n === 2) d2(); else if (n === 3) d3(); else if (n === 4) d4(); else if (n === 5) d5(); else releaseAll();
   }
   C.run = budget => {
@@ -783,7 +784,7 @@ async function campaign(browser, G0, CHOICE, Q, OUT) {
   { const ss = EV.filter(e => e.k === 'story' && e.to), bad2 = ss.filter(e => e.seen !== 0 || e.end !== null || e.dls !== null || JSON.stringify(e.diff) !== NORMAL(0)), db = EV.find(e => e.k === 'diffBad');
     say(ss.length > 0 && !bad2.length && !db, `난이도: 캠페인 내내 보통 × 1 · 1 · 1 (스토리 시작 ${ss.length}번 · 엔딩 전에는 잠김 · 매 프레임 확인)${bad2.length ? ' ' + JSON.stringify(bad2.map(e => [e.to, e.seen, e.end, e.diff])) : ''}${db ? ' 바뀜 ' + JSON.stringify(db) : ''}`); }
   const secs = cre ? cre.secs.length : 0, seen = cre ? Object.keys(cre.seen).length : 0;
-  say(!!cre && cre.ends && cre.ends.skip === 0 && cre.ends.t >= 82 && cre.dur >= 82 && secs > 0 && seen === secs && st.cr && st.cr.ff === 1 && R.final && R.final.maxFF === 1,
+  say(!!cre && cre.ends && cre.ends.skip === 0 && cre.ends.t >= G_CRED_LEN && cre.dur >= G_CRED_LEN && secs > 0 && seen === secs && st.cr && st.cr.ff === 1 && R.final && R.final.maxFF === 1,
     `엔딩 크레딧 끝까지 (건너뛰기 없음 · 1배속): ${cre ? `${cre.dur} s · ${JSON.stringify(cre.ends)} · 구역 ${seen}/${secs} 화면에 들어옴` : '없음'}`);
   if (cre) vlog('  크레딧 구역 (처음 보인 크레딧 시각): ' + cre.secs.map((s, i) => `${s}@${cre.seen[i]}`).join(' · '));
   say(!!st.s5 && st.s5.b1.kills >= 100 && st.s5.b1.sd >= 12 && !st.s5.b1.forced && st.s5.b2.kills >= 25 && st.s5.b3.kills >= 2 && st.s5.kshot && st.s5.kshot.auto === 0,
