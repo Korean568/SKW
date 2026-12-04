@@ -50,7 +50,7 @@
       + `<section><h3>등장인물</h3>${CAST.map(([g,L])=>`<h4>${g}</h4>${L.map(who).join('')}`).join('')}</section>`
       + `<section><h3>쓰러진 이들</h3>${FALLEN.map(who).join('')}</section>`
       + `<section><h3>등장 무기</h3><div class=w>${ARMS.map(([id,n])=>`<span>${esc(W[id]&&W[id].n||n)}</span>`).join('')}<span>투척단검 · 단검</span></div></section>`
-      + `<section><h3>만든 방법</h3><p class=m>자체 제작 WebGPU 엔진</p><p class=m>모델 · 텍스처 · 소리는 모두 코드로 만들었습니다</p><p class=m>스튜디오 로고 말고는 그림 · 소리 · 글꼴 파일 없이 HTML 한 파일</p>`
+      + `<section><h3>만든 방법</h3><p class=m>자체 제작 WebGPU 엔진</p><p class=m>모델 · 텍스처 · 음악 · 효과음은 모두 코드로 만들었습니다</p><p class=m>스튜디오 로고 · 목소리 녹음 말고는 그림 · 소리 · 글꼴 파일 없이 HTML 한 파일</p>`
       + `<h4>플랫폼</h4><p class=m>PC (Electron) · Android (AndroidX WebKit) · iOS · 브라우저</p></section>`
       + `<section class=iw><h3>영감을 받은 작품</h3><p class=m>Call of Duty: Modern Warfare 4</p>`// 고지 문구는 제작자가 정한 글자 그대로 (영어: mod_en5 사전) — 한 글자 마디(텍스트 노드 하나)로 두어야 사전이 통째로 바꿈
       + `<p class=lc>본 게임은 〈콜 오브 듀티: 모던 워페어〉 시리즈에서 영감을 받아 제작된 비상업적 독립 창작물이며, 원작 제작사(Activision)와는 무관합니다. 언급된 모든 상표 및 저작권은 각 원저작권자에게 있습니다.</p></section>`
@@ -74,7 +74,7 @@
   /* ── 시작 · 끝 ── */
   function play(o){
     o=o||{};if(!el) return false;
-    stop();
+    stop();G.voice&&G.voice.stop('credits');// 대사 목소리가 남아 있으면 끊음 (mod_voice)
     Object.assign(S,{on:1,from:o.from==='home'?'home':'s5',t:0,ff:1,hold:0,dirty:1,out:0,ty:'',fo:'',onEnd:typeof o.onEnd==='function'?o.onEnd:null});
     el.className='on' + (S.from==='home'?' h':'');document.documentElement.classList.add('cred');fd.style.opacity=1;S.fo='1';ui.style.opacity='';col.style.transform=`translate3d(0,${el.clientHeight||innerHeight}px,0)`;
     try {G.sfx.init();G.sfx.music('credits',1.2);} catch (e){G.err('[credits] ' + e);}

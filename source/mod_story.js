@@ -202,6 +202,7 @@
     if(w==='#'){ui.ttl.textContent=s;ui.ttl.style.opacity=1;later(3.4,()=>ui.ttl.style.opacity=0);S.nx=S.t + 1;return;}
     ui.dl.innerHTML=`<b style="color:${COL[w] || '#fff'}">${w}</b>${s}`;showDl(1);
     S.spk=who[w]||(w==='뉴스 앵커'?'tv':null);S.lineEnd=S.t + 1.2 + n*.075;S.nx=S.lineEnd + .45;
+    G.voice&&G.voice.say('s1:' + (S.i - 1),s,S);// 녹음된 목소리 (mod_voice): 있으면 lineEnd · nx 를 목소리 끝(+.25 초)까지 늘림
     if(S.fix&&w!=='김민철') S.fix=null;
  }
   function go(name){// 테스트 훅 · 재시작: 해당 장면 상태로 정확히 점프
@@ -227,7 +228,7 @@
     st.start();
  }
   function title(q){// 처음 화면으로 (스토리 1~5 어디서든) · q: 정리만 (장 넘김 — 처음 화면 · 음악 없이 바로 다음 이야기)
-    TR.n=0;
+    TR.n=0;G.voice&&G.voice.stop('title');
     try {fpsOK()&&G.fps.on&&G.fps.stop&&G.fps.stop();} catch (e){G.err('[story] ' + e);}
     try {G.credits&&G.credits.on&&G.credits.stop();} catch (e){G.err('[story] ' + e);}
     for(const k of ['engine','cabin','wind','siren','missile']) G.sfx.loop(k,0);document.pointerLockElement&&document.exitPointerLock();
@@ -291,7 +292,7 @@
   function next(n,extra){
     const nx=G['story' + (n + 1)];if(!(n>=1&&n<=4)||!nx||!nx.start||!ui.end) return false;// 다음 이야기 모듈이 없는 시험 묶음: 예전 끝 카드
     const [t,p]=CH[n],i=t.lastIndexOf(' · ');
-    Object.assign(TR,{n,t:0,go:0});save(n + 1);// 끝낸 스토리는 카드가 뜰 때 바로 저장 (카드에서 처음 화면으로 · 앱 종료 · 백그라운드에서 꺼져도 이어하기 = 다음 스토리)
+    Object.assign(TR,{n,t:0,go:0});save(n + 1);G.voice&&G.voice.stop('card');// 끝낸 스토리는 카드가 뜰 때 바로 저장 (카드에서 처음 화면으로 · 앱 종료 · 백그라운드에서 꺼져도 이어하기 = 다음 스토리)
     ui.end.innerHTML=`<div class=tr><h2>스토리 ${n} — 끝</h2>${extra||''}<div class=nx><small>다음 이야기</small><b>${i<0?t:t.slice(0,i)}</b>${i<0?'':`<small class=ns>${t.slice(i + 3)}</small>`}<p>${p}</p></div><div class=ts>${G.touch&&G.touch.on?'':'Space · '}건너뛰기 ▸</div></div>`;
     ui.end.style.display='grid';ui.sk&&(ui.sk.style.display='none');// 건너뛰기 안내(#sk)는 카드 뒤에 남기지 않음
     return true;

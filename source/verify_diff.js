@@ -8,7 +8,7 @@
 // survive: 어려움에서 봇이 스토리 1 총격전(피해 감소 없는 봇)과 스토리 5 헬기 문 전투(M134 · 움직일 수 없음)를 끝까지 · 받은 피해 기록
 const { chromium } = require('playwright');
 const FLAGS = ['--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--autoplay-policy=no-user-gesture-required'];
-const MODS = 'gpu,sky,post,mesh,fx,audio,i18n,logo,people,guns,arms,cabin,fps,village,story2,palace,story3,ruins,story4,grounds,story5,story,credits,desktop,touch,en1,en2,en3,en4,en5,enui,enarms';
+const MODS = 'gpu,sky,post,mesh,fx,audio,i18n,logo,people,guns,arms,cabin,fps,village,story2,palace,story3,ruins,story4,grounds,story5,story,credits,voice,desktop,touch,en1,en2,en3,en4,en5,enui,enarms';
 const STEP = `{const dt=.05;G.time+=dt;G.dt=dt;G.frame++;G.lights.length=0;for(const m of G.order)m.update&&m.update(dt);G.mods.people.prepare&&G.mods.people.prepare();}`;
 const only = process.argv.slice(2).filter(a => !a.startsWith('--')), want = k => !only.length || only.includes(k);
 const T = { easy: { dmg: .5, aim: .65, re: 1.4 }, normal: { dmg: 1, aim: 1, re: 1 }, hard: { dmg: 1.6, aim: 1.3, re: .75 } };
@@ -119,8 +119,8 @@ const LIB = `const run=n=>{for(let i=0;i<n;i++)${STEP}};const m3=()=>[G.diff.dmg
       const r = await ev(p, `const o={lv:G.diff.lv,dmg:G.diff.dmg};
         // 스토리 1: 서 있는 플레이어 (봇 아님) · 맞은 프레임의 방탄판 감소
         G.story.go('fight');run(2);const F=G.fps,S1=F.S;o.s1=[];for(let i=0;i<2400&&o.s1.length<4;i++){S1.plate=100;S1.body=0;S1.spare=3;const h0=F.D.ht;${STEP}if(F.D.ht===h0+1)o.s1.push(+(100-S1.plate).toFixed(3));if(i%100===0)await null;}
-        // 스토리 3: 호위 (봇 — 피해 .35) · 맞은 프레임의 HP 감소
-        G.story.begin(3);const S3=G.story3,s3=S3.S;S3.bot=true;S3.go('escort');o.s3=[];for(let i=0;i<4000&&o.s3.length<4&&!['office','ambush','shot','end'].includes(s3.beat);i++){G.keys.Space=!s3.walk;S3.me.hp=100;s3.dead=0;const t0=S3.me.ht;${STEP}if(S3.me.ht!==t0)o.s3.push(+(100-S3.me.hp).toFixed(3));if(i%100===0)await null;}G.keys.Space=false;S3.bot=false;
+        // 스토리 3: 호위 (봇 — 피해 .35) · 맞은 프레임의 HP 감소. 호위 한 번에 맞는 수가 운에 따라 0~4 발이라 두 발이 안 되면 호위를 처음부터 다시 (세 번까지 · 판정은 그대로)
+        G.story.begin(3);const S3=G.story3,s3=S3.S;S3.bot=true;o.s3=[];o.s3n=0;for(;o.s3n<3&&o.s3.length<2;o.s3n++){S3.go('escort');for(let i=0;i<4000&&o.s3.length<4&&!['office','ambush','shot','end'].includes(s3.beat);i++){G.keys.Space=!s3.walk;S3.me.hp=100;s3.dead=0;const t0=S3.me.ht;${STEP}if(S3.me.ht!==t0)o.s3.push(+(100-S3.me.hp).toFixed(3));if(i%100===0)await null;}}G.keys.Space=false;S3.bot=false;
         // 스토리 5: 헬기 문 (서 있는 사수) · 2번째 · 3번째 전투 (서 있는 플레이어 · 3번째는 문간) — D.pl 의 한 발 기록
         G.story.title();G.story.begin(5);const S5=G.story5,S=S5.S,D=S5.D.pl;o.s5={};
         for(const [bt,max] of [['b1',3600],['b2',2400],['b3',2400]]){S5.go(bt);run(2);const L=o.s5[bt]=[];
@@ -129,7 +129,7 @@ const LIB = `const run=n=>{for(let i=0;i<n;i++)${STEP}};const m3=()=>[G.diff.dmg
       const k = T[lv].dmg, inR = (L, lo, hi, tol = .051) => L.every(v => v >= lo * k - tol && v <= hi * k + tol);
       const b1 = r.s5.b1.every(v => v >= 3 * k - .051 && v <= 6 * k + .051 || v >= 8 * k - .051 && v <= 12 * k + .051);
       say(r.lv === lv && r.s1.length >= 2 && inR(r.s1, 6, 12, 1e-9) && r.s3.length >= 2 && inR(r.s3, 9 * .35, 14 * .35, .002) && r.s5.b1.length >= 1 && b1 && r.s5.b2.length >= 2 && inR(r.s5.b2, 6, 11) && r.s5.b3.length >= 1 && inR(r.s5.b3, 8, 12) && !r.errs.length && !logs.length,
-        `live ${lv}: real enemy fire lands with ×${k} damage — Story 1 plate ${JSON.stringify(r.s1)} (6–12 ×${k}) · Story 3 HP ${JSON.stringify(r.s3)} (bot: 9–14 ×.35 ×${k}) · Story 5 b1 ${JSON.stringify(r.s5.b1)} (3–6 / AA 8–12 ×${k}) · b2 ${JSON.stringify(r.s5.b2)} (6–11 ×${k}) · b3 ${JSON.stringify(r.s5.b3)} (8–12 ×${k})`
+        `live ${lv}: real enemy fire lands with ×${k} damage — Story 1 plate ${JSON.stringify(r.s1)} (6–12 ×${k}) · Story 3 HP ${JSON.stringify(r.s3)} (bot: 9–14 ×.35 ×${k} · escort runs ${r.s3n}) · Story 5 b1 ${JSON.stringify(r.s5.b1)} (3–6 / AA 8–12 ×${k}) · b2 ${JSON.stringify(r.s5.b2)} (6–11 ×${k}) · b3 ${JSON.stringify(r.s5.b3)} (8–12 ×${k})`
         + (r.errs.length || logs.length ? ' ' + JSON.stringify([r.errs, logs.slice(0, 3)]) : ''));
       await p.close();
     }

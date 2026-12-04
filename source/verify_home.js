@@ -13,7 +13,7 @@
 const fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
 const FLAGS = ['--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--autoplay-policy=no-user-gesture-required'];
-const MODS = 'gpu,sky,post,mesh,fx,audio,i18n,logo,people,guns,arms,cabin,fps,village,story2,palace,story3,ruins,story4,grounds,story5,story,credits,desktop,touch,en1,en2,en3,en4,en5,enui,enarms';
+const MODS = 'gpu,sky,post,mesh,fx,audio,i18n,logo,people,guns,arms,cabin,fps,village,story2,palace,story3,ruins,story4,grounds,story5,story,credits,voice,desktop,touch,en1,en2,en3,en4,en5,enui,enarms';
 const STEP = `{const dt=.05;G.time+=dt;G.dt=dt;G.frame++;G.lights.length=0;for(const m of G.order)m.update&&m.update(dt);G.mods.people.prepare&&G.mods.people.prepare();}`;
 const args = process.argv.slice(2), only = args.filter(a => !a.startsWith('--'));
 const want = k => only.length ? only.includes(k) : k !== 'shots';
@@ -240,7 +240,7 @@ const TXT = `const txt=r=>{let s='';const w=document.createTreeWalker(r,5,{accep
         `logo ${lang} ${w}×${h}: title · logo stay put when switching home · 멀티 note · Single panel · confirm · back (and when the update toast appears; and after the ending with 크레딧 · 난이도 shown): ` + JSON.stringify(views.map(v => [v, r[v].hd])));
       say(r.ct.every(c => c.txt === c.want && !c.bad.length && c.sp.length >= 2), `logo ${lang} ${w}×${h}: 이어하기 line = CH title (no 편), lines break only after ':' / ',' (no line starts with ':'; a piece wraps only when it is wider than the button): ` + JSON.stringify(r.ct.map(c => [c.n, c.lines, c.bad, c.sp.map(x => x.t + '@' + x.y)])));
       say(I.nw === 800 && I.nh === 612 && I.alt === 'CLKKY STUDIO' && I.same && I.png && I.vis && Math.abs(I.w - I.want) <= 1 && Math.abs(I.h - I.w * 612 / 800) <= 2 && views.every(v => r[v].n >= 7 && !r[v].clash.length && !r[v].out.length)
-        && r.cr.nw === 800 && r.cr.alt === 'CLKKY STUDIO' && r.cr.same && Math.abs(r.cr.w - r.cr.want) <= 1 && r.cr.made === (lang === 'ko' ? '스튜디오 로고 말고는 그림 · 소리 · 글꼴 파일 없이 HTML 한 파일' : 'One HTML file — no image, sound or font files apart from the studio logo')
+        && r.cr.nw === 800 && r.cr.alt === 'CLKKY STUDIO' && r.cr.same && Math.abs(r.cr.w - r.cr.want) <= 1 && r.cr.made === (lang === 'ko' ? '스튜디오 로고 · 목소리 녹음 말고는 그림 · 소리 · 글꼴 파일 없이 HTML 한 파일' : 'One HTML file — no image, sound or font files apart from the studio logo and the voice recordings')
         && !r.miss.length && !r.errs.length && !logs.length,
         `logo ${lang} ${w}×${h}: home <img> = G.logo.clkky (800×612, ${I.w}×${I.h} px), nothing overlaps or leaves the screen (home · 멀티 note · Single panel · confirm · update toast), credits logo ${r.cr.w} px: ` + JSON.stringify(views.map(v => [v, r[v].n, r[v].clash, r[v].out])) + (r.errs.length || logs.length || r.miss.length ? ' ' + JSON.stringify([r.miss, r.errs, logs.slice(0, 3)]) : ''));
       await p.close();

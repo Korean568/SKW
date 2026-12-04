@@ -8,12 +8,14 @@
 //   시간: 실제 루프(G.tick)와 같은 순서(일시정지 · 슬로 모션 timeK · rawDt · update · 점광 수명 · people.prepare)로 한 프레임씩 (기본 1/60초, 0.05 초과는 거부 — 실제 루프의 상한) —
 //   --draw 프레임마다(기본 120 = 2게임초) · 장면 · 관문 · 스토리가 바뀔 때는 실제 G.tick 으로 그리기까지 (장면마다 셰이더 · 바인드 그룹 오류가 G.errors 로 잡히게).
 //   포인터 고정을 기다리는 동안에도 게임은 실제 시간(60 fps)대로 흐름 (손은 놓고) — 다시 고정하는 사이 공짜로 멈추지 않음.
+//   게임이 스스로 포인터 고정을 풀면 pointerlockchange 가 처리될 때까지(최대 1초) · 대사 목소리를 디코드하는 동안은 이벤트 루프에 양보 (게임 시간은 그대로).
 //   스토리 4: 대치 장면에서 자유롭게 움직일 때 둘러보기 · 엄폐 구역 안 바닥 총으로 걸어가 E 줍기 · 그 총으로 바꾸기 · 조준 · 쏘기(막힘) · 재장전 · 제자리로 (관문은 NPC 가 끝냄).
 // 판정: 스토리 순서 · 스토리마다 BEATS(소스에서 읽음) 전부 차례대로 · 대본 줄 전부 (스토리 2 는 고른 갈래 — 다른 갈래 줄만 뺌) · 같은 줄에서 다음 줄 시각(S.nx)이나 대사 끝(lineEnd)이
 //   당겨지지 않음 (#sk · Space 건너뛰기) · 이야기 시계가 1배속을 넘지 않음 (빨리 감기) · 스토리 5 는 대사 줄 전부가 실제로 화면에 (D.lines) ·
 //   스스로 끝나는 시간 제한이 있는 관문은 시간 제한 전에 제 조건으로 (스토리 3 toko 25 s · 스토리 4 landed 25 · arrived 40 · 스토리 5 hover1 25 · roof 30 · landed 25 · atDoor 45 —
 //   atDoor 의 시간 제한은 문으로 옮김 = 순간 이동) · 스토리 1 대체 소탕(S.fb) · 스토리 5 문 이동(S.adT) · 1번째 전투 강제(b1.forced) · K7 자동 발사 없음 ·
 //   장 넘김 카드 4장(글자 · 저장 n+1 · 4초) · 새로고침 뒤 이어하기 · 크레딧 시작 때 저장 지움 · 크레딧 82초 1배속 · 구역 전부 화면에 · 끝 카드 → 처음 화면(저장 없음) ·
+//   대사 목소리(mod_voice): 스토리마다 녹음 줄 전부 클립이 시작 (36 · 9/10 · 19 · 16 · 25) · 디코드 전에 소리 없이 지나간 줄 · 끝나기 전에 끊긴 클립 없음 ·
 //   스토리 5 전투 숫자 · pageerror · console.error · G.errors · GPU 장치 잃음 없음 · 플레이어가 열지 않은 일시정지 메뉴 없음 · 주석궁 실내의 적 · 던진 단검 · 바닥 총이 벽 · 기둥 안에 있지 않음 ·
 //   페이지에 들어온 건너뛰기 · 빨리 감기 입력(창 capture 에서 기록한 Space · Tab · Enter · Esc · Backspace 키, #cr · #sk · #end 누름)은 홈의 Enter 와 끝 카드의 '처음 화면'뿐 ·
 //   진행 없음(--stall) · 같은 전투 처음부터 다시 6번 이상(전사 반복) · 전체 시간(--wall) 이면 실패 + 스크린숏 · 게임 이름표(--label) · 플레이한 파일의 sha256 을 결과에
@@ -56,6 +58,15 @@ function pageDriver(o) {
   const need = x => { C.need = x; };
   // 페이지에 들어온 건너뛰기 · 빨리 감기 · 일시정지 입력을 창 capture 에서 모두 기록 (이 드라이버 것 · Node 의 실제 키 · 클릭 모두 — 게임이 전파를 막아도 먼저 봄)
   //   어디서 눌렸는지: home(홈 · 싱글 칸) · card(장 넘김 카드) · credits · endcard(스토리 5 끝 카드) · menu(일시정지 메뉴) · game. 허용은 Node 쪽 판정에서 (홈의 Enter · 끝 카드의 '처음 화면')
+  // 게임이 스스로 포인터 고정을 푼 때(스토리 끝 · 선택지 · 사망 …)를 기록: 브라우저의 pointerlockchange 가 처리될 때까지 C.run 이 양보 (아래)
+  if (!window.__cpPL) {
+    window.__cpPL = 1; const ex = document.exitPointerLock, rq = Element.prototype.requestPointerLock;
+    const pl = (k, x) => { const c = window.__cp; if (c) { (c.plog = c.plog || []).push([k, Math.round(performance.now()), document.pointerLockElement ? 1 : 0, +c.gt.toFixed(2), x || '']); if (c.plog.length > 12) c.plog.shift(); } }; // 진단용: 최근 고정 요청 · 해제 · 이벤트
+    if (ex) document.exitPointerLock = function () { const c = window.__cp; if (c && document.pointerLockElement) c.exitAt = performance.now(); pl('exit'); return ex.apply(this, arguments); };
+    if (rq) Element.prototype.requestPointerLock = function () { pl('req'); return rq.apply(this, arguments); };
+    document.addEventListener('pointerlockchange', () => { const c = window.__cp; if (c) c.plcAt = performance.now(); pl('change'); });
+    document.addEventListener('pointerlockerror', () => pl('error'));
+  }
   if (!window.__cpIn) {
     const IN = window.__cpIn = [], FB = new Set(['Space', 'Tab', 'Escape', 'Enter', 'NumpadEnter', 'Backspace']);
     const ctx = () => { const on = G.story.S.on || [2, 3, 4, 5].some(n => G['story' + n] && G['story' + n].on); if (G.desktop && G.desktop.menu) return 'menu'; if (G.story.TR.n) return 'card'; if (G.credits && G.credits.on) return 'credits';
@@ -376,10 +387,12 @@ function pageDriver(o) {
     const k = .0022 * A.view.sens, s = C.s4, iv = A.inv, want = {};
     if (!s.o) { s.o = (me.o || me.p).slice(); s.y0 = me.yaw; s.cur0 = A.cur; s.free0 = +C.gt.toFixed(2); }
     s.t += C.dt; s.free += C.dt; s.yMin = min(s.yMin, me.yaw - s.y0); s.yMax = max(s.yMax, me.yaw - s.y0); if (s.lp) s.walk += dxz(me.p, s.lp); s.lp = me.p.slice(); s.curs[A.cur] = 1;
-    const ph = n => { s.ph = n; s.t = 0; E('s4', { what: 'phase', ph: n, p: me.p.map(v => +v.toFixed(2)), cur: A.cur }); };
+    const ph = n => { if (n <= s.ph) return; s.ph = n; s.t = 0; E('s4', { what: 'phase', ph: n, p: me.p.map(v => +v.toFixed(2)), cur: A.cur }); }; // 단계는 앞으로만
     const K = G.ruins && G.ruins.K, meet = K && K.meet;
     if (s.ph === 0) { aim(wrap(s.y0 + .95 * sin(s.t * 2.2) - me.yaw), -.05 - me.pit, k, 4); if (s.t > 3) ph(1); } // 둘러보기 (좌우 약 ±0.95 rad)
     else if (s.ph === 1) { // 가까운 바닥 총 (엄폐 구역 안 · 8초 안에 못 주우면 다음 총)
+      // 주웠는지 먼저 (주운 총은 바닥 목록에서 빠지므로, 남은 총을 먼저 찾으면 같은 프레임에 '총 없음' → 3단계 → 줍기 → 2단계로 거꾸로 감)
+      if (s.it && !A.drops.list.includes(s.it)) { s.picked.push(s.it.id); E('s4', { what: 'pick', id: s.it.id, slot: iv.slot.indexOf(s.it.id), slots: iv.slot.slice() }); s.it = null; ph(2); keys(want); return; }
       let it = null, d0 = 1e9; for (const q of A.drops.list) { if (s.skip.has(q) || dxz(q.p, s.o) > 4.3) continue; const d = dxz(q.p, me.p); if (d < d0) { d0 = d; it = q; } }
       if (!it || s.t > 30) { E('s4', { what: 'noDrop', left: A.drops.list.length }); ph(3); }
       else {
@@ -391,7 +404,6 @@ function pageDriver(o) {
           if (A.drops.near === it && C.eCd <= 0) { tap('KeyE', 3); C.eCd = .5; }
         }
       }
-      if (s.it && !A.drops.list.includes(s.it)) { s.picked.push(s.it.id); E('s4', { what: 'pick', id: s.it.id, slot: iv.slot.indexOf(s.it.id), slots: iv.slot.slice() }); s.it = null; ph(2); }
     } else if (s.ph === 2) { // 주운 총으로 바꾸기 → 조준 → 쏘기(대치 장면이라 막힘) → 재장전 → 처음 총으로
       const id = s.picked[s.picked.length - 1], sl = iv.slot.indexOf(id);
       if (s.t < .5 && sl >= 0 && A.cur !== id) tap('Digit' + (sl + 1), 4);
@@ -458,6 +470,12 @@ function pageDriver(o) {
     const miss = []; for (let j = 0; j < SC.length; j++) if (!L.cov.has(j) && !(j >= ex[0] && j < ex[1])) miss.push([j, String(SC[j][0]).slice(0, 8), String(typeof SC[j][1] === 'function' ? 'fn' : SC[j][1]).slice(0, 28)]);
     const o = { n, len: SC.length, ex, vis: L.cov.size, miss, cut: L.cut, fast: L.fast, fastMax: f3(L.fastMax), jumps: L.jumps };
     if (n === 5) { const said = new Set(G.story5.D.lines.map(x => x[0] + '|' + x[1])), sp = SC.filter(l => typeof l[1] === 'string' && !['@', '!', '?', '>', '#', '*'].includes(l[0])); o.lines = { said: said.size, want: sp.length, miss: sp.filter(l => !said.has(l[0] + '|' + l[1])).map(l => l[0] + ': ' + l[1].slice(0, 20)) }; }
+    // 대사 목소리 (mod_voice): 이 스토리의 녹음 줄 전부 (스토리 2 는 고른 갈래) — 시작한 클립 · 소리 없이 지나간 줄(디코드 전) · 끝나기 전에 끊긴 클립 (이 페이지에서 — 새로고침 전 스토리 1 · 2 는 새로고침 전에 기록)
+    if (G.voice) {
+      const D = G.voice.D, pf = 's' + n + ':', kOf = x => Array.isArray(x) ? x[0] : x, mine = a => a.filter(x => kOf(x).startsWith(pf));
+      const want = Object.keys(G.voice.K).filter(k => k.startsWith(pf) && !(+k.slice(pf.length) >= ex[0] && +k.slice(pf.length) < ex[1])), st = mine(D.start);
+      o.voice = { want: want.length, said: mine(D.said).length, start: st.length, uniq: new Set(st).size, miss: mine(D.miss), cut: mine(D.cut), lack: want.filter(k => !st.includes(k)), extra: [...new Set(st.filter(k => !want.includes(k)))] };
+    }
     return o;
   }
   function observe() {
@@ -520,6 +538,10 @@ function pageDriver(o) {
     const t0 = performance.now(); C.need = null; let n = 0, wait = 0;
     while (!C.need && performance.now() - t0 < budget) {
       // 포인터 고정 요청 뒤 (브라우저가 고정을 주기를 기다림): 게임은 실제 시간대로 60 fps — 16.7 ms 가 안 지났으면 돌려줘서 브라우저가 이벤트를 처리하게
+      // 게임이 포인터 고정을 막 풀었음: pointerlockchange 가 처리될 때까지(최대 5초 = mod_desktop 의 '스스로 푼 것' 판정 시간) 이벤트 루프에 양보 — 그 사이에
+      //   느린 그리기(장면 전환 · 소프트웨어 GPU 의 밀린 작업)가 끼면 이벤트가 늦게 와 플레이어가 열지 않은 일시정지 메뉴가 뜸 (하네스 때문 — 실제 루프는 한 프레임 안에 받음)
+      if (C.exitAt) { if (!(C.plcAt >= C.exitAt) && performance.now() - C.exitAt < 5000) { wait = 1; break; } C.exitAt = 0; }
+      if (G.voice && G.voice.busy) { wait = 1; break; } // 대사 목소리 디코드 중 (비동기): 이벤트 루프에 양보 — 끝나기 전에 온 줄은 소리 없이 지나가므로
       if (locked()) { C.lockAt = null; C.lockN = 0; }
       else if (C.lockAt != null && C.gt - C.lockAt <= 1.5) { const now = performance.now(); if (now - C.lockRT < 1000 / 60) { wait = 1; break; } C.lockRT = max(C.lockRT + 1000 / 60, now - 200); }
       try { observe(); if (C.need) break; drive(); if (C.need) break; } catch (e) { need({ k: 'fail', why: 'driver: ' + (e.stack || e) }); break; }
@@ -650,7 +672,7 @@ async function campaign(browser, G0, CHOICE, Q, OUT) {
       else if (e.k === 'death') log(`${tag} ✝ 전사 (처치 ${e.kills}${e.spare != null ? ' · 예비 방탄판 ' + e.spare : ''})`);
       else if (e.k === 'credits' || e.k === 'creditsEnd') log(`${tag} ${e.k === 'credits' ? '♪ 엔딩 크레딧 시작 (저장 ' + e.save + ')' : '♪ 크레딧 끝 ' + e.dur + ' s ' + JSON.stringify(e.ends)}`);
       else if (e.k === 'knifeSkip' || e.k === 'dropSkip' || e.k === 'assist' || e.k === 's4' && /Skip|noDrop/.test(e.what)) log(`${tag} [봇이 두고 감 · 도움] ${e.k} ${JSON.stringify(Object.fromEntries(Object.entries(e).filter(([k]) => !['k', 't', 'wall', 'story', 'beat', 'seg'].includes(k))))}`);
-      else if (e.k === 'cov') log(`${tag} ≡ 대본 줄 ${e.vis}/${e.len}${e.ex && e.ex[0] >= 0 ? ` (다른 갈래 ${e.ex[1] - e.ex[0]}줄 뺌)` : ''} · 빠진 줄 ${e.miss ? e.miss.length : '?'} · 당겨짐 ${e.cut ? e.cut.length : '?'} · 빨리 감김 ${e.fast}${e.lines ? ` · 스토리 5 대사 ${e.lines.said}/${e.lines.want}` : ''}`);
+      else if (e.k === 'cov') log(`${tag} ≡ 대본 줄 ${e.vis}/${e.len}${e.ex && e.ex[0] >= 0 ? ` (다른 갈래 ${e.ex[1] - e.ex[0]}줄 뺌)` : ''} · 빠진 줄 ${e.miss ? e.miss.length : '?'} · 당겨짐 ${e.cut ? e.cut.length : '?'} · 빨리 감김 ${e.fast}${e.lines ? ` · 스토리 5 대사 ${e.lines.said}/${e.lines.want}` : ''}${e.voice ? ` · 목소리 ${e.voice.uniq}/${e.voice.want} (끊김 ${e.voice.cut.length} · 소리 없음 ${e.voice.miss.length})` : ''}`);
       else if (e.k === 'beat') vlog(`${tag} · 장면 ${e.beat}`);
       else vlog(`${tag} · ${e.k} ${JSON.stringify(Object.fromEntries(Object.entries(e).filter(([k]) => !['k', 't', 'wall', 'story', 'beat', 'seg'].includes(k))))}`);
     }
@@ -665,8 +687,9 @@ async function campaign(browser, G0, CHOICE, Q, OUT) {
     }
     else if (nd.k === 'shot') await shoot(nd.name);
     else if (nd.k === 'menu') { // 플레이어가 열지 않은 일시정지 메뉴 = 게임 버그로 기록 (실패) · 플레이어처럼 메뉴의 Enter(계속하기 — 건너뛰기 아님)로 닫고 계속
-      R.menus++; const m = await p.evaluate(() => ({ lock: document.pointerLockElement === G.canvas, sel: (document.querySelector('#dk [data-a].sel') || {}).textContent || '' }));
+      R.menus++; const m = await p.evaluate(() => ({ lock: document.pointerLockElement === G.canvas, sel: (document.querySelector('#dk [data-a].sel') || {}).textContent || '', now: Math.round(performance.now()), pl: (__cp.plog || []).slice() }));
       log(`  t=${r.gt.toFixed(1).padStart(7)} S${r.story} ${r.beat} [!] 열지 않은 일시정지 메뉴 (${nd.menu} · 포인터 고정 ${m.lock}) — 메뉴에서 Enter (${m.sel})`);
+      log(`    포인터 고정 기록 (지금부터 ms 전 · 고정 · 게임초): ${m.pl.map(([k, t, l, g, x]) => `${k} -${m.now - t} ${l} ${g}${x ? ' ' + x : ''}`).join(' · ') || '없음'}`);
       if (R.menus === 1) await shoot('unexpected_pause');
       await p.keyboard.press('Enter'); await p.waitForTimeout(50);
       if (await p.evaluate(() => G.desktop.menu)) { fatal = '일시정지 메뉴가 닫히지 않음'; }
@@ -728,6 +751,11 @@ async function campaign(browser, G0, CHOICE, Q, OUT) {
     const cv = EV.find(e => e.k === 'cov' && e.n === n && (n !== 3 || e.seg === 1));
     say(!!cv && !cv.err && !cv.miss.length && !cv.cut.length && !cv.fast && !cv.jumps.length && (n !== 5 || cv.lines && !cv.lines.miss.length && cv.lines.said >= cv.lines.want),
       `스토리 ${n} 대본 줄 전부 게임 시계대로: ${cv ? cv.err || `${cv.vis}/${cv.len}줄${cv.ex[0] >= 0 ? ` (고르지 않은 갈래 ${cv.ex[1] - cv.ex[0]}줄 뺌)` : ''} · 빠진 줄 ${cv.miss.length}${cv.miss.length ? ' ' + JSON.stringify(cv.miss.slice(0, 6)) : ''} · 당겨진 줄(건너뛰기) ${cv.cut.length}${cv.cut.length ? ' ' + JSON.stringify(cv.cut.slice(0, 3)) : ''} · 1배속 넘음 ${cv.fast}${cv.fast ? ' (최대 ×' + cv.fastMax + ')' : ''} · 대본 밖 건너뜀 ${cv.jumps.length}${cv.lines ? ` · 대사 ${cv.lines.said}/${cv.lines.want}${cv.lines.miss.length ? ' 빠짐 ' + JSON.stringify(cv.lines.miss.slice(0, 4)) : ''}` : ''}` : '기록 없음'}`);
+    { // 대사 목소리: 녹음 줄마다 클립이 시작 (줄마다 한 번 — 다시 하기로 줄이 다시 나오면 다시) · 디코드 전에 지나간 줄 없음 · 끝나기 전에 끊긴 클립 없음
+      const v = cv && cv.voice, VN = { 1: 36, 2: CHOICE === 'refuse' ? 10 : 9, 3: 19, 4: 16, 5: 25 };
+      say(!!v && v.want === VN[n] && !v.lack.length && !v.extra.length && v.start === v.said && v.uniq === v.want && !v.miss.length && !v.cut.length,
+        `스토리 ${n} 대사 목소리: 클립 ${v ? `${v.uniq}/${v.want}줄 시작 (기대 ${VN[n]}) · 부름 ${v.said} = 시작 ${v.start} · 소리 없이 지나감 ${v.miss.length}${v.miss.length ? ' ' + JSON.stringify(v.miss.slice(0, 4)) : ''} · 끊김 ${v.cut.length}${v.cut.length ? ' ' + JSON.stringify(v.cut.slice(0, 4)) : ''}${v.lack.length ? ' · 안 남 ' + JSON.stringify(v.lack.slice(0, 6)) : ''}${v.extra.length ? ' · 다른 갈래 ' + JSON.stringify(v.extra) : ''}` : '기록 없음'}`);
+    }
     const TO = TIMEOUT[n]; if (TO) {
       const ge = evs.filter(e => e.k === 'gateEnd' && TO[e.g] != null), over = ge.filter(e => e.el + 2 * DT >= TO[e.g] || e.g === 'atDoor' && e.adT);
       const miss = Object.keys(TO).filter(g => !ge.some(e => e.g === g));

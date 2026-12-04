@@ -10,7 +10,7 @@
 const fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
 const FLAGS = ['--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--autoplay-policy=no-user-gesture-required'];
-const MODS5 = 'gpu,sky,post,mesh,fx,audio,i18n,logo,people,guns,arms,cabin,fps,village,story2,palace,story3,ruins,story4,grounds,story5,story,credits,desktop,touch,en1,en2,en3,en4,en5,enui,enarms';
+const MODS5 = 'gpu,sky,post,mesh,fx,audio,i18n,logo,people,guns,arms,cabin,fps,village,story2,palace,story3,ruins,story4,grounds,story5,story,credits,voice,desktop,touch,en1,en2,en3,en4,en5,enui,enarms';
 const NOGR = MODS5.replace('grounds,', '');
 const STEP = `{const dt=.05;G.time+=dt;G.dt=dt;G.frame++;G.lights.length=0;for(const m of G.order)m.update&&m.update(dt);G.mods.people.prepare&&G.mods.people.prepare();}`;
 const BEATS = ['intro', 'heli', 'tower', 'b1', 'jump', 'b2', 'door', 'b3', 'final', 'credits', 'end'];
@@ -435,7 +435,7 @@ function expected() {
       stories: r.meta[r.who.indexOf('이자용 병장')] === '스토리 1 · 5' && r.meta[r.who.indexOf('신영호 상병')] === '스토리 1 · 5' && r.meta[r.who.indexOf('리충성 최고령도자')] === '플레이어스토리 3스토리 1 · 2 · 4 는 뉴스 · 해설로만 언급'
         && r.meta[r.who.indexOf('김준호 국무위원장')] === '스토리 1뉴스 속보로만 전해짐' && r.meta[r.who.indexOf('북측군인')] === '스토리 5',
       arms: ['K2C1 소총', 'K7 기관단총', 'K14 저격소총', 'AKM 소총', 'RPG-7', 'M134 미니건', 'AUG A1 소총', 'M16 소총'].every(n => r.w.includes(n)) && r.w.every(n => r.arms.includes(n) || n === '투척단검 · 단검'),
-      made: r.m.some(x => /WebGPU/.test(x)) && r.m.includes('스튜디오 로고 말고는 그림 · 소리 · 글꼴 파일 없이 HTML 한 파일') && !r.m.includes('그림 · 소리 · 글꼴 파일 없이 HTML 한 파일') && r.m.some(x => x === 'PC (Electron) · Android (AndroidX WebKit) · iOS · 브라우저'), last: r.last === '플레이해 주셔서 감사합니다' };
+      made: r.m.some(x => /WebGPU/.test(x)) && r.m.includes('스튜디오 로고 · 목소리 녹음 말고는 그림 · 소리 · 글꼴 파일 없이 HTML 한 파일') && r.m.includes('모델 · 텍스처 · 음악 · 효과음은 모두 코드로 만들었습니다') && !r.m.includes('그림 · 소리 · 글꼴 파일 없이 HTML 한 파일') && r.m.some(x => x === 'PC (Electron) · Android (AndroidX WebKit) · iOS · 브라우저'), last: r.last === '플레이해 주셔서 감사합니다' };
     say(Object.values(CK).every(Boolean),
       (Object.values(CK).every(Boolean) ? '' : 'BAD ' + Object.keys(CK).filter(k => !CK[k]).join(',') + ' · ') + `credits content: studio ${JSON.stringify(r.ck)} '${r.cr}' · sections ${JSON.stringify(r.h3)} · chapters = G.story.CH ${r.ch.length}/5 · made ${JSON.stringify(r.m)} · cast ${nCast} (groups ${JSON.stringify(r.h4)}) · in memory ${JSON.stringify(fallen)} · weapons ${JSON.stringify(r.w)} · inspired by ${JSON.stringify(r.iw)} · last line '${r.last}'`);
     // 3) 스크롤: 처음엔 글자 기둥이 화면 아래 · 마지막 줄이 화면 가운데에서 멈춤 (HOLD) · 레이아웃은 매 프레임 재지 않음 · 4배 빨리 (Space · Tab · 누르고 있기) · 정상 속도 전체 길이 70~90초

@@ -11,7 +11,7 @@
       /* ── PC판: 설정 ── */
       '그래픽': 'Graphics', '자동': 'Auto', '렌더 배율': 'Render Scale',
       '전체 화면': 'Fullscreen', '켜기': 'On', '끄기': 'Off',
-      '소리 크기': 'Volume', '마우스 감도': 'Mouse Sensitivity',
+      '소리 크기': 'Volume', '음성': 'Voice', '마우스 감도': 'Mouse Sensitivity',
       /* ── 터치 조작 (mod_touch: 휴대폰 · 안드로이드 앱) ── */
       '시점 감도': 'Look Sensitivity',
       '사격': 'FIRE', '조준': 'AIM', '장전': 'RELOAD', '앉기': 'CROUCH', '방탄': 'PLATE', '줍기': 'GRAB', '무기': 'WEAPON', '스코프': 'SCOPE', '사용': 'USE', '단검': 'STAB', '투척': 'THROW',

@@ -1232,6 +1232,7 @@
     const I=G.i18n,en=I&&I.lang==='en'&&!/[가-힣ㄱ-ㆎ]/.test(s)&&I.D&&I.D.get&&I.D.get(s);// 한글이 없는 대사(tlqkf!)는 사전이 건드리지 않으므로 여기서 영어로
     ui.dl.innerHTML=`<b style="color:${COL[w]||'#fff'}">${w}</b>${en||s}`;showDl(1);D.lines.push([w,s]);
     S.spk=who[w]||null;S.line=w;S.lineEnd=S.t + 1.3 + n*.078;S.nx=S.lineEnd + .5;S.nxM=S.t;
+    G.voice&&G.voice.say('s5:' + (S.i - 1),s,S);// 녹음된 목소리 (mod_voice): 있으면 lineEnd · nx 를 목소리 끝(+.25 초)까지 늘림
     if(a) act(a);
  }
   const idx=b=>SC.findIndex(l=>l[0]==='@'&&l[1]===b);

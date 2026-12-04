@@ -370,6 +370,7 @@
     if(w==='#'){ui.ttl.textContent=s;ui.ttl.style.opacity=1;later(4.4,()=>ui.ttl.style.opacity=0);S.nx=S.t + 1.4;return;}
     ui.dl.innerHTML=`<b style="color:${COL[w]||'#fff'}">${w}</b>${s}`;showDl(1);
     S.spk=who[w]||(w==='동무'?'me':null);S.lineEnd=S.t + 1.2 + n*.075;S.nx=S.lineEnd + .45;
+    G.voice&&G.voice.say('s2:' + (S.i - 1),s,S);// 녹음된 목소리 (mod_voice): 있으면 lineEnd · nx 를 목소리 끝(+.25 초)까지 늘림
     if(a) act(a);
  }
   const idx=b=>SC.findIndex(l=>l[0]==='@'&&l[1]===b);

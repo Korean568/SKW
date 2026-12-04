@@ -8,9 +8,9 @@
     const web = !!(D && D.platform === 'web'), ios = !!(D && D.platform === 'ios'), canQuit = !web && !ios, canFs = !web && !ios || !!(D && D.canFullscreen);
     const KEY = 'skw-desktop-settings', TITLE = 'Second Korean Wars · 제 2차 한국전쟁';
     const ls = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem(k)); localStorage.setItem(k, JSON.stringify(v)); } catch (e) { return null; } };
-    // 설정: q 그래픽('auto' | 등급 이름 'Very Low'…'Ultra' — 예전 저장값 LOW/MEDIUM/HIGH 도 G.tierOf 로 읽음) · scale 렌더 배율(0 = 자동 동적 해상도, 50~100 수동) · fs 전체 화면 · vol 소리 · sens 마우스 감도 · sub 자막(s|m|l)
+    // 설정: q 그래픽('auto' | 등급 이름 'Very Low'…'Ultra' — 예전 저장값 LOW/MEDIUM/HIGH 도 G.tierOf 로 읽음) · scale 렌더 배율(0 = 자동 동적 해상도, 50~100 수동) · fs 전체 화면 · vol 소리 · voice 대사 목소리(mod_voice — 전체 소리 크기에 곱해짐) · sens 마우스 감도 · sub 자막(s|m|l)
     //   (설정 화면 맨 위 '난이도' 줄은 엔딩을 본 사람만 보이고, 값은 cfg 가 아니라 mod_story 의 G.diff 가 'skw-diff' 에 따로 저장 — 이 모듈이 없는 판에서도 같은 값)
-    const cfg = Object.assign({ q: 'auto', scale: 0, fs: null, vol: 1, sens: 1, sub: 'm' }, ls(KEY) || {});
+    const cfg = Object.assign({ q: 'auto', scale: 0, fs: null, vol: 1, voice: 1, sens: 1, sub: 'm' }, ls(KEY) || {});
     const save = () => ls(KEY, cfg);
     const dynURL = G.params.get('dyn'); // 주소로 준 ?dyn=0 은 존중
 
@@ -27,7 +27,9 @@
     }
     // 소리: 오디오는 첫 시작(사용자 입력) 때 만들어지므로 init 뒤에 다시 적용 · 일시정지 중에는 작게
     const vol = () => G.sfx && G.sfx.volume && G.sfx.volume(cfg.vol * (G.paused ? .3 : 1));
-    // 흐름 모듈이 스스로 포인터 고정을 풀 때(엔딩·선택지·사망)는 메뉴를 열지 않도록 표시
+    const vvol = () => G.voice && G.voice.volume(cfg.voice); // 대사 목소리 (전체 볼륨 · 음소거는 위 vol 이 같이 적용)
+    // 흐름 모듈이 스스로 포인터 고정을 풀 때(엔딩·선택지·사망)는 메뉴를 열지 않도록 표시 — 다시 고정될 때까지 · 5초 안의 해제 이벤트는 모두 '스스로 푼 것'
+    //   (느린 기기에서 긴 프레임 뒤에 늦게 오는 pointerlockchange · 고정 요청과 해제가 겹쳐 이벤트가 두 번 오는 경우도. 풀린 뒤에는 Esc 로 다시 풀 고정이 없으므로 플레이어의 Esc 를 놓치지 않음)
     let progExit = 0, openT = 0;
     const exitPL = document.exitPointerLock && document.exitPointerLock.bind(document);
     if (exitPL) document.exitPointerLock = () => { if (document.pointerLockElement) progExit = performance.now(); return exitPL(); };
@@ -101,6 +103,7 @@
       const sc = r.querySelector('[data-k=sc] input'); sc.value = cfg.scale || Math.round(G.dyn * 100);
       r.querySelector('[data-k=sc] output').textContent = scOut(cfg.scale || Math.round(G.dyn * 100));
       r.querySelector('[data-k=vol] input').value = Math.round(cfg.vol * 100); r.querySelector('[data-k=vol] output').textContent = Math.round(cfg.vol * 100) + ' %';
+      r.querySelector('[data-k=voice] input').value = Math.round(cfg.voice * 100); r.querySelector('[data-k=voice] output').textContent = Math.round(cfg.voice * 100) + ' %';
       r.querySelector('[data-k=sens] input').value = cfg.sens; r.querySelector('[data-k=sens] output').textContent = cfg.sens.toFixed(1) + 'x';
       uRow();
       fsGet().then(v => { if (menu === 'set') seg('fs', fsWant && performance.now() - fsWant.t < 1500 ? fsWant.v : v ? 1 : 0); }); // 막 바꾼 직후엔 고른 값 (창 전환 애니메이션 동안 macOS · Linux 는 아직 예전 상태를 알려 줌)
@@ -112,6 +115,7 @@
       if (k === 'sc') { cfg.scale = v === 'auto' ? 0 : +v; scale(); }
       if (k === 'fs') { cfg.fs = v === '1'; fsWant = { v: cfg.fs ? 1 : 0, t: performance.now() }; fsSet(cfg.fs); setTimeout(() => menu === 'set' && sync(), 1600); } // 전환이 끝난 뒤 실제 상태로 다시 표시
       if (k === 'vol') { cfg.vol = v / 100; vol(); }
+      if (k === 'voice') { cfg.voice = v / 100; vvol(); }
       if (k === 'sens') cfg.sens = +v;
       if (k === 'sub') { cfg.sub = v; sub(); }
       if (k === 'lang') G.i18n && G.i18n.set(v); // 언어 (mod_i18n): 화면 글자는 사전이 바로 바꿈
@@ -217,7 +221,7 @@
     for (const t of ['mousedown', 'mousemove', 'wheel']) addEventListener(t, e => { if (menu) e.stopPropagation(); }, { capture: true, passive: true });
     document.addEventListener('pointerlockchange', () => {
       if (document.pointerLockElement) { progExit = 0; return; }
-      const prog = progExit && performance.now() - progExit < 1500; progExit = 0;
+      const prog = progExit && performance.now() - progExit < 5000;
       if (!prog && !menu && story() && !G.paused) pause(); // 브라우저가 Esc 로 고정을 푼 경우 · 창 전환 → 바로 메뉴
     });
 
@@ -260,6 +264,7 @@ ${G.diff ? '<span>난이도</span><div data-k=dif><button data-v=easy>쉬움</bu
 <span>렌더 배율</span><div data-k=sc><button data-v=auto>자동</button><input type=range min=50 max=100 step=5><output></output></div>
 <span>전체 화면</span><div data-k=fs><button data-v=1>켜기</button><button data-v=0>끄기</button></div>
 <span>소리 크기</span><div data-k=vol><input type=range min=0 max=100 step=5><output></output></div>
+<span>음성</span><div data-k=voice><input type=range min=0 max=100 step=5><output></output></div>
 <span>마우스 감도</span><div data-k=sens><input type=range min=.3 max=3 step=.1><output></output></div>
 <span>자막 크기</span><div data-k=sub><button data-v=s>작게</button><button data-v=m>보통</button><button data-v=l>크게</button></div>
 ${G.i18n ? '<span>언어</span><div data-k=lang><button data-v=ko data-i18n-skip>한국어</button><button data-v=en data-i18n-skip>English</button></div>' : ''}
@@ -297,7 +302,8 @@ ${ios ? '<span>개인정보</span><div data-k=pp><button data-a=privacy>개인�
         if (!G.params.get('q') && (cfg.q === 'auto' ? G.qManual : sq && (!G.qManual || sq.tier !== G.Q.tier))) quality(cfg.q);
         if (cfg.scale) scale();
         if (cfg.fs !== null && D && !web && !ios && !touch()) fsSet(cfg.fs); // 브라우저는 사용자 입력 없이 전체 화면을 켤 수 없다 (iOS 앱은 늘 전체 화면)
-        vol();
+        if (!(cfg.voice >= 0 && cfg.voice <= 1)) cfg.voice = 1; // 망가진 저장값
+        vol(); vvol();
       },
       onQuality(Q) { if (!G.params.get('q')) { cfg.q = G.qManual ? Q.name : 'auto'; save(); } menu === 'set' && sync(); }, // F2 · 성능 알약으로 바꾼 것도 기억
       onResize() { menu === 'set' && sync(); }, // 렌더 해상도 표시 (동적 해상도 · 등급 전환)

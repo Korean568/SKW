@@ -62,7 +62,7 @@ npm run dist:linux     # Linux    → dist/SecondKoreanWars.AppImage, dist/Secon
 
 ## 자동 업데이트 (1.2.0 부터 · 1.6.0 에서 다시 만듦)
 
-앱은 저장소의 `desktop/update/latest.json` 을 보고, 게임 버전이 지금 것보다 새것이면 `game.gz`(스토리 게임 한 파일, 약 220 KB)를 받아
+앱은 저장소의 `desktop/update/latest.json` 을 보고, 게임 버전이 지금 것보다 새것이면 `game.gz`(스토리 게임 한 파일, 1.02 부터 대사 목소리가 들어가 약 1.8 MB)를 받아
 SHA-256 을 확인한 뒤 사용자 폴더에 저장하고 그 게임을 띄웁니다. **exe 를 다시 내려받을 필요가 없습니다.** 인터넷이 없거나 받기에 실패해도 가진 게임으로 그대로 돕니다.
 
 언제 확인하나 (1.6.0 부터의 앱):

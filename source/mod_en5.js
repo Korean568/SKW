@@ -60,8 +60,8 @@
     '뉴스 속보로만 전해짐':'Only reported in the breaking news','스토리 1 · 2 · 4 는 뉴스 · 해설로만 언급':'Stories 1 · 2 · 4: mentioned only in the news and narration',
     '쓰러진 이들':'In Memory','등장 무기':'Weapons','투척단검 · 단검':'Throwing knives · Dagger',// '단검' 하나는 터치 버튼(STAB)과 겹침 → 한 줄 통째로
     '만든 방법':'How It Was Made','자체 제작 WebGPU 엔진':'A custom-built WebGPU engine',
-    '모델 · 텍스처 · 소리는 모두 코드로 만들었습니다':'Every model, texture and sound is generated in code',
-    '스튜디오 로고 말고는 그림 · 소리 · 글꼴 파일 없이 HTML 한 파일':'One HTML file — no image, sound or font files apart from the studio logo',
+    '모델 · 텍스처 · 음악 · 효과음은 모두 코드로 만들었습니다':'Every model, texture, music track and sound effect is generated in code',
+    '스튜디오 로고 · 목소리 녹음 말고는 그림 · 소리 · 글꼴 파일 없이 HTML 한 파일':'One HTML file — no image, sound or font files apart from the studio logo and the voice recordings',
     '플랫폼':'Platforms','PC (Electron) · Android (AndroidX WebKit) · iOS · 브라우저':'PC (Electron) · Android (AndroidX WebKit) · iOS · Browser',
     // 영감을 받은 작품 (작품 이름 줄 'Call of Duty: Modern Warfare 4' 는 두 언어 같음) · 고지 문구는 제작자가 정한 글자 그대로
     '영감을 받은 작품':'Inspired by',

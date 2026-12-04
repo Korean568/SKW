@@ -5,7 +5,7 @@
 // · M134 '개사기' (자석 조준 9° · 65 피해): 일부러 6° 빗겨 쏴도 명중 (죽지 않는 표적으로 명중률 · 자석 끄면 · 실제 처치)
 const { chromium } = require('playwright');
 const FLAGS = ['--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--autoplay-policy=no-user-gesture-required'];
-const MODS = 'gpu,sky,post,mesh,fx,audio,i18n,logo,people,guns,arms,cabin,fps,village,story2,palace,story3,ruins,story4,story,desktop,touch,en1,en2,en3,en4,enui,enarms';
+const MODS = 'gpu,sky,post,mesh,fx,audio,i18n,logo,people,guns,arms,cabin,fps,village,story2,palace,story3,ruins,story4,story,voice,desktop,touch,en1,en2,en3,en4,enui,enarms';
 const STEP = `const dt=.05;G.time+=dt;G.dt=dt;G.frame++;G.lights.length=0;for(const m of G.order)m.update&&m.update(dt);G.mods.people.prepare&&G.mods.people.prepare();`;
 const only = process.argv.slice(2).filter(a => !a.startsWith('--'));
 const AUD = require('fs').readFileSync(__dirname + '/mod_audio.js', 'utf8'); // 소리 이름 표 (SND 원샷 · LOOP 지속음 · 총 id 별칭)

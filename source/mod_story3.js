@@ -543,6 +543,7 @@
     if(w==='*'){ui.cap.textContent=s;ui.cap.style.opacity=1;showDl(0);S.nx=S.t + 2.4 + n*.075;later(S.nx - S.t - .6,()=>ui.cap.style.opacity=0);return;}
     ui.dl.innerHTML=`<b style="color:${COL[w]||'#c9d2db'}">${w}</b>${s}`;showDl(1);
     S.spk=w===ME?'me':WHO[w]??null;S.lineEnd=S.t + 1.2 + n*.075;S.nx=S.lineEnd + .45;
+    G.voice&&G.voice.say('s3:' + (S.i - 1),s,S);// 녹음된 목소리 (mod_voice): 있으면 lineEnd · nx 를 목소리 끝(+.25 초)까지 늘림
     if(a) act(a);
  }
   const idx=b=>SC.findIndex(l=>l[0]==='@'&&l[1]===b);

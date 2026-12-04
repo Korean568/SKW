@@ -2,7 +2,7 @@
 /* ═══ AUDIO — Web Audio 실시간 합성 ═══ */
 {
   const LPF = 'lowpass', BPF = 'bandpass', HPF = 'highpass', SAW = 'sawtooth', SIN = 'sine', TRI = 'triangle';
-  let c, vol, mix, echo, NB, MB, BB, V, LP, src, end, rt, mode, mt, mi, Lp = [0, 0, 0], Lf = Lp;
+  let c, vol, mix, amb, VB, echo, NB, MB, BB, V, LP, src, end, rt, mode, mt, mi, Lp = [0, 0, 0], Lf = Lp;
   const to = (n, dst) => (n.connect(dst), n);
   const gn = (gain, dst) => to(new GainNode(c, { gain }), dst);
   const bq = (type, frequency, Q, dst) => to(new BiquadFilterNode(c, { type, frequency, Q }), dst);
@@ -137,13 +137,14 @@
     if (k >= 8) for (const [q, n] of ML[bar]) if (q == s) { d.connect(echo); P(SIN, hz(n), .03, 2.6, .11); P(TRI, hz(n), .01, 1.2, .03); } // 선율
   };
 
-  const use = x => { // mix → 컴프레서 → tanh 리미터 → 볼륨 (오프라인 컨텍스트 가능)
+  const use = x => { // mix → 컴프레서 → tanh 리미터 → 볼륨 (오프라인 컨텍스트 가능) · 음악 · 지속음은 amb(목소리 때 낮춤)를 거쳐 mix 로 · 목소리(mod_voice)는 VB → 볼륨 (컴프레서 · 리미터 없이)
     c = x; V = []; LP = {}; mt = mi = mode = 0;
     NB = c.createBuffer(1, 2 * c.sampleRate, c.sampleRate); NB.getChannelData(0).forEach((_, i, d) => d[i] = Math.random() * 2 - 1); BB = belt();
     vol = gn(1, c.destination); mix = gn(.25, to(new DynamicsCompressorNode(c, { threshold: -14, knee: 8, ratio: 8 }), ws(1.5, vol)));
-    const dl = new DelayNode(c, { delayTime: .31 }), mus = bq(LPF, 600, .7, mix); // 에코 · 음악 저역통과
+    amb = gn(1, mix); VB = gn(.7, vol); // 목소리 -18 LUFS × .7 ≈ -21 LUFS: 음악(≈ -28 LUFS) 위로 7 dB 쯤
+    const dl = new DelayNode(c, { delayTime: .31 }), mus = bq(LPF, 600, .7, amb); // 에코 · 음악 저역통과
     echo = gn(.5, dl); to(dl, gn(.45, dl)); to(dl, mix);
-    MB = { calm: gn(0, mus), combat: gn(0, mus), credits: gn(0, bq(LPF, 2400, .6, mix)) }; // 크레딧: 피아노 같은 고음이 들리게 더 밝은 저역통과
+    MB = { calm: gn(0, mus), combat: gn(0, mus), credits: gn(0, bq(LPF, 2400, .6, amb)) }; // 크레딧: 피아노 같은 고음이 들리게 더 밝은 저역통과
   };
   // 다시 켜기: iOS 는 전화·Siri·알람·잠금·앱 전환 뒤 'suspended' 또는 'interrupted' 로 남고, 사용자 제스처 안에서 resume() 해야 돌아옴
   let off = 0; // 화면이 숨겨져서 우리가 멈춘 상태
@@ -180,7 +181,7 @@
     loop(name, on, o) {
       let l = LP[name], f = LOOP[name];
       if (on && f) {
-        if (!l) { src = []; l = gn(0, mix); l = LP[name] = { o: l, r: f(l), s: src }; }
+        if (!l) { src = []; l = gn(0, amb); l = LP[name] = { o: l, r: f(l), s: src }; }
         l.r((o = o || {}).rate ?? 1); tgt(l.o.gain, o.gain ?? 1, .01);
       } else if (l) { const k = (o && o.fade) || .15; delete LP[name]; l.r(0); tgt(l.o.gain, 0, k); kill(l, c.currentTime + Math.max(.3, 9 * k)); V.push(l); } // 끌 때 스핀다운 · {fade} = 감쇠 시상수 (소스는 e^-9 ≈ -78 dB 에서 멈춤 → 딸깍 없음)
     },
@@ -189,6 +190,9 @@
     listener(p, f) { Lp = p; Lf = f; },
     voices() { return V.length; }, // 시험용: 살아 있는 보이스 수 (상한 25)
     volume(v) { tgt(vol.gain, G.clamp(v, 0, 1), .02); },
+    ctx() { return c; }, // mod_voice: 같은 AudioContext 로 목소리 재생
+    vbus() { return VB; }, // 목소리 버스 (→ 전체 볼륨)
+    duck(on) { tgt(amb.gain, on ? .56 : 1, on ? .06 : .35); }, // 목소리가 나는 동안 음악 · 지속음 -5 dB (빨리 내리고 천천히 올림)
     tick(dt, ahead = .3) { // 끝난 보이스 해제 + 음악 시퀀서(8분음표 · 110BPM, 크레딧은 70BPM)
       const now = c.currentTime; V = V.filter(v => v.e > now || v.o.disconnect());
       if (mt < now) mt = now + .05;

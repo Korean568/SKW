@@ -337,6 +337,7 @@
     const rd=w==='리옥선';// 무전 목소리: 이름 칸에 무전 표시, 글자는 지직거리는 무전 문체
     ui.dl.innerHTML=`<b style="color:${COL[w]||'#fff'}">${w}${rd?'<i class=s4r>무전</i>':''}</b>${rd?'<span class=s4q>' + s + '</span>':s}`;showDl(1);
     S.spk=who[w]||null;S.line=w;S.lineEnd=S.t + 1.3 + n*.078;S.nx=S.lineEnd + .5;
+    G.voice&&G.voice.say('s4:' + (S.i - 1),s,S,rd);// 녹음된 목소리 (mod_voice): 있으면 lineEnd · nx 를 목소리 끝(+.25 초)까지 늘림 · 무전이면 무전 소리로
     if(rd){G.sfx.play('click',{gain:.7,rate:1.5});radioFx(.18,.12);}
     if(a) act(a);
  }
