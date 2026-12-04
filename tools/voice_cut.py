@@ -5,7 +5,7 @@
 # 필요한 것: ffmpeg (libmp3lame · soxr) · numpy
 # 처리: 왼쪽 채널 → 70 Hz 고역 통과 → 아래 표의 시각대로 자름 (시각은 ffmpeg 이 디코드한 시간축 = 인코더 지연을 뺀 것) →
 #   줄마다 음량 맞춤 (BS.1770 K 가중 · 400 ms 블록 게이트 → -18 LUFS, 녹음의 상대 세기는 30 % 만 남김 · ±3 dB 까지) →
-#   4배 오버샘플 실제 피크 리미터 (-2.5 dBTP, MP3 인코딩 뒤 -1.5 dBTP 아래) → 앞 8 ms · 뒤 12 ms 페이드 →
+#   4배 오버샘플 실제 피크 리미터 (-2.5 dBTP, MP3 인코딩 뒤 -1.5 dBTP 아래) → 욕 삐 처리 (BLEEP 표 — 그 구간 말소리를 1 kHz 사인으로 바꿈) → 앞 8 ms · 뒤 12 ms 페이드 →
 #   스토리마다 0.15 초 무음을 사이에 두고 이어 붙임 → 24 kHz 모노 · 56 kbps CBR MP3 → base64 (48 kbps 는 조용한 줄의 자음이 뭉개짐 — 음성 인식으로 비교)
 # 줄 표의 시각 = 녹음에서 그 줄이 시작 · 끝나는 곳 (앞뒤 약 60 ms 여유 포함). 키 = 's<스토리>:<대본 배열 번호>' (스토리 1 은 G.STORY, 2~5 는 G.storyN.SC)
 #   — 게임은 키와 함께 대사 글자를 넘기고, 글자가 표와 같을 때만 재생 (대본이 바뀌어 번호가 밀리면 엉뚱한 줄 대신 소리 없음)
@@ -70,6 +70,22 @@ CUTS = {
      ('s5:62','s5',53.28,55.06,'리옥선','두개골을 으스러주마!!!'),('s5:67','s5',56.79,57.55,'김민철','tlqkf!'),('s5:69','s5',60.82,61.88,'김민철','탄약이 부족하다!'),
      ('s5:71','s5',62.81,63.39,'마스크 대령','여기!'),('s5:73','s5',64.38,64.71,'마스크 대령','윽!')],
 }
+# 욕 삐 처리 — 키: [(시작, 끝), …] 녹음 시각(초, CUTS 와 같은 시간축). 그 구간의 말소리를 지우고 1 kHz 사인으로 바꿈 (섞지 않음 · 앞뒤 5 ms 엇갈림)
+#   대본에서 가린 낱말(시X · tlqkf · ㅅㄲ · 🐶)만 — 젠장 · 뒤져 · 놈들 등은 그대로. 줄 길이 · 시각은 바뀌지 않음. 게인은 삐 처리 전 소리로 잼
+BLEEP = {
+ 's1:30': [(35.110, 35.890)],  # 시X
+ 's1:36': [(43.300, 43.708)],  # tlqkf
+ 's1:47': [(58.403, 58.725)],  # tlqkf
+ 's1:54': [(61.012, 61.380)],  # 북한ㅅㄲ들 → ㅅㄲ
+ 's1:55': [(63.952, 64.585)],  # 🐶ㅅㄲ
+ 's1:62': [(72.265, 72.940)],  # tlqkf (녹음에서는 '놈' 없이 바로 '들의')
+ 's1:63': [(76.778, 77.645)],  # 🐶씹ㅅㄲ
+ 's4:24': [(19.308, 19.640)],  # 남조선 ㅅㄲ들 → ㅅㄲ
+ 's5:11': [(10.282, 11.650)],  # tlqkfㅅㄲ
+ 's5:18': [(19.205, 20.505)],  # 종간나ㅅㄲ
+ 's5:67': [(56.840, 57.500)],  # tlqkf
+}
+BEEP_HZ, BEEP_DB, BEEP_X = 1000, -21.0, .005      # 삐 소리 높이 · 실효 세기(dBFS, 말소리 -18 LUFS 보다 조금 작게) · 앞뒤 엇갈림(초)
 TARGET, KEEP, SPAN, CEIL = -18.0, .3, 3.0, -2.5   # LUFS · 녹음의 상대 세기를 남기는 비율 · 그 한도(dB) · 리미터 천장(dBTP)
 GAP, LEAD, OSR, KBPS = .15, .1, 24000, 56         # 줄 사이 무음 · 맨 앞 무음 · 출력 표본율 · 비트레이트
 
@@ -112,6 +128,18 @@ def limit(x, ceil_db):  # 미리보기 최소값 + 상자 평균 (게인이 필�
         x = x * g2 * .995
     return x
 
+def bleep(x, t0, spans):  # x = 게인 · 리미터 뒤 한 줄, t0 = 녹음에서 그 줄이 시작하는 시각
+    if not spans: return x
+    y = x.copy(); r = int(BEEP_X * SR); amp = 10 ** (BEEP_DB / 20) * np.sqrt(2)
+    for a, b in spans:
+        i, j = int(round((a - t0) * SR)), int(round((b - t0) * SR))
+        i0, j1 = max(0, i - r), min(len(y), j + r); n = np.arange(i0, j1)
+        tone = amp * np.sin(2 * np.pi * BEEP_HZ * (n - i0) / SR); w = np.ones(len(n))
+        up, dn = n < i, n >= j
+        w[up] = .5 - .5 * np.cos(np.pi * (n[up] - (i - r)) / r); w[dn] = .5 + .5 * np.cos(np.pi * (n[dn] - j) / r)
+        y[i0:j1] = y[i0:j1] * (1 - w) + tone * w
+    return y
+
 def fade(x, a=.008, b=.012):
     na, nb = int(a * SR), int(b * SR)
     x = x.copy(); x[:na] *= .5 - .5 * np.cos(np.pi * np.arange(na) / na); x[-nb:] *= .5 + .5 * np.cos(np.pi * np.arange(nb) / nb)
@@ -127,7 +155,7 @@ def main():
         clips[n] = []
         for (c, x), l in zip(raw, loud):
             g = TARGET - l + float(np.clip((l - med) * KEEP, -SPAN, SPAN))
-            y = fade(limit(x * 10 ** (g / 20), CEIL))
+            y = fade(bleep(limit(x * 10 ** (g / 20), CEIL), c[2], BLEEP.get(c[0], ())))
             clips[n].append((c, y, l, g))
     tmp = tempfile.mkdtemp(); data = {}; rep = []
     for n, C in clips.items():
@@ -152,7 +180,7 @@ def main():
     total = sum(len(base64.b64decode(v['b'])) for v in data.values())
     head = ('  /* 데이터 — tools/voice_cut.py 가 채움 (손으로 고치지 말 것). 스토리마다 MP3 스프라이트 (24 kHz 모노 · 56 kbps CBR) 하나\n'
             '     V[n] = {on: 첫 소리 시각(초, ffmpeg 디코드 기준 — 브라우저 디코더 지연 맞춤용), len: 디코드 길이(초), t: [[키, 시작(초), 길이(초), 화자, 대사, 원래 음량 LUFS, 맞춘 게인 dB], …], b: base64 MP3}\n'
-            f'     줄 {sum(len(v["t"]) for v in data.values())}개 · MP3 합계 {total} 바이트 · -18 LUFS (녹음의 상대 세기 ±3 dB 남김) · 실제 피크 -1.5 dBTP 아래 */\n  const V={{\n')
+            f'     줄 {sum(len(v["t"]) for v in data.values())}개 · MP3 합계 {total} 바이트 · -18 LUFS (녹음의 상대 세기 ±3 dB 남김) · 실제 피크 -1.5 dBTP 아래 · 욕 삐 처리 {sum(len(v) for v in BLEEP.values())}곳 */\n  const V={{\n')
     body = []
     for n, v in data.items():
         t = ',\n'.join('      ' + json.dumps([e[0], round(e[1], 4), round(e[2], 4), e[3], e[4], e[5], e[6]], ensure_ascii=False) for e in v['t'])
