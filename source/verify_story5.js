@@ -1,4 +1,4 @@
-// 스토리 5 검증 (주석궁 외부, 폐허가 된 서강시 : 복수) — node verify_story5.js [bot | nogr | beats | death | kshot | slow | title | en | touch | finale | plates | m134 | credits] (인자 없으면 전부)
+// 스토리 5 검증 (주석궁 외부, 폐허가 된 서강시 : 복수) — node verify_story5.js [bot | nogr | beats | death | b2ai | kshot | slow | title | en | touch | finale | plates | m134 | credits] (인자 없으면 전부)
 // 봇으로 끝 카드까지 · 대사 26줄 = story5.txt (괄호 지문 없음) · 전투 숫자 (100 / 구조물 12 · 25 · 2) · 바닥 총 규칙 · 슬로 모션 · K7 한 발 (자동 · 클릭)
 // · 전사 → 다시 하기 · 홈(싱글 · 멀티 — 장 고르기 없음) · 영어 사전 빠짐 없음 · 터치 버튼 묶음 · G.errors · 콘솔 오류. mod_grounds 없이(대체 경로)도 끝까지
 // · 결말(finale): 리옥선이 쓰러진 뒤 김민철이 심장을 부여잡음 (실제 G.tick · 슬로 모션 중 실제 시간 3초 · Space 로 못 줄임) → 쓰러짐 (손이 화면 아래로 빠짐) → 3인칭: 김민철 가까이에서 시작해 리옥선까지 두 시신 (16:9 · 4:3 iPad · 가림 없음 · 다른 시신보다 크게) → 끝 카드 · 건너뛰기 · 마지막 총이 K7 이어도 빈 소총 · 다시 시작(start) 하면 결말 상태가 남지 않음
@@ -125,6 +125,35 @@ function expected() {
     say(r.card === 'grid' && r.beat === 'b2' && !r.dead && r.kills === 0 && r.D.kills === 0 && okL(r.L0) && okL(r.L1) && r.plate === 100 && r.spare === 3 && r.after === 'none' && !r.slot.includes('m134') && !r.errs.length,
       'b2 death card → Enter retry, drops re-laid: ' + JSON.stringify(r));
     say(!logs.length, 'death: no console errors ' + JSON.stringify(logs.slice(0, 3)));
+    await p.close();
+  }
+  // d2) 2번째 전투 북한군 AI (플레이어 신고: 기둥 · 문틀에 대고 제자리 뛰기, 아무도 못 보는 자리에서 멍하니 서 있기)
+  //   플레이어가 홀 몇 자리에 서 있고(무적 · 쏘지 않음) 25초 산 적은 쓰러뜨려 새로 나오게, 자리마다 50초 (고정 난수)
+  //   · 'go' 중 1초 동안 1 m 도 못 간 구간 없음 (예전: 경계에서 곧장 ↔ 경로점을 오가며 최대 30초) · 표적 없는 'hold' 3.2초 이하 (예전 ~9초) · 걷는 영역 밖 없음 · 플레이어에게 실제로 쏨
+  if (want('b2ai')) {
+    const [p, logs] = await open('&lang=ko');
+    const r = await p.evaluate(`(()=>{let sd=7;Math.random=()=>{sd=(sd+0x6D2B79F5)>>>0;let t=sd;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296;};
+      ${STEP}G.story.begin(5);const S5=G.story5,S=S5.S,dxz=(a,b)=>Math.hypot(a[0]-b[0],a[2]-b[2]),o={n:0,jam:0,jamAt:'',idle:0,idleAt:'',out:0,tg:0,hold:0,fire:0,spots:[]};G.params.set('god','1');S5.bot=false;
+      for(const spot of [[18.4,0,32],[14,0,35],[15.8,0,25.4]]){
+        S5.go('b2');const T=new Map();let f0=o.fire;
+        for(let i=0;i<1000;i++){
+          S5.me.p=spot.slice();S.b2.n=Math.min(S.b2.n,20);S.b2.kills=Math.min(S.b2.kills,20);
+          const pre=S5.E2.filter(e=>!e.hench&&!e.P.dead).map(e=>[e,e.st]);
+          ${STEP}
+          for(const [e,st0] of pre){
+            if(e.P.dead)continue;let r=T.get(e);if(!r){T.set(e,r={h:[],jam:0,idle:0,born:S.t});o.n++;}
+            const q=e.P.p,c=G.palace.collide(q,.27);if(Math.hypot(c[0]-q[0],c[2]-q[2])>.05)o.out++;
+            if(st0==='go'&&e.st==='go'){r.h.push(q.slice());if(r.h.length>21)r.h.shift();if(r.h.length>20&&dxz(r.h[0],q)<1){r.jam+=.05;if(r.jam>o.jam){o.jam=+r.jam.toFixed(2);o.jamAt=q.map(v=>+v.toFixed(1))+' → '+e.post;}}else r.jam=0;}
+            else {r.h.length=0;r.jam=0;}
+            if(e.st==='hold'){o.hold+=.05;if(e.tg){o.tg+=.05;r.idle=0;if(e.tg.pl&&e.P.pose==='fire')o.fire+=.05;}else{r.idle+=.05;if(r.idle>o.idle){o.idle=+r.idle.toFixed(2);o.idleAt=q.map(v=>+v.toFixed(1))+'';}}}else r.idle=0;
+          }
+          for(const e of S5.E2){const r=T.get(e);if(r&&!e.hench&&!e.P.dead&&S.t-r.born>25)G.arms.dbg.ad().onHit(e.P,'head',999,e.P.p);}
+        }
+        o.spots.push(+(o.fire-f0).toFixed(1));
+      }
+      G.params.delete('god');o.tg=+(o.tg/Math.max(1,o.hold)).toFixed(2);o.hold=+o.hold.toFixed(1);o.fire=+o.fire.toFixed(1);o.errs=G.errors.slice();return o;})()`);
+    say(r.n >= 30 && r.jam === 0 && r.idle <= 3.2 && r.out === 0 && r.tg >= .7 && r.spots.every(x => x > 0) && !r.errs.length && !logs.length,
+      `b2 enemy AI over 3 × 50 s: ${r.n} soldiers · no 1 s stretch of 'go' under 1 m (worst extra ${r.jam} s ${r.jamAt}) · idle hold ≤ 3.2 s (${r.idle} s ${r.idleAt}) · off-walkable ${r.out} · hold with a target ${r.tg} · firing at the player per spot ${JSON.stringify(r.spots)} s ` + JSON.stringify(r.errs) + JSON.stringify(logs.slice(0, 3)));
     await p.close();
   }
   // e) K7 한 발: 입력 없으면 6초 뒤 자동 · 클릭(mousedown 0)이면 바로
