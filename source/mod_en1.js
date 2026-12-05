@@ -9,8 +9,9 @@ if(G.i18n){
     '플레이어: 김민철 하사 · K2C1 소총':'Player: Staff Sgt. Kim Min-cheol · K2C1 rifle',
     '컷신':'Cutscenes','전투':'Combat',
     '마우스: 둘러보기 · Space: 건너뛰기 (누르고 있으면 빨리 감기)':'Mouse: look around · Space: skip (hold to fast-forward)',
-    'WASD 이동 · 마우스 조준 · 왼쪽 클릭 사격 · 오른쪽 클릭 정조준 · R 재장전 · E 줍기 · Shift 달리기 · C 앉기':
-      'WASD move · Mouse aim · Left click fire · Right click aim down sights · R reload · E pick up · Shift run · C crouch',
+    'WASD 이동 · 마우스 조준 · 왼쪽 클릭 사격 · 오른쪽 클릭 정조준 · R 재장전 · E 줍기 · Shift 달리기 · Space 점프 · C 앉기':
+      'WASD move · Mouse aim · Left click fire · Right click aim down sights · R reload · E pick up · Shift run · Space jump · C crouch',
+    'Space 점프':'Space jump',// 걸어서 움직이는 장면의 조작 안내 조각 (스토리 1~5)
     '그래픽 설정 ·':'Graphics settings ·',// 처음 화면 맨 아랫줄: F2 그래픽 설정 · ↑ ↓ Enter 선택(mod_enui) · Esc 뒤로(mod_i18n)
 
     /* ── 스토리 1 대본: 해설 · 장면 제목 ── */
@@ -89,8 +90,8 @@ if(G.i18n){
     'WASD 이동 · Shift 달리기 · C 앉기 · 좌클릭 사격 · 우클릭 조준 · R 재장전 · E 줍기 · F 방탄판 교체 · T 스코프 · 1 K2C1 · 2 K7 · 3 AK · 휠 무기 교체':
       'WASD move · Shift run · C crouch · Left click fire · Right click aim · R reload · E pick up · F swap plate · T scope · 1 K2C1 · 2 K7 · 3 AK · Wheel switch weapon',
     // 도움말 줄 (#lk) — 무기 11종 (mod_arms): 1–4 칸 · B 사격 모드 · T 스코프. 무기 이름 · 모드 · 줍기 안내는 mod_enarms.js
-    'WASD 이동 · Shift 달리기 · C 앉기 · 좌클릭 사격 · 우클릭 조준 · R 재장전 · E 줍기 · F 방탄판 교체 · T 스코프 · B 사격 모드 · 1–4 무기 · 휠 무기 교체':
-      'WASD move · Shift run · C crouch · Left click fire · Right click aim · R reload · E pick up · F swap plate · T scope · B fire mode · 1–4 weapons · Wheel switch weapon',
+    'WASD 이동 · Shift 달리기 · Space 점프 · C 앉기 · 좌클릭 사격 · 우클릭 조준 · R 재장전 · E 줍기 · F 방탄판 교체 · T 스코프 · B 사격 모드 · 1–4 무기 · 휠 무기 교체':
+      'WASD move · Shift run · Space jump · C crouch · Left click fire · Right click aim · R reload · E pick up · F swap plate · T scope · B fire mode · 1–4 weapons · Wheel switch weapon',
     '북한군 제압 완료':'KPA Neutralized',
     '추락 현장을 지켜냈다':'The crash site is secured',
   });

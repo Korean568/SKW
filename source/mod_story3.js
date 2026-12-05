@@ -47,7 +47,7 @@
   const COL={[ME]:'#f0dfb2','고혁명':'#ffc27a','리옥선':'#ff8b7a'},WHO={'고혁명':'ko','리옥선':'ok','고위간부 2':1,'고위간부 3':2,'고위간부 4':3,'고위간부들':'all'};
   const S={on:0,beat:'',line:-1,t:0,i:0,nx:0,cm:'fp',g:null,gt:0,walk:0,fix:null,fixF:0,fixR:1.8,mv:0,spk:null,lineEnd:0,bk:0,bkT:0,bkR:2,sh:0,lock:0,
     fight:0,seg:0,ki:0,kend:0,waves:{},segDone:0,arm:0,dead:0,dm:0,dmR:.6,dof:0,dofR:.8,kf:0,kfT:0,kills:0,ns:0,held:0,hu:0,hm:0};
-  const me={p:[0,0,0],yaw:0,pit:0,bob:0,bA:0,eh:1.62,ehT:1.62,ehR:2,hp:100,ht:-9,sw:[0,0],y0:0};
+  const me={p:[0,0,0],yaw:0,pit:0,bob:0,bA:0,eh:1.62,ehT:1.62,ehR:2,hp:100,ht:-9,sw:[0,0],y0:0,j:{},jo:0};// j 점프 상태 (G.people.hop) · jo 카메라 높이 보정
   const kn={n:6,cd:0,sa:0,ta:0,fly:[],fl:[]};
   const W={o:[],storm:[],amb:[]},E=[],wait=[],ui={};
   const later=(s,f)=>wait.push([S.t + s,f]);
@@ -80,7 +80,7 @@
   const lerp3=(a,b,u)=>[a[0] + (b[0] - a[0])*u,a[1] + (b[1] - a[1])*u,a[2] + (b[2] - a[2])*u];
   const nrm=v=>{const l=H(v[0],v[1],v[2])||1;return[v[0]/l,v[1]/l,v[2]/l];};
   const los=(a,b)=>{const d=[b[0] - a[0],b[1] - a[1],b[2] - a[2]],l=H(...d)||1;return wray(a,[d[0]/l,d[1]/l,d[2]/l],l)>=l - .25;};
-  const eyeMe=()=>[me.p[0],me.p[1] + me.eh,me.p[2]];
+  const eyeMe=()=>[me.p[0],me.p[1] + me.eh + (me.j.y||0),me.p[2]];// 점프 중이면 올라간 눈 (적의 조준 · 시야 · 단검도 같은 눈)
   const look=()=>[sin(me.yaw)*cos(me.pit),sin(me.pit),cos(me.yaw)*cos(me.pit)];
   const eye=P=>{try {return PP.eye(P);} catch (e){return[P.p[0],P.p[1] + 1.6,P.p[2]];}};
   // 문: 바깥 방향 (회의실 중심 → 문) · 집무실 안쪽 방향 (문 → 집무실 중심)
@@ -122,7 +122,7 @@
     else if(n===6){const N=path.length - 1;W.ko.p=at(path[N - 1]);st=offAt(path[N - 1],dir2(path[N - 1],path[N - 2]),2.5);yw=yawTo(st,path[N]);}
     else if(n===7){st=at(k.office.centre);yw=yawTo(st,k.office.ok);}
     else {st=at(k.office.kneel);yw=yawTo(st,k.office.ok);}
-    me.p=st;me.yaw=yw;me.pit=n?-.04:-.12;me.eh=me.ehT=n<=1?1.2:n>=8?1.04:1.62;me.hp=100;me.ht=-9;me.y0=yw;
+    me.p=st;me.yaw=yw;me.pit=n?-.04:-.12;me.eh=me.ehT=n<=1?1.2:n>=8?1.04:1.62;me.hp=100;me.ht=-9;me.y0=yw;me.j={};me.jo=0;
     S.walk=n>=1&&n<=6&&n!==2?1:0;if(n===1) S.walk=0;
     S.lock=n>=7?1:0;S.held=n>=8?1:0;S.fix=null;S.fight=0;S.arm=n>=4&&n<=6?1:0;S.dead=0;S.segDone=0;S.sh=0;
     if(S.held) held(1);
@@ -468,7 +468,7 @@
     for(let i=0;i<m;i++) me.p=col([me.p[0] + vx*h,me.p[1],me.p[2] + vz*h],.3);
     const v=dt>0?dxz(me.p,p0)/dt:0,b0=Math.floor(me.bob/PI);
     me.bob+=v*dt*4.2;me.bA+=((v>.3?1:0) - me.bA)*mn(1,dt*7);
-    if(Math.floor(me.bob/PI)!==b0&&me.bA>.3) sfx('click',{gain:.5,rate:.17 + R()*.05});// 발소리 (대리석)
+    if(Math.floor(me.bob/PI)!==b0&&me.bA>.3&&!(me.j.y>0)) sfx('click',{gain:.5,rate:.17 + R()*.05});// 발소리 (대리석 · 점프 중에는 없음)
  }
   const T=[0,0,0];
   function spkP(s){if(s==='all'){const c=K().meet.centre;return[c[0],gnd(c[0],c[2]) + 1.15,c[2]];}return typeof s==='number'?W.o[s]:W[s];}
@@ -484,7 +484,7 @@
     if(S.held&&!tg&&W.ok&&W.ok.vis) tg=eye(W.ok);
     me.eh+=(me.ehT - me.eh)*mn(1,dt*me.ehR);
     if(S.held&&S.k0){const u=cl((S.t - S.ht - .4)/1.1,0,1),q=K().office.kneel,e=u*u*(3 - 2*u);me.p=lerp3(S.k0,at(q),e);held(0);}
-    const ey=[me.p[0] - cos(me.yaw)*sin(me.bob)*.02*me.bA,me.p[1] + me.eh + (ab(cos(me.bob)) - .7)*.04*me.bA,me.p[2] + sin(me.yaw)*sin(me.bob)*.02*me.bA];
+    const ey=[me.p[0] - cos(me.yaw)*sin(me.bob)*.02*me.bA,me.p[1] + me.eh + me.jo + (ab(cos(me.bob)) - .7)*.04*me.bA,me.p[2] + sin(me.yaw)*sin(me.bob)*.02*me.bA];
     if(!S.walk) me.bA*=.9;
     if(tg&&(S.t<S.fixF||!S.walk&&(S.mv<0||S.bot))){
       const d=[tg[0] - ey[0],tg[1] - ey[1],tg[2] - ey[2]],r=S.t<S.fixF?S.fixR:S.lock?.9:1.6;
@@ -596,6 +596,8 @@
       run(sd);npc(sd);
       if(S.fight||S.g==='toko'||S.beat==='call'){foes(dt);koAI(dt);}
       if(S.walk&&S.cm==='fp'&&!S.dead) stepMe(dt);
+      // 점프 (Space): 걸어서 조작 중에만 (붙잡힘 · 무릎 꿇기 · 고정 · 쓰러짐 · 봇 아님) — 주석궁은 천장이 높아 그대로
+      me.jo=PP.hop(me.j,dt,!!(S.walk&&S.cm==='fp'&&!S.dead&&!S.bot&&S.bk<.5&&!S.lock&&!S.held&&me.ehT>1.5),null,()=>sfx('click',{gain:.7,rate:.15 + R()*.03}));
       if(S.arm&&!S.dead){if(S.ml){S.ml=0;stab();}if(S.mr){S.mr=0;toss();}}
       S.ml=S.mr=0;knives(dt);S.eq=0;drawKnives();
       for(const e of E) if(e.P.dead&&!e.hid&&dxz(e.P.p,me.p)>30){e.P.vis=false;e.hid=1;}// 멀리 남은 시신은 숨김 (인원 예산)
@@ -626,10 +628,10 @@
 #s3n{position:absolute;left:50%;bottom:3vh;transform:translateX(-50%);font-size:14px;letter-spacing:.1em;color:#dde3e8;transition:opacity 1s}
 #s3bv{position:absolute;inset:0;opacity:0;background:radial-gradient(#a0000000 40%,#a0000044 70%,#7a0000c0)}
 #s3d{inset:0;display:none;place-content:center;justify-items:center;background:radial-gradient(#0006,#000d);pointer-events:auto;color:#fff;font-family:system-ui}#s3d b{font-size:clamp(44px,8vw,100px);letter-spacing:.4em;margin-right:-.4em}#s3d small{font-size:16px;color:#bbb}#s3d button.t{font-size:15px;padding:.4em 1.6em;margin-top:1.6em;background:#0000;color:#ddd;border:1px solid #fff6;box-shadow:none}#s3d button{margin:1.2em 0 .6em;padding:.35em 2.4em;font:800 clamp(22px,3vw,40px) system-ui;letter-spacing:.4em;color:#111;background:#fff;border:0;border-radius:8px;cursor:pointer}`);
-      ui.o=G.el('div',{id:'s3o'});ui.h=G.el('div',{id:'s3h',textContent:'WASD 이동 · 마우스 둘러보기 · Shift 달리기'});
+      ui.o=G.el('div',{id:'s3o'});ui.h=G.el('div',{id:'s3h',textContent:'WASD 이동 · 마우스 둘러보기 · Shift 달리기 · Space 점프'});
       ui.p=G.el('div',{id:'s3p'});ui.km=[0,1,2,3,4,5].map(()=>G.el('div',{className:'s3km'}));ui.m=G.el('div',{id:'s3m',innerHTML:'<i></i><span></span>'});
       ui.t=G.el('div',{id:'s3t',innerHTML:'<small>스토리 3</small><b>북한 주석궁 : 다시 지금 북한으로</b><small>조선민주주의인민공화국편</small>'});
-      ui.f=G.el('div',{id:'s3f',innerHTML:'<div id=s3bv></div><div id=s3x></div><div id=s3hm></div><div id=s3hp><i></i><b></b><small>체력</small></div><div id=s3k><u>' + '<s></s>'.repeat(6) + '</u><b></b><small>투척단검</small></div><div id=s3n>좌클릭 단검 · 우클릭/Q 투척단검 · E 줍기 · Shift 달리기</div>'});
+      ui.f=G.el('div',{id:'s3f',innerHTML:'<div id=s3bv></div><div id=s3x></div><div id=s3hm></div><div id=s3hp><i></i><b></b><small>체력</small></div><div id=s3k><u>' + '<s></s>'.repeat(6) + '</u><b></b><small>투척단검</small></div><div id=s3n>좌클릭 단검 · 우클릭/Q 투척단검 · E 줍기 · Shift 달리기 · Space 점프</div>'});
       ui.hpi=ui.f.querySelector('#s3hp i');ui.hpb=ui.f.querySelector('#s3hp b');ui.bv=ui.f.querySelector('#s3bv');ui.hm=ui.f.querySelector('#s3hm');
       ui.ki=[...ui.f.querySelectorAll('#s3k s')];ui.kb=ui.f.querySelector('#s3k b');ui.n=ui.f.querySelector('#s3n');
       ui.fd=G.el('div',{id:'s3d',innerHTML:'<b>전사</b><small>리충성이 쓰러졌다</small><button>다시 하기</button><small>Enter</small><button class=t>처음 화면</button>'});

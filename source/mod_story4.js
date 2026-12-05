@@ -36,7 +36,7 @@
   const who={'김민철':'me','마스크 대령':'col','박창원':'park','고혁명':'ko','리옥선':'ko'};
   const S={on:0,beat:'',i:0,t:0,nx:0,cm:'fp',ct:0,bk:0,bkT:0,bkR:2,g:null,gt:0,spk:null,lineEnd:0,mv:0,wk:0,fix:null,fixF:0,
     hT:0,hR:0,rotT:1,doorT:0,radio:0,gunT:3,smT:0,cut:null,arr:0,tl:{},env:null};
-  const me={p:[0,0,0],o:[0,0,0],yaw:0,pit:0,bob:0,bA:0,aim:0,aimT:0,sw:[0,0]};
+  const me={p:[0,0,0],o:[0,0,0],yaw:0,pit:0,bob:0,bA:0,aim:0,aimT:0,sw:[0,0],j:{},jo:0};// j 점프 상태 (G.people.hop) · jo 카메라 높이 보정
   const W={sq:[],crew:[]},wait=[],ui={};
   const later=(s,f)=>wait.push([S.t + s,f]);
   const $=id=>document.getElementById(id);
@@ -91,10 +91,10 @@
   const free=()=>!!(S.on&&S.cm==='fp'&&S.bk<.5&&!S.cut&&S.beat!=='end'&&G.people.fp.on);
   function adapter(){
     return{story:4,hits:'safe',hud:'lite',onHit:null,onBlast:null,hurtSelf:null,
-      eye:()=>[me.p[0],me.p[1] + 1.6,me.p[2]],fwd:()=>[sin(me.yaw)*cos(me.pit),sin(me.pit),cos(me.yaw)*cos(me.pit)],
+      eye:()=>[me.p[0],me.p[1] + 1.6 + (me.j.y||0),me.p[2]],fwd:()=>[sin(me.yaw)*cos(me.pit),sin(me.pit),cos(me.yaw)*cos(me.pit)],
       solid:(o,d,m)=>{const t=rc('ray',o,d,m);return Number.isFinite(t)?t:m;},
       ground:(x,z)=>gnd(x,z),collide:(p,r)=>col(p,r),
-      me:()=>({p:me.p,yaw:me.yaw,pit:me.pit,mv:S.v||0,cr:0,run:S.run||0,air:0}),
+      me:()=>({p:me.p,yaw:me.yaw,pit:me.pit,mv:S.v||0,cr:0,run:S.run||0,air:me.j.y>0?1:0}),
       recoil:(dp,dy)=>{me.pit=cl(me.pit + dp,-1.3,1.3);me.yaw+=dy;},
       allow:()=>{const f=free()?1:0;return{free:f,fire:0,ads:f,sw:f,use:f,rl:f};},// 쏘기는 언제나 막힘 → 딸깍 + '지금은 쏠 수 없다'
       busyE:()=>false,people:()=>PP.list.map(P=>P.p.slice())};
@@ -145,7 +145,7 @@
     if(n>=3){W.ko.p=at(k.meet);W.ko.yaw=yawTo(k.meet,k.start);}
     if(n>=4){const C=W.col,f=fw(yawTo(C.p,W.ko.p));C.p=col([C.p[0] + f[0]*.35,0,C.p[2] + f[2]*.35],.3);aimAt(C,W.ko);W.ko.pose='stand';W.ko.look=PP.eye(C);}
     // 플레이어: 엄폐물 뒤
-    me.o=col([k.start[0] - U()[0]*1.5,0,k.start[2] - U()[2]*1.5],.3);me.p=me.o.slice();me.yaw=k.start[3]!=null?k.start[3]:yawTo(k.start,k.lz);me.pit=-.03;me.aim=me.aimT=0;
+    me.o=col([k.start[0] - U()[0]*1.5,0,k.start[2] - U()[2]*1.5],.3);me.p=me.o.slice();me.yaw=k.start[3]!=null?k.start[3]:yawTo(k.start,k.lz);me.pit=-.03;me.aim=me.aimT=0;me.j={};me.jo=0;
     G.people.fp.on=n>=1?1:0;
  }
 
@@ -239,7 +239,7 @@
    }
     const v=dt>0?dxz(me.p,p0)/dt:0,b0=Math.floor(me.bob/PI);S.v=v;S.run=run?1:0;
     me.bob+=v*dt*4.2;me.bA+=((v>.3?1:0) - me.bA)*mn(1,dt*7);
-    if(Math.floor(me.bob/PI)!==b0&&me.bA>.3) G.sfx.play('click',{gain:.5,rate:.16 + R()*.05});// 발소리 (자갈)
+    if(Math.floor(me.bob/PI)!==b0&&me.bA>.3&&!(me.j.y>0)) G.sfx.play('click',{gain:.5,rate:.16 + R()*.05});// 발소리 (자갈 · 점프 중에는 없음)
  }
   const E=[0,0,0],T=[0,0,0],yp=(e,q)=>{const d=[q[0] - e[0],q[1] - e[1],q[2] - e[2]];return[Math.atan2(d[0],d[2]),Math.atan2(d[1],H(d[0],d[2]))];};
   function camera(dt){
@@ -260,7 +260,7 @@
     if(!tg&&S.spk&&W[S.spk]&&W[S.spk].vis!==false) tg=PP.eye(W[S.spk]);
     if(!tg&&S.beat==='land') tg=W.ko&&W.ko.vis?PP.eye(W.ko):hp();
     if(!tg&&S.beat==='approach'&&W.ko) tg=PP.eye(W.ko);
-    const ey=[me.p[0] - cos(me.yaw)*sin(me.bob)*.022*me.bA,me.p[1] + 1.6 + (ab(cos(me.bob)) - .7)*.04*me.bA,me.p[2] + sin(me.yaw)*sin(me.bob)*.022*me.bA];
+    const ey=[me.p[0] - cos(me.yaw)*sin(me.bob)*.022*me.bA,me.p[1] + 1.6 + me.jo + (ab(cos(me.bob)) - .7)*.04*me.bA,me.p[2] + sin(me.yaw)*sin(me.bob)*.022*me.bA];
     if(tg&&(S.bot||S.mv<0&&S.wk<0||S.t<S.fixF&&S.mv<0)){// 자동 구도: 대상(헬기·고혁명)은 너머에, 대령과 분대는 앞쪽에 — 말하는 분대원 쪽으로 살짝
       let[ty,tp]=yp(ey,tg),r=S.t<S.fixF?1.6:1.1;
       const sp=S.t<S.lineEnd&&W[S.spk],fo=S.fix&&S.fix.p?S.fix:null,C=W.col;
@@ -391,7 +391,9 @@
   function update(dt){
     if(!S.on) return;
     try {
-      const sd=dt*((G.keys.Space||G.keys.Tab)&&S.beat!=='end'?4:1);// Space: 빨리 감기
+      // 점프 (Space): 1인칭 자유 조작 중 (봇 · 집무실 컷 · 어두워짐 · 끝 아님) — 그동안 Space 는 빨리 감기 · 건너뛰기가 아님 (그때 건너뛰기 · 빨리 감기는 Tab)
+      const ok=free()&&!S.bot;me.jo=PP.hop(me.j,dt,ok,null,()=>G.sfx.play('click',{gain:.7,rate:.14 + R()*.03}));
+      const sd=dt*((G.keys.Space&&!ok||G.keys.Tab)&&S.beat!=='end'?4:1);// Space · Tab: 빨리 감기
       run(sd);npc(sd);
       if(S.cm==='fp'&&S.bk<.6) stepMe(dt);else S.v=S.run=0;
       armsStep(dt);
@@ -409,7 +411,7 @@
 #dl .s4r{display:inline-block;margin-left:.6em;padding:0 .45em;font:700 .8em system-ui;font-style:normal;letter-spacing:.1em;color:#0b0f14;background:#ff8b7acc;border-radius:3px;vertical-align:.1em}
 #dl .s4q{color:#ffe2db;letter-spacing:.02em;text-shadow:0 0 6px #ff8b7a55}`);
       ui.t=G.el('div',{id:'s4t',innerHTML:'<small>스토리 4</small><b>폐허가 된 서강 : 고혁명의 배신</b><small>대한민국편</small>'});
-      ui.h=G.el('div',{id:'s4h'});for(const t of ['WASD 이동 · 마우스 둘러보기 · 오른쪽 클릭 조준 · Space 건너뛰기','Shift 달리기 · E 줍기 · R 재장전 · T 스코프 · B 사격 모드 · 1–4 무기 · 휠 무기 교체']) G.el('div',{textContent:t},ui.h);// 둘째 줄: 무기 (쏘기는 없음 — 이 이야기에서는 쏠 수 없다)
+      ui.h=G.el('div',{id:'s4h'});for(const t of ['WASD 이동 · 마우스 둘러보기 · 오른쪽 클릭 조준 · Space 점프 · Tab 건너뛰기','Shift 달리기 · E 줍기 · R 재장전 · T 스코프 · B 사격 모드 · 1–4 무기 · 휠 무기 교체']) G.el('div',{textContent:t},ui.h);// 둘째 줄: 무기 (쏘기는 없음 — 이 이야기에서는 쏠 수 없다)
       if(G.params.has('nohud')) ui.h.style.visibility='hidden';
       G.canvas.addEventListener('click',()=>{S.on&&S.beat!=='end'&&G.canvas.requestPointerLock&&G.canvas.requestPointerLock();});
       // 오른쪽 버튼 조준은 G.arms 가 처리한다 (예전 me.aimT 리스너 제거 — 조준 허용은 adapter.allow)

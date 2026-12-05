@@ -105,6 +105,7 @@
       ['plate', '방탄', 'fps s5 s5g', 100, 162, 58], ['use', '줍기', 'fps s4 s5', 192, 74, 62], ['weapon', '무기', 'fps s2 s4 s5', 132, 't40', 52], ['scope', '스코프', 'fps s5', 188, 't40', 52],
       ['mode', '모드', 'fps s5', 244, 't40', 52], // 사격 모드 (B) — 스토리 2·4 는 방아쇠가 늘 잠김(쏠 수 없음) → 사격 · 모드 버튼 없음
       ['act', '사용', 's2', 26, 60, 78], ['stab', '단검', 's3f', 22, 48, 82], ['toss', '투척', 's3f', 118, 24, 64], ['grab', '줍기', 's3 s3f', 122, 100, 60],
+      ['jump', '점프', 'fps s2 s3 s3f s4 s5', 196, 150, 58], // 점프 (Space) — 걸어서 조작하는 장면만 · 오른쪽 무리의 왼쪽 위 (줍기 · 방탄 · 장전 · 스토리 4 의 옮긴 줍기와 겹치지 않음)
     ];
     const DOWN = { // 누를 때
       fire() { firing = 1; key('ShiftLeft', 0); mev('mousedown', { button: 0, buttons: 1 }); },
@@ -112,6 +113,7 @@
       aim() { setAim(!tog.aim); }, crouch() { setCrouch(!tog.crouch); },
       reload() { tap('KeyR'); }, use() { tap('KeyE'); }, act() { tap('KeyE'); }, grab() { tap('KeyE'); }, plate() { tap('KeyF'); }, scope() { tap('KeyT'); }, toss() { tap('KeyQ'); },
       mode() { tap('KeyB'); },
+      jump() { G.foot && tap('Space'); }, // 지금 걸어서 조작 중일 때만 (아니면 Space 가 빨리 감기 · 건너뛰기가 됨 — 스토리 4)
       weapon() { wpn.t0 = now(); wpn.on = 1; }, // 무기: 뗄 때 정함 — 짧게(.35초 안) = 다음 무기(휠) · 누르고 있기(.45초) = 4칸 고르기
       ws1() { pickSlot(1); }, ws2() { pickSlot(2); }, ws3() { pickSlot(3); }, ws4() { pickSlot(4); },
       pause() { G.desktop && G.desktop.pause(); sync(); },
@@ -149,7 +151,7 @@
         if (wpn.open && !(b && /^(ws\d|weapon)$/.test(b.dataset.a))) picker(0); // 고르기 밖을 누르면 닫힘
         const s = { x: t.clientX, y: t.clientY, role: '' };
         if (b) { s.role = 'btn'; s.a = b.dataset.a; b.classList.add('dn'); s.el = b; DOWN[s.a] && DOWN[s.a](); }
-        else if (el.id === 'sk') { s.role = 'skip'; s.el = el; el.classList.add('dn'); key('Space', 0); key('Space', 1); } // 한 번 = 건너뛰기, 누르고 있으면 빨리 감기
+        else if (el.id === 'sk') { s.role = 'skip'; s.el = el; s.k = G.foot ? 'Tab' : 'Space'; el.classList.add('dn'); key(s.k, 0); key(s.k, 1); } // 한 번 = 건너뛰기, 누르고 있으면 빨리 감기 (걸어서 조작 중이면 Space = 점프 → Tab — 스토리 4 의 1인칭)
         else if (pk && pk.dataset.k) { s.role = ctx().look ? 'look' : 'none'; s.pk = pk.dataset.k; s.t0 = now(); s.d = 0; } // 프롬프트: 짧게 톡 = 실행 · 밀면 시점 (화면 가운데에 있어 둘러보다 잘못 누르지 않게)
         else if (surface(el)) {
           ctx();
@@ -186,7 +188,7 @@
         const s = tt.get(t.identifier); if (!s) continue; tt.delete(t.identifier); used = 1;
         if (s.role === 'joy') { joy = null; ui.joy.style.display = 'none'; for (const k of MOVE) key(k, 0); }
         if (s.role === 'btn') { s.el.classList.remove('dn'); UP[s.a] && UP[s.a](s); }
-        if (s.role === 'skip') { s.el.classList.remove('dn'); key('Space', 0); }
+        if (s.role === 'skip') { s.el.classList.remove('dn'); key(s.k, 0); }
         if (s.pk && e.type === 'touchend' && s.d < 14 && now() - s.t0 < 600 && !ctx().menu) tap(s.pk);
       }
       if (used && e.cancelable) e.preventDefault();
@@ -271,6 +273,7 @@
       if (C.set === 's2') cls('act', 'v', shown($('s2p')) || wk === 'KeyE'); // E 버튼은 하나: 이야기의 E(문 · 끌기) 또는 바닥 총 줍기
       if (C.n === 3 && C.set) cls('grab', 'v', shown($('s3p')));
       cls('aim', 'on', tog.aim); cls('crouch', 'on', tog.crouch);
+      cls('jump', 'dim', !G.foot); // 점프할 수 없을 때 (앉음 · 컷신이 끼어듦 · 끌기 …) 흐리게
     }
 
     T.C = C; T.ctx = ctx; T.portrait = () => rotOn; T.held = held; T.tog = tog; T.release = release; T.look = look; T.tap = tap;

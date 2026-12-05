@@ -97,8 +97,8 @@
     stop();o0=o;T=0;
     Object.assign(D,{ht:0,mh:100,pk:0});Object.assign(S,{hp:100,plate:100,spare:3,body:0,dead:0,scope:0,kills:0,total:o.total||50,alive:0});
     const s=o.pos||C.w([0,0,2]);
-    Object.assign(pl,{p:[s[0],s[1],s[2]],yaw:o.yaw??-PI/2,pit:-.04,vy:0,cr:0,ads:0,hurt:9,ex:0,dead:0,end:0,rp:0,iv:0,bn:0,bt:0,ended:0,bot:null,rt:0});
-    pl.p[1]=floorAt(pl.p[0],pl.p[2],pl.p[1]+1)[0];
+    Object.assign(pl,{p:[s[0],s[1],s[2]],yaw:o.yaw??-PI/2,pit:-.04,vy:0,cr:0,ads:0,hurt:9,ex:0,dead:0,end:0,rp:0,iv:0,bn:0,bt:0,ended:0,bot:null,rt:0,lt:-9});
+    pl.p[1]=floorAt(pl.p[0],pl.p[2],pl.p[1]+1)[0];kp.Space=1; // 컷신에서 누른 채 넘어온 Space 로는 뛰지 않음 (새로 눌러야 점프)
     dir={t:0,n:0};occ={};E=[];fires=[];ui.fd.style.display='none';ui.fdK='';hud.msg=o.cp?['체크포인트 — 전투 시작부터 다시',3.5]:null;
     // 아군: 앞 2명 · 뒤 2명 (플레이어가 밀면 비켜 줌)
     posts=[[0,4.9,1,0],[0,3.55,0,0],[0,-.85,1,PI],[0,.5,0,PI]];
@@ -373,7 +373,7 @@
   }
 
   function player(dt){
-    const K=G.keys,V=AR.view,tap=c=>{const v=K[c]&&!kp[c];kp[c]=K[c];return v;},tF=tap('KeyF'),tN=tap('Enter');
+    const K=G.keys,V=AR.view,tap=c=>{const v=K[c]&&!kp[c];kp[c]=K[c];return v;},tF=tap('KeyF'),tN=tap('Enter'),tJ=tap('Space');
     if(F.bot)AR.bot=true,botThink(dt); // 봇은 G.arms.inp 를 직접 채운다 (테스트는 G.arms.bot 만 켜서 입력을 줄 수 있음)
     else Object.assign(inp,{f:(K.KeyW?1:0)-(K.KeyS?1:0),s:(K.KeyD?1:0)-(K.KeyA?1:0),run:K.ShiftLeft||K.ShiftRight?1:0,cr:K.KeyC||K.ControlLeft?1:0,use:K.KeyE,pf:tF});
     if(pl.dead&&tN&&!F.bot)revive();
@@ -390,8 +390,17 @@
     for(const a of A){const w=wp(a.P),d=hypot(pl.p[0]-w[0],pl.p[2]-w[2]);if(d<.35&&d>1e-4)move(pl.p,(pl.p[0]-w[0])/d*(.35-d),(pl.p[2]-w[2])/d*(.35-d),.22);} // 아군과 겹치지 않게 (아군이 비켜 줌)
     pl.mv=hypot(pl.p[0]-ox,pl.p[2]-oz)/dt;
     const fz2=floorAt(pl.p[0],pl.p[2],pl.p[1]+.9);pl.ins=fz2[1];
-    if(fz2[0]>pl.p[1]){pl.p[1]=min(fz2[0],pl.p[1]+max(.05,(fz2[0]-pl.p[1]))*min(1,dt*9));pl.vy=0;} // 문턱·구멍으로 올라서기
-    else{pl.vy-=9.8*dt;pl.p[1]=max(fz2[0],pl.p[1]+pl.vy*dt);if(pl.p[1]<=fz2[0])pl.vy=0;}
+    // 점프 (Space): 새로 누른 것만 · 땅에서만 (2단 점프 없음) · 앉았거나 C 를 누르고 있으면 안 됨 · 전사 · 끝 · 봇 아님 — 3.1 m/s → 꼭대기 .49 m (G.people.hop 과 같은 값)
+    //   충돌은 수평이라 넘을 수 있는 곳은 그대로 · 기내는 천장(통로 2.1 m · 좌석 위는 선반)에 머리가 닿지 않게: 통로 .3 m · 좌석 사이 없음
+    //   뒤 객실(구역 2)은 꼬리 좌표(TRI)로 통로를 잼 — 떨어진 꼬리는 옆으로 .5 m · 비틀려 있어 앞 객실 x 로는 통로가 좌석으로 잡힘
+    const ok=!pl.dead&&!pl.end&&!F.bot&&!inp.cr&&pl.cr<.3,hc=pl.ins?abs((pl.ins===2?M4.point(TRI,C.l(pl.p)):C.l(pl.p))[0])<.45?.3:0:9;G.foot=ok?1:0;
+    if(tJ&&ok&&hc>.05&&pl.vy<=0&&pl.vy>-1.5&&pl.p[1]<=fz2[0]+.05)pl.vy=min(3.1,Math.sqrt(19.6*hc));
+    if(fz2[0]>pl.p[1]&&(pl.vy<=0||fz2[0]>pl.p[1]+.25)){pl.p[1]=min(fz2[0],pl.p[1]+max(.05,(fz2[0]-pl.p[1]))*min(1,dt*9));pl.vy=0;} // 문턱·구멍으로 올라서기 (뛰어오르는 중이면 낮은 턱은 아래 max 가 바닥 위로 · 높은 턱(기내 문 등)은 걸을 때처럼 부드럽게 — 한 프레임에 튀지 않게)
+    else{ // 낙하 · 점프: 정확한 포물선 (프레임률 무관) · 착지하면 카메라가 살짝 내려앉고 발소리
+      const v0=pl.vy;pl.p[1]=max(fz2[0],pl.p[1]+pl.vy*dt-4.9*dt*dt);pl.vy-=9.8*dt;
+      if(pl.p[1]>fz2[0]+hc){pl.p[1]=fz2[0]+hc;pl.vy=min(pl.vy,0);}
+      if(pl.p[1]<=fz2[0]){pl.vy=0;if(v0<-1.5){pl.lt=T;G.sfx.play('click',{gain:.7,rate:.14+R()*.03});}}
+    }
     pl.bob+=pl.mv*dt*(run?1.5:1.9);pl.bobA+=((pl.mv>.3?min(1,pl.mv/4):0)-pl.bobA)*min(1,dt*8);
     // 시신 줍기 (E 우선순위: 방탄판 > 시신 > 바닥 총) → 무기 (mod_arms)
     const pk=pickups(inp.use&&!pl.use0);pl.use0=inp.use;hud.pkN=pk;
@@ -408,7 +417,7 @@
     }
     S.hp=S.plate;S.scope=V.scope;S.mag=AR.mag;S.ammo=AR.pool;
     // 카메라
-    const dk=pl.dead?min(1,(T-pl.dead)/1.1):0,eh=1.62-.62*pl.cr-1.1*dk*dk,b=pl.bobA*(1-pl.ads*.8);
+    const dk=pl.dead?min(1,(T-pl.dead)/1.1):0,eh=1.62-.62*pl.cr-1.1*dk*dk-.06*sin(PI*min(1,(T-pl.lt)/.24)),b=pl.bobA*(1-pl.ads*.8); // 착지 뒤 .24초 살짝 내려앉음
     const eye=[pl.p[0]+cos(pl.yaw)*sin(pl.bob)*.025*b,pl.p[1]+eh+abs(cos(pl.bob))*.045*b,pl.p[2]-sin(pl.yaw)*sin(pl.bob)*.025*b];
     const f=fwd(pl.yaw+dk*.5,(pl.pit+V.kick)*(1-dk)+dk*.25);
     G.cam.pos=eye;G.cam.target=v3(eye,f);G.cam.up=dk?nrm([cos(pl.yaw)*dk*.9,1,-sin(pl.yaw)*dk*.9]):[0,1,0];G.cam.near=.08;
@@ -514,7 +523,7 @@
         fx.trail=function(p,v,k){k==='fire'&&rec(p,.3);return tr.apply(this,arguments);};
         fx.burst=function(k,p){k==='explosion'&&rec(p,1.5);return bu.apply(this,arguments);};
       }
-      ui.lk.innerHTML='화면을 클릭하면 조준이 시작됩니다<small>WASD 이동 · Shift 달리기 · C 앉기 · 좌클릭 사격 · 우클릭 조준 · R 재장전 · E 줍기 · F 방탄판 교체 · T 스코프 · B 사격 모드 · 1–4 무기 · 휠 무기 교체</small>';
+      ui.lk.innerHTML='화면을 클릭하면 조준이 시작됩니다<small>WASD 이동 · Shift 달리기 · Space 점프 · C 앉기 · 좌클릭 사격 · 우클릭 조준 · R 재장전 · E 줍기 · F 방탄판 교체 · T 스코프 · B 사격 모드 · 1–4 무기 · 휠 무기 교체</small>';
       G.canvas.addEventListener('click',()=>{F.on&&!F.bot&&G.canvas.requestPointerLock&&G.canvas.requestPointerLock();});
       addEventListener('mousemove',e=>{if(F.on&&document.pointerLockElement===G.canvas){mouse.dx+=e.movementX;mouse.dy+=e.movementY;}});
       addEventListener('contextmenu',e=>F.on&&e.preventDefault());

@@ -27,7 +27,7 @@
   ];
   const COL={'리옥선':'#ff8b7a','고혁명':'#ffc27a','동무':'#c9d89a'},who={'리옥선':'ok','고혁명':'ko'};
   const S={on:0,beat:'',line:-1,choice:null,sc:0,t:0,i:0,nx:0,cm:'fp',g:null,f:{},walk:0,fix:null,fixF:0,mv:0,spk:null,lineEnd:0,bk:0,bkT:0,bkR:2,ind:0,fireT:0,drag:0,lock:0};
-  const me={p:[0,0,0],yaw:0,pit:0,bob:0,bA:0,kick:0,aim:0,aimT:0,st:0,sw:[0,0]};
+  const me={p:[0,0,0],yaw:0,pit:0,bob:0,bA:0,kick:0,aim:0,aimT:0,st:0,sw:[0,0],j:{},jo:0};// j 점프 상태 (G.people.hop) · jo 카메라 높이 보정
   const W={crowd:[],guards:[],pairs:[]},wait=[],ui={};
   const later=(s,f)=>wait.push([S.t + s,f]);
   const L=(p,rgb,I,r)=>G.addLight(p,rgb,I*4,r,2*Math.max(G.dt,1e-3));// 한 프레임 점광
@@ -73,10 +73,10 @@
   const fwd3=()=>[sin(me.yaw)*Math.cos(me.pit),sin(me.pit),cos(me.yaw)*Math.cos(me.pit)];
   function adapter(){
     return{story:2,hits:'safe',hud:'lite',onHit:null,onBlast:null,hurtSelf:null,
-      eye:()=>[me.p[0],me.p[1] + 1.62,me.p[2]],fwd:fwd3,
+      eye:()=>[me.p[0],me.p[1] + 1.62 + (me.j.y||0),me.p[2]],fwd:fwd3,// 점프 중이면 올라간 눈
       solid:(o,d,m)=>{const t=vc('ray',o,d,m);return Number.isFinite(t)?t:m;},
       ground:(x,z,y)=>col([x,y||0,z],.01)[1],collide:(p,r)=>col(p,r),
-      me:()=>({p:me.p,yaw:me.yaw,pit:me.pit,mv:S.v||0,cr:0,run:S.run||0,air:0}),
+      me:()=>({p:me.p,yaw:me.yaw,pit:me.pit,mv:S.v||0,cr:0,run:S.run||0,air:me.j.y>0?1:0}),
       recoil:(dp,dy)=>{me.pit=cl(me.pit + dp,-1.3,1.3);me.yaw+=dy;},
       allow:()=>{const f=free()?1:0;return{free:f,fire:0,ads:f,sw:f,use:f,rl:f};},// 쏘기는 언제나 막힘 → 딸깍 + '지금은 쏠 수 없다'
       busyE:()=>!!S.itE,// 이야기의 E (문 · 끌기) 가 이긴다 (R6)
@@ -144,7 +144,7 @@
     // 플레이어
     const nr=rooms(hb).slice().sort((a,b)=>dxz(a,hd) - dxz(b,hd))[0];
     const st=n<1?k.start:n<2?k.start:n<3?[...out(hs(A),-1.1),hs(A).yaw + PI]:n<5?[...nr,yawTo(nr,hd)]:[...Lx.l.slice(0,3),Lx.y];
-    me.p=at(st);me.yaw=n===1?yawTo(st,hs(A).door):st[3]||0;me.pit=-.04;me.aim=me.aimT=0;me.kick=0;S.drag=0;
+    me.p=at(st);me.yaw=n===1?yawTo(st,hs(A).door):st[3]||0;me.pit=-.04;me.aim=me.aimT=0;me.kick=0;S.drag=0;me.j={};me.jo=0;
     S.walk=n>=1&&n<=4?1:0;S.lock=0;S.fix=null;S.f={};S.vA={};S.inA=S.inB=0;
     G.people.fp.on=n>=1&&n<8?1:0;
  }
@@ -277,7 +277,7 @@
     for(let i=0;i<m;i++) me.p=col([me.p[0] + vx*h,me.p[1],me.p[2] + vz*h],.3);
     const v=dt>0?dxz(me.p,p0)/dt:0,b0=Math.floor(me.bob/PI);S.v=v;S.run=run?1:0;
     me.bob+=v*dt*4.2;me.bA+=((v>.3?1:0) - me.bA)*mn(1,dt*7);
-    if(Math.floor(me.bob/PI)!==b0&&me.bA>.3) G.sfx.play('click',{gain:.55,rate:.18 + R()*.05});// 발소리
+    if(Math.floor(me.bob/PI)!==b0&&me.bA>.3&&!(me.j.y>0)) G.sfx.play('click',{gain:.55,rate:.18 + R()*.05});// 발소리 (점프 중에는 없음)
     if(S.drag&&W.vic){// 끌려가는 사람: 0.8 m 앞
       const V=W.vic,q=col([me.p[0] + sin(me.yaw)*.8,me.p[1],me.p[2] + cos(me.yaw)*.8],.25);
       V.p=q;V.yaw+=wrap(me.yaw - V.yaw)*mn(1,dt*8);
@@ -313,7 +313,7 @@
     // 1인칭
     let tg=S.fix&&(S.fix.p?PP.eye(S.fix):S.fix);
     if(!tg&&!S.walk&&S.spk&&W[S.spk]&&W[S.spk].vis!==false) tg=PP.eye(W[S.spk]);
-    const ey=[me.p[0] - cos(me.yaw)*sin(me.bob)*.022*me.bA,me.p[1] + 1.62 + (ab(cos(me.bob)) - .7)*.04*me.bA,me.p[2] + sin(me.yaw)*sin(me.bob)*.022*me.bA];
+    const ey=[me.p[0] - cos(me.yaw)*sin(me.bob)*.022*me.bA,me.p[1] + 1.62 + me.jo + (ab(cos(me.bob)) - .7)*.04*me.bA,me.p[2] + sin(me.yaw)*sin(me.bob)*.022*me.bA];
     if(!S.walk) me.bA*=.9;
     if(tg&&(S.lock||S.t<S.fixF||!S.walk&&(S.mv<0||S.bot))){
       const d=[tg[0] - ey[0],tg[1] - ey[1],tg[2] - ey[2]],r=S.lock?.7:1.8;
@@ -423,6 +423,8 @@
       const sd=dt*((G.keys.Space||G.keys.Tab)&&!S.walk&&S.g!=='choice'?4:1);// Space: 컷신 빨리 감기
       run(sd);npc(sd);
       if(S.walk&&S.cm==='fp') stepMe(dt);
+      // 점프 (Space): 자유 보행에서만 (끌기 · 선택 · 붙잡은 뒤 · 봇 아님) — 집 안은 지붕(충돌 상자)에서 반자 · 서까래만큼 뺀 높이까지 낮게
+      me.jo=PP.hop(me.j,dt,free()&&!S.bot,()=>{const t=vc('ray',[me.p[0],me.p[1] + 1.62,me.p[2]],[0,1,0],1.2);return (Number.isFinite(t)?t:1.2) - .52;},()=>G.sfx.play('click',{gain:.75,rate:.15 + R()*.03}));
       if(!S.walk) S.v=0,S.run=0;
       const it=S.cm==='fp'&&S.bk<.5?interact():null;
       S.itE=it;armsStep(dt);
@@ -450,7 +452,7 @@
 #s2t small{font:400 max(11px,1.9vh) system-ui;letter-spacing:.55em;color:#a9a196}#s2t b{display:block;font:800 6.4vh system-ui;letter-spacing:.14em;margin:.4em 0;color:#fff}
 #s2v{inset:0;background:radial-gradient(ellipse at 50% 45%,#0000 40%,#000d);opacity:0;transition:opacity 2.5s}
 html[lang=en] #s2c button{letter-spacing:.18em;text-indent:.18em}html[lang=en] #s2t small{letter-spacing:.3em}html[lang=en] #s2t b{font-size:min(6.4vh,4vw);letter-spacing:.06em}`);
-      ui.v=G.el('div',{id:'s2v'});ui.o=G.el('div',{id:'s2o'});ui.h=G.el('div',{id:'s2h'});for(const t of ['WASD 이동 · 마우스 둘러보기 · Shift 달리기 · E 상호작용','우클릭 조준 · E 줍기 · R 재장전 · T 스코프 · B 사격 모드 · 1–4 무기 · 휠 무기 교체']) G.el('div',{textContent:t},ui.h);// 둘째 줄: 무기 (쏘기는 없음 — 이 이야기에서는 쏠 수 없다)
+      ui.v=G.el('div',{id:'s2v'});ui.o=G.el('div',{id:'s2o'});ui.h=G.el('div',{id:'s2h'});for(const t of ['WASD 이동 · 마우스 둘러보기 · Shift 달리기 · Space 점프 · E 상호작용','우클릭 조준 · E 줍기 · R 재장전 · T 스코프 · B 사격 모드 · 1–4 무기 · 휠 무기 교체']) G.el('div',{textContent:t},ui.h);// 둘째 줄: 무기 (쏘기는 없음 — 이 이야기에서는 쏠 수 없다)
       ui.p=G.el('div',{id:'s2p'});ui.m=G.el('div',{id:'s2m',innerHTML:'<i></i><span></span>'});
       ui.c=G.el('div',{id:'s2c',innerHTML:'<button>처형<small>1</small></button><button>거절<small>2</small></button>'});
       ui.t=G.el('div',{id:'s2t',innerHTML:'<small>스토리 2</small><b>북한 마을 : 5일전으로</b><small>조선민주주의인민공화국편</small>'});

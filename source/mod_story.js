@@ -446,6 +446,9 @@
  }
   function update(dt){
     try {
+      // 걸어서 조작 중 (G.foot: Space = 점프): 이번 프레임은 조작 중인 모듈(mod_fps · G.people.hop — 이 update 뒤에 돔)이 다시 켬. 지난 프레임 값으로 건너뛰기 키 글자 (보이는 것은 스토리 4 의 1인칭뿐)
+      const fo=G.foot;G.foot=0;
+      if(ui.sk&&!(G.touch&&G.touch.on)){const t=(fo?'Tab':'Space') + ' · 건너뛰기 ▸';if(ui.sk._k!==t){ui.sk._k=t;ui.sk.textContent=t;}}
       if(!S.st){// 첫 프레임: 배치 (다른 모듈 init 이후)
         S.st=1;
         if(!S.on&&!actN()){stage();const q=+G.params.get('story')||1;if(q>1) begin(q);else if(G.params.has('autostart')||G.params.has('scene')) start();}
@@ -525,12 +528,12 @@ html:not(.touch) #dl{max-width:max(240px,calc(92vw - 356px - 2.8em))}/* 좁은 �
       ui.ov=G.el('div',{id:'ov',innerHTML:`<h1>SECOND<i>KOREAN WARS</i></h1>`
         + `<div class=hm><button class=sg data-f>싱글</button><button class=mt data-f>멀티<small>준비 중</small></button>${G.credits?'<button class=cd data-f style=display:none>크레딧</button>':''}<p class=mn role=status>멀티플레이는 준비 중입니다</p></div>`
         + `<div class=sp><div class=df data-f style=display:none><span>난이도</span><button class=dd data-d=-1 aria-label="난이도 낮추기">◂</button><b></b><button class=du data-d=1 aria-label="난이도 올리기">▸</button></div><button class=ct data-f>이어하기<small data-i18n-skip></small></button><button class=nw data-f>처음부터</button><div class=cf><p></p><div><button class=cy data-f>시작</button><button class=cn data-f>취소</button></div></div><button class=bk data-f>◂ 뒤로</button></div>`
-        + `<div class=dkb></div><div class=k><b>컷신</b> 마우스: 둘러보기 · Space: 건너뛰기 (누르고 있으면 빨리 감기)<br><b>전투</b> WASD 이동 · 마우스 조준 · 왼쪽 클릭 사격 · 오른쪽 클릭 정조준 · R 재장전 · E 줍기 · Shift 달리기 · C 앉기<br><b>F2</b> 그래픽 설정 · <b>↑ ↓ Enter</b> 선택 · <b>Esc</b> 뒤로</div>`
+        + `<div class=dkb></div><div class=k><b>컷신</b> 마우스: 둘러보기 · Space: 건너뛰기 (누르고 있으면 빨리 감기)<br><b>전투</b> WASD 이동 · 마우스 조준 · 왼쪽 클릭 사격 · 오른쪽 클릭 정조준 · R 재장전 · E 줍기 · Shift 달리기 · Space 점프 · C 앉기<br><b>F2</b> 그래픽 설정 · <b>↑ ↓ Enter</b> 선택 · <b>Esc</b> 뒤로</div>`
         + (lg?`<img class=lg src="${lg.src}" alt="${lg.alt||'CLKKY STUDIO'}" width=${lg.w||800} height=${lg.h||612} draggable=false>`:'')});
       const q=c=>ui.ov.querySelector(c);
       Object.assign(ui,{sg:q('.sg'),mt:q('.mt'),cd:q('.hm .cd'),mn:q('.mn'),df:q('.sp .df'),dv:q('.df b'),ct:q('.ct'),ctl:q('.ct small'),nw:q('.nw'),cfp:q('.cf p'),cy:q('.cy'),cn:q('.cn'),back:q('.sp .bk')});
       ui.dl=G.el('div',{id:'dl'});ui.cap=G.el('div',{id:'cap'});ui.ttl=G.el('div',{id:'ttl'});
-      ui.sk=G.el('div',{id:'sk',textContent:'Space · 건너뛰기 ▸'});ui.end=G.el('div',{id:'end'});
+      ui.sk=G.el('div',{id:'sk',textContent:'Space · 건너뛰기 ▸'});ui.sk._k=ui.sk.textContent;ui.end=G.el('div',{id:'end'});
       if(nh) for(const k of ['dl','cap','ttl','sk']) ui[k].style.visibility='hidden';
       // 홈 버튼 (마우스 · 손가락) — 버튼은 포커스를 잡지 않음 (Enter 가 버튼 기본 동작과 겹쳐 두 번 눌리지 않게) · 마우스를 올리면 그 버튼이 고른 것
       ui.sg.onclick=()=>home('single');
@@ -547,7 +550,8 @@ html:not(.touch) #dl{max-width:max(240px,calc(92vw - 356px - 2.8em))}/* 좁은 �
       home('home');G.i18n&&G.i18n.onChange&&G.i18n.onChange(()=>ctl(H.n));// 언어를 바꾸면 이어하기 줄을 다시 씀
       ui.sk.onclick=()=>{S.nx=Math.min(S.nx,S.t);S.lineEnd=S.t;};
       // Space 한 번 = 건너뛰기 버튼 (스토리 1~5 공용 #sk, 보일 때만 · 일시정지 중 제외) · 누르고 있으면 빨리 감기
-      addEventListener('keydown',e=>{if(e.code!=='Space'||e.repeat||G.paused)return;const b=document.getElementById('sk');if(b&&b.style.display==='block'&&b.style.visibility!=='hidden')b.click();});
+      //   걸어서 조작 중(G.foot)에는 Space = 점프 → 건너뛰기는 Tab (#sk 가 그때도 보이는 것은 스토리 4 의 1인칭뿐 · 터치 #sk 도 그때는 Tab 을 보냄)
+      addEventListener('keydown',e=>{if(e.code!==(G.foot?'Tab':'Space')||e.repeat||G.paused)return;const b=document.getElementById('sk');if(b&&b.style.display==='block'&&b.style.visibility!=='hidden')b.click();});
       addEventListener('keydown',e=>{
         const c=e.code,ent=c==='Enter'||c==='NumpadEnter';
         if(TR.n){if((c==='Space'||ent)&&!G.paused){e.preventDefault();e.repeat||trSkip();}return;}// 장 넘김 카드: 새로 누른 Space · Enter = 건너뛰기

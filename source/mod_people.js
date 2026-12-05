@@ -624,6 +624,22 @@ return vec4f(fogAt(c,i.w),1.0);
   clear(){list.length=0;},
   eye:P=>M4.point(wm(P),P._e),
   arm:(P,s)=>{const j=P._j,i=s?24:15;return[(j[i]+j[i+3])/2,(j[i+1]+j[i+4])/2,(j[i+2]+j[i+5])/2];}, // 위팔 가운데 (월드, s 0 왼 · 1 오른): 'grip' 의 look 으로
+  // 점프 (Space · 스토리 2~5 공용 — 스토리 1 은 mod_fps 의 pl.vy 로 같은 값): 걸어서 조작하는 이야기가 켜져 있는 동안 매 프레임 부름 (조작 중이 아니어도 — 컷신에서 누른 채 넘어온 Space 로는 뛰지 않게 키를 따라감)
+  //   j 상태 ({} 로 시작 · 장면을 바꾸면 새 {}) · ok 지금 걸어서 조작 중 (컷신 · 자동 걷기 · 봇 · 끌기 · 쓰러짐 · 앉기가 아님) → G.foot (mod_story: 건너뛰기 키가 Tab · mod_touch: 점프 버튼)
+  //   새로 누른 Space · 땅에서만 (2단 점프 없음) · 땅 위 높이만 (충돌 · 걷는 곳은 그대로) · 정확한 포물선 (프레임률 무관) 3.1 m/s · 9.8 m/s² → 꼭대기 .49 m · .63초
+  //   cap() 천장까지 뛸 수 있는 높이 (뛸 때 · 공중에서만: 낮으면 낮게, 머리가 닿으면 떨어짐) · land() 착지 소리 → 카메라 높이 보정 (점프 높이 − 착지 뒤 .24초 6 cm 내려앉음)
+  hop(j,dt,ok,cap,land){
+   if(j.y==null)Object.assign(j,{y:0,v:0,k:1,l:9});
+   const k=!!G.keys.Space,p=k&&!j.k;j.k=k;G.foot=ok?1:0;
+   if(p&&ok&&!j.y&&!j.v){const c=cap?cap():9;if(c>.05)j.v=Math.min(3.1,Math.sqrt(19.6*c));}
+   if(j.v||j.y){
+    j.y+=j.v*dt-4.9*dt*dt;j.v-=9.8*dt;
+    if(j.y>0&&cap){const c=Math.max(0,cap());if(j.y>c){j.y=c;j.v=Math.min(j.v,0);}}
+    if(j.y<=0){j.y=j.v=0;j.l=0;land&&land();}
+   }
+   j.l+=dt;
+   return j.y-.06*sin(PI*cl(j.l/.24,0,1));
+  },
   muzzle(P){if(P===F)P=FP;const W=wm(P),m=P._mz,p=M4.point(W,m),d=V3.norm(V3.sub(M4.point(W,[m[0]+m[3],m[1]+m[4],m[2]+m[5]]),p));return[...p,...d];},
   ray(o,d,max=1e9){
    let R=null;

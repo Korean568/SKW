@@ -35,9 +35,9 @@
     '회의실을 나가라':'Leave the council chamber','고혁명에게 달려가라':'Run to Ko Hyeok-myeong',
     '고혁명을 따라가라 — 놓친 적은 단검으로':'Follow Ko Hyeok-myeong — knife any enemy he misses','집무실로 들어가라':'Enter your office',
     // 조작 · 전투 HUD
-    'WASD 이동 · 마우스 둘러보기 · Shift 달리기':'WASD move · Mouse look · Shift run',
+    'WASD 이동 · 마우스 둘러보기 · Shift 달리기 · Space 점프':'WASD move · Mouse look · Shift run · Space jump',
     'WASD 이동':'WASD move','마우스 둘러보기':'Mouse look','Shift 달리기':'Shift run',
-    '좌클릭 단검 · 우클릭/Q 투척단검 · E 줍기 · Shift 달리기':'Left click stab · Right click/Q throw knife · E pick up · Shift run',
+    '좌클릭 단검 · 우클릭/Q 투척단검 · E 줍기 · Shift 달리기 · Space 점프':'Left click stab · Right click/Q throw knife · E pick up · Shift run · Space jump',
     '좌클릭 단검':'Left click stab','우클릭/Q 투척단검':'Right click/Q throw knife','E 줍기':'E pick up',
     '체력':'Health','투척단검':'Throwing Knives','단검':'Knife',
     '[E] 투척단검 줍기':'[E] Pick up throwing knife',

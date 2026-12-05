@@ -84,7 +84,7 @@
   const who={'김민철':'me','마스크 대령':'col','박창원':'park','이자용':'lee','신영호':'shin','고혁명':'ko','리옥선':'ok','북측군인':'tg'};
   const OBJ={b1:'▸ 주석궁의 모든 병사와 구조물을 처리하라',b1s:'▸ 남은 구조물을 파괴하라',b1k:'▸ 남은 병사를 처리하라',b2:'▸ 주석궁 안의 적을 처치하라',door:'▸ 집무실 문 앞으로',b3:'▸ 리옥선의 부하를 처치하라'};
   const HINT={gun:'마우스 조준 · 왼쪽 클릭 사격 · 누르고 있으면 회전 · 오른쪽 클릭 회전 유지 · F 방탄판 교체 · 과열되면 잠깐 쉬기',
-    foot:'WASD 이동 · Shift 달리기 · C 앉기 · 왼쪽 클릭 사격 · 오른쪽 클릭 조준 · R 재장전 · E 줍기 · F 방탄판 교체 · 1–4 무기 · T 스코프 · B 사격 모드'};
+    foot:'WASD 이동 · Shift 달리기 · Space 점프 · C 앉기 · 왼쪽 클릭 사격 · 오른쪽 클릭 조준 · R 재장전 · E 줍기 · F 방탄판 교체 · 1–4 무기 · T 스코프 · B 사격 모드'};
   // 헬기 모델 공간 (Mi-8 급, mod_ruins): 원점 = 로터 축 아래 지면, +Z 기수, +X 좌현 = 문 쪽, 객실 바닥 y≈.85
   const SEAT_EYE=[-.62,2.08,4.25],GUN_EYE=[.8,2.05,4.25],MOUNT=[1.08,1.7,4.25],DOOR_EXIT=[1.25,1.9,4.25],DOOR_P=[1,.85,4.25],DOOR_G=[2.1,0,4.25];
   const PZ=4.9;// 탑 장면 박창원 (K14) 자리: 문 앞쪽 끝 — 문 가운데에 앉으면 탑 경비가 그의 머리 뒤에 가려졌다
@@ -127,7 +127,7 @@
     b1:{kills:0,sd:0,n:0,t:0,k100:-1,spT:0,live:0,obj:''},b2:{kills:0,ally:0,n:0,spT:0},b3:{kills:0},kf:0,kd:null,die:null,jolt:null,hs:{n:0,cap:1},
     fix:null,fixF:0,mv:0,ry:0,rp:0,le:SEAT_EYE.slice(),leA:null,rc:[1.6,-.7,.5],rotT:.1,shake:0,hm:0,bae:0,blast:-99,cd:-1,cdS:0,obj:'',duck:null,
     landed:0,adT:0,hole:0,red:0,haze:0,slowV:0,auto:null,bwi:0,bwT:0,btT:0,btg:null,kshot:null,v:0,run:0,lamps0:null,hintT:0,rf:0,gunT:3,smT:0};
-  const me={p:[0,0,0],yaw:0,pit:0,bob:0,bA:0,eh:1.6,cr:0,sw:[0,0]};
+  const me={p:[0,0,0],yaw:0,pit:0,bob:0,bA:0,eh:1.6,cr:0,sw:[0,0],j:{},jd:0};// eh 눈높이 (앉기 · 점프 포함) · j 점프 상태 (G.people.hop) · jd 착지 때 카메라만 살짝 내려앉음
   const W={sq:[],crew:[],gun:null},E=[],E2=[],AL=[],J=[],wait=[],ui={},FS={},AA={};
   const D={};
   function resetD(){for(const k in D) delete D[k];Object.assign(D,{lines:[],beats:[],b1:{kills:0,sd:0,shots:0,hits:0,forced:0,maxP:0},b2:{kills:0,ally:0,shots:0,hits:0},b3:{kills:0},tkMin:1,kshot:null,deaths:0,
@@ -364,7 +364,7 @@
  }
   function adFoot(){// 2 · 3번째 전투: 걸어서 (줍기 · 교체 · 재장전 · 스코프 · 사격 모두 플레이어가)
     return{story:5,hits:'enemy',hud:'lite',eye:eyeMe,fwd:lookMe,solid:(o,d,m)=>pray(o,d,m),ground:(x,z)=>pgnd(x,z),collide:(p,r)=>pcol(p,r),
-      me:()=>({p:me.p,yaw:me.yaw,pit:me.pit,mv:S.v||0,cr:me.cr,run:S.run||0,air:0}),
+      me:()=>({p:me.p,yaw:me.yaw,pit:me.pit,mv:S.v||0,cr:me.cr,run:S.run||0,air:me.j.y>0?1:0}),
       recoil:(dp,dy)=>{me.pit=cl(me.pit + dp,-1.3,1.3);me.yaw+=dy;},
       ray:(o,d,t)=>rayFriendly(o,d,t),
       onHit:(P,part,dmg)=>{const e=E2.find(x=>x.P===P);if(!e||P.dead) return 0;S.hm=1;if(dmgE2(e,part==='head'?999:part==='limb'?dmg*.6:dmg,1)) return 2;P.pose='hit';return 1;},
@@ -439,7 +439,7 @@
     cast();kitOff();S.fix=null;S.fixF=0;S.kd=null;S.die=null;S.jolt=null;S.kf=0;S.kshot=null;S.mode='';S.walk=0;S.dead=0;S.hp=100;S.ht=-9;S.hcd=0;fresh();S.heat=0;S.oh=0;S.landed=0;S.adT=0;// hcd: 이야기 시계(S.t)는 다시 하기마다 0 → 지난 시도의 시각이 남으면 1번째 전투에서 피해가 없었다
     S.red=0;S.haze=0;S.slowV=0;S.tk=1;S.tkA=null;S.cd=-1;S.obj='';S.auto=null;S.duck=null;S.hole=0;S.blast=-99;S.leA=null;S.ry=0;S.rp=0;
     S.b1={kills:0,sd:0,n:0,t:0,k100:-1,spT:0,live:0,obj:''};S.b2={kills:0,ally:0,n:0,spT:0};S.b3={kills:0};
-    me.eh=1.6;me.cr=0;me.sw=[0,0];me.bob=0;me.bA=0;
+    me.eh=1.6;me.cr=0;me.sw=[0,0];me.bob=0;me.bA=0;me.j={};me.jd=0;
     const k=kf('heli'),RKk=RK(),gr=G.grounds;
     if(gr&&gr.S) gr.S.hole=0;
     if(n<=4) crew();
@@ -1088,15 +1088,15 @@
       const k=G.keys;let f=(k.KeyW||k.ArrowUp?1:0) - (k.KeyS||k.ArrowDown?1:0),s=(k.KeyD||k.ArrowRight?1:0) - (k.KeyA||k.ArrowLeft?1:0);
       let cr=!!(k.KeyC||k.ControlLeft);
       if(S.bot){const g=botGoal();f=s=0;cr=false;if(g){const dx=g[0] - me.p[0],dz=g[2] - me.p[2],d=H(dx,dz);if(d>.4){const y=atan2(dx,dz) - me.yaw;f=cos(y);s=-sin(y);}}}
-      me.cr+=((cr?1:0) - me.cr)*mn(1,dt*8);me.eh=1.6 - .55*me.cr;
+      me.cr+=((cr?1:0) - me.cr)*mn(1,dt*8);me.eh=1.6 - .55*me.cr + (me.j.y||0);
       const a=AR(),V=a&&a.bound?a.view:null,run=k.ShiftLeft&&!S.bot&&!(V&&(V.nosprint||a.inp.ads))&&f>0&&!cr;
       const n=H(f,s)||1,sp=(run?2.6:1.5)*(V?V.mv*(1 - .4*V.ads):1)*(cr?.55:1)/n,vx=(sin(me.yaw)*f - cos(me.yaw)*s)*sp,vz=(cos(me.yaw)*f + sin(me.yaw)*s)*sp;
       const m=Math.ceil(dt/.034)||1,h=dt/m;for(let i=0;i<m;i++) me.p=pcol([me.p[0] + vx*h,me.p[1],me.p[2] + vz*h],.3);
       S.run=run?1:0;
-   } else {me.cr+=(0 - me.cr)*mn(1,dt*8);if(!S.kd&&!S.die) me.eh=1.6 - .55*me.cr;}
+   } else {me.cr+=(0 - me.cr)*mn(1,dt*8);if(!S.kd&&!S.die) me.eh=1.6 - .55*me.cr + (me.j.y||0);}// 점프: 땅 위 눈높이만 (발 · 충돌은 땅에) → 적의 조준 · 시야도 올라간 눈
     const v=dt>0?dxz(me.p,p0)/dt:0,b0=Math.floor(me.bob/PI);S.v=v;
     me.bob+=v*dt*4.2;me.bA+=((v>.3?1:0) - me.bA)*mn(1,dt*7);
-    if(Math.floor(me.bob/PI)!==b0&&me.bA>.3) sfx('click',{gain:.45,rate:S.scene==='in'?.22:.16 + R()*.05});
+    if(Math.floor(me.bob/PI)!==b0&&me.bA>.3&&!(me.j.y>0)) sfx('click',{gain:.45,rate:S.scene==='in'?.22:.16 + R()*.05});
  }
   function botGoal(){
     if(S.beat==='b2'||S.beat==='b3'){const it=botDrop();if(it) return it.p;}
@@ -1161,7 +1161,7 @@
     let tg=null;
     if(S.mode==='k7'&&W.ok&&!W.ok.dead) tg=chest(W.ok);
     else tg=aimPt(eye);
-    const ey=[me.p[0] - cos(me.yaw)*sin(me.bob)*.022*me.bA + sin(me.yaw)*dz,me.p[1] + me.eh + dh + (ab(cos(me.bob)) - .7)*.04*me.bA,me.p[2] + sin(me.yaw)*sin(me.bob)*.022*me.bA + cos(me.yaw)*dz];
+    const ey=[me.p[0] - cos(me.yaw)*sin(me.bob)*.022*me.bA + sin(me.yaw)*dz,me.p[1] + me.eh + (me.jd||0) + dh + (ab(cos(me.bob)) - .7)*.04*me.bA,me.p[2] + sin(me.yaw)*sin(me.bob)*.022*me.bA + cos(me.yaw)*dz];
     if(S.cl!=null) clutchCam();
     else if(tg&&!S.die){
       const free=!ctl&&(S.bot||S.mv<0)||S.t<S.fixF&&S.mv<0&&!ctl,k7=S.mode==='k7'&&(S.mv<0||S.bot||S.kf);
@@ -1386,6 +1386,9 @@
       if(S.scene==='in') battle2(wd);
       chutes(wd);
       plates(wd);
+      // Space 점프 (도보 · 직접 조종 · 앉지 않았을 때만) — 매 프레임 불러 Space 누름을 따라감 (컷신에서 누른 채 넘어와도 뛰지 않음)
+      const k=G.keys,jo=PP.hop(me.j,wd,!!(S.cm==='fp'&&S.walk&&S.mode==='foot'&&!S.dead&&S.bk<.5&&!S.kd&&!S.bot&&!(k.KeyC||k.ControlLeft)&&me.cr<.3&&S.cl==null&&S.die==null),null,()=>sfx('click',{gain:.7,rate:(S.scene==='in'?.2:.14) + R()*.03}));
+      me.jd=jo - me.j.y;
       stepMe(wd);armsStep(wd);camera(raw);dress(wd,raw);hud(raw);
    } catch (e){G.err('[story5] ' + (e.stack||e));}
  }
