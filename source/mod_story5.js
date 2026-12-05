@@ -928,18 +928,40 @@
 
   /* ── 2번째 전투: 홀 ── */
   const near=p=>{const P=PK().path;let b=0,bd=1e9;P.forEach((q,i)=>{const d=dxz(q,p);if(d<bd){bd=d;b=i;}});return b;};
-  function navTo(e,g){// 보이면 곧장, 아니면 경로점을 차례로 (앞으로만 — 경계에서 오가며 멈추지 않게)
-    const p=e.P.p;if(los([p[0],p[1] + 1.1,p[2]],[g[0],(g[1]||pgnd(g[0],g[2])) + 1.1,g[2]])) return g;
-    const L=PK().path,b=near(g);if(e.ni==null) e.ni=near(p);
-    if(dxz(p,L[e.ni])<.6){if(e.ni===b) return g;e.ni+=Math.sign(b - e.ni);}
-    return L[e.ni];
- }
   function navPath(p,g){const P=PK().path,a=near(p),b=near(g),o=[];if(a<b) for(let i=a + 1;i<=b;i++) if(P[i][2]<g[2] - .5) o.push(P[i]);o.push(g);return o;}
+  // 적 길 찾기. 예전: 1.1 m 가는 중심 광선이 '보이면 곧장, 아니면 가까운 경로점' → 몸(.28)이 기둥 모서리 · 문틀에 걸리고, 보임 ↔ 안 보임 경계에서 곧장 ↔ 경로점을 오가며 제자리 뛰기 (30초까지)
+  // → 몸 너비 걷기 판정(wok: 선분을 .25 m 마다 충돌) · 경로점 + 기둥 모서리 그래프의 최단 길 · 앞쪽 점이 곧장 가면 건너뜀 (뒤로는 안 감) · .5초 끼임 감지
+  const NAVX=(()=>{const o=[];for(const x of [8,12.5,22.5]) for(const z of [29.5,38.5]) for(const s of [-1.2,1.2]) for(const t of [-1.2,1.2]) o.push([x + s,0,z + t]);o.push([25.6,0,29.2],[25.6,0,38.8],[25.4,0,34]);return o;})();// 홀 기둥(±.62) 네 모서리 바깥 · 계단 벽 끝 · 계단 밑
+  const wok=(a,b,r=.3)=>{const n=Math.ceil(dxz(a,b)/.25)||1;for(let i=1;i<=n;i++){const x=a[0] + (b[0] - a[0])*i/n,z=a[2] + (b[2] - a[2])*i/n,q=pcol([x,pgnd(x,z),z],r);if(H(q[0] - x,q[2] - z)>.03) return false;}return true;};
+  let NG=null;
+  function navG(){// 길 그래프: 점 · 이웃 (12 m 안에서 몸 너비로 곧장 걸을 수 있는 점) — 이웃은 처음 쓸 때 셈 (한 프레임에 몰아 세면 40 ms 넘게 멈춤) · 문 상태가 바뀌면 다시
+    const d=pdoors()||{},k=[d.meet,d.office,d.blown,PK()===PKF].join();if(NG&&NG.k===k) return NG;
+    const n=[...PK().path.slice(1,-1),...NAVX],a=[];// 회의실 안 · 집무실 문간 점은 뺌
+    return NG={k,n,a,adj:i=>a[i]||(a[i]=n.map((q,j)=>j!==i&&dxz(q,n[i])<12&&wok(n[i],q)?[j,dxz(q,n[i])]:0).filter(x=>x))};
+ }
+  function route(p,g){// p → g 경유점 (마지막 = g, 최단) · 그래프로도 못 가면 곧장
+    if(wok(p,g)) return[g];
+    const{n,adj}=navG(),N=n.length,pv=n.map(()=>-1),dn=[];let bd=1e9,bu=-1,ds=n.map(q=>dxz(p,q)<12&&wok(p,q)?dxz(p,q):1e9);
+    if(ds.every(x=>x>=1e9)) ds=n.map(q=>wok(p,q)?dxz(p,q):1e9);
+    for(;;){
+      let u=-1,b=bd;for(let i=0;i<N;i++) if(!dn[i]&&ds[i]<b){b=ds[i];u=i;}if(u<0) break;dn[u]=1;
+      const c=b + dxz(n[u],g);if(c<bd&&wok(n[u],g)){bd=c;bu=u;}
+      for(const[j,w] of adj(u)) if(b + w<ds[j]){ds[j]=b + w;pv[j]=u;}
+   }
+    const o=[g];for(let u=bu;u>=0;u=pv[u]) o.unshift(n[u]);return o;
+ }
+  function vpost(e){// 플레이어가 보이는 곳 (표적 없이 서 있지 않게): 비어 있는 홀 자리 → 길 그래프 점 (4 m 덜 반김) · 플레이어 5 m 밖 · 가까운 곳
+    const pe=[me.p[0],me.p[1] + me.eh - .1,me.p[2]],used=new Set(E2.filter(x=>x!==e&&!x.P.dead).map(x=>x.post));let b=null,bd=1e9;
+    for(const q of [...POSTS2,...navG().n]){if(q===e.post||used.has(q)||dxz(q,me.p)<5) continue;const d=dxz(q,e.P.p) + (POSTS2.includes(q)?0:4);if(d<bd&&los([q[0],(q[1]||0) + 1.5,q[2]],pe)){bd=d;b=q;}}
+    return b;
+ }
+  const goTo=(e,q)=>{e.post=q;e.st='go';e.t=0;e.rt=null;e.k0=null;e.sk=.5;e.nst=0;e.sd=0;};
+  const holdE=e=>{e.st='hold';e.t=0;e.ht=5 + R()*4;e.bn=0;e.rt=null;e.nt=0;};
   function spawn2(){
     const B=S.b2,ey=eyeMe(),sp=PK().spawns.filter(q=>dxz(q,me.p)>=8&&!los([q[0],(q[1]||0) + 1.5,q[2]],ey));if(!sp.length) return;
-    const q=sp[(R()*sp.length)|0],P=add('nk',{p:[q[0],q[1]||0,q[2]],yaw:q[3]||0,gun:'ak',seed:600 + B.n*17 % 997,pose:'run'});
-    const used=new Set(E2.filter(e=>!e.P.dead).map(e=>e.post)),L=POSTS2.filter(p=>!used.has(p));
-    E2.push({P,hp:100,st:'go',post:L.length?L[(R()*L.length)|0]:POSTS2[0],t:0,stk:0,re:.5,bt:0,nb:0,bn:0,tg:null,scan:0,ht:5 + R()*4});B.n++;
+    const q=sp[(R()*sp.length)|0],P=add('nk',{p:pcol([q[0],q[1]||0,q[2]],.28),yaw:q[3]||0,gun:'ak',seed:600 + B.n*17 % 997,pose:'run'});// 기둥 · 문틀에 겹친 자리는 밖으로 밀어 냄
+    const used=new Set(E2.filter(e=>!e.P.dead).map(e=>e.post)),L=POSTS2.filter(p=>!used.has(p)),e={P,hp:100,re:.5,bt:0,nb:0,bn:0,tg:null,scan:0,ht:5 + R()*4,nt:0};
+    goTo(e,L.length?L[(R()*L.length)|0]:POSTS2[0]);E2.push(e);B.n++;
  }
   function dmgE2(e,d,byMe){
     if(e.P.dead) return 0;e.hp-=d;
@@ -962,9 +984,25 @@
       if(e.hench){if(S.beat==='b3'&&S.mode==='foot') seen|=hench(e,dt);continue;}
       e.t+=dt;
       if(e.st==='go'){
-        const g=e.post,w=navTo(e,g),dx=w[0] - P.p[0],dz=w[2] - P.p[2],d=H(dx,dz)||1e-6;
-        if(dxz(P.p,g)<.35||e.stk>4||e.t>30){e.st='hold';e.t=0;e.ht=5 + R()*4;e.bn=0;e.ni=null;continue;}
-        const s=mn(d,3*dt),q=pcol([P.p[0] + dx/d*s,P.p[1],P.p[2] + dz/d*s],.28);e.stk=dxz(q,P.p)<s*.3?e.stk + dt:0;P.p=q;P.yaw+=wrap(atan2(dx,dz) - P.yaw)*mn(1,dt*8);P.pose='run';P.aim=null;
+        const g=e.post;
+        if(dxz(P.p,g)<.35||e.t>30){holdE(e);continue;}
+        if(!e.rt){e.rt=route(P.p,g);e.lk=.25;}
+        const L=e.rt;
+        if((e.lk-=dt)<=0){e.lk=.25;for(let j=L.length - 1;j>0;j--) if(wok(P.p,L[j])){L.splice(0,j);break;}}// 앞쪽 점까지 몸 너비로 곧장 가면 그 사이 점은 건너뜀
+        if(L.length>1&&dxz(P.p,L[0])<.4) L.shift();
+        // 끼임 (.5초에 .5 m 도 못 감 — 벽에 대고 뛰거나 제자리에서 오감): 1번 → 길 다시 · 2번 → 옆으로 .4초 비킨 뒤 길 다시 · 3번 → 플레이어가 보이는 다른 곳으로
+        if((e.sk-=dt)<=0){
+          e.sk=.5;
+          if(e.k0&&dxz(P.p,e.k0)<.5){
+            const n=++e.nst;e.rt=null;
+            if(n===2){const w=L[0],sg=R()<.5?-1:1;e.sv=[-(w[2] - P.p[2])*sg,(w[0] - P.p[0])*sg];e.sd=.4;}
+            if(n>=3){const q=vpost(e);if(q) goTo(e,q);else{holdE(e);continue;}}
+         } else e.nst=0;
+          e.k0=P.p.slice();
+       }
+        const w=e.rt?e.rt[0]:L[0],sd=e.sd>0;if(sd) e.sd-=dt;
+        const dx=sd?e.sv[0]:w[0] - P.p[0],dz=sd?e.sv[1]:w[2] - P.p[2],d=H(dx,dz)||1e-6;
+        const s=sd?3*dt:mn(d,3*dt),q=pcol([P.p[0] + dx/d*s,P.p[1],P.p[2] + dz/d*s],.28);P.p=q;P.yaw+=wrap(atan2(dx,dz) - P.yaw)*mn(1,dt*8);P.pose='run';P.aim=null;
         continue;
      }
       const ey=eye(P);
@@ -981,10 +1019,11 @@
         P.aim=tg.p;P.look=tg.p;P.yaw+=wrap(yawTo(P.p,tg.p) - P.yaw)*mn(1,dt*6);
         e.re-=dt;e.bt-=dt;
         if(e.re<=0&&e.bt<=0){if(e.nb<=0) e.nb=3 + (R()*3|0);shot2(e,tg,.035,6,5);e.nb--;e.bt=e.nb>0?.1:(e.bn++,.8 + R());}
-     } else P.aim=null;
+     } else {P.aim=null;if(!S.dead) P.yaw+=wrap(yawTo(P.p,me.p) - P.yaw)*mn(1,dt*3);}// 표적이 없으면 싸움 쪽을 봄 (벽 · 기둥을 보고 서 있지 않게)
       P.pose=tg&&e.bt>0&&e.nb>0?'fire':'aim';
-      e.ht-=dt;
-      if(e.ht<=0||e.bn>=3){const used=new Set(E2.filter(x=>!x.P.dead).map(x=>x.post)),L=POSTS2.filter(p=>!used.has(p));if(L.length){e.post=L[(R()*L.length)|0];e.st='go';e.t=0;e.stk=0;e.ni=null;}e.ht=5 + R()*4;e.bn=0;}
+      e.ht-=dt;e.nt=tg?0:e.nt + dt;
+      if(e.nt>2.5&&!S.dead){const q=vpost(e);if(q){goTo(e,q);e.ht=5 + R()*4;e.bn=0;continue;}e.nt=1.5;}// 2.5초 동안 아무도 안 보이면 → 플레이어가 보이는 곳으로 (없으면 1초 뒤 다시)
+      if(e.ht<=0||e.bn>=3){const used=new Set(E2.filter(x=>!x.P.dead).map(x=>x.post)),L=POSTS2.filter(p=>!used.has(p));if(L.length) goTo(e,L[(R()*L.length)|0]);e.ht=5 + R()*4;e.bn=0;}
    }
     S.ex=seen?mn(5,(S.ex||0) + dt):0;
     // 아군: 보이는 적에게 3발 점사 (죽지 않음)
