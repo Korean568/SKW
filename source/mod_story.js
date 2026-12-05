@@ -2,6 +2,7 @@
 /* STORY — 홈(싱글 · 멀티) · 캠페인(장 넘김 카드 · 이어하기 저장) · 스토리 1: 컷신 · 자동 대사 · 전투 인계 */
 {
   const C=G.cabin,PP=G.people,sin=Math.sin,cos=Math.cos,PI=Math.PI,cl=G.clamp,R=Math.random;
+  const wrp=a=>Math.atan2(sin(a),cos(a));// 각도 −π…π (시점 한 바퀴: 짧은 쪽으로 돌기)
   // [화자,대사] / '*' 해설 / '#' 장면 제목 / '!' 연출(글자 없음),대기초 / '@' 장면
   G.STORY=[
     ['@','cruise'],['!','ext',1.2],
@@ -393,11 +394,12 @@
     S.mv-=dt;
     let tgt=S.fix?C.w(S.fix):(S.spk&&S.spk!=='me'&&S.spk!=='tv'&&W[S.spk]&&W[S.spk].vis!==false?PP.eye(W[S.spk]):null);
     if(W.park.wp&&W.park.vis!==false&&!S.spk) tgt=PP.eye(W.park);
-    if(S.cm==='scr'){S.yaw+=(0 - S.yaw)*Math.min(1,dt*3);S.pit+=(-.5 - S.pit)*Math.min(1,dt*3);}
-    else if(S.mv<0&&tgt){
-      const q=C.l(tgt),d=[q[0] - eye[0],q[1] - eye[1],q[2] - eye[2]],ty=cl(Math.atan2(d[0],d[2]),-2.4,2.4),tp=cl(Math.atan2(d[1],Math.hypot(d[0],d[2])),-.6,.5);
-      S.yaw+=(ty - S.yaw)*Math.min(1,dt*1.6);S.pit+=(tp - S.pit)*Math.min(1,dt*1.6);
+    if(S.cm==='scr'){S.yaw-=wrp(S.yaw)*Math.min(1,dt*3);S.pit+=(-.5 - S.pit)*Math.min(1,dt*3);}
+    else if(S.mv<0&&tgt){// 말하는 사람 · 고정 대상 쪽으로: 좌우는 한 바퀴 자유 → 짧은 쪽으로
+      const q=C.l(tgt),d=[q[0] - eye[0],q[1] - eye[1],q[2] - eye[2]],ty=Math.atan2(d[0],d[2]),tp=cl(Math.atan2(d[1],Math.hypot(d[0],d[2])),-.6,.5);
+      S.yaw=wrp(S.yaw + wrp(ty - S.yaw)*Math.min(1,dt*1.6));S.pit+=(tp - S.pit)*Math.min(1,dt*1.6);
    }
+    if(!stand){const b=cl((Math.abs(S.yaw) - 1.7)/1.1,0,1),k=b*b*(3 - 2*b);eye[0]+=.14*k;eye[1]+=.12*k;}// 좌석에서 뒤를 볼 때: 몸을 돌려 통로 쪽으로 · 조금 일어나 머리 받침 너머로 봄
     const cp=cos(S.pit),j=sh*.035;
     eye[0]+=j*sin(t*37);eye[1]+=j*sin(t*41 + 2) + (stand?.012*sin(t*1.3):0);
     const yw=S.yaw + j*.6*sin(t*13),pt=S.pit + j*.5*sin(t*17);
@@ -570,7 +572,7 @@ html:not(.touch) #dl{max-width:max(240px,calc(92vw - 356px - 2.8em))}/* 좁은 �
       G.canvas.addEventListener('click',()=>{S.on&&S.beat!=='end'&&S.cm!=='fps'&&G.canvas.requestPointerLock&&G.canvas.requestPointerLock();}); // 전투(fps)는 mod_fps 가 고정을 요청 — 한 클릭에 두 번 요청하면 Blink 가 고정 없는 pointerlockchange 를 먼저 보내 PC판 일시정지 메뉴가 열림
       addEventListener('mousemove',e=>{
         if(!S.on||S.cm==='fps'||!(document.pointerLockElement===G.canvas||e.buttons)) return;
-        S.yaw=cl(S.yaw - e.movementX*.0025,-2.2,2.2);S.pit=cl(S.pit - e.movementY*.0025,-.8,.6);S.mv=2.5;
+        S.yaw=wrp(S.yaw - e.movementX*.0025);S.pit=cl(S.pit - e.movementY*.0025,-.8,.6);S.mv=2.5;// 좌우 한 바퀴 (좌석에서 뒤를 보면 몸을 돌림 — camera)
      });
       G.setEnv({cloud:.7,sunEl:34,sunAz:65,haze:.3});
    },

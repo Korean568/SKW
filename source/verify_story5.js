@@ -1,4 +1,4 @@
-// 스토리 5 검증 (주석궁 외부, 폐허가 된 서강시 : 복수) — node verify_story5.js [bot | nogr | beats | death | b2ai | kshot | slow | title | en | touch | finale | plates | m134 | credits] (인자 없으면 전부)
+// 스토리 5 검증 (주석궁 외부, 폐허가 된 서강시 : 복수) — node verify_story5.js [bot | nogr | beats | death | b2ai | kshot | slow | title | en | touch | finale | plates | m134 | look360 | credits] (인자 없으면 전부)
 // 봇으로 끝 카드까지 · 대사 26줄 = story5.txt (괄호 지문 없음) · 전투 숫자 (100 / 구조물 12 · 25 · 2) · 바닥 총 규칙 · 슬로 모션 · K7 한 발 (자동 · 클릭)
 // · 전사 → 다시 하기 · 홈(싱글 · 멀티 — 장 고르기 없음) · 영어 사전 빠짐 없음 · 터치 버튼 묶음 · G.errors · 콘솔 오류. mod_grounds 없이(대체 경로)도 끝까지
 // · 결말(finale): 리옥선이 쓰러진 뒤 김민철이 심장을 부여잡음 (실제 G.tick · 슬로 모션 중 실제 시간 3초 · Space 로 못 줄임) → 쓰러짐 (손이 화면 아래로 빠짐) → 3인칭: 김민철 가까이에서 시작해 리옥선까지 두 시신 (16:9 · 4:3 iPad · 가림 없음 · 다른 시신보다 크게) → 끝 카드 · 건너뛰기 · 마지막 총이 K7 이어도 빈 소총 · 다시 시작(start) 하면 결말 상태가 남지 않음
@@ -426,6 +426,92 @@ function expected() {
     const k6 = r.kill6, mgr = +(k6.hits / Math.max(1, k6.mg)).toFixed(3);
     say(k6.kills >= 8 && k6.mg >= 10 && mgr >= .8, `M134 kills with 6° aim error (20 s, real damage ${r.dmg}, trigger only while a soldier is in reach): ${k6.kills} soldiers · rounds steered by the magnet ${k6.mg}, hits ${k6.hits} = ${mgr} of them (all rounds: ${k6.hits}/${k6.shots} = ${k6.hr} — after a kill the next rounds fly along the 6°-off aim until another soldier is in the cone, so that ratio depends on where the targets happen to be)`);
     say(!r.errs.length && !logs.length, 'm134: no errors ' + JSON.stringify(r.errs) + JSON.stringify(logs.slice(0, 3)));
+    await p.close();
+  }
+  // l2) 시점 한 바퀴 (look360): 헬기 좌석 · 문 쪽에 서서(ride) · 낙하산(chute) · 문 사수(gun) · 스토리 1 좌석 — 좌우 한계 없음 (예전 ±1.6 · ±1.9 · ±1 · ±1.15 · ±2.2) · 위아래 한계는 그대로
+  //   · 자동 구도(고정 대상 · 말하는 사람)는 짧은 쪽으로 (π 를 지나서) · 문 사수: 선회 한계 ±1.15 를 넘으면 손을 뗌 — 총(소품)은 한계에 남고 1인칭 총 · 조준점 없음 · 사격 · 조준 막힘
+  //   (동체 쪽으로는 한 발도 안 나감) → 한계 안으로 돌아오면 다시 잡음 · 한 번에 크게 돌려도 총은 시점이 넘어간 쪽 한계에 · 봇은 한계 안 · 착지: 낙하산에서 보던 쪽 그대로 (홱 돌지 않음)
+  //   · PC판 일시정지 → '계속하기' 클릭 · Enter = 포인터 다시 고정 (시점 조작 바로) · Esc 로 닫으면 고정 없음 → 캔버스 클릭 = 고정
+  if (want('look360')) {
+    let [p, logs] = await open('&lang=ko');
+    let r = await p.evaluate(`(()=>{${STEP}G.story.begin(5);const S5=G.story5,S=S5.S,A=G.arms,o={},PI=Math.PI,ab=Math.abs,wr=a=>Math.atan2(Math.sin(a),Math.cos(a));S5.bot=false;
+      Object.defineProperty(document,'pointerLockElement',{configurable:true,get:()=>G.canvas}); // 포인터 고정 상태의 마우스
+      const mv=(x,y)=>dispatchEvent(new MouseEvent('mousemove',{movementX:x,movementY:y||0}));
+      const camY=()=>{const c=G.cam;return Math.atan2(c.target[0]-c.pos[0],c.target[2]-c.pos[2]);};
+      const rot=v=>{const M=S.HM;return[M[0]*v[0]+M[4]*v[1]+M[8]*v[2],M[1]*v[0]+M[5]*v[1]+M[9]*v[2],M[2]*v[0]+M[6]*v[1]+M[10]*v[2]];};// 헬기 → 월드 (회전)
+      const lyaw=v=>{const M=S.HM,l=[M[0]*v[0]+M[1]*v[1]+M[2]*v[2],M[8]*v[0]+M[9]*v[1]+M[10]*v[2]];return wr(Math.atan2(l[0],l[1])-PI/2);};// 월드 방향 → 헬기 좌우 (0 = 문 밖)
+      const hold=()=>{S.nx=S.t+99;S.fix=null;S.fixF=0;S.plate=100;S.heat=0;S.oh=0;}; // 대본 · 고정 대상 멈춤 (시점만 시험)
+      const sweep=(n,dx,each)=>{let acc=0,pv=camY(),mx=0,out=0;for(let i=0;i<n;i++){hold();mv(dx);${STEP}const y=camY();acc+=wr(y-pv);pv=y;mx=Math.max(mx,ab(S.ry));if(ab(S.ry)>PI+1e-9)out++;each&&each();}return {turn:+ab(acc).toFixed(2),maxRy:+mx.toFixed(3),out,cm:S.cm};};
+      const pitch=()=>{hold();mv(0,-9000);${STEP}const hi=S.rp;hold();mv(0,9000);${STEP}const lo=S.rp;hold();mv(0,2000);${STEP}return [+lo.toFixed(3),+hi.toFixed(3)];};
+      const auto=()=>{S.ry=-3;S.rp=0;let mn=9;// 뒤(−3)를 보다 손을 놓음 → 반대쪽 뒤(+3)의 대상 (헬기와 함께 움직임): π 를 지나 짧게 (앞을 지나 6 rad 돌지 않음)
+        for(let i=0;i<50;i++){const e=G.cam.pos,w=rot([Math.sin(PI/2+3),0,Math.cos(PI/2+3)]);S.nx=S.t+99;S.fix=[e[0]+w[0]*6,e[1]+w[1]*6,e[2]+w[2]*6];S.fixF=S.t+1;S.mv=-1;${STEP}mn=Math.min(mn,ab(S.ry));}return {minAbs:+mn.toFixed(2),end:+S.ry.toFixed(2)};};
+      for(const [k,b] of [['seat','tower'],['door','jump']]){S5.go(b);for(let i=0;i<5;i++){hold();${STEP}}const q=sweep(80,-60);q.pitch=pitch();q.rc=S.rc.slice();q.auto=auto();o[k]=q;}
+      // 낙하산: 한 바퀴 · 위아래 · 손을 놓으면 짧은 쪽으로 진행 방향 · 뒤를 보며 착지 → 시점이 그대로
+      S5.go('jump');let i=0;for(;i<2000&&S.cm!=='chute';i++){${STEP}}for(let j=0;j<20;j++){S.mv=9;${STEP}}
+      o.chute=sweep(80,-60);o.chute.pitch=pitch();
+      S.ry=2.9;let mono=1,pa=ab(S.ry);for(let j=0;j<20;j++){S.mv=-1;${STEP}if(S.ry<0||ab(S.ry)>pa+1e-9)mono=0;pa=ab(S.ry);}o.chute.back={mono,end:+S.ry.toFixed(2)};
+      let land=null;for(i=0;i<3000&&S.cm==='chute';i++){S.mv=9;S.ry=3;const y0=camY();${STEP}if(S.cm!=='chute')land={cm:S.cm,turn:+ab(wr(camY()-y0)).toFixed(3)};}o.land=land;
+      // 문 사수 M134
+      S5.go('b1');for(let j=0;j<40&&S.mode!=='gun';j++){S.plate=100;${STEP}}for(let j=0;j<20;j++){hold();${STEP}}// 1번째 전투 시작 연출까지 → 대본 멈춤
+      const ad=A.dbg.ad(),gy=()=>lyaw(ad.fwd()),xh=()=>getComputedStyle(document.getElementById('s5x')).display,g={maxGun:0,hoF:0,hoBad:[],onBad:0,prop:[9,0]};
+      const chk=()=>{g.maxGun=Math.max(g.maxGun,ab(gy()));const al=ad.allow();
+        if(S.ho){g.hoF++;const M=S5.W.gun.M,py=ab(lyaw([M[8],M[9],M[10]]));g.prop=[Math.min(g.prop[0],py),Math.max(g.prop[1],py)];if(G.people.fp.on||!S5.W.gun.vis||al.fire||al.ads||xh()!=='none')g.hoBad.push(+S.ry.toFixed(2));}
+        else if(ab(S.ry)>1.15+1e-9||!G.people.fp.on||S5.W.gun.vis||!al.fire||xh()==='none')g.onBad++;};
+      S.ry=1;S.pu=0;hold();${STEP}g.det=[];for(let j=0;j<12;j++){hold();mv(-20);${STEP}g.det.push(S.ho?'off':+S.ry.toFixed(3)+(ad.allow().fire?'':'x'));} // 한계에서 걸림: .044 rad 씩 밀기
+      g.sweep=sweep(80,-60,chk);g.prop=g.prop.map(x=>+x.toFixed(3));g.maxGun=+g.maxGun.toFixed(3);
+      dispatchEvent(new MouseEvent('mousedown',{button:0}));let s0=A.D.shots,sOn=0,sOff=0,maxShot=0; // 방아쇠를 당긴 채 한 바퀴 반
+      for(let j=0;j<160;j++){hold();mv(-30);${STEP}const ds=A.D.shots-s0;s0=A.D.shots;if(S.ho)sOff+=ds;else sOn+=ds;if(ds)maxShot=Math.max(maxShot,ab(gy()));}
+      dispatchEvent(new MouseEvent('mouseup',{button:0}));for(let j=0;j<10;j++){hold();${STEP}}
+      Object.assign(g,{sOn,sOff,maxShot:+maxShot.toFixed(3)});
+      S.ry=.3;hold();${STEP}g.back={ho:S.ho,fp:G.people.fp.on,prop:!!S5.W.gun.vis,fire:ad.allow().fire,xh:xh(),gun:+gy().toFixed(3)};
+      S5.bot=true;let bHo=0,b0=A.D.shots;for(let j=0;j<300;j++){S.plate=100;${STEP}if(S.ho)bHo++;}S5.bot=false;g.bot={ho:bHo,shots:A.D.shots-b0,ry:+S.ry.toFixed(2)};
+      // 한 번에 크게 돌림 (±1 → ±3.6: π 를 지나 반대 부호로 감싸임) → 총은 시점이 넘어간 쪽 한계에 남음 (반대쪽 한계로 건너뛰지 않음)
+      const flick=s=>{S.ry=0;hold();${STEP}S.ry=s;S.pu=0;hold();${STEP}mv(-s*2.6/(.0022*(A.bound?A.view.sens:1)));hold();${STEP}const M=S5.W.gun.M;return [S.ho,+S.ry.toFixed(2),+lyaw([M[8],M[9],M[10]]).toFixed(3),+gy().toFixed(3)];};
+      g.flick=[flick(1),flick(-1)];S.ry=0;hold();${STEP}
+      o.gun=g;
+      // 스토리 1 좌석 (여객기): 한 바퀴 · 고정 대상은 짧은 쪽으로
+      G.story.title();G.story.go('talk');const S1=G.story.S,h1=()=>{S1.nx=S1.t+99;S1.fix=null;S1.spk=null;};for(let j=0;j<5;j++){h1();${STEP}}
+      let acc=0,pv=camY();for(let j=0;j<80;j++){h1();mv(-60);${STEP}const y=camY();acc+=wr(y-pv);pv=y;}
+      S1.yaw=-3;let m1=9;for(let j=0;j<50;j++){S1.nx=S1.t+99;S1.spk=null;S1.fix=[-.5+6*Math.sin(3),1.2,2.04+6*Math.cos(3)];S1.mv=-1;${STEP}m1=Math.min(m1,ab(S1.yaw));}
+      o.s1={cm:S1.cm,turn:+ab(acc).toFixed(2),auto:{minAbs:+m1.toFixed(2),end:+S1.yaw.toFixed(2)}};G.story.title();
+      o.errs=G.errors.slice();return o;})()`);
+    const full = q => q.turn > 2 * Math.PI + .5 && q.maxRy > 3 && !q.out;
+    const near = (a, b) => Math.abs(a - b) < .012, shortWay = (q, end) => q.minAbs > 2.6 && Math.abs(Math.atan2(Math.sin(q.end - end), Math.cos(q.end - end))) < .35;
+    for (const [k, rc, was] of [['seat', [-.7, .5], 1.6], ['door', [-1.1, .4], 1.9]]) {
+      const q = r[k];
+      say(q.cm === 'ride' && full(q) && near(q.pitch[0], rc[0]) && near(q.pitch[1], rc[1]) && shortWay(q.auto, 3),
+        `look360 helicopter ${k} (ride): the mouse turns the view all the way round (${q.turn} rad of camera turn, |S.ry| up to ${q.maxRy} — was clamped to ±${was}) · pitch still ${JSON.stringify(q.pitch)} · auto-framing from behind (-3) to a target behind (+3) goes the short way through π (min |S.ry| ${q.auto.minAbs}, ends ${q.auto.end}): ` + JSON.stringify(q));
+    }
+    const c = r.chute, L = r.land;
+    say(c.cm === 'chute' && full(c) && near(c.pitch[0], -1.3) && near(c.pitch[1], 1.1) && c.back.mono && Math.abs(c.back.end) < 1.5 && L && L.cm === 'fp' && L.turn < .2,
+      `look360 parachute: full turn (${c.turn} rad, |S.ry| up to ${c.maxRy} — was ±1) · pitch ${JSON.stringify(c.pitch)} · mouse idle → back to the heading the short way (${JSON.stringify(c.back)}) · landing while looking back keeps the view (camera turn on the landing frame ${L && L.turn} rad — was a ${'π'} snap): ` + JSON.stringify({ c, L }));
+    const g = r.gun;
+    const det = g.det, held = det.slice(3, 9);
+    say(full(g.sweep) && g.maxGun <= 1.15 + 1e-6 && g.hoF > 20 && !g.hoBad.length && !g.onBad && near(g.prop[0], 1.15) && near(g.prop[1], 1.15) && held.every(x => x === '1.15') && det[11] === 'off',
+      `look360 door gun: the view turns all the way round (${g.sweep.turn} rad, |S.ry| up to ${g.sweep.maxRy}) but the M134 stays inside its traverse (max |gun yaw| ${g.maxGun} ≤ 1.15) — at the stop the view catches with the gun (still firing) until pushed .3 rad further ${JSON.stringify(det)}, then the gunner lets go (${g.hoF} frames: mounted prop left at the stop ${JSON.stringify(g.prop)}, no first-person gun, no crosshair, fire/ADS blocked; bad frames ${JSON.stringify(g.hoBad.slice(0, 5))} / ${g.onBad})`);
+    say(g.sOn > 20 && g.sOff === 0 && g.maxShot <= 1.15 + 1e-6 && g.back.ho === 0 && g.back.fp === 1 && !g.back.prop && g.back.fire === 1 && g.back.xh === 'block' && Math.abs(g.back.gun - .3) < .01 && g.bot.ho === 0 && g.bot.shots > 50,
+      `look360 door gun, trigger held through 1.5 turns: ${g.sOn} rounds with the hands on, ${g.sOff} while let go (gun yaw at any shot ≤ ${g.maxShot}) — never into the airframe · back inside the traverse the gunner grabs it again ${JSON.stringify(g.back)} · b1 bot stays inside (let-go frames ${g.bot.ho}, ${g.bot.shots} rounds)`);
+    const fl = g.flick;
+    say(fl[0][0] === 1 && fl[0][1] < -2 && near(fl[0][2], 1.15) && near(fl[0][3], 1.15) && fl[1][0] === 1 && fl[1][1] > 2 && near(fl[1][2], -1.15) && near(fl[1][3], -1.15),
+      `look360 door gun, one huge mouse move past the stop and on through the back (view wraps to the other sign): the gun stays at the stop on the side the view left by ([let go, view, prop yaw, gun yaw] ${JSON.stringify(fl)})`);
+    say(r.s1.cm === 'seat' && r.s1.turn > 2 * Math.PI + .5 && shortWay(r.s1.auto, 3), `look360 Story 1 airliner seat: full turn (${r.s1.turn} rad — was ±2.2) · auto-look to a target behind goes the short way ${JSON.stringify(r.s1.auto)}`);
+    say(!r.errs.length && !logs.length, 'look360: no errors ' + JSON.stringify(r.errs) + JSON.stringify(logs.slice(0, 3)));
+    await p.close();
+    // PC판 일시정지 → 계속하기: 포인터 다시 고정 (실제 클릭 · 키)
+    [p, logs] = await open('&lang=ko&desktop');
+    await p.evaluate(`(()=>{${STEP}G.story.begin(5);G.story5.bot=false;G.story5.go('b2');for(let i=0;i<20;i++){${STEP}}})()`);
+    const st = () => p.evaluate(() => ({ lock: document.pointerLockElement === G.canvas, menu: G.desktop.menu, paused: !!G.paused }));
+    const pl = {}, W2 = 300;
+    await p.mouse.click(480, 270); await p.waitForTimeout(W2); pl.click = await st();
+    await p.evaluate(() => G.desktop.pause()); await p.waitForTimeout(W2); pl.pause = await st();
+    const rb = await p.evaluate(() => { const q = document.querySelector('#dk [data-a=resume]').getBoundingClientRect(); return [q.left + 10, q.top + q.height / 2]; });
+    await p.mouse.click(rb[0], rb[1]); await p.waitForTimeout(W2); pl.resumeClick = await st();
+    await p.evaluate(() => G.desktop.pause()); await p.waitForTimeout(W2); await p.keyboard.press('Enter'); await p.waitForTimeout(W2); pl.resumeEnter = await st();
+    await p.evaluate(() => G.desktop.pause()); await p.waitForTimeout(600); await p.keyboard.press('Escape'); await p.waitForTimeout(W2); pl.resumeEsc = await st();
+    await p.mouse.click(480, 270); await p.waitForTimeout(W2); pl.clickAgain = await st();
+    const errs = await p.evaluate(() => G.errors.slice());
+    say(pl.click.lock && !pl.pause.lock && pl.pause.menu === 'pause' && pl.resumeClick.lock && !pl.resumeClick.paused && pl.resumeEnter.lock && !pl.resumeEnter.menu && !pl.resumeEsc.lock && !pl.resumeEsc.menu && !pl.resumeEsc.paused && pl.clickAgain.lock && !errs.length && !logs.length,
+      `look360 pointer lock (PC pause menu): canvas click locks · 계속하기 by click or Enter re-locks at once (mouse look without another click) · closing with Esc leaves it unlocked, the next canvas click locks: ${JSON.stringify(pl)} ${JSON.stringify(errs)} ${JSON.stringify(logs.slice(0, 3))}`);
     await p.close();
   }
   // m) 엔딩 크레딧 (mod_credits): 3인칭 결말 뒤 → 크레딧 → 끝 카드 · 내용 · 스크롤 · 4배 · 건너뛰기 · 끝 카드 버튼 · 영어 · 터치 · 처음 화면 '크레딧' · 음악 · 정리

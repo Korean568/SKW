@@ -88,6 +88,7 @@
   // 헬기 모델 공간 (Mi-8 급, mod_ruins): 원점 = 로터 축 아래 지면, +Z 기수, +X 좌현 = 문 쪽, 객실 바닥 y≈.85
   const SEAT_EYE=[-.62,2.08,4.25],GUN_EYE=[.8,2.05,4.25],MOUNT=[1.08,1.7,4.25],DOOR_EXIT=[1.25,1.9,4.25],DOOR_P=[1,.85,4.25],DOOR_G=[2.1,0,4.25];
   const PZ=4.9;// 탑 장면 박창원 (K14) 자리: 문 앞쪽 끝 — 문 가운데에 앉으면 탑 경비가 그의 머리 뒤에 가려졌다
+  const TRV=1.15;// 문 거치대 M134 선회 한계 (문 밖 정면 ±66°): 더 돌리면 총열이 문틀 · 동체를 향함 → 총은 여기서 멈추고 시점만 한 바퀴 (gunSync)
   const LZ=[0,0,26],LZY=PI/2;
   // 주석궁 외부 대체 상수 (G.grounds.K 와 같음)
   const KF={palace:{x0:-16,x1:38,z0:-15,z1:76,roof:12.5,parapet:13.4},
@@ -125,7 +126,7 @@
   const S={on:0,st:0,beat:'',i:0,t:0,wt:0,nx:0,nxM:0,g:null,gt:0,spk:null,line:'',lineEnd:0,cm:'est',ct:0,est:'intro',mode:'',walk:0,dead:0,dT:0,
     bk:0,bkT:0,bkR:2,tk:1,tkA:null,HM:M4.trs(LZ,LZY),hp:100,ht:-9,hcd:0,plate:100,spare:3,body:0,pw:0,heat:0,oh:0,sh0:0,bhold:0,scene:'',env:null,bot:false,ad:'',
     b1:{kills:0,sd:0,n:0,t:0,k100:-1,spT:0,live:0,obj:''},b2:{kills:0,ally:0,n:0,spT:0},b3:{kills:0},kf:0,kd:null,die:null,jolt:null,hs:{n:0,cap:1},
-    fix:null,fixF:0,mv:0,ry:0,rp:0,le:SEAT_EYE.slice(),leA:null,rc:[1.6,-.7,.5],rotT:.1,shake:0,hm:0,bae:0,blast:-99,cd:-1,cdS:0,obj:'',duck:null,
+    fix:null,fixF:0,mv:0,ry:0,rp:0,gy:0,gp:0,ho:0,pu:0,le:SEAT_EYE.slice(),leA:null,rc:[-.7,.5],rotT:.1,shake:0,hm:0,bae:0,blast:-99,cd:-1,cdS:0,obj:'',duck:null,
     landed:0,adT:0,hole:0,red:0,haze:0,slowV:0,auto:null,bwi:0,bwT:0,btT:0,btg:null,kshot:null,v:0,run:0,lamps0:null,hintT:0,rf:0,gunT:3,smT:0};
   const me={p:[0,0,0],yaw:0,pit:0,bob:0,bA:0,eh:1.6,cr:0,sw:[0,0],j:{},jd:0};// eh 눈높이 (앉기 · 점프 포함) · j 점프 상태 (G.people.hop) · jd 착지 때 카메라만 살짝 내려앉음
   const W={sq:[],crew:[],gun:null},E=[],E2=[],AL=[],J=[],wait=[],ui={},FS={},AA={};
@@ -332,14 +333,19 @@
   const SP={};// 구조물 대리 객체 (PP.list 밖)
   const spOf=k=>SP[k]||(SP[k]={st:k,p:[0,0,0]});
   const gunEye=()=>hm(GUN_EYE);
-  const gunLoc=()=>{const y=PI/2 + S.ry;return[sin(y)*cos(S.rp),sin(S.rp),cos(y)*cos(S.rp)];};
-  const gunFwd=()=>nrm(hdir(gunLoc()));
+  const dirL=(ry,rp)=>{const y=PI/2 + ry;return[sin(y)*cos(rp),sin(rp),cos(y)*cos(rp)];};// 헬기 공간 방향 (0 = 문 밖)
+  const gunFwd=()=>nrm(hdir(S.ho?dirL(S.gy,S.gp):dirL(S.ry,S.rp)));// 손을 뗀 동안(S.ho)은 거치대 한계에 남은 총의 방향
+  function gunSync(){// 문 사수: 시점(S.ry)이 선회 한계를 넘으면 손을 뗌 — 사격 · 조준 막힘 · 1인칭 총 대신 거치대의 총(소품)이 한계에 남음 · 한계 안으로 돌아오면 다시 잡음
+    const h=S.cm==='gun'&&ab(S.ry)>TRV?1:0;
+    if(h&&!S.ho){S.gy=(S.gs||(S.ry>0?1:-1))*TRV;S.gp=S.rp;}S.gs=0;// gs: 마우스가 한계를 넘어간 쪽 (한 번에 크게 돌려 π 를 지나 감싸여도 총이 반대쪽 한계로 가지 않음)
+    if(h!==S.ho){S.ho=h;PP.fp.on=h?0:1;propGun(h);}
+ }
   const ME1={p:[0,0,0],yaw:0,pit:0,mv:0,cr:0,run:0,air:0};
   const friends=()=>[...W.sq,...W.crew].filter(Boolean);
   function rayFriendly(o,d,t){const F=friends(),v=F.map(P=>P.vis);for(const P of F) P.vis=false;let h=null;try {h=PP.ray(o,d,t);} finally {F.forEach((P,i)=>P.vis=v[i]);}return h;}
   function adB1(){// 1번째 전투: 헬기 문의 M134 (방아쇠 살아 있음 · 탄띠 무한 · 교체/재장전 없음)
     return{story:5,hits:'enemy',hud:'fps',eye:gunEye,fwd:gunFwd,solid:(o,d,m)=>wray(o,d,m),ground:(x,z,y)=>gnd(x,z,y),collide:p=>p,me:()=>ME1,
-      recoil:(k,dy)=>{S.rp=cl(S.rp + k,-1.15,.3);S.ry=cl(S.ry + dy,-1.15,1.15);},
+      recoil:(k,dy)=>{S.rp=cl(S.rp + k,-1.15,.3);S.ry=cl(S.ry + dy,-TRV,TRV);},
       ray:(o,d,t)=>{
         let h=rayFriendly(o,d,t);const s=hitS(o,d,(h?h.t:t) + .6);// 외부 광선은 구조물에서 멈추므로(solid = 구조물 표면) 조금 더 봐야 그 구조물이 맞는다
         if(s){const P=spOf(s.k);P.p=V3.add(o,V3.mul(d,s.t));return{P,t:s.t,part:'body'};}
@@ -352,7 +358,7 @@
         e.hp-=part==='head'?999:part==='limb'?dmg*.6:dmg;S.hm=1;
         if(e.hp<=0){kill1(e);return 2;}P.pose='hit';return 1;
      },
-      onBlast:()=>0,hurtSelf:()=>{},allow:()=>({free:S.dead?0:1,fire:S.oh||S.dead||S.pw>0?0:1,ads:S.pw>0?0:1,sw:0,use:0,rl:0}),busyE:()=>true,people:()=>[],
+      onBlast:()=>0,hurtSelf:()=>{},allow:()=>({free:S.dead?0:1,fire:S.oh||S.dead||S.pw>0||S.ho?0:1,ads:S.pw>0||S.ho?0:1,sw:0,use:0,rl:0}),busyE:()=>true,people:()=>[],
       targets:()=>{const o=[],a=AR();for(const e of E) a.pts(e.P,o);// M134 자석 조준: 병사 몸통 · 머리 (mod_arms) · 남은 구조물
         for(const s of STR()) if(sAlive(s.id)){const c=sC(s),r=sR(s);o.push([c[0],c[1],c[2],r*.6,r*.15,r + 1]);}return o;}};// 구조물: 중심으로 가는 광선은 제 겉면(반경 안)에서 멈춤
  }
@@ -399,7 +405,7 @@
     if(!f||S.bot){a.bot=true;for(const q in a.inp) a.inp[q]=0;} else a.bot=false;
     if(S.ad==='b1'){a.inv.mag.m134=500;const st=a.st;st&&(st.spr=mn(st.spr,.012));}// 무한 탄띠 · 거치대에 얹은 총: 몸 반동 흩어짐(.07)이 쌓이지 않음
     if(f&&S.bot) S.ad==='b1'?botB1(dt):botFoot(dt);
-    if(S.ad==='b1'){ME1.p=hm(DOOR_P);const[y,p]=yp([0,0,0],gunFwd());ME1.yaw=y;ME1.pit=p;}
+    if(S.ad==='b1'){gunSync();ME1.p=hm(DOOR_P);const[y,p]=yp([0,0,0],gunFwd());ME1.yaw=y;ME1.pit=p;}
     a.step(dt);
     if(S.pw>0&&S.ad==='foot') PP.fp.reload=1 - S.pw/2;// 방탄판 교체: 손이 내려가 끼우는 동작 (mod_fps 와 같음)
     if(S.ad==='b1'){// 과열: 쏘는 동안 7초면 1, 쉬면 3초에 1씩 식음 · 과열되면 .3 까지 잠금
@@ -437,7 +443,7 @@
   /* ── 장면 배치 (go 의 누적 상태) ── */
   function stage(n){
     cast();kitOff();S.fix=null;S.fixF=0;S.kd=null;S.die=null;S.jolt=null;S.kf=0;S.kshot=null;S.mode='';S.walk=0;S.dead=0;S.hp=100;S.ht=-9;S.hcd=0;fresh();S.heat=0;S.oh=0;S.landed=0;S.adT=0;// hcd: 이야기 시계(S.t)는 다시 하기마다 0 → 지난 시도의 시각이 남으면 1번째 전투에서 피해가 없었다
-    S.red=0;S.haze=0;S.slowV=0;S.tk=1;S.tkA=null;S.cd=-1;S.obj='';S.auto=null;S.duck=null;S.hole=0;S.blast=-99;S.leA=null;S.ry=0;S.rp=0;
+    S.red=0;S.haze=0;S.slowV=0;S.tk=1;S.tkA=null;S.cd=-1;S.obj='';S.auto=null;S.duck=null;S.hole=0;S.blast=-99;S.leA=null;S.ry=0;S.rp=0;S.ho=0;S.pu=0;
     S.b1={kills:0,sd:0,n:0,t:0,k100:-1,spT:0,live:0,obj:''};S.b2={kills:0,ally:0,n:0,spT:0};S.b3={kills:0};
     me.eh=1.6;me.cr=0;me.sw=[0,0];me.bob=0;me.bA=0;me.j={};me.jd=0;
     const k=kf('heli'),RKk=RK(),gr=G.grounds;
@@ -463,7 +469,7 @@
         S.HM=M4.trs(Hh.p,Hh.yaw,Hh.pitch,Hh.roll,1);
      }
       seatAll();kit().cabin.on=1;kit().cabin.M=S.HM;
-      S.cm='ride';S.le=n===1||n===2?SEAT_EYE.slice():GUN_EYE.slice();S.rc=n<=2?[1.6,-.7,.5]:[1.9,-1.1,.4];
+      S.cm='ride';S.le=n===1||n===2?SEAT_EYE.slice():GUN_EYE.slice();S.rc=n<=2?[-.7,.5]:[-1.1,.4];
       propGun(n!==3);
       if(n===2){parkDoor();tower();for(let i=0;i<8;i++) spawn1(1);}
       if(n===3){const g=tower();g.dead=true;g.pose='dead';for(let i=0;i<8;i++) spawn1(1);S.cm='gun';}
@@ -516,7 +522,7 @@
       [...W.sq,...W.crew].forEach((P,i)=>{const o=[(i % 3 - 1)*.7,0,-(i/3|0)*.8 - .3],q=rcol([dd[0] + o[0],0,dd[2] + o[2]],.25);later(i*.12,()=>{P.look=null;P.lk=null;P.tgt=null;walk(P,[q],i % 2?2.4:1.7,null,i % 2?'run':'walk');P.free=1;});});
       S.auto={to:dd,sp:1.4};S.fix=[dd[0],1.6,dd[2]];S.fixF=S.t + 2.8;
       later(2.8,()=>{S.bkT=1;S.bkR=2.5;});
-      later(3.4,()=>{S.auto=null;seatAll();kt.cabin.on=1;kt.cabin.M=S.HM;propGun(1);S.cm='ride';S.le=SEAT_EYE.slice();S.rc=[1.6,-.7,.5];S.ry=0;S.rp=-.05;PP.fp.on=0;S.fix=null;});
+      later(3.4,()=>{S.auto=null;seatAll();kt.cabin.on=1;kt.cabin.M=S.HM;propGun(1);S.cm='ride';S.le=SEAT_EYE.slice();S.rc=[-.7,.5];S.ry=0;S.rp=-.05;PP.fp.on=0;S.fix=null;});
       later(3.8,()=>{S.bkT=0;S.bkR=2.5;});
    }
     if(a==='lift'){fly('lift');S.rotT=1;rs.door=1;}
@@ -535,7 +541,7 @@
       later(1.3,()=>{S.fix=W.park;S.fixF=S.t + 2;P.tgt=null;P.aim=null;});
    }
     if(a==='grab'){// 문 거치대로: 시점이 좌석 → 사수 자리, 박창원은 자리로
-      S.leA={a:S.le.slice(),b:GUN_EYE.slice(),t:S.t,d:1.2};S.ryA=S.ry;S.rpA=S.rp;S.rc=[1.9,-1.1,.4];S.fix=null;
+      S.leA={a:S.le.slice(),b:GUN_EYE.slice(),t:S.t,d:1.2};S.ryA=S.ry;S.rpA=S.rp;S.rc=[-1.1,.4];S.fix=null;
       const P=W.park;P.tgt=null;P.aim=null;walk(P,[[0,.85,3.4],[-.6,.85,2.4]],1.1,Q=>{ride(Q,SEATS.park,'sit');Q.gun='rifle';});
       later(1.2,()=>{propGun(0);arms('b1');PP.fp.on=1;S.cm='gun';S.ry=0;S.rp=-.18;S.leA=null;S.le=GUN_EYE.slice();fly('orbit');});
    }
@@ -545,7 +551,7 @@
    }
     if(a==='b1end'){
       const ar=AR();if(ar&&ar.bound&&S.ad==='b1'){D.b1.shots=ar.D.shots;D.b1.hits=ar.D.hits;}
-      S.mode='';S.obj='';S.b1.live=0;arms('cut');propGun(1);PP.fp.on=0;S.cm='ride';S.le=GUN_EYE.slice();S.rc=[1.9,-1.1,.4];
+      S.mode='';S.obj='';S.b1.live=0;arms('cut');S.ho=0;propGun(1);PP.fp.on=0;S.cm='ride';S.le=GUN_EYE.slice();S.rc=[-1.1,.4];
       fly('toRoof');G.sfx.music('calm');loop('siren',0);S.fix=W.col;S.fixF=S.t + 4;
    }
     if(a==='chute') chuteGo();
@@ -793,7 +799,7 @@
   function land1(j,g){// 착지: 지붕 · 낙하산 접힘 · 동료는 쌓기 자리로
     j.st='done';j.fold=1;const P=j.P,p=[j.p[0],g,j.p[2]];sfx('click',{pos:p,gain:.9,rate:.3});later(.12,()=>sfx('click',{pos:p,gain:.7,rate:.25}));
     if(P){P.p=p;P.pose='stand';P.gun=P.g0||'rifle';const i=j.ci,st=kf('roof').stack[i];later(.4,()=>walk(P,[st],1.6,Q=>{Q.pose='crouch';Q.yaw=0;Q.aim=null;}));}
-    else {me.p=p;me.yaw=j.hd;me.pit=-.05;S.cm='fp';S.walk=0;PP.fp.on=1;S.landed=1;S.dip={t:S.t};loop('wind',1,{gain:.5,rate:.7});}
+    else {me.p=p;me.yaw=j.hd + (S.cm==='chute'?S.ry:0);me.pit=-.05;S.cm='fp';S.walk=0;PP.fp.on=1;S.landed=1;S.dip={t:S.t};loop('wind',1,{gain:.5,rate:.7});}// 착지: 낙하산에서 보던 쪽 그대로 (뒤를 보다 내려도 시점이 홱 돌지 않음)
  }
   function forceLand(){for(const j of J) if(j.st!=='done'){const g=gnd(j.tg[0],j.tg[2],99);j.p=[j.tg[0],g + 1.45,j.tg[2]];land1(j,g);}if(!S.landed){const t=kf('roof').land[0];jump(null,0,t);const j=J[J.length - 1];j.p=[t[0],t[1] + 1.45,t[2]];land1(j,t[1]);}}
 
@@ -909,11 +915,11 @@
     const g=S.btg;if(g&&(g.e&&g.e.P.dead||g.s&&!sAlive(g.s.id))) S.btT=0;// 쓰러뜨린 표적은 바로 다음으로 (시신 · 잔해에 쏘지 않게)
     if((S.btT-=dt)<=0){S.btT=.25;S.btg=pickB1();}
     const q=S.btg&&tgPt(S.btg);
-    if(q){const r=relAim(q);if(r){S.ry=cl(r[0] + S.bae,-1.15,1.15);S.rp=r[1];}else S.btg=null;}// bae: 시험용 조준 오차 (자석 조준 검사)
+    if(q){const r=relAim(q);if(r){S.ry=cl(r[0] + S.bae,-TRV,TRV);S.rp=r[1];}else S.btg=null;}// bae: 시험용 조준 오차 (자석 조준 검사)
     if(S.heat>.9) S.bhold=1;if(S.heat<.35) S.bhold=0;
     I.ads=q?1:0;I.fire=q&&!S.oh&&!S.bhold?1:0;
  }
-  function relAim(q){const l=nrm(hloc(sub(q,gunEye()))),ry=wrap(atan2(l[0],l[2]) - PI/2),rp=asin(cl(l[1],-1,1));return ab(ry)<=1.15&&rp>=-1.15&&rp<=.3?[ry,rp]:null;}
+  function relAim(q){const l=nrm(hloc(sub(q,gunEye()))),ry=wrap(atan2(l[0],l[2]) - PI/2),rp=asin(cl(l[1],-1,1));return ab(ry)<=TRV&&rp>=-1.15&&rp<=.3?[ry,rp]:null;}
   const tgPt=t=>t.s?sC(t.s):t.e?(t.hd?eye(t.e.P):chest(t.e.P)):null;
   function pickB1(){
     const ey=gunEye();let b=null,bd=1e9;
@@ -1132,15 +1138,15 @@
       c.target=mix(g,[0,3,26],.12);c.up=[0,1,0];c.near=.2;c.fov=.8;G.shadowFocus=[.6,0,10];G.shadowRange=30;return;
    }
     if(S.cm==='ride'||S.cm==='gun'){
-      if(S.leA){const u=ss(0,1,(S.t - S.leA.t)/S.leA.d);S.le=mix(S.leA.a,S.leA.b,u);S.ry+=(0 - S.ry)*mn(1,dt*3);}
+      if(S.leA){const u=ss(0,1,(S.t - S.leA.t)/S.leA.d);S.le=mix(S.leA.a,S.leA.b,u);S.ry-=wrap(S.ry)*mn(1,dt*3);}// 좌석 → 사수 자리: 문 쪽(0)으로 짧은 쪽으로 돌아감
       const e=hm(S.le);
-      if(S.cm==='ride'){// 자동 구도: 말하는 사람 · 고정 대상 (마우스를 놓고 있을 때)
+      if(S.cm==='ride'){// 자동 구도: 말하는 사람 · 고정 대상 (마우스를 놓고 있을 때) — 좌우는 한 바퀴 자유 (객실 뒤 · 옆은 벽 · 의자 · 사람), 짧은 쪽으로 돌아감
         let tg=aimPt(chest);
-        if(tg&&(S.mv<0||S.t<S.fixF||S.bot)){const l=nrm(hloc(sub(tg,e))),ry=wrap(atan2(l[0],l[2]) - PI/2),rp=asin(cl(l[1],-1,1)),r=S.t<S.fixF?2.4:1.5;
-          S.ry+=(cl(ry,-S.rc[0],S.rc[0]) - S.ry)*mn(1,dt*r);S.rp+=(cl(rp,S.rc[1],S.rc[2]) - S.rp)*mn(1,dt*r);}
-        S.ry=cl(S.ry,-S.rc[0],S.rc[0]);S.rp=cl(S.rp,S.rc[1],S.rc[2]);
+        if(tg&&(S.mv<0||S.t<S.fixF||S.bot)){const l=nrm(hloc(sub(tg,e))),ry=atan2(l[0],l[2]) - PI/2,rp=asin(cl(l[1],-1,1)),r=S.t<S.fixF?2.4:1.5;
+          S.ry=wrap(S.ry + wrap(ry - S.ry)*mn(1,dt*r));S.rp+=(cl(rp,S.rc[0],S.rc[1]) - S.rp)*mn(1,dt*r);}
+        S.rp=cl(S.rp,S.rc[0],S.rc[1]);
      }
-      const f=nrm(hdir(gunLoc())),up=nrm(V3.lerp([0,1,0],hdir([0,1,0]),.6)),kk=(V?V.kick:0) + shk;
+      const f=nrm(hdir(dirL(S.ry,S.rp))),up=nrm(V3.lerp([0,1,0],hdir([0,1,0]),.6)),kk=(V?V.kick:0) + shk;
       c.pos=e;c.target=[e[0] + f[0] + up[0]*kk,e[1] + f[1] + up[1]*kk,e[2] + f[2] + up[2]*kk];c.up=up;c.near=.05;c.fov=S.cm==='gun'&&V?1.08*V.fovK:1.08;
       const F=PP.fp;F.kind='rok';F.bob=0;F.sway=me.sw;me.sw[0]*=.9;me.sw[1]*=.9;
       if(S.cm==='gun'||S.beat==='b1'){G.shadowFocus=mix([Hh.p[0],0,Hh.p[2]],kf('heli').orbit.c,.5);G.shadowRange=95;} else {G.shadowFocus=Hh.p.slice();G.shadowRange=14;}
@@ -1150,8 +1156,8 @@
     if(S.cm==='chute'){
       const j=J.find(q=>!q.P&&q.st!=='done');if(!j){S.cm='fp';return;}
       const fall=j.st==='free',tum=fall?ss(0,.6,j.t):0,base=j.hd;
-      S.ry=cl(S.ry,-1,1);S.rp=cl(S.rp,-1.3,1.1);
-      if(S.mv<0) {S.rp+=((fall?-1:-.45) - S.rp)*mn(1,dt*1.5);S.ry+=(0 - S.ry)*mn(1,dt*1.2);}
+      S.rp=cl(S.rp,-1.3,1.1);// 좌우는 한 바퀴 자유 (마우스를 놓으면 짧은 쪽으로 진행 방향을 봄)
+      if(S.mv<0) {S.rp+=((fall?-1:-.45) - S.rp)*mn(1,dt*1.5);S.ry-=wrap(S.ry)*mn(1,dt*1.2);}
       const yw=base + S.ry,pt=S.rp + (S.jolt?(exp(-(S.t - S.jolt.t)*3)*S.jolt.p):0),rl=fall?.2*sin(t*5)*tum:j.sway*2,f=dirOf(yw,pt);
       const e=[j.p[0],j.p[1] + .1,j.p[2]],rt=nrm(V3.cross(f,[0,1,0])),up=nrm(V3.add(V3.mul([0,1,0],cos(rl)),V3.mul(rt,sin(rl))));
       c.pos=e;c.target=V3.add(e,f);c.up=up;c.near=.08;c.fov=1.15;G.shadowFocus=[19,12.5,30];G.shadowRange=30;return;
@@ -1203,7 +1209,7 @@
     rs.rotor=(rs.rotor==null?1:rs.rotor) + cl(S.rotT - rs.rotor,-raw*.25,raw*.25);rs.door=1;
     if(S.env){const e=G.env,f=S.env;if(e.exposure!==f.exposure||e.sunEl!==f.sunEl||e.indoor!==f.indoor||f.sunAz!=null&&e.sunAz!==f.sunAz) G.setEnv(f);}
     const kt=kit();if(kt.cabin.on) kt.cabin.M=S.HM;
-    if(W.gun) W.gun.M=M4.mul(S.HM,M4.trs(MOUNT,PI/2,-.12,0));
+    if(W.gun) W.gun.M=M4.mul(S.HM,S.ho?M4.trs(MOUNT,PI/2 + S.gy,S.gp,0):M4.trs(MOUNT,PI/2,-.12,0));// 손을 뗀 문 사수: 총은 놓은 자리(선회 한계)에 그대로
     for(const c of kt.charges) if(c.on&&c.blink) c._t=t;
     if(S.holeL&&S.scene==='in') L1([19,8.5,34],[.55,.62,.8],2,10,raw);
     // 시한폭탄
@@ -1254,7 +1260,7 @@
       if(ui.pa._t!==pa){ui.pa._t=pa;ui.pa.textContent=pa;ui.pa.style.display=pa?'block':'none';ui.pa.className=S.pw>0?'r':S.spare?'':'n';}
       const g=S.mode==='gun';ui.ht.style.display=g?'block':'none';
       if(g){ui.hti.style.width=(S.heat*100).toFixed(1) + '%';const l=S.oh?'과열!':'총열 온도';if(ui.htl._t!==l){ui.htl._t=l;ui.htl.textContent=l;ui.ht.className=S.oh?'oh':'';}}
-      const a=AR();ui.x.className=g?'g':'';ui.x.style.display=S.mode==='k7'||a&&a.view.ads>.5?'none':'block';
+      const a=AR();ui.x.className=g?'g':'';ui.x.style.display=S.mode==='k7'||S.ho||a&&a.view.ads>.5?'none':'block';// 손을 뗀 문 사수: 조준점 없음
       S.hm=mx(0,S.hm - raw*3);ui.hm.style.opacity=S.hm;
    }
     // 구조물 표지 (병사 85 이상 또는 150초 뒤)
@@ -1443,9 +1449,14 @@
       addEventListener('mousemove',e=>{
         if(!S.on||S.dead||!(document.pointerLockElement===G.canvas||e.buttons)) return;
         const a=AR(),sn=a&&a.bound?a.view.sens:1,k=.0022*sn,mxv=e.movementX||0,myv=e.movementY||0;
-        if(S.cm==='gun'){S.ry=cl(S.ry - mxv*k,-1.15,1.15);S.rp=cl(S.rp - myv*k,-1.15,.3);}
-        else if(S.cm==='ride'){S.ry=cl(S.ry - mxv*k,-S.rc[0],S.rc[0]);S.rp=cl(S.rp - myv*k,S.rc[1],S.rc[2]);}
-        else if(S.cm==='chute'){S.ry=cl(S.ry - mxv*k,-1,1);S.rp=cl(S.rp - myv*k,-1.3,1.1);}
+        // 좌우는 어느 시점이나 한 바퀴 (wrap: −π…π) · 위아래만 한계 — 문 사수는 선회 한계(TRV)에서 걸림: 조금 넘게 밀면 총과 함께 멈추고 (사격 계속)
+        //   한계 밖으로 .3 rad 만큼 더 밀면 총에서 손을 떼고 시점만 돎 (gunSync) · 한계 안으로 돌아오면 다시 잡음
+        if(S.cm==='gun'){const y=S.ry - mxv*k;
+          if(!S.ho&&ab(y)>TRV&&(S.pu+=ab(y) - TRV)<.3) S.ry=y>0?TRV:-TRV;
+          else {!S.ho&&ab(y)>TRV&&!S.gs&&(S.gs=y>0?1:-1);S.ry=wrap(y);if(ab(S.ry)<=TRV) S.pu=0;}
+          S.rp=cl(S.rp - myv*k,-1.15,.3);}
+        else if(S.cm==='ride'){S.ry=wrap(S.ry - mxv*k);S.rp=cl(S.rp - myv*k,S.rc[0],S.rc[1]);}
+        else if(S.cm==='chute'){S.ry=wrap(S.ry - mxv*k);S.rp=cl(S.rp - myv*k,-1.3,1.1);}
         else if(S.cm==='fp'&&S.die==null&&S.cl==null){me.yaw-=mxv*k;me.pit=cl(me.pit - myv*k,-1.3,1.3);me.sw[0]=cl(me.sw[0] - mxv*.002,-.3,.3);me.sw[1]=cl(me.sw[1] + myv*.002,-.3,.3);}
         else return;
         S.mv=2.5;

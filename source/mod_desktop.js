@@ -75,7 +75,13 @@
       if (document.pointerLockElement) document.exitPointerLock();
       show('pause');
     }
-    function resume() { show(''); G.paused = false; G.keys = {}; vol(); held = 0; }
+    function resume(esc) { show(''); G.paused = false; G.keys = {}; vol(); held = 0; esc || relock(); }
+    // '계속하기'(클릭 · Enter)로 돌아가면 시점 조작도 바로: 화면 가운데를 누른 것처럼 캔버스 클릭을 보냄 → 고정 여부는 스토리 · 전투 모듈의 캔버스 클릭 처리가 정함 (한 번만 요청)
+    //   방금 누른 입력이 있을 때만 (Esc 는 사용자 활성화가 아니라 고정이 거부됨) · 가운데를 덮은 카드(전사 · 끝 · 크레딧)가 있으면 보내지 않음 · 터치는 고정 없음
+    function relock() {
+      const c = G.canvas, ua = navigator.userActivation; if (!c || document.pointerLockElement || touch() || !(ua && ua.isActive)) return;
+      const r = c.getBoundingClientRect(); if (document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === c) c.dispatchEvent(new MouseEvent('click'));
+    }
     // 메뉴 없이 잠깐 멈춤 (mod_touch: 휴대폰을 세로로 돌렸을 때 "가로로 돌려 주세요" 화면 뒤에서) — 같은 G.paused 경로. 풀 때 메뉴가 열려 있으면 그대로 둠
     let held = 0;
     function hold(v) {
@@ -207,7 +213,7 @@
       if (e.code === 'Escape' && (menu || story())) { // 타이틀(진행 중인 스토리 없음)에서는 아무 일 없음
         e.preventDefault(); e.stopPropagation();
         if (menu === 'set') back();
-        else if (menu === 'pause') { if (performance.now() - openT > 400) resume(); } // 포인터 고정 해제로 막 열린 메뉴는 같은 Esc 로 닫지 않음
+        else if (menu === 'pause') { if (performance.now() - openT > 400) resume(1); } // 포인터 고정 해제로 막 열린 메뉴는 같은 Esc 로 닫지 않음 · Esc 로 닫으면 다시 고정하지 않음 (캔버스를 누르면 고정)
         else pause();
         return;
       }
