@@ -30,7 +30,7 @@ const DECODE = `G.sfx.init();for(const n of [1,2,3,4,5])G.voice.load(n);{const t
   const open = async (q, vp = { width: 960, height: 540 }) => {
     const p = await b.newPage({ viewport: vp }), logs = [];
     p.on('console', m => (m.type() === 'error' || m.type() === 'warning') && !IGN.test(m.text()) && logs.push(m.text().slice(0, 200))); p.on('pageerror', e => logs.push('pageerror ' + e.message));
-    await p.goto(`http://localhost:${PORT}/source/dev.html?q=LOW&${X106}&mods=${MODS}${q}`, { timeout: 120000 }); await p.waitForFunction(() => window.G && (G.ready || G.dead), null, { timeout: 180000 }); return [p, logs];
+    await p.goto(`http://localhost:${PORT}/source/dev.html?q=LOW&${X106}&mods=${MODS}${q}`, { waitUntil: 'domcontentloaded', timeout: 240000 }); await p.waitForFunction(() => window.G && (G.ready || G.dead), null, { timeout: 180000 }); return [p, logs];
   };
 
   // 1) 데이터 ↔ 대본
@@ -196,7 +196,11 @@ const DECODE = `G.sfx.init();for(const n of [1,2,3,4,5])G.voice.load(n);{const t
       o.cut=V.D.cut.slice(o.cut0);o.end=V.D.end.slice(o.end0);o.errs=G.errors.slice(0,4);G.story.title();return o;})()`);
     say(s.k === 's5:62' && s.tk < .5 && s.rate.length > 5 && s.rate.every(x => x === 1) && !s.cut.length && s.end.includes('s5:62'),
       `slow motion (G.timeK ${s.tk}): '${s.k}' plays at rate 1 to its end, not cut (${s.rate.length} frames · cut ${JSON.stringify(s.cut)})`);
-    say(!r.errs.length && !s.errs.length && !logs.length, `stops: no errors ${JSON.stringify(r.errs.concat(s.errs))} ${JSON.stringify(logs.slice(0, 3))}`);
+    // 위 슬로 모션 루프는 G.tick(그리기 포함)을 쉬지 않고 부름 (await null = 마이크로태스크뿐 · 끝은 스토리 시계라 실제 시간과 무관) → 0.4초 만에 프레임 ~170개가 GPU(swiftshader)
+    // 큐에 쌓이고, 그걸 그리는 데 부하에 따라 1~5분. 페이지를 닫아도 GPU 프로세스는 그 일을 계속해서 다음 페이지('mix')의 goto 가 load 에서 멈춤 (120초 초과로 실패하던 까닭)
+    // → 닫기 전에 GPU 큐가 빌 때까지 기다림 (최대 600초 · 걸린 시간을 적음)
+    const td = Date.now(), drained = await Promise.race([p.evaluate(() => G.dev.queue.onSubmittedWorkDone().then(() => 1)), new Promise(res => setTimeout(() => res(0), 600000))]);
+    say(!r.errs.length && !s.errs.length && !logs.length, `stops: no errors ${JSON.stringify(r.errs.concat(s.errs))} ${JSON.stringify(logs.slice(0, 3))} (GPU queue ${drained ? 'drained' : 'NOT drained'} in ${((Date.now() - td) / 1000).toFixed(1)} s before closing)`);
     await p.close();
   }
 
@@ -236,7 +240,7 @@ const DECODE = `G.sfx.init();for(const n of [1,2,3,4,5])G.voice.load(n);{const t
   if (want('settings')) {
     const ctx = await b.newContext({ viewport: { width: 1280, height: 720 } }), p = await ctx.newPage(), logs = [];
     p.on('console', m => (m.type() === 'error' || m.type() === 'warning') && !IGN.test(m.text()) && logs.push(m.text().slice(0, 200))); p.on('pageerror', e => logs.push('pageerror ' + e.message));
-    const go = async q => { await p.goto(`http://localhost:${PORT}/source/dev.html?q=LOW&step&desktop&${X106}&mods=${MODS}${q}`, { timeout: 120000 }); await p.waitForFunction(() => window.G && (G.ready || G.dead), null, { timeout: 180000 }); };
+    const go = async q => { await p.goto(`http://localhost:${PORT}/source/dev.html?q=LOW&step&desktop&${X106}&mods=${MODS}${q}`, { waitUntil: 'domcontentloaded', timeout: 240000 }); await p.waitForFunction(() => window.G && (G.ready || G.dead), null, { timeout: 180000 }); };
     await go('&lang=ko');
     const a = await p.evaluate(() => {
       G.desktop.settings('title'); const row = document.querySelector('#dk [data-k=voice]'), lab = row && row.previousElementSibling, prev = lab && lab.previousElementSibling;

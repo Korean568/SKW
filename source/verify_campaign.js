@@ -650,7 +650,8 @@ async function campaign(browser, G0, CHOICE, Q, OUT) {
   };
   const home = () => p.evaluate(() => { const ov = document.getElementById('ov'), H = G.story.H, vis = e => e && e.style.display !== 'none' && getComputedStyle(e).visibility !== 'hidden';
     return { ov: getComputedStyle(ov).display, view: H.v, cf: H.cf, save: G.story.saved(), ls: localStorage.getItem('skw-campaign'), items: [...ov.querySelectorAll(H.cf ? 'div.cf [data-f]' : H.v === 'single' ? 'div.sp>[data-f]' : 'div.hm [data-f]')].filter(vis).map(b => b.classList[0] + (b.classList.contains('f') ? '*' : '')), ctl: ov.querySelector('.ct small').textContent, any: G.story.S.on || [2, 3, 4, 5].some(n => G['story' + n].on), end: document.getElementById('end').style.display, menu: G.desktop ? G.desktop.menu : '', music: G.sfx && G.sfx.mode ? G.sfx.mode() : '',
-      cd: !!ov.querySelector('.hm .cd') && vis(ov.querySelector('.hm .cd')), df: vis(ov.querySelector('.sp .df')), dfv: (ov.querySelector('.sp .df b') || {}).textContent || '', // 크레딧 버튼 (엔딩을 본 뒤에만) · 난이도 줄 (싱글 칸 — 처음부터)
+      cd: !!ov.querySelector('.hm .cd') && vis(ov.querySelector('.hm .cd')), df: (e => !!e && e.style.display !== 'none')(ov.querySelector('.sp .df')), // 1.06: 줄의 display 만 (홈 화면에서는 싱글 칸 전체가 visibility:hidden 이라 vis() 로는 못 봄)
+       dfv: (ov.querySelector('.sp .df b') || {}).textContent || '', // 크레딧 버튼 (엔딩을 본 뒤에만) · 난이도 줄 (싱글 칸 — 처음부터)
       seen: G.story.seen(), ending: localStorage.getItem('skw-ending'), dls: localStorage.getItem('skw-diff'), diff: G.diff ? [G.diff.lv, G.diff.dmg, G.diff.aim, G.diff.re, G.diff.on ? 1 : 0] : null }; });
   const NORMAL = () => JSON.stringify(['normal', TN ? TN.dmg : NaN, TN ? TN.aim : NaN, TN ? TN.re : NaN, 1]); // 보통 · G.diff.T.normal 의 배율 (1.06: G.diff.on 은 늘 켜짐 — 난이도 줄이 처음부터)
   const locked0 = x => !x.cd && x.df && x.seen === 0 && x.ending === null && x.dls === null && JSON.stringify(x.diff) === NORMAL(); // 엔딩 전: 크레딧 없음 · 난이도 줄은 처음부터 (display — 싱글 칸 안) · 보통 · 고르지 않음

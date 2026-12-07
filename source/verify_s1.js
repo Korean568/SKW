@@ -4,7 +4,9 @@
 // cp:   체크포인트 — onSeg 가 메모리 체크포인트(G.story.cpm)를 남김 (꼬리 · 사수 · 공격 4) · 이어하기 start({beat,d}) = 그 자리 · 예비 방탄판 없이 전사 → 체크포인트부터 (stop 없이)
 // ext0: ?ext=0 = 1.05 흐름 (꼬리 · 사수 없음: go('tail') = 전투 · 50명 = 승리 · 끝 카드에 '증원' 없음)
 // en:   영어: 목표 줄 · 배너 (G.i18n)
-// knobs: 보통 · 어려움 (봇 · 피해 있음 · 전사하면 부활): 전투 · 꼬리 · 사수에서 RPG 사수(로켓 · AK 없음) · 수류탄 · 오류 없음 / 쉬움: RPG · 수류탄 · 측면 · 제압 · 돌진 = 없음
+// knobs: 보통 · 어려움 (봇 · 피해 있음 · 전사하면 부활): 전투 · 꼬리 · 사수에서 RPG 사수(AK 없음) · 수류탄 · 오류 없음 / 쉬움: RPG · 수류탄 · 측면 · 제압 · 돌진 = 없음
+//        + 봇 없이 가만히 선 플레이어(무적): 꼬리 구간의 RPG 사수가 무릎 자세로 겨눈 뒤(X.rpg.wind × G.diff.re) 로켓을 쏨 — 봇은 RPG 사수를 먼저 쏘므로
+//          봇 전투의 로켓 수는 운에 달림 (겨누는 중에 죽으면 0) → 로켓 검사는 여기서 (쉬움: 꼬리 수비도 AK → 사수 · 로켓 0)
 //        (쉬움 전투가 1.05 와 비트 단위로 같은지는 Math.random 순서 비교가 필요 — 기준 트리가 있어야 해서 여기서는 하지 않음 · A2 verify_diff same)
 const { chromium } = require('playwright');
 const FLAGS = ['--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--autoplay-policy=no-user-gesture-required'];
@@ -101,10 +103,15 @@ const LIB = `const step=n=>{for(let i=0;i<n;i++)${STEP}};const $=id=>document.ge
         for(const sgN of ['fight','tail','defend']){G.story.go(sgN);F.bot=true;let n=0;
           for(;n<${N};n++){${STEP};if(F.pl.dead&&n%40===39)F.revive();for(const e of F.E()){if(e.k)rpgE.add(e);}}
           o.seg[sgN]={k:F.D.seg[sgN]?F.D.seg[sgN].kills:0,deaths:F.D.seg[sgN]?F.D.seg[sgN].deaths:0,ht:F.D.ht,on:F.on};F.bot=false;}
-        o.rpg=rpgE.size;o.rpgAk=[...rpgE].filter(e=>e.P.gun==='ak').length;o.cnt=cnt;o.errs=G.errors.slice();G.story.title();step(2);return o;`);
-      const quiet = r.rpg === 0 && r.cnt.rocket === 0 && r.cnt.nade === 0;
-      say(r.lv === lv && (lv === 'easy' ? r.seg.fight.k > 0 && quiet : r.rpg > 0 && r.cnt.rocket > 0 && r.rpgAk === 0) && Object.values(r.seg).every(s => s.k > 0) && !r.errs.length && !logs.length,
-        `knobs ${lv}: ${lv === 'easy' ? 'no RPG carriers · rockets · grenades in the fight' : 'RPG carriers fire rockets (never an AK)'} · kills in every segment · no errors: ` + J({ ...r, logs: logs.slice(0, 3) }));
+        o.rpg=rpgE.size;o.rpgAk=[...rpgE].filter(e=>e.P.gun==='ak').length;o.cnt={...cnt};
+        // 봇 없이 · 무적(G.params god — 전사 · 체크포인트 다시 하기로 사수가 바뀌지 않게): 꼬리 구간 → 첫 로켓까지 (최대 600 걸음 = 30초 · 보통 ≈165 걸음)
+        cnt.rocket=0;G.params.set('god','1');G.story.go('tail');const iE=new Set();let wd0=0,n=0;
+        for(;n<600&&!cnt.rocket;n++){${STEP};for(const e of F.E())if(e.k){iE.add(e);if(e.wd>0&&!wd0)wd0=e.wd;}}
+        G.params.delete('god');o.idle={n,rocket:cnt.rocket,rpg:iE.size,ak:[...iE].filter(e=>e.P.gun!=='rpg7').length,wd0:+wd0.toFixed(3),wind:+(F.X.rpg.wind*G.diff.re).toFixed(3)};
+        o.errs=G.errors.slice();G.story.title();step(2);return o;`);
+      const quiet = r.rpg === 0 && r.cnt.rocket === 0 && r.cnt.nade === 0, I = r.idle;
+      say(r.lv === lv && (lv === 'easy' ? r.seg.fight.k > 0 && quiet && I.rpg === 0 && I.rocket === 0 : r.rpg > 0 && r.rpgAk === 0 && I.rpg > 0 && I.ak === 0 && I.rocket > 0 && I.wd0 === I.wind && I.wind > 0) && Object.values(r.seg).every(s => s.k > 0) && !r.errs.length && !logs.length,
+        `knobs ${lv}: ${lv === 'easy' ? 'no RPG carriers · rockets · grenades in the fight, none in the tail with an idle player' : `RPG carriers in the bot fight (never an AK · bot-run rockets ${r.cnt.rocket}, luck-dependent) · idle player in the tail: a carrier kneels ${I.wd0} s (= wind × re ${I.wind}) and fires a rocket (step ${I.n})`} · kills in every segment · no errors: ` + J({ ...r, logs: logs.slice(0, 3) }));
       await p.close();
     }
   }
