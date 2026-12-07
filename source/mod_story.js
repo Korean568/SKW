@@ -267,23 +267,32 @@
 
   /* ── 엔딩을 본 사람 ('skw-ending' = '1'): 홈의 '크레딧' 버튼 · 난이도 — 한 번 켜지면 그대로 (캠페인 저장을 지워도 · 처음부터 해도). 켜지는 때: 스토리 5 결말이 엔딩 크레딧으로 넘어갈 때(done) · 0.20 기록에 스토리 5 가 있을 때(migrate) ── */
   function seen(){mig||migrate();if(ended<0){ended=0;try {ended=localStorage.getItem(EKEY)==='1'?1:0;} catch (e){}}return ended;}
-  function unlock(){// 처음 켜질 때는 난이도를 보통에서 시작 (엔딩 전에 남은 'skw-diff' 는 버림)
-    const was=seen();ended=1;try {localStorage.setItem(EKEY,'1');} catch (e){}
-    if(was!==1){dw='normal';try {localStorage.removeItem(DKEY);} catch (e){}}
+  function unlock(){// 엔딩을 봄 → 어려움이 열림 (1.06: 엔딩 전에 고른 'skw-diff' 는 그대로 둠 — 난이도 줄이 처음부터 보이므로)
+    seen();ended=1;try {localStorage.setItem(EKEY,'1');} catch (e){}
     dApply();
  }
 
-  /* ── 난이도 (엔딩을 본 사람만 고름 · 'skw-diff'): 쉬움 · 보통 · 어려움 — 보통 = 지금 균형 그대로 (모든 배율 정확히 1 → 숫자가 비트 단위로 같음) · 엔딩을 안 봤으면 늘 보통
-     G.diff = {lv, dmg, aim, re, set(lv), step(±1), on, L, N, T}: 스토리 1 · 3 · 5 의 적 사격이 읽음 (스토리 2 · 4 는 플레이어가 다치지 않음) — 고르면 바로 적용 (다음 총알부터)
-       dmg = 적 총탄 · 대공포가 플레이어에게 주는 피해 (자기 로켓 · 불은 그대로) · aim = 적의 명중 확률 · re = 적이 표적을 잡고 쏘기까지의 반응 지연
-     각본(컷신 · 정해진 죽음 · 결말 · 고혁명 · 아군)은 피해 함수를 부르지 않으므로 그대로. 플레이어 회복(스토리 3) · 방탄판(스토리 1 · 5) 규칙도 그대로 */
+  /* ── 난이도 ('skw-diff' · 1.06): 쉬움 · 보통 · 어려움 — 난이도 줄은 처음 실행부터 보임 (싱글 칸 · 설정). 엔딩 전에는 쉬움 · 보통만 (◂ ▸ 가 어려움을 건너뜀 · 설정은 어려움 버튼을 숨김), 엔딩을 본 뒤에는 셋 다
+     저장 없음 = 보통 · 엔딩 전에 저장된 'hard' = 보통으로 씀 (저장은 그대로 — 엔딩을 보면 어려움). 1.05 의 옛 쉬움(.5 · .65 · 1.4)은 없앰: 새 쉬움 = 1.05 의 보통 그대로 (모든 배율이 1.05 값 → 숫자 · 난수 순서가 비트 단위로 같음)
+     G.diff = {lv, ...배율, set(lv), step(±1), on(늘 true), hardOK(엔딩을 봄 = 어려움을 고를 수 있음), L, N, T}: 스토리 1 · 3 · 5 가 읽음 (스토리 2 · 4 는 플레이어가 다치지 않음)
+       모듈은 dif=(k,d)=>G.diff&&G.diff[k]!=null?G.diff[k]:d 로 읽음 — d = 1.05 의 값 (mod_story 가 없는 시험 묶음에서도 그대로 동작)
+       dmg 적 총탄 · 대공포 피해 (자기 로켓 · 불은 그대로) · aim 적 명중 확률 · re 적 반응 지연 (스토리 1 은 맞고 멈칫하는 시간 .3초도 × re) · rof 연사 사이 쉬는 시간 (대공포 제외)
+       hp 적 보병 체력 배율 (Math.round · 스토리 1 적 · 스토리 5 2번째 전투 적 · 부하 둘 — 스토리 5 1번째 전투 보병 60 · 스토리 3 은 그대로 · 머리 999 는 어디서나 그대로)
+       spare 전투 시작 때 예비 방탄판 (최대 3 은 그대로 · 스토리 5 1번째 전투는 최소 2) · plate 스토리 1 시신의 방탄판 확률 · loot 시신 탄약 배율 (스토리 1 탄약 · 스토리 5 2번째 전투 AKM 의 탄) · drop 스토리 5 2번째 전투 AKM 떨굼 확률
+       regen 스토리 3 회복 [몇 초 뒤, 초당 HP] · hcd 스토리 5 1번째 전투 한 번 맞은 뒤 다시 맞기까지 · press 살아 있는 적 +n (스토리 1: LOW 는 9명 그대로) · capb 스토리 5 2번째 전투 동시 적 (LOW · MEDIUM · HIGH)
+       ally 스토리 5 2번째 전투 아군이 바로 쓰러뜨리는 수 상한 · rep 스토리 5 2번째 전투 안 보이면 자리 옮기기까지 초 · hold 스토리 1 적이 한 자리에서 버티는 시간 배율
+     dmg · aim · re · rof 는 고르면 바로 (다음 총알부터), spare · hp · press · loot 는 다음 적 · 다음 전투 시작부터. 각본(컷신 · 정해진 죽음 · 결말 · 고혁명 · 아군 · 처치 수)은 그대로 */
   const DKEY='skw-diff',DL=['easy','normal','hard'],DN={easy:'쉬움',normal:'보통',hard:'어려움'};
-  const DT={easy:{dmg:.5,aim:.65,re:1.4},normal:{dmg:1,aim:1,re:1},hard:{dmg:1.6,aim:1.3,re:.75}};
+  const DT={
+    easy:{dmg:1,aim:1,re:1,rof:1,hp:1,spare:3,plate:.15,loot:1,drop:.35,regen:[5,22],hcd:.7,press:0,capb:[4,5,6],ally:10,rep:2.5,hold:1},// = 1.05 보통 (정확히)
+    normal:{dmg:1.2,aim:1.2,re:.8,rof:.9,hp:1.2,spare:2,plate:.1,loot:.75,drop:.3,regen:[6,16],hcd:.6,press:1,capb:[5,6,7],ally:8,rep:1.8,hold:.85},
+    hard:{dmg:1.5,aim:1.4,re:.6,rof:.8,hp:1.5,spare:1,plate:.06,loot:.5,drop:.25,regen:[8,11],hcd:.5,press:2,capb:[5,7,8],ally:6,rep:1.2,hold:.7}};
   let dw=null;// 고른 난이도 (저장소에서 처음 읽을 때 · 막혀 있으면 이번 실행 동안만)
   const dWant=()=>{if(dw==null){dw='normal';try {const v=localStorage.getItem(DKEY);DT[v]&&(dw=v);} catch (e){}}return dw;};
-  const diff=G.diff={lv:'normal',dmg:1,aim:1,re:1,L:DL,N:DN,T:DT,set:dSet,step:d=>dSet(DL[(DL.indexOf(diff.lv) + DL.length + (d<0?-1:1)) % DL.length]),get on(){return seen()===1;}};
-  function dApply(){const l=seen()===1?dWant():'normal';Object.assign(diff,DT[l],{lv:l});dShow();}
-  function dSet(l){if(!DT[l]||seen()!==1) return;dw=l;try {localStorage.setItem(DKEY,l);} catch (e){}dApply();}
+  const dOpts=()=>seen()===1?DL:DL.slice(0,2);// 고를 수 있는 단계 (엔딩 전: 쉬움 · 보통)
+  const diff=G.diff=Object.assign({lv:'normal',L:DL,N:DN,T:DT,set:dSet,step:d=>{const L=dOpts();dSet(L[(L.indexOf(diff.lv) + L.length + (d<0?-1:1)) % L.length]);},get on(){return true;},get hardOK(){return seen()===1;}},DT.normal);
+  function dApply(){let l=dWant();l==='hard'&&seen()!==1&&(l='normal');Object.assign(diff,DT[l],{lv:l});dShow();}
+  function dSet(l){if(!DT[l]||!dOpts().includes(l)) return;dw=l;try {localStorage.setItem(DKEY,l);} catch (e){}dApply();}
 
   /* ── 장 넘김 카드: 스토리 n(1~4)이 끝나면 끝 카드 대신 '스토리 n — 끝' + 다음 이야기(제목 · 플레이어 줄 = CH) 4초 → 스토리 n+1 (처음 화면에서 begin 한 것과 같은 상태)
      #end 를 그대로 씀 (끝난 스토리는 카드 뒤에서 beat 'end' 로 켜진 채 → Esc · Android 뒤로 = 일시정지 메뉴, 세로 화면 · 앱 전환 = 멈춤, 처음 화면으로 = 취소 — 저장은 이미 n+1).
@@ -306,7 +315,7 @@
     play(n);
  }
 
-  /* ── 홈 (처음 화면): 싱글 · 멀티 (· 크레딧 — 엔딩을 본 사람만) → 싱글 칸: (난이도 ◂ 보통 ▸ — 엔딩을 본 사람만) · 이어하기(저장이 있을 때 · 아랫줄 = 이어 할 스토리) · 처음부터(스토리 2 이상 저장이 있으면 확인) · 뒤로
+  /* ── 홈 (처음 화면): 싱글 · 멀티 (· 크레딧 — 엔딩을 본 사람만) → 싱글 칸: (난이도 ◂ 보통 ▸ — 처음부터 늘 · 어려움은 엔딩을 본 사람만) · 이어하기(저장이 있을 때 · 아랫줄 = 이어 할 스토리) · 처음부터(스토리 2 이상 저장이 있으면 확인) · 뒤로
      멀티 = 준비 중 (누르면 안내 2.5초). 키: ↑ ↓ 고르기 · Enter 누르기 (홈 = 싱글, 싱글 칸 = 이어하기 또는 처음부터 · 난이도 줄 = 다음 단계) · ← → 난이도 줄에서 바꾸기 · Esc · Backspace 뒤로 (홈에서는 아무 일 없음 — 일시정지 메뉴 아님)
      #ov 의 글자는 다시 쓰지 않음 (mod_i18n · mod_desktop · mod_touch 가 붙인 것이 있음) — 칸을 보이고 숨기기만 (크레딧 버튼 · 난이도 줄은 처음부터 있고 엔딩을 안 봤으면 display:none) */
   const H={v:'home',cf:0,f:0,mn:0,n:0};// n = 이어하기 줄에 적은 스토리
@@ -320,9 +329,9 @@
     ui.ct.style.display=n?'':'none';ctl(H.n=n);dApply();
     H.f=H.v==='single'?Math.max(0,items().indexOf(n?ui.ct:ui.nw)):0;focus();// 싱글 칸은 이어하기(없으면 처음부터)에서 시작 — 위의 난이도 줄이 아님
  }
-  function dShow(){// 엔딩을 본 사람만: 홈의 크레딧 버튼 · 싱글 칸의 난이도 줄 (숨김 = display:none → ↑ ↓ 고르기에서도 빠짐) · 난이도 글자 (사전이 바꿈 — 단계가 바뀔 때만 다시 씀)
+  function dShow(){// 싱글 칸의 난이도 줄 (1.06: 처음부터 늘 보임) · 홈의 크레딧 버튼 (엔딩을 본 사람만 — 숨김 = display:none → ↑ ↓ 고르기에서도 빠짐) · 난이도 글자 (사전이 바꿈 — 단계가 바뀔 때만 다시 씀)
     if(!ui.df) return;const on=seen()===1;
-    ui.cd&&(ui.cd.style.display=on?'':'none');ui.df.style.display=on?'':'none';ui.ov.classList.toggle('ed',on);// #ov.ed: 홈 · 싱글 칸이 한 줄씩 길어짐 (mod_touch 가 낮은 가로 화면에서 조금 촘촘하게)
+    ui.cd&&(ui.cd.style.display=on?'':'none');ui.df.style.display='';ui.ov.classList.toggle('ed',on);ui.ov.classList.add('dr');// #ov.ed: 홈이 크레딧 버튼만큼 길어짐 · #ov.dr: 싱글 칸이 난이도 줄만큼 길어짐 (mod_touch 가 낮은 가로 화면에서 둘 다 조금 촘촘하게)
     if(ui.dv.dataset.v!==diff.lv){ui.dv.dataset.v=diff.lv;ui.dv.textContent=DN[diff.lv];}
  }
   function credits(){// 홈의 '크레딧' (엔딩을 본 사람만): 홈 글자를 숨기고 엔딩 크레딧 전체를 어두운 배경 위로 (스토리 5 장면 · 끝 카드 없음) → 끝나거나 건너뛰면 홈 그대로 (고른 버튼 · 저장 그대로)
@@ -544,7 +553,7 @@ html:not(.touch) #dl{max-width:max(240px,calc(92vw - 356px - 2.8em))}/* 좁은 �
       ui.nw.onclick=()=>saved()>=2?ask(1):play(1);
       ui.cy.onclick=()=>play(1);ui.cn.onclick=()=>ask(0);ui.back.onclick=()=>home('home');
       ui.cd&&(ui.cd.onclick=()=>credits());// 크레딧 (엔딩을 본 사람만 보임)
-      ui.df.onclick=e=>{const b=e.target.closest&&e.target.closest('button');diff.step(b&&b.dataset.d==='-1'?-1:1);};// 난이도: ◂ ▸ · 줄의 나머지(또는 Enter) = 다음 단계 (어려움 다음은 쉬움)
+      ui.df.onclick=e=>{const b=e.target.closest&&e.target.closest('button');diff.step(b&&b.dataset.d==='-1'?-1:1);};// 난이도: ◂ ▸ · 줄의 나머지(또는 Enter) = 다음 단계 (마지막 다음은 쉬움 — 엔딩 전에는 쉬움 · 보통만)
       ui.ov.querySelectorAll('[data-f],.df button').forEach(b=>b.tabIndex=-1);
       ui.ov.addEventListener('mousedown',e=>{e.target.closest&&e.target.closest('button')&&e.preventDefault();});
       ui.ov.addEventListener('mouseover',e=>{const b=e.target.closest&&e.target.closest('[data-f]'),i=b?items().indexOf(b):-1;if(i>=0&&i!==H.f){H.f=i;focus();}});

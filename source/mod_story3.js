@@ -2,7 +2,7 @@
 /* STORY 3 — 북한 주석궁 : 다시 지금 북한으로 (조선민주주의인민공화국편) · 흐름 · 1인칭 · 단검/투척단검 호위전 · 엔딩 */
 {
   const PP=G.people,{sin,cos,atan2,hypot:H,min:mn,max:mx,abs:ab,PI}=Math,cl=G.clamp,R=Math.random;
-  const dif=k=>G.diff?G.diff[k]:1;// 난이도 배율 (mod_story 의 G.diff: dmg 적 총탄 피해 · aim 'me' 적의 명중 확률 · re 'me' 적의 반응 지연 — 보통 = 1)
+  const dif=(k,d=1)=>G.diff&&G.diff[k]!=null?G.diff[k]:d;// 난이도 (mod_story 의 G.diff · d = 1.05 의 값 = 쉬움): dmg 적 총탄 피해 · aim 'me' 적의 명중 확률 · re 'me' 적의 반응 지연 · regen 회복 [몇 초 뒤, 초당 HP] — 적 체력은 그대로 (단검 · 뒤찌르기)
   const BEATS=['meet','leave','storm','call','escort','escort2','office','ambush','shot','end'];
   const ME='리충성 최고령도자';
   // 대본: [화자,대사,연출?] / '*' 해설 / '!' 연출,대기초 / '?' 조작 관문 / '@' 장면. 괄호 지문은 연출로만 (대사칸에 쓰지 않음)
@@ -527,7 +527,7 @@
     if(!ui.f) return;
     const sh=S.arm&&!S.dead&&S.beat!=='end';ui.f.style.display=sh?'block':'none';
     if(!sh) return;
-    if(S.t - me.ht>5) me.hp=mn(100,me.hp + 22*dt);
+    const rg=dif('regen',[5,22]);if(S.t - me.ht>rg[0]) me.hp=mn(100,me.hp + rg[1]*dt);// 회복: 난이도 regen (쉬움 5초 뒤 초당 22 · 보통 6초 · 16 · 어려움 8초 · 11)
     S.hu=mx(0,S.hu - dt*1.5);S.hm=mx(0,S.hm - dt*4);
     ui.hpi.style.width=me.hp + '%';ui.hpb.textContent=Math.ceil(me.hp);
     ui.bv.style.opacity=mx(S.hu,me.hp<40?(1 - me.hp/40)*.8:0);ui.hm.style.opacity=S.hm;

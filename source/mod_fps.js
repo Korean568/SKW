@@ -5,7 +5,7 @@
   // 추락 시 뒤쪽 동체의 상대 변환 (mod_cabin 과 같은 상수) — 뒤 동체 바닥 높이 계산용
   const TZ=-6.45,TR=M4.mul(M4.trs([-.5,.85,TZ-1.3],.1,.03,-.16),M4.trs([0,-1,-TZ])),TRI=M4.invert(TR);
   const AR=G.arms; // 무기 · 탄약 · 사격 · 바닥 총은 mod_arms (이 모듈은 적 · 아군 · 방탄판 · 피해 · HUD 틀)
-  const dif=k=>G.diff?G.diff[k]:1; // 난이도 배율 (mod_story 의 G.diff: dmg 적 총탄 피해 · aim 적 명중 확률 · re 적 반응 지연 — 보통 = 1, 엔딩을 안 봤으면 늘 보통)
+  const dif=(k,d=1)=>G.diff&&G.diff[k]!=null?G.diff[k]:d; // 난이도 (mod_story 의 G.diff · d = 1.05 의 값 = 쉬움): dmg 적 총탄 피해 · aim 적 명중 확률 · re 적 반응 지연 · rof 연사 쉬는 시간 · hp 적 체력 · spare 예비 방탄판 · plate 시신 방탄판 확률 · loot 시신 탄약 · press 적 +n · hold 버티는 시간
   const ONA={free:1,fire:1,ads:1,sw:1,use:1,rl:1},RPA={free:1,fire:0,ads:0,sw:0,use:1,rl:0},OFFA={free:0,fire:0,ads:0,sw:0,use:0,rl:0};
   const DROP1={k2:12,k2c1:4,k2c:10,k2a:10,m16:10,aug:8,akm:6,k7:8,k14:6,rpg7:4,m134:3}; // 바닥 총 가중치 (§4.2 · 중화기 1개 · K14 1개)
   const D={ht:0,mh:100,pk:0,get sh(){return AR.D.shots;}}; // 검증용 통계
@@ -95,7 +95,7 @@
   /* ── 시작 · 종료 ── */
   function start(o={}){
     stop();o0=o;T=0;
-    Object.assign(D,{ht:0,mh:100,pk:0});Object.assign(S,{hp:100,plate:100,spare:3,body:0,dead:0,scope:0,kills:0,total:o.total||50,alive:0});
+    Object.assign(D,{ht:0,mh:100,pk:0});Object.assign(S,{hp:100,plate:100,spare:dif('spare',3),body:0,dead:0,scope:0,kills:0,total:o.total||50,alive:0}); // 예비 방탄판: 난이도 (쉬움 3 · 보통 2 · 어려움 1 — 줍기 최대 3 은 그대로)
     const s=o.pos||C.w([0,0,2]);
     Object.assign(pl,{p:[s[0],s[1],s[2]],yaw:o.yaw??-PI/2,pit:-.04,vy:0,cr:0,ads:0,hurt:9,ex:0,dead:0,end:0,rp:0,iv:0,bn:0,bt:0,ended:0,bot:null,rt:0,lt:-9});
     pl.p[1]=floorAt(pl.p[0],pl.p[2],pl.p[1]+1)[0];kp.Space=1; // 컷신에서 누른 채 넘어온 Space 로는 뛰지 않음 (새로 눌러야 점프)
@@ -159,14 +159,14 @@
     for(let k=0;k<12&&!sp;k++){const c=K[(R()*K.length)|0];if(k>9||!los(eye,v3(c,[0,1.5,0])))sp=c;}
     const P=PP.add('nk',{p:[sp[0]+R()*2-1,sp[1],sp[2]+R()*2-1],pose:'run',gun:'ak',seed:100+dir.n*7});
     P.p[1]=C.ground(P.p[0],P.p[2]);
-    E.push({P,path:route(P.p),wi:0,st:'go',t:0,tg:null,re:0,bn:0,bt:0,nb:0,hp:100,stuck:0,slot:[0,0],key:''});
+    E.push({P,path:route(P.p),wi:0,st:'go',t:0,tg:null,re:0,bn:0,bt:0,nb:0,hp:Math.round(100*dif('hp')),stuck:0,slot:[0,0],key:''}); // 체력 × 난이도 hp (머리 999 는 그대로)
     dir.n++;
   }
   function director(dt){
     S.alive=E.filter(e=>!e.P.dead).length;
     if(pl.dead)return; // 죽어 있는 동안에는 새 적이 나오지 않는다
     dir.t-=dt;
-    const want=min(9,6+(S.kills/12|0));
+    const pr=dif('press',0),want=min(9+(G.Q.level>0?pr:0),6+pr+(S.kills/12|0)); // 난이도 press: 적 +n (LOW 는 9명을 넘지 않음)
     if(dir.n<S.total&&S.alive<want&&dir.t<=0){spawn();dir.t=dir.n<6?.35:1+R();}
   }
   const chest=P=>{const e=PP.eye(P);return[e[0],e[1]-.3,e[2]];};
@@ -190,7 +190,7 @@
       P.pose=fz[1]?'walk':'run';P.aim=null;
       if(L<.15||e.t>14){ // 도착 (또는 막힘 → 다음 지점)
         e.goal=null;e.t=0;
-        if(w.st&&L<.5){e.st='hold';e.ht=4+R()*5+(e.wi===e.path.length-1?1e9:0);e.cpose=w.st===1?'crouch':'aim';e.bn=0;}
+        if(w.st&&L<.5){e.st='hold';e.ht=(4+R()*5)*dif('hold')+(e.wi===e.path.length-1?1e9:0);e.cpose=w.st===1?'crouch':'aim';e.bn=0;}
         else{free(e);e.wi=min(e.wi+1,e.path.length-1);}
       }else{
         const ox=P.p[0],oz=P.p[2],s=min(L,sp*dt);
@@ -219,7 +219,7 @@
       e.re-=dt;
       if(e.re<=0&&e.bt<=0){
         if(e.nb<=0){e.nb=3+(R()*4|0);}
-        shotE(e,tg);e.nb--;e.bt=e.nb>0?.1:(e.bn++,.7+R()*1.3);
+        shotE(e,tg);e.nb--;e.bt=e.nb>0?.1:(e.bn++,(.7+R()*1.3)*dif('rof'));
       }
     }else{P.aim=null;}
     P.pose=tg&&e.bt>0&&e.nb>0?'fire':e.cpose;
@@ -242,16 +242,16 @@
     if(!hit){const t=solid(o,dd,60);if(t<60)G.fx.burst('hit',v3(o,dd,t),{size:.12});}
   }
   function kill(e,head){
-    const P=e.P;P.pose='dead';P.dead=true;P.aim=null;e.ammo=20+(R()*30|0);e.td=T;e.pl=R()<.15;e.gun=1; // 15% 방탄판 · AKM 은 총째로 가져가기 전까지 시신에 남는다
+    const P=e.P;P.pose='dead';P.dead=true;P.aim=null;e.ammo=Math.round((20+(R()*30|0))*dif('loot'));e.td=T;e.pl=R()<dif('plate',.15);e.gun=1; // 방탄판 확률 · 탄약 배율 = 난이도 (쉬움 15% · ×1) · AKM 은 총째로 가져가기 전까지 시신에 남는다
     free(e);S.kills++;
     const dead=E.filter(x=>x.P.dead),cap=G.Q.level?22:9; // 시신 수 제한 (LOW 는 적게)
-    if(dead.length>cap){const o=dead[0];PP.remove(o.P);E.splice(E.indexOf(o),1);}
+    if(dead.length>cap){const o=dead.find(x=>!x.pl&&!(x.ammo>0))||dead.find(x=>!x.pl)||dead[0];PP.remove(o.P);E.splice(E.indexOf(o),1);} // 이미 뒤진 시신(방탄판 · 탄약 없음)부터 치움 → 다음은 방탄판 없는 것 → 가장 오래된 것 (LOW 에서 안 주운 방탄판이 사라지지 않게)
     if(S.kills>=S.total&&!pl.dead)finish(); // 죽어 있는 동안 아군이 끝내도 승리는 부활 뒤에 (전사 화면을 덮지 않게)
   }
   function damage(e,dmg,part){
     if(e.P.dead)return;
     e.hp-=part==='head'?999:part==='limb'?dmg*.6:dmg;
-    if(e.hp<=0)kill(e,part==='head');else{e.P.pose='hit';e.re=max(e.re,.3);}
+    if(e.hp<=0)kill(e,part==='head');else{e.P.pose='hit';e.re=max(e.re,.3*dif('re'));} // 맞고 멈칫 .3초 × 난이도 re
   }
 
   /* ── 아군: 엄폐 자리에서 보이는 적을 쏜다 (죽지 않음) ── */

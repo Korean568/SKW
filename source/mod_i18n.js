@@ -92,7 +92,7 @@
     '이어하기':'Continue','처음부터':'New Game','◂ 뒤로':'◂ Back','시작':'Start','취소':'Cancel','뒤로':'Back',
     '다음 이야기':'Next Chapter',
     '크레딧':'Credits',// 홈의 크레딧 버튼 (엔딩을 본 사람만)
-    '난이도':'Difficulty','쉬움':'Easy','어려움':'Hard','난이도 낮추기':'Lower difficulty','난이도 올리기':'Raise difficulty',// 난이도 (싱글 칸 · 설정 — 엔딩을 본 사람만) · '보통' = 'Medium' (mod_enui — 자막 크기와 같은 말)
+    '난이도':'Difficulty','쉬움':'Easy','어려움':'Hard','난이도 낮추기':'Lower difficulty','난이도 올리기':'Raise difficulty',// 난이도 (싱글 칸 · 설정 — 1.06 부터 처음부터 보임 · 어려움은 엔딩을 본 사람만) · '보통' = 'Medium' (mod_enui — 자막 크기와 같은 말)
   });
   G.i18n.re([
     [/^고위간부 (\d+)$/,'Senior Official $1'],

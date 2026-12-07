@@ -59,6 +59,7 @@
     // 만든 사람들 — 이름은 가린 글자(*) 그대로 두고 로마자로 (성은 흔히 쓰는 표기 · 이름은 게임 인물처럼 국어의 로마자 표기법)
     '총괄':'Executive','총괄 디렉터':'Executive Director','성우':'Voice Cast','연출':'Direction','스토리 기획':'Story','더빙 대본':'Dubbing Script',
     '제작 지원':'Production Support','제작 공간 지원':'Production Space','구름반':'Gureumban',
+    '제공':'Contributors','해킹 방지 프로그램 제공':'Anti-Hack Program','아이스크림 가게 로고 제공':'Ice Cream Shop Logo','김도윤의 구름 바라':"Kim Do-yun's Gureum Bara",
     '박창원 / 신영호':'Park Chang-won / Shin Yeong-ho','이자용 / 고혁명':'Lee Ja-yong / Ko Hyeok-myeong','북한병사들':'KPA soldiers',
     '조*준':'Cho *-jun','권*현':'Kwon *-hyeon','신*우':'Shin *-u','권*민':'Kwon *-min','김*민':'Kim *-min','김*윤':'Kim *-yun','김*윤, 신*우, 조*준':'Kim *-yun, Shin *-u, Cho *-jun',
     '이야기':'Chapters','등장인물':'Cast','대한민국 국군':'Republic of Korea Armed Forces','조선민주주의인민공화국':"Democratic People's Republic of Korea",'그 밖의 인물':'Others',
@@ -67,6 +68,7 @@
     '만든 방법':'How It Was Made','자체 제작 WebGPU 엔진':'A custom-built WebGPU engine',
     '모델 · 텍스처 · 음악 · 효과음은 모두 코드로 만들었습니다':'Every model, texture, music track and sound effect is generated in code',
     '스튜디오 로고 · 목소리 녹음 말고는 그림 · 소리 · 글꼴 파일 없이 HTML 한 파일':'One HTML file — no image, sound or font files apart from the studio logo and the voice recordings',
+    '로고 그림 · 목소리 녹음 말고는 그림 · 소리 · 글꼴 파일 없이 HTML 한 파일':'One HTML file — no image, sound or font files apart from the logos and the voice recordings',
     '플랫폼':'Platforms','PC (Electron) · Android (AndroidX WebKit) · iOS · 브라우저':'PC (Electron) · Android (AndroidX WebKit) · iOS · Browser',
     // 영감을 받은 작품 (작품 이름 줄 'Call of Duty: Modern Warfare 4' 는 두 언어 같음) · 고지 문구는 제작자가 정한 글자 그대로
     '영감을 받은 작품':'Inspired by',

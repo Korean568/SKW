@@ -9,7 +9,7 @@
     const KEY = 'skw-desktop-settings', TITLE = 'Second Korean Wars · 제 2차 한국전쟁';
     const ls = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem(k)); localStorage.setItem(k, JSON.stringify(v)); } catch (e) { return null; } };
     // 설정: q 그래픽('auto' | 등급 이름 'Very Low'…'Ultra' — 예전 저장값 LOW/MEDIUM/HIGH 도 G.tierOf 로 읽음) · scale 렌더 배율(0 = 자동 동적 해상도, 50~100 수동) · fs 전체 화면 · vol 소리 · voice 대사 목소리(mod_voice — 전체 소리 크기에 곱해짐) · sens 마우스 감도 · sub 자막(s|m|l)
-    //   (설정 화면 맨 위 '난이도' 줄은 엔딩을 본 사람만 보이고, 값은 cfg 가 아니라 mod_story 의 G.diff 가 'skw-diff' 에 따로 저장 — 이 모듈이 없는 판에서도 같은 값)
+    //   (설정 화면 맨 위 '난이도' 줄은 처음부터 보이고 — 어려움 버튼은 엔딩을 본 사람만 — 값은 cfg 가 아니라 mod_story 의 G.diff 가 'skw-diff' 에 따로 저장 — 이 모듈이 없는 판에서도 같은 값)
     const cfg = Object.assign({ q: 'auto', scale: 0, fs: null, vol: 1, voice: 1, sens: 1, sub: 'm' }, ls(KEY) || {});
     const save = () => ls(KEY, cfg);
     const dynURL = G.params.get('dyn'); // 주소로 준 ?dyn=0 은 존중
@@ -104,7 +104,7 @@
     /* ── 설정 화면 갱신 ── */
     function sync() {
       const r = ui.s, seg = (k, v) => r.querySelectorAll(`[data-k=${k}] button`).forEach(b => b.classList.toggle('on', b.dataset.v === String(v)));
-      const df = r.querySelector('[data-k=dif]'); if (df) { const on = !!(G.diff && G.diff.on); df.style.display = df.previousElementSibling.style.display = on ? '' : 'none'; on && seg('dif', G.diff.lv); } // 난이도: 엔딩을 본 사람만 (mod_story 의 G.diff)
+      const df = r.querySelector('[data-k=dif]'); if (df) { const on = !!(G.diff && G.diff.on); df.style.display = df.previousElementSibling.style.display = on ? '' : 'none'; if (on) { const hb = df.querySelector('[data-v=hard]'); hb && (hb.style.display = G.diff.hardOK === false ? 'none' : ''); seg('dif', G.diff.lv); } } // 난이도: 처음부터 보임 (mod_story 의 G.diff) · 어려움 버튼은 엔딩을 본 사람만 (hardOK)
       seg('q', G.qManual ? G.Q.name : 'auto'); r.querySelector('[data-k=q] .qa').textContent = ` (${autoName()})`; seg('sub', cfg.sub); G.i18n && seg('lang', G.lang); seg('sc', cfg.scale ? '' : 'auto');
       const sc = r.querySelector('[data-k=sc] input'); sc.value = cfg.scale || Math.round(G.dyn * 100);
       r.querySelector('[data-k=sc] output').textContent = scOut(cfg.scale || Math.round(G.dyn * 100));
