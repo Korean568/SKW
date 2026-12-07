@@ -32,5 +32,13 @@
     '그렇다면 동무는 특별히 나중에 두개골을 으스러주겠소!':'Then I shall save you for later, Comrade — and crush your skull myself!',
     '리옥선 동지, 동무는 남조선을 이길 수 없습네다.':'Comrade Ri Ok-seon, you cannot defeat the South.',
     '어디 두고 보라지!':'We shall see about that!',
+    // 1.06 착륙장 방어 (lz): 목표 · 전사 카드 (헬기를 잃음) — 방탄판 HUD · '전사' · '김민철 하사가 쓰러졌다' · 걸어서 조작 안내는 mod_en1 · mod_en5 · mod_i18n
+    '▸ 고혁명의 헬기를 지켜라':"▸ Protect Ko Hyeok-myeong's helicopter",
+    '작전 실패':'Mission failed','헬기가 파괴되었다':'The helicopter was destroyed',
   });
+  G.i18n.re([// 수가 들어간 글자 (1.06 착륙장): 헬기 막대 · 공격 표지 · 쉼 세기
+    [/^헬기 (\d+)%$/,'Helicopter $1%'],
+    [/^공격 (\d+)\/(\d+)$/,'Wave $1/$2'],
+    [/^다음 공격까지 (\d+)초$/,'Next wave in $1s'],
+  ]);
 }

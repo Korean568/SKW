@@ -94,10 +94,16 @@ if(G.i18n){
       'WASD move · Shift run · Space jump · C crouch · Left click fire · Right click aim · R reload · E pick up · F swap plate · T scope · B fire mode · 1–4 weapons · Wheel switch weapon',
     '북한군 제압 완료':'KPA Neutralized',
     '추락 현장을 지켜냈다':'The crash site is secured',
+    /* ── 1.06 확장 구간 (mod_fps: #ct 목표 줄 · #fe 배너 · 끝 카드) — 대사 아님 ── */
+    '1차 공격 격퇴':'First assault repelled','꼬리 동체 확보':'Tail section secured',
+    '꼬리 동체를 되찾아라':'Retake the tail section','꼬리 동체 안으로 들어가라':'Get inside the tail section',
+    '추락 현장으로 복귀':'Return to the crash site','추락 현장을 지켜라':'Hold the crash site',
+    '증원 북한군':'KPA reinforcements',
   });
   G.i18n.re([
     [/^무방비 · 피격 (\d)\/2$/,'Exposed · hits $1/2'],
     [/^남는 예비 방탄판 (\d+)개$/,(m,n)=>'Spare plates left: '+n],
+    [/^공격 (\d+)\/(\d+)$/,'Wave $1/$2'],[/^다음 공격 (\d+)초$/,'Next wave in $1s'], // 1.06 사수 구간 (#ct 목표 줄)
   ]);
   /* 영어일 때만: 긴 영어 글자가 넘치지 않게 (한국어 화면은 그대로) */
   G.css(`html[lang=en] #fd b{font-size:clamp(30px,5.4vw,70px);letter-spacing:.16em;margin-right:-.16em}

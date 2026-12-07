@@ -31,7 +31,12 @@
     ['박창원','돌격!!'],['김민철','죽어라!!'],['마스크 대령','돌격하라!!'],['김민철','저 tlqkf놈들의 두개골을 박살내주마!!!'],['박창원','뒤져라 이 🐶씹ㅅㄲ들아!!'],['신영호','뒤져!!!'],
     ['!','hold',0],
   ];
-  const BEATS=['cruise','talk','hit','fall','news','crash','board','fight','end'];
+  const BEATS=['cruise','talk','hit','fall','news','crash','board','fight','tail','defend','end'];
+  // 1.06 확장 (CONTRACT v9 · WP-B): 새 장면 = 대본 줄 없음 (G.STORY 그대로) — 전투(mod_fps) 안의 구간 · ?ext=0 이면 없음 (1.05 흐름)
+  const XBEATS=['tail','defend'];
+  const EXT=()=>G.params.get('ext')!=='0';
+  const RESUME=['fight','tail','defend'];// 이어하기로 들어갈 수 있는 장면 (컷신은 없음)
+  const HOLD=G.STORY.findIndex(l=>l[0]==='!'&&l[1]==='hold');// 65: 대본 끝 ['!','hold',0] — 새 장면은 여기서 (대사를 다시 읽지 않음)
   const who={'마스크 대령':'col','박창원':'park','김전부':'jb','이자용':'lee','신영호':'shin','김민철':'me'};
   const COL={'김민철':'#8fd0ff','마스크 대령':'#ffb46e','박창원':'#9be38f','김전부':'#f3dd72','이자용':'#d6a6ff','신영호':'#ff9191','뉴스 앵커':'#d8dde6'};
   // cm 카메라: title·ext·seat·scr(모니터)·stand·fps / fm 비행: 0 순항·1 강하·2 접근·3 현장
@@ -163,16 +168,21 @@
     if(a==='fight') fight();
     if(a==='hold') S.nx=1e9;
  }
-  function fight(){
-    S.cm='fps';S.fix=null;G.sfx.music('combat');
+  function fight(o){// o (1.06): {seg:'fight'|'tail'|'defend', cp: 체크포인트 d} — 없으면 1.05 그대로 (전투 시작 = k0)
+    o=o||{};S.cm='fps';S.fix=null;G.sfx.music('combat');
     const allies=['col','park','lee','shin'].map(k=>W[k]);
     if(fpsOK()){
       for(const P of EN) PP.remove(P);EN.length=0;
-      const cp=S.cp;S.cp=0;// 체크포인트(예비 방탄판 없이 전사) → 전투 시작부터 다시
-      try {G.fps.start({pos:C.w([0,0,1.6]),eye:C.w([0,1.62,1.6]),yaw:C.K.site.yaw,allies,total:50,onEnd:end,cp,onRetry:()=>{go('fight');S.cp=1;}});}
+      const cp=o.cp||S.cp,seg=o.seg||'fight';S.cp=0;// 체크포인트(예비 방탄판 없이 전사) → 전투 시작부터 다시 · 객체 = 이어하기 · 구간
+      // onSeg: 구간이 바뀌거나 중간 체크포인트 (전투 25명 · 꼬리 · 사수 · 공격 4) → 장면 이름 + G.story.cp (캠페인이면 저장 + 알림)
+      try {G.fps.start({pos:C.w([0,0,1.6]),eye:C.w([0,1.62,1.6]),yaw:C.K.site.yaw,allies,total:50,onEnd:end,cp,seg,ext:EXT(),onRetry:()=>{go('fight');S.cp=1;},
+        onSeg:(b,d)=>{if(S.beat==='end') return;S.beat=b;cp1(b,d);}});
+        if(seg==='fight'&&!(cp&&typeof cp==='object')) cp1('fight',{k:0});// k0: 전투 시작 (이어하기 = 1.05 길 go('fight') — 함성 다시)
+     }
       catch (e){G.err('[story] fps.start ' + e);S.fb=1;S.cm='stand';}
    } else {S.fb=1;S.cm='stand';} // 전투 모듈이 없을 때: 분대가 자동으로 소탕 → 승리
  }
+  function cp1(b,d){try {G.story.cp(1,b,d)&&G.story.cpToast();} catch (e){G.err('[story] cp ' + e);}}// 체크포인트 (캠페인 스토리 1 일 때만 저장 · 알림)
   function fallback(dt){
     S.fbt=(S.fbt||0) + dt;
     const live=EN.filter(P=>!P.dead);
@@ -184,10 +194,11 @@
     if(S.beat==='end') return;
     S.beat='end';S.win=win;S.cm=S.cm==='fps'?'stand':S.cm;S.fb=0;S.nx=1e9;showDl(0);
     try {fpsOK()&&G.fps.on&&G.fps.stop&&G.fps.stop();} catch (e){G.err('[story] fps.stop ' + e);}
-    const k=(fpsOK()&&G.fps.S&&G.fps.S.kills)||S.kills;
+    G.hazard&&G.hazard.clear();
+    const F1=fpsOK()&&G.fps,sf=F1&&F1.D&&F1.D.seg&&F1.D.seg.fight,k=(sf?sf.kills:F1&&F1.S&&F1.S.kills)||S.kills,rn=win&&F1&&F1.rein&&F1.rein();// 사살 = 1차 공격(전투 구간)의 처치 · 1.06 증원 = 꼬리 + 사수 구간
     document.pointerLockElement&&document.exitPointerLock();
     G.sfx.music(win?'calm':'off');
-    const kl=`<p>사살한 북한군 <b>${k}</b> / 50</p>`;
+    const kl=`<p>사살한 북한군 <b>${k}</b> / 50</p>` + (rn?`<p>증원 북한군 <b>${rn.k}</b> / ${rn.n}</p>`:'');
     if(win&&next(1,kl)) return;// 캠페인: 끝 카드 대신 장 넘김 카드 → 스토리 2
     ui.end.innerHTML=win?`<h2>스토리 1 — 끝</h2>${kl}<button>처음 화면</button>`:`<h2 class=r>전사</h2>${kl}<button>다시 싸우기</button><button>처음 화면</button>`;// (스토리 2 모듈이 없는 시험 묶음 · 쓰이지 않는 패배 카드)
     const bs=ui.end.querySelectorAll('button');bs[bs.length - 1].onclick=()=>G.story.title();// 처음 화면
@@ -206,12 +217,17 @@
     G.voice&&G.voice.say('s1:' + (S.i - 1),s,S);// 녹음된 목소리 (mod_voice): 있으면 lineEnd · nx 를 목소리 끝(+.25 초)까지 늘림
     if(S.fix&&w!=='김민철') S.fix=null;
  }
-  function go(name){// 테스트 훅 · 재시작: 해당 장면 상태로 정확히 점프
+  function go(name,o){// 테스트 훅 · 재시작 · 이어하기: 해당 장면 상태로 정확히 점프 · o = {cp: 체크포인트 d} (1.06)
+    if(XBEATS.includes(name)&&!EXT()) name='fight';// ?ext=0: 새 장면 없음 → 전투
+    const cp=o&&o.cp&&typeof o.cp==='object'&&!Array.isArray(o.cp)?o.cp:null;
+    const direct=XBEATS.includes(name)||name==='fight'&&cp&&cp.k>=1;// 대본 줄이 없는 자리 (꼬리 · 사수 · 전투 25명): 대본 끝(HOLD)에서 바로 전투 — 함성 · 대사를 다시 읽지 않음
     const i=G.STORY.findIndex(l=>l[0]==='@'&&l[1]===name);
     try {if(fpsOK()&&G.fps.on) G.fps.stop();} catch (e){G.err('[story] ' + e);}
+    G.hazard&&G.hazard.clear();
     ui.end&&(ui.end.style.display='none');ui.ov&&(ui.ov.style.display='none');ui.cap&&(ui.cap.style.opacity=0);
     S.on=1;S.t=0;wait.length=0;S.kills=0;
     if(name==='end'){prep('fight');S.cm='stand';S.beat='fight';end(true);return;}
+    if(direct){prep(name);for(const k of ['engine','cabin','siren','missile']) G.sfx.loop(k,0);S.beat=name;S.i=HOLD;S.nx=0;S.yaw=.3;S.pit=-.05;showDl(0);fight({seg:name,cp:cp||{}});return;}// 추락 뒤 (기내 소리 끔 — crash 장면과 같게)
     prep(name);S.beat=name;S.i=i<0?0:i;S.nx=0;
     S.cm={cruise:'ext',talk:'seat',hit:'ext',fall:'seat',news:'scr',crash:'seat',board:'stand',fight:'stand'}[name]||'seat';
     S.yaw=name==='board'?.55:.3;S.pit=-.05;showDl(0);
@@ -435,7 +451,11 @@
     if(H.v==='single'){home('home');return true;}
     return false;
  }
-  function start(o){G.sfx.init();G.sfx.loop('engine',1,{gain:.3,rate:1.6});G.sfx.loop('cabin',1,{gain:.4});G.sfx.music('calm');go((+G.params.get('story')||1)<2&&G.params.get('scene')||'cruise');}// o = 이어하기 체크포인트 {beat, d} (begin 이 넘김 — 쓰는 것은 스토리 1 구역 · WP-B)
+  function start(o){// o = 이어하기 체크포인트 {beat, d} (begin 이 넘김) — RESUME 장면만 (전투 k0 = 1.05 그대로 go('fight') · 25명 · 꼬리 · 사수 · 공격 4 = 대본 끝에서 바로 전투)
+    const sc=(+G.params.get('story')||1)<2&&G.params.get('scene'),b=o&&o.beat,d=o&&o.d&&typeof o.d==='object'&&!Array.isArray(o.d)?o.d:null;
+    if(!sc&&d&&RESUME.includes(b)){G.sfx.init();G.sfx.music('calm');return go(b==='fight'&&!(+d.k>=1)||!EXT()&&b!=='fight'?'fight':b,b==='fight'&&!(+d.k>=1)||!EXT()&&b!=='fight'?undefined:{cp:d});}
+    G.sfx.init();G.sfx.loop('engine',1,{gain:.3,rate:1.6});G.sfx.loop('cabin',1,{gain:.4});G.sfx.music('calm');go(sc||'cruise');
+ }
 
   /* ── 매 프레임 ── */
   function fly(dt){

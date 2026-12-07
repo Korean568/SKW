@@ -93,7 +93,7 @@
         C.set = bot ? '' : m === 'gun' ? 's5g' : m === 'foot' ? 's5' : m === 'k7' ? 's5k' : ''; return C;
       }
       C.look = fp ? 1 : 0;
-      if (C.n === 4) { C.move = fp && !bot ? 1 : 0; C.set = C.move ? 's4' : ''; }
+      if (C.n === 4) { C.move = fp && !bot ? 1 : 0; C.set = C.move ? (S.mode === 'foot' ? 's5' : 's4') : ''; } // 스토리 4 착륙장 방어(1.06): 걸어서 전투 = 스토리 5 와 같은 버튼 묶음
       else { C.move = S.walk && fp && !bot ? 1 : 0; C.set = C.move ? (C.n === 3 ? (S.arm ? 's3f' : 's3') : 's2') : ''; }
       return C;
     }
@@ -258,7 +258,7 @@
         cls('mode', 'dim', W && W.md.length < 2); cls('fire', 'lk', A && A.view.lock); // 방아쇠 잠김(죽음 · 방탄판 교체) → 회색
       }
       if (C.set === 's5' || C.set === 's5g' || C.set === 's5k') cls('fire', 'lk', C.set !== 's5k' && A && A.view.lock); // 스토리 5: 방아쇠가 살아 있음 (과열 · 쓰러짐 · 방탄판 교체면 회색)
-      if (C.set === 's5' || C.set === 's5g') { const S5 = G.story5.S; cls('plate', 'hl', S5.plate <= 10 && S5.spare > 0 && !(S5.pw > 0)); } // 스토리 5 방탄판 (스토리 1 과 같음): 10 이하 · 예비 있음 → 강조
+      if (C.set === 's5' || C.set === 's5g') { const S5 = G['story' + C.n].S; cls('plate', 'hl', S5.plate <= 10 && S5.spare > 0 && !(S5.pw > 0)); } // 스토리 5 방탄판 (스토리 1 과 같음): 10 이하 · 예비 있음 → 강조
       if (C.set === 's5') { // 스토리 5 걸어서 전투: 바닥 총 줍기 [E] · 재장전 [R] 강조 · 스코프 · 사격 모드 (스토리 1 과 같은 규칙)
         cls('use', 'v', wk === 'KeyE'); cls('reload', 'hl', wk === 'KeyR'); cls('scope', 'on', A && A.view.scope); cls('scope', 'dim', W && W.sc !== 1); cls('mode', 'dim', W && W.md.length < 2);
       }
@@ -293,7 +293,7 @@ html[lang=en] #tc .b{font-size:11px;letter-spacing:.02em}html[lang=en] #tc .b[da
 #tcp{left:calc(10px + var(--sl));top:calc(8px + var(--st));width:46px;height:46px;border-radius:10px!important;border-color:#fff5!important}#tcp:before,#tcp:after{content:'';position:absolute;top:13px;width:5px;height:16px;background:#fff;border-radius:1px}#tcp:before{left:13px}#tcp:after{right:13px}
 #tcj{position:absolute;left:-58px;top:-58px;width:116px;height:116px;border-radius:50%;border:2px solid #fff7;background:#0b101744;display:none;will-change:transform}#tck{position:absolute;left:31px;top:31px;width:50px;height:50px;border-radius:50%;background:#fffb;box-shadow:0 2px 8px #0008}
 #tch{position:absolute;left:calc(8vw + var(--sl));bottom:calc(11vh + var(--sb));width:96px;height:96px;border-radius:50%;border:2px dashed #fff4;display:none}#tch:after{content:'';position:absolute;inset:27px;border-radius:50%;background:#fff3}#tc.mv #tch{display:block}
-html.touch #lk,html.touch #s2h,html.touch #s3h,html.touch #s4h,html.touch #s5k,html.touch #s3n,html.touch #ov .k,html.touch #fd button+small,html.touch #s3d button+small,html.touch #s2c small{display:none!important}
+html.touch #lk,html.touch #s2h,html.touch #s3h,html.touch #s4h,html.touch #s4k,html.touch #s4d button+small,html.touch #s5k,html.touch #s3n,html.touch #ov .k,html.touch #fd button+small,html.touch #s3d button+small,html.touch #s2c small{display:none!important}
 html.touch #ov{grid-template-columns:auto minmax(0,1fr);column-gap:4vw;align-items:center;align-content:safe center;overflow-y:auto;padding:calc(36px + var(--st)) calc(5vw + var(--sr)) calc(24px + var(--sb)) calc(5vw + var(--sl));background:linear-gradient(90deg,#000d,#000a 60%,#0007)}
 html.touch #ov h1{grid-column:1;grid-row:1;font-size:clamp(32px,5.2vw,84px)}
 html.touch #ov .hm,html.touch #ov .sp{grid-column:1;grid-row:2;margin:.8em 0 .1em;font-size:clamp(17px,2vw,26px)}html.touch #ov .hm button,html.touch #ov .sp button{min-height:44px;box-sizing:border-box}html.touch #ov .hm>button,html.touch #ov .sp>.ct,html.touch #ov .sp>.nw{padding:.55em 2.2em}html.touch #ov .sp .df button{min-width:44px;padding:0 .6em;font-size:19px}/* 싱글 · 멀티 · 크레딧 / 싱글 칸(난이도 ◂ ▸ 포함): 손가락 44px 이상 */
