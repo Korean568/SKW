@@ -6,6 +6,7 @@
   const TZ=-6.45,TR=M4.mul(M4.trs([-.5,.85,TZ-1.3],.1,.03,-.16),M4.trs([0,-1,-TZ])),TRI=M4.invert(TR);
   const AR=G.arms; // 무기 · 탄약 · 사격 · 바닥 총은 mod_arms (이 모듈은 적 · 아군 · 방탄판 · 피해 · HUD 틀)
   const dif=(k,d=1)=>G.diff&&G.diff[k]!=null?G.diff[k]:d; // 난이도 (mod_story 의 G.diff · d = 1.05 의 값 = 쉬움): dmg 적 총탄 피해 · aim 적 명중 확률 · re 적 반응 지연 · rof 연사 쉬는 시간 · hp 적 체력 · spare 예비 방탄판 · plate 시신 방탄판 확률 · loot 시신 탄약 · press 적 +n · hold 버티는 시간
+  const k106=()=>dif('rpg',0)>0||dif('flank',0)>0||dif('rush',0)>0||dif('nade',0)>0||dif('sup',0)>0; // 1.06 새 적 행동이 켜진 난이도 (쉬움 = 모두 0 → 1.05 전투 그대로 · 난수를 뽑기 전에 봄)
   const ONA={free:1,fire:1,ads:1,sw:1,use:1,rl:1},RPA={free:1,fire:0,ads:0,sw:0,use:1,rl:0},OFFA={free:0,fire:0,ads:0,sw:0,use:0,rl:0};
   const DROP1={k2:12,k2c1:4,k2c:10,k2a:10,m16:10,aug:8,akm:6,k7:8,k14:6,rpg7:4,m134:3}; // 바닥 총 가중치 (§4.2 · 중화기 1개 · K14 1개)
   /* ── 1.06 확장 조절 표 (CONTRACT v9 · WP-B — 구간 fight → tail → defend · 새 적 행동). 수 · 시간은 모두 여기 (플레이 테스트 뒤 표만 고침) ──
@@ -16,7 +17,7 @@
       def:[[0,-12.2,2,'t'],[3.5,-7.5,1,'p'],[1.05,-12.24,1,'t'],[3.2,-17,1,'o'],[0,-13.8,2,'t','rpg'],[-3.5,-7.5,1,'p'],[-1.05,-12.24,1,'t'],
         [-3.2,-17,1,'o'],[0,-9.6,1,'t'],[0,0,1,'m0'],[2.6,-20.5,2,'o'],[0,0,1,'m1'],[-2.6,-20.5,2,'o'],[-1.2,-14.4,1,'t']]},// 수비 14 [x,z,자세(1 웅크림 · 2 서서),자리,종류]
     def:{waves:[12,14,14,17,19],cap:[8,10,12],wait:45,brk:12,far:[50,70],farFrom:3,farN:3,rpgFrom:2,rk:2,cpWave:4,dusk:[30,12,.15]},// 공격 5번 (계획 10/12/12/14/16 × ≈1.19 — 비판 #11) · 상한 · 복귀 대기 최대 · 쉬는 초 · 먼 고리 m · 먼 고리는 공격 3부터 3번째마다 · RPG 는 공격 2부터 1명 · 로켓 · 중간 체크포인트 공격 · 해질녘 [초, 해 높이, 노출 +]
-    rpg:{wind:.8,gap:[5,8],err:[.6,1.8],speed:45,rl:1.4},// 사수: 겨누기 초(× re) · 로켓 사이 초 · 빗나감 m (÷ aim) · 로켓 속도 · 다시 장전 모습
+    rpg:{wind:.8,gap:[5,8],err:[.6,1.8],speed:45,rl:1.4,blind:20},// 사수: 겨누기 초(× re) · 로켓 사이 초 · 빗나감 m (÷ aim) · 로켓 속도 · 다시 장전 모습 · 플레이어를 못 본 채 이 초가 지나면 흙더미를 떠나 들어옴 (꼬리 수비 stay 제외)
     nade:{camp:5,lost:2,seen:8,d:[6,22],wind:.6,short:1.5,apex:[1.2,3]},// 수류탄: 플레이어가 머문 초 · 시선 잃은 지 ≥ · 본 지 ≤ · 거리 · 던지기 초(× re) · 짧게 겨눔 m · 꼭대기(기내 · 바깥)
     sup:{lost:3,n:[3,5],gap:.11},// 제압 사격: 시선 잃은 지 < 초 · 한 번 발 수 · 발 사이
     rush:{d:4,hold:2,re:.5},// 돌진: 이 거리에서 멈춰 쏨 · 버티는 초 · 경로 다시 잡기
@@ -214,6 +215,7 @@
     dir.t-=dt;
     const pr=dif('press',0),want=min(9+(G.Q.level>0?pr:0),6+pr+(S.kills/12|0)); // 난이도 press: 적 +n (LOW 는 9명을 넘지 않음)
     if(dir.n<S.total&&S.alive<want&&dir.t<=0){spawn();dir.t=dir.n<6?.35:1+R();}
+    if(k106())strag(E.filter(e=>!e.P.dead),S.total-dir.n,dt); // (1.06 핫픽스 · 쉬움은 부르지 않음 = 1.05 그대로) 남은 적 몰이: 마지막 적(흙더미 뒤 RPG 사수 등)이 밖에서 버텨 50명이 끝나지 않는 일 막기 — 다 나온 뒤에만 (left)
   }
   const chest=P=>{const e=PP.eye(P);return[e[0],e[1]-.3,e[2]];};
   const free=e=>{e.rs&&occ[e.key]--;e.rs=0;}; // 잡아 둔 자리 반납 (가다 죽거나 · 막혀 다음 지점으로 가도 — 안 돌려주면 줄이 꼬리 뒤 밖까지 밀려 끝까지 숨어 버림)
@@ -277,9 +279,9 @@
     P.pose=tg&&e.bt>0&&e.nb>0||e.sb>0?'fire':e.cpose;
     if(e.ht<=0||(e.bn>=3&&e.wi<e.path.length-1)){free(e);e.st='go';e.t=0;e.wi=min(e.wi+1,e.path.length-1);e.bn=0;}
   }
-  function rushGo(e,dt){ // 돌진: .5초마다 플레이어 쪽 경유점(navTo) · 4 m 안 + 시선 → 2초 버티며 쏨 (다시 돌진)
+  function rushGo(e,dt){ // 돌진: .5초마다 플레이어 쪽 경유점(navTo) · 4 m 안 + 서로 보임 → 2초 버티며 쏨 (다시 돌진)
     const P=e.P;
-    if(!pl.dead&&hypot(pl.p[0]-P.p[0],pl.p[2]-P.p[2])<X.rush.d&&los(PP.eye(P),v3(pl.p,[0,1.4,0]))){free(e);e.st='hold';e.ht=X.rush.hold;e.cpose='aim';e.bn=0;e.goal=null;return true;}
+    if(!pl.dead&&hypot(pl.p[0]-P.p[0],pl.p[2]-P.p[2])<X.rush.d&&los(PP.eye(P),v3(pl.p,[0,1.4,0]))&&los(v3(pl.p,[0,1.5-.55*pl.cr,0]),chest(P))){free(e);e.st='hold';e.ht=X.rush.hold;e.cpose='aim';e.bn=0;e.goal=null;return true;} // 플레이어도 가슴을 볼 수 있어야 멈춤 — 기체 밖 벽에 붙은 적은 머리만 동체 곡면 안으로 들어가 한쪽으로만 보여 (좌석 높이 아래 가슴은 가려짐) 거기 서 버림
     if((e.rg=(e.rg||0)-dt)<=0||!e.goal){e.rg=X.rush.re;e.goal=navTo(P.p,pl.p);}
     return false;
   }
@@ -297,13 +299,13 @@
     const P=e.P,eye=PP.eye(P);e.bt-=dt;e.ht-=dt;
     if(e.rl>0&&(e.rl-=dt)<=0)P.loaded=e.rk>0?1:0;
     if((e.scan=(e.scan||0)-dt)<=0){e.scan=.35;const pe=v3(pl.p,[0,1.4-.5*pl.cr,0]),s=!pl.dead&&los(eye,pe);if(s&&!e.tg)e.re=react();e.tg=s?{pl:1,p:pe}:null;}
-    const tg=e.tg;
+    const tg=e.tg;e.bl=tg||e.wd>0?0:(e.bl||0)+dt; // 플레이어를 못 본 시간 (흙더미 뒤 사수는 기내의 플레이어를 끝내 못 볼 수 있음)
     if(e.wd>0){P.pose='kneel';P.aim=P.look=v3(pl.p,[0,1.3,0]);if((e.wd-=dt)<=0){rpgFire(e);e.bt=X.rpg.gap[0]+R()*(X.rpg.gap[1]-X.rpg.gap[0]);}return;}
     if(tg){P.aim=P.look=tg.p;P.yaw=atan2(tg.p[0]-P.p[0],tg.p[2]-P.p[2]);e.re-=dt;
       if(e.k==='rpg'&&e.rk>0&&e.re<=0&&e.bt<=0){e.wd=X.rpg.wind*dif('re');P.pose='kneel';return;}
     }else P.aim=null;
     P.pose=e.cpose;
-    if(e.k==='rpg'&&e.rk<=0&&!(e.rl>0)){e.k='rpg0';if(e.stay)return;free(e);e.path=route(P.p);e.wi=0;e.st='go';e.t=0;e.goal=null;return;} // 로켓을 다 씀 → 들어옴 (꼬리 수비 stay = 자기 경로 그대로)
+    if(e.k==='rpg'&&(e.rk<=0&&!(e.rl>0)||!e.stay&&e.bl>X.rpg.blind)){e.k='rpg0';if(e.stay)return;free(e);e.path=route(P.p);e.wi=0;e.st='go';e.t=0;e.goal=null;return;} // 로켓을 다 씀 · 20초 동안 플레이어를 못 봄 → 들어옴 (꼬리 수비 stay = 자기 경로 그대로 · 못 봐도 제자리)
     if(e.k==='rpg0'&&e.rush&&e.ht<=0){free(e);e.st='go';e.t=0;e.goal=null;return;} // 몰이(돌진): 2초 뒤 다시 플레이어 쪽으로 (제자리에 남지 않게)
     if(e.k==='rpg0'&&e.ht<=0&&e.wi<e.path.length-1){free(e);e.st='go';e.t=0;e.wi++;}
   }
@@ -450,7 +452,7 @@
     return c;
   }
   function beginSeg(id,c){ // 구간 시작 · 되살림. c = 체크포인트 {k,kills,wave} | {} (새로) | null (1.05 전투 시작 — 바꾸는 것 없음 · 난수 없음)
-    sg={id,x:!!o0.ext,t:0,dk:sg.dk||0};S.wave=0;
+    sg={id,x:!!o0.ext,t:0,dk:sg.dk||0,st:{}};S.wave=0; // st: 남은 적 몰이 상태 (전투 · 꼬리 · 공격마다 새로)
     D.seg[id]=D.seg[id]||{kills:0,t:0,deaths:0};
     if(id==='fight'){
       S.total=o0.total||50;

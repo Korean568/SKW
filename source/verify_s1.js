@@ -1,9 +1,12 @@
-// 스토리 1 확장 검증 (1.06 · WP-B) — node verify_s1.js [segs | cp | knobs | ext0 | en] (인자 없으면 전부) · NODE_PATH 에 playwright
+// 스토리 1 확장 검증 (1.06 · WP-B) — node verify_s1.js [segs | cp | knobs | ext0 | en | fend] (인자 없으면 전부) · NODE_PATH 에 playwright
 // segs: 구간이 이어짐 (전투 → '1차 공격 격퇴' → 꼬리 → '꼬리 동체 확보' → 사수 → 승리 → 끝 카드(장 넘김) '증원 북한군 n / 96')
 //       · go('tail') · go('defend') = 대본 끝(HOLD)에서 바로 전투 — 봇이 1500 걸음 동안 처치 · 대사 없음 (#dl 0 · G.voice.say 0) · 오류 없음
 // cp:   체크포인트 — onSeg 가 메모리 체크포인트(G.story.cpm)를 남김 (꼬리 · 사수 · 공격 4) · 이어하기 start({beat,d}) = 그 자리 · 예비 방탄판 없이 전사 → 체크포인트부터 (stop 없이)
 // ext0: ?ext=0 = 1.05 흐름 (꼬리 · 사수 없음: go('tail') = 전투 · 50명 = 승리 · 끝 카드에 '증원' 없음)
 // en:   영어: 목표 줄 · 배너 (G.i18n)
+// fend: 1.06 핫픽스 — 보통 · 어려움의 50명 전투가 끝까지 감 (봇 · 무적 · 씨앗을 정한 Math.random): 예전에는 흙더미 뒤 RPG 사수(로켓 3발 그대로)가 기내의 플레이어를
+//       끝내 못 보고 영원히 버텨 48~49명에서 멈춤 (캠페인 시험 보통 &ext=0 · 이 씨앗들은 고치기 전 600초 안에 못 끝냄) → 20초 못 보면 들어옴 (X.rpg.blind) + 전투에도 남은 적 몰이 (쉬움 제외)
+//       + X.rpg.blind 를 끈 판: 그래도 남은 적 몰이(G.story.straggle — 20초 돌진)로 끝남 · 90초 강제 처치 없이 (돌진한 적이 동체 밖 벽에 붙어 머리만 한쪽으로 보이는 자리에 서 버리지 않음 — 플레이어도 가슴을 봐야 멈춤)
 // knobs: 보통 · 어려움 (봇 · 피해 있음 · 전사하면 부활): 전투 · 꼬리 · 사수에서 RPG 사수(AK 없음) · 수류탄 · 오류 없음 / 쉬움: RPG · 수류탄 · 측면 · 제압 · 돌진 = 없음
 //        + 봇 없이 가만히 선 플레이어(무적): 꼬리 구간의 RPG 사수가 무릎 자세로 겨눈 뒤(X.rpg.wind × G.diff.re) 로켓을 쏨 — 봇은 RPG 사수를 먼저 쏘므로
 //          봇 전투의 로켓 수는 운에 달림 (겨누는 중에 죽으면 0) → 로켓 검사는 여기서 (쉬움: 꼬리 수비도 AK → 사수 · 로켓 0)
@@ -13,6 +16,8 @@ const FLAGS = ['--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--
 const STEP = `{const dt=.05;G.time+=dt;G.dt=dt;G.frame++;G.lights.length=0;for(const m of G.order)m.update&&m.update(dt);G.mods.people&&G.mods.people.prepare&&G.mods.people.prepare();}`;
 const only = process.argv.slice(2).filter(a => !a.startsWith('--')), want = k => !only.length || only.includes(k);
 const N = +(process.argv.find(a => a.startsWith('--n=')) || '--n=1500').slice(4);// 봇 걸음 수 (구간마다)
+// fend: 페이지 스크립트보다 먼저 감싼 Math.random (모듈이 읽어 두는 R=Math.random) — __seed(v) 로 씨앗 (verify_diff 와 같은 식)
+const RNG = `(()=>{let s=1;const nx=()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};window.__seed=v=>{s=v|0;};Math.random=nx;})()`;
 const LIB = `const step=n=>{for(let i=0;i<n;i++)${STEP}};const $=id=>document.getElementById(id);const F=G.fps,ST=G.story.S;
   const vs=[];if(G.voice&&!G.voice.__w){const o=G.voice.say;G.voice.say=function(){vs.push([...arguments].slice(0,1));return o.apply(this,arguments);};G.voice.__w=vs;}
   const HOLD=G.STORY.findIndex(l=>l[0]==='!'&&l[1]==='hold'),tick=()=>new Promise(r=>setTimeout(r,0));// tick: i18n MutationObserver 가 글자를 바꿀 틈
@@ -23,8 +28,9 @@ const LIB = `const step=n=>{for(let i=0;i<n;i++)${STEP}};const $=id=>document.ge
   const PORT = await require('./srv.js')();
   let bad = 0; const say = (ok, m) => { if (!ok) bad++; console.log((ok ? 'PASS ' : 'FAIL ') + m); };
   const b = await chromium.launch({ args: FLAGS });
-  const open = async (q = '') => {
+  const open = async (q = '', init) => {
     const p = await b.newPage({ viewport: { width: 960, height: 540 }, deviceScaleFactor: 1 }), logs = [];
+    if (init) await p.addInitScript(init);
     p.on('console', m => m.type() === 'error' && !/CONTEXT_LOST|404|Failed to load/.test(m.text()) && logs.push(m.text().slice(0, 200)));
     p.on('pageerror', e => logs.push('pageerror ' + e.message));
     await p.goto(`http://localhost:${PORT}/source/dev.html?step&q=LOW&mods=all${/lang=/.test(q) ? '' : '&lang=ko'}${q}`);
@@ -134,6 +140,21 @@ const LIB = `const step=n=>{for(let i=0;i<n;i++)${STEP}};const $=id=>document.ge
     say(/Retake the tail section/.test(r.t[0]) && /Tail section secured/.test(r.fe) && /Return to the crash site|Hold the crash site · Wave 1\/5/.test(r.d[0]) && /KPA reinforcements/.test(r.end) && !/[가-힣]/.test(r.t[0] + r.fe + r.d[0]) && !r.errs.length && !logs.length,
       'en: objective lines · banner · end-card line are English: ' + J([r.t, r.fe, r.d, r.end.slice(0, 160), r.errs, logs.slice(0, 3)]));
     await p.close();
+  }
+  if (want('fend')) {
+    for (const [lv, ext, seed, nb] of [['normal', 0, 3], ['hard', 0, 2], ['normal', 1, 4], ['normal', 0, 3, 1]]) {
+      const [p, logs] = await open(`&god&diff=${lv}&ext=${ext}`, RNG);
+      const r = await ev(p, `const o={lv:G.diff.lv};let rush=0,forced=0;const s0=G.story.straggle;
+        G.story.straggle=function(st){const m0=st&&st.m,m=s0.apply(this,arguments);if(m===1&&m0!==1)rush++;if(m===2)forced++;return m;};
+        const b0=F.X.rpg.blind;${nb ? 'F.X.rpg.blind=1e9;' : ''}__seed(${seed});G.story.go('fight');F.bot=true;const came=new Set(),done=()=>${ext}?F.seg!=='fight':ST.beat==='end';let n=0;
+        for(;n<12000&&!done();n++){${STEP};for(const e of F.E())if(e.k==='rpg0'&&e.rk>0)came.add(e);}
+        o.n=n;o.done=done();o.k=F.D.seg.fight?F.D.seg.fight.kills:0;o.st=st();o.came=came.size;o.rush=rush;o.forced=forced;
+        o.live=F.E().filter(e=>!e.P.dead).map(e=>[e.k||'ak',e.st,e.rk,e.P.p.map(v=>+v.toFixed(1))]);
+        F.X.rpg.blind=b0;G.story.straggle=s0;F.bot=false;o.errs=G.errors.slice();G.story.title();step(2);return o;`);
+      say(r.lv === lv && r.done && r.k === 50 && (ext ? r.st.seg === 'tail' : r.st.beat === 'end') && (!nb || r.rush > 0 && r.forced === 0) && !r.errs.length && !logs.length,
+        `fend ${lv} ext=${ext} (seed ${seed}${nb ? ' · carrier blind rule OFF → straggle rush must end it, no 90 s force-kill' : ''}): the 50-kill fight ends (${ext ? 'tail starts' : 'win → end'}) in ${r.n} steps (${(r.n * .05).toFixed(0)} game-s · limit 600) · carriers that came in with rockets left ${r.came} · straggle rush ${r.rush} · forced ${r.forced}: ` + J({ st: r.st, live: r.live, errs: r.errs, logs: logs.slice(0, 3) }));
+      await p.close();
+    }
   }
   await b.close();
   console.log(`${bad ? 'FAILED ' + bad : 'ALL PASS'} · ${((Date.now() - t0) / 1000).toFixed(0)}s`);
