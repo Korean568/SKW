@@ -29,5 +29,20 @@
     '우클릭 조준 · E 줍기 · R 재장전 · T 스코프 · B 사격 모드 · 1–4 무기 · 휠 무기 교체':'Right-click aim · E pick up · R reload · T scope · B fire mode · 1–4 weapons · Wheel switch weapon',
     // 선택
     '처형':'Execute','거절':'Refuse',
+    // 1.06 확장 (CONTRACT v9 · 대사 없음 — 목표 줄 · [E] 안내 · 알림 · 실패 카드만)
+    '▸ 도망자를 잡아라':'▸ Catch the runner','도망자를 잡아라':'Catch the runner',
+    '▸ 경비병이 올 때까지 붙잡고 있어라':'▸ Hold him until the guard arrives','경비병이 올 때까지 붙잡고 있어라':'Hold him until the guard arrives',
+    '▸ 고혁명 동무에게 돌아가라':'▸ Report back to Comrade Ko Hyeok-myeong','고혁명 동무에게 돌아가라':'Report back to Comrade Ko Hyeok-myeong',
+    '[E] 광장으로 데려가기':'[E] Take to the square','[E] 붙잡기':'[E] Grab','[E] 꽉 붙잡기':'[E] Hold on','[E] 수색하기':'[E] Search',
+    '비었음':'Empty',
+    '실패':'Failed','도주자를 놓쳤다':'The runner got away','작전 구역을 벗어났다':'You left the operation area','시간이 다 됐다':'Time ran out',
   });
+  G.i18n.re([// 수가 들어간 글자 (1.06)
+    [/^▸ 마을 주민을 광장에 모아라 \((\d+)\/(\d+)\)$/,'▸ Gather the villagers in the square ($1/$2)'],
+    [/^마을 주민을 광장에 모아라 \((\d+)\/(\d+)\)$/,'Gather the villagers in the square ($1/$2)'],
+    [/^▸ 집을 수색하라 \((\d+)\/(\d+)\)$/,'▸ Search the house ($1/$2)'],
+    [/^집을 수색하라 \((\d+)\/(\d+)\)$/,'Search the house ($1/$2)'],
+    [/^(\d+)초$/,'$1 s'],// 끌기 남은 시간 '▸ … · 45초'
+    [/^작전 구역으로 돌아가라 \((\d+)\)$/,'Return to the operation area ($1)'],
+  ]);
 }

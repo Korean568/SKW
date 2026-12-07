@@ -37,6 +37,15 @@
   fires: []
  };
  for (const z of [4,5.6]) for (let i=0; i<6; i++) VL.K.crowd.push([...gy(-4+i*1.6+(z>5?.8:0)-.4,z),0]);
+  /* 1.06 (WP-C · 스토리 2 확장): 수색 자리 8곳 (집 공간 [서는 곳 x,z · 볼 곳 x,y,z · 실내?]) · 관리위원회(H[9]) 문 · 수색 자리 — 기존 NH 고리는 그대로 (critique #8) */
+ const SPOT=[['wardrobe',[-.55,-1.4],[-.55,1.2,-2.2],1],['bedding',[-3.4,-1.3],[-3.55,.45,-2.05],1],['chest',[-2.2,-1.4],[-2.2,.6,-2.2],1],['stove',[3.3,1.1],[3.4,.8,1.95],1],
+  ['jar',[2.5,1.4],[2.55,.5,2.1],1],['sacks',[2.6,-1.0],[2.8,.55,-1.9],1],['woodpile',[-5.4,.8],[-4.7,.7,0],0],['terrace',[5.5,1.0],[5.3,.45,.8],0]];
+ const SVIA={bedding:[[-.9,.65],[-2.1,.65]],chest:[[-.9,.65],[-2.1,.65]],sacks:[[2.7,-.2]],woodpile:[[.6,4.1],[-5.4,4.1]],terrace:[[.6,4.1],[5.6,4.1]]};// 집 가운데(실내) · 문 앞(실외)에서 가는 길
+ const hp=(h,io,x,z)=>{ if (io) return hw(h,[x,FY,z]); const q=hw(h,[x,0,z]); return gy(q[0],q[2]); };// 실내 = 마루 높이 · 실외 = 지면
+ const spots=(h,inOnly)=>SPOT.filter(s=>!inOnly||s[3]).map(([k,p,f,io])=>({ k,p: hp(h,io,p[0],p[1]),f: hw(h,f),io,via: (SVIA[k]||[]).map(q=>hp(h,io,q[0],q[1])) }));
+ VL.K.houses.forEach((K,i)=>{ K.spots=spots(H[i]); });
+ { const h=H[NH]; VL.K.office={ door: hw(h,[.6,FY,HD]),yaw: h.yaw,inside: hw(h,[.3,FY,.6]),rooms: [[.3,FY,.6],[-2.8,FY,.2],[3,FY,-1.6]].map(p=>hw(h,p)),hide: [...hw(h,[3.65,FY,-2.1]),h.yaw],spots: spots(h,1) }; }
+ S.office=0;
  const FL=[[-1.1,3.75,0],[1.3,3.75,0]];
  H.forEach((h,k)=>FL.forEach(p=>VL.K.fires.push(hw(h,p))));
  for (let i=0; i<NH; i++) S.doors[i]=0;
@@ -54,6 +63,8 @@
   else { const a=[p[0]-b[0],b[1]-p[0],p[1]-b[2],b[3]-p[1]],k=a.indexOf(min(...a)); p[k>>1]+=(k&1?1:-1)*(a[k]+r); }
  };
  VL.inside=p=>{ for (let i=0; i<NH; i++) { const q=hl(H[i],p[0],p[2]); if (abs(q[0])<HW-.13&&abs(q[1])<HD-.13) return i; } return -1; };
+ VL.inOffice=p=>{ const q=hl(H[NH],p[0],p[2]); return abs(q[0])<HW-.13&&abs(q[1])<HD-.13; };// 1.06: 관리위원회 안 (inside() 는 그대로 집 0~8만)
+ const shut=i=>!(i<NH?S.doors[i]:i===NH&&S.office);// 문이 닫혀 있음 (관리위원회 = S.office · 1.06)
  VL.ground=(x,z)=>terr(x,z);
  VL.collide=(p,r=.3)=>{
   let x=p[0],z=p[2],y=terr(x,z);
@@ -61,7 +72,7 @@
    const h=H[i],dx=x-h.c[0],dz=z-h.c[2]; if (dx*dx+dz*dz>(8*h.s)**2) continue;
    const q=hl(h,x,z),rr=r/h.s;
    for (let k=0; k<HB.length-1; k++) pushBox(q,rr,HB[k]);
-   if (!(i<NH&&S.doors[i])) pushBox(q,rr,DB);
+   if (shut(i)) pushBox(q,rr,DB);
    x=h.c[0]+(q[0]*h.cs+q[1]*h.sn)*h.s; z=h.c[2]+(-q[0]*h.sn+q[1]*h.cs)*h.s;
    if (abs(q[0])<HW&&abs(q[1])<HD) y=h.c[1]+FY*h.s; else if (abs(q[0])<4.45&&abs(q[1])<3.3) y=max(y,h.c[1]+.28*h.s*sm(3.3,2.85,abs(q[1]))*sm(4.45,4.3,abs(q[0])));
   }
@@ -83,7 +94,7 @@
   for (let i=0; i<H.length; i++) {
    const h=H[i],q=hl(h,o[0],o[2]),e=[(d[0]*h.cs-d[2]*h.sn)/h.s,d[1]/h.s,(d[0]*h.sn+d[2]*h.cs)/h.s],O=[q[0],(o[1]-h.c[1])/h.s,q[1]];
    const bx=b=>{ t=min(t,slab(O,e,[b[0],b[1],b[4],b[5],b[2],b[3]],t)); };
-   HB.forEach(bx); if (!(i<NH&&S.doors[i])) bx(DB);
+   HB.forEach(bx); if (shut(i)) bx(DB);
   }
   for (const b of RECT) {
    const c=cos(b[2]),s=sin(b[2]),dx=o[0]-b[0],dz=o[2]-b[1];
@@ -107,6 +118,14 @@
    G.fx&&(G.fx.burst('hit',p,{ size: .35 }),G.fx.burst('smoke',p,{ size: .18,vel: [0,.3,0] }));
    G.sfx&&G.sfx.play&&(G.sfx.play('crash',{ pos: p,gain: .55,rate: 2.2 }),G.sfx.play('gun',{ pos: p,gain: .5,rate: .45 }));
   } catch (e) { G.err('village.breakDoor '+e); }
+ };
+ VL.breakOffice=()=>{ // 1.06: 관리위원회 문 (스토리 2 확장 — 집 목록 밖이라 따로)
+  S.office=1; DT[NH]=0;
+  try {
+   const p=V3.add(VL.K.office.door,[0,1.3,0]);
+   G.fx&&(G.fx.burst('hit',p,{ size: .35 }),G.fx.burst('smoke',p,{ size: .18,vel: [0,.3,0] }));
+   G.sfx&&G.sfx.play&&(G.sfx.play('crash',{ pos: p,gain: .55,rate: 2.2 }),G.sfx.play('gun',{ pos: p,gain: .5,rate: .45 }));
+  } catch (e) { G.err('village.breakOffice '+e); }
  };
   /* 형상: 정점 10 float (위치·법선·색·재질) / 인스턴스 20 float (행렬·부분·난수·집 번호·w) */
  let V=[],X=[],IN=[]; const B=[];
@@ -581,8 +600,8 @@ return vec4f(fogAt(c+em,P),1.);
    try {
     const t=G.time,f=cl(+S.fire||0,0,1);
     // 문
-    for (let i=0; i<NH; i++) {
-     if (!S.doors[i]) { DA[i]=0; DT[i]=-1; continue; }
+    for (let i=0; i<=NH; i++) {
+     if (shut(i)) { DA[i]=0; DT[i]=-1; continue; }
      if (DT[i]<0) { DA[i]=1; continue; }
      const u=DT[i]+=dt; DA[i]=u<.16?(u/.16)**2:1+.1*sin((u-.16)*22)*Math.exp(-(u-.16)*7);
     }

@@ -31,7 +31,35 @@
 
 ### Story 2
 - Spec: master plan §7.2 — gather · search · withko · drag (WP-C).
-<!-- v9 S2 (WP-C) -->
+- **Beats** (`mod_story2.js`): `BEATS = ['square','gather','house','search','found','drag','choice','refuse','execute','burn','end']`, `XBEATS = ['gather']`, `RESUME = ['gather','house','search','drag']` (`found` is not a resume point because it would replay a scripted line). `stage()` numbers come from the `LV` map (gather = square = 0), not `BEATS.indexOf`. No `SC` row is added, moved or edited.
+- **Gather HOLD** (critique #1, #13): a code-only hold at `S.i === XT.hold` (8), after Ko's "예 알겠습니다 리옥선 동지." and before SC[8]. `run()` calls `xgo()` there (gate `gather`, first person, free walk, checkpoint). It waits for `GT.gather`: every villager is delivered or led, no runner is loose, and the player is within 3 m of Ko (or the test hook `xwin()` was called). Then `xdone()` runs and the script continues at SC[8] unchanged. `go('gather')` jumps straight to the hold (`S.i = 8`, `cm 'fp'`, the haul already finished) and never calls `idx()`.
+- **Villagers**: crowd slots 3–7 (no new characters), described in the `XV` table.
+  - V1 waits at the well and comes quietly.
+  - V2 is in the south field. He walks slowly; the south guard takes him over at the post (3, −28).
+  - V3 hides behind the jars of house 4. She is spotted at 6 m with line of sight; an area marker appears once 2 villagers have been delivered.
+  - V4 is the north-east lookout and bolts when the player comes within 16 m. After [E] catch, the player holds him with a QTE until the north guard arrives (~17 s).
+  - V5 is hidden in the management-committee office: [E] break the door, then [E] search the sacks.
+  - Escort: the villager follows at 1.3 m/s while the player is within 5 m. He bolts if the player is more than 8 m away, or looks away by more than 70° for 4 s ×re.
+  - Runners: 3 → 2.1 m/s. Lost after 50 s ×re or beyond 130 m from the square, which ends in a fail.
+- **Search**: house A needs [E] on 6 of 8 spots (1 s each; empty spots toast `비었음`). In house B the hidden villager is found only by searching the sacks spot; Ko silently checks the wardrobe and stove. After 120 s inside B the 1.05 rule applies as a fallback. `withko` still needs the player inside B.
+- **Drag**:
+  - QTE #1 comes 3 s after the grab.
+  - One forced breakaway happens once the player is 4 m outside B's door; [E] catch is blocked for 1 s. The victim runs out of B's door and south through the gap.
+  - The catch walks back along the path the runner took. QTE #2 comes halfway to the wall.
+  - Time limit is 180 s ×re, paused during the chase (critique #20).
+  - The wall gate needs the victim in hand and within 1.5 m. The story AKM stays presented throughout (CONTRACT v4).
+- **Bounds**: 80 m from the square (140 m during or after a chase, until back within 80). An 8 s countdown toast `작전 구역으로 돌아가라 (n)` leads to a fail.
+- **Fail card** `#s2d`: `실패` + reason (`도주자를 놓쳤다` · `작전 구역을 벗어났다` · `시간이 다 됐다`) · 다시 하기 (Enter) · 처음 화면.
+  - Shown as a calm blackout; the player is never hurt (hits stay `'safe'`).
+  - Calls `G.story.dhelp('2:'+checkpoint, card, retry)`. `retry()` runs `go(checkpoint, {cp:d})`.
+  - Checkpoints: `G.story.cp(2, beat, d)` (+ `cpToast`) at the gather start, at every delivery, and at `@house` · `@search` · `@drag`. `d = {kit: G.arms.snap(), kept: [crowd slots]}`; `kept` applies to gather only.
+  - Restoring uses `G.arms.restore(kit, {floor:true, kit:2})`. Resume is via `start({beat, d})` for RESUME beats only; others start from the beginning.
+- **Timers and tuning**: new timers use raw `dt`, independent of the Space ×4 fast-forward (critique #14). Windows are scaled by `G.diff.re`; the base values are the easy values. Every tunable is in one table, `XT`. `G.hazard.owner('s2')` + `clear()` run at every `go()`. With `?ext=0`, or with the fallback village, all of this is off and the 1.05 flow is bit-identical.
+- **Village** (`mod_village.js`):
+  - Adds `K.houses[i].spots` (8 search spots `{k, p, f, io, via}`), `K.office {door, yaw, inside, rooms, hide, spots}`, `S.office`, `breakOffice()` and `inOffice(p)`.
+  - `collide`/`ray` treat the office door as shut until it is broken.
+  - The `NH` loops of `inside()` and the house list are unchanged (critique #8).
+- **Test hooks**: `G.story2.{retry, xwin, fail, X, XV, XT, XD, W, BEATS, XBEATS, RESUME, routes}`. `node verify_story2.js [gather|fail|drag|search|office|routes|resume|en|ext0]` (~30 s).
 
 ### Story 3
 - Spec: master plan §7.3 — rear · esc1 · hall · stairs · esc2 · c2 (WP-D).
@@ -48,7 +76,15 @@
 
 ### Story 5
 - Spec: master plan §7.5 — b1b · rooftop · sweep · c2 (WP-F).
-<!-- v9 S5 (WP-F) -->
+- **Segments** (`mod_story5.js`; `XBEATS=['b1b','rooftop','sweep','c2']`, `BEATS` = intro heli tower b1 **b1b** jump **rooftop** b2 **sweep** door **c2** b3 final credits end). `XQ=[{name,at}]` = the SC row each segment holds **before** (`run()` calls `xHold()` first: at `S.i===at` and `S.t>=S.nx` it starts the segment and the script waits until its gate, then continues from that same row — no row added, moved or replayed): b1b@33 (`!b1end`) · rooftop@41 (`!plant`) · sweep@49 (`@door`) · c2@51 (`!toDoor`). `go(beat)` stages the 1.05 base beat (`XB`: b1b→b1, rooftop→jump, sweep→b2, c2→door) and sets `S.i=at`.
+  - **b1b** (door M134 unchanged): 3 waves × 20 from the gate / palace-door spawns to the nearest ground posts (enemies live in `E` with `e.xs`, moved by battle1, accuracy `p1x` normalised by `XT.b1b.cap`), 2 RPG gunners per wave (in-wave index 5 and 13): kneel `tel 1.2 × re` s → `G.hazard.rocket` at the door point led by the helicopter velocity (env `HZD`, hit = `hurt(18–26)` under the b1 hit cooldown), relocate after 5 s without door LOS. Gate: 60 kills. Counter `증원군 n / 60`.
+  - **rooftop**: helicopter leaves at once, allies hold the stack spots and shoot (`AX`, never die), 고혁명 kneels at the charge spot; waves 12/14/14 from the stair housing and the parapet ladders (3/2/2 pre-placed), visible spawns allowed (`open`). Gate: 40 kills → `S.mode=''`, `arms('cut')` = the 1.05 state for `!plant`.
+  - **sweep**: meeting-room door opens (`doors.meet=1` for the rest of the story; `scene('in')`/`palaceOff` close it). Waves c1 corridor 10 (4 pre-placed at the pilasters) → meeting room 10 (side doors, 4 behind the table) → counter-attack 10 through the c1 doors. Gate: 30 kills **and** the player inside the meeting room → .6 s black (`S.bkT`) during which the squad is posed inside the door → `@door` and 고혁명's line play unchanged.
+  - **c2**: hall reinforcements 6 → office corridor 12. Gate: 18 kills and `me.p[2] > 49` → `!toDoor` / `?atDoor` unchanged.
+  - Foot AI (`EX`, separate from `E2`): battle2's frame (route graph + `xroute` through the meeting-room door, stuck → re-route → sidestep → visible post, `rep` relocation), `pX` = battle2's `p2` × `cap[0]/cap[lv]` (+`press` cap at MEDIUM+). `nade` (camper ≥ 5 s, lost sight 2–8 s ago, 6–22 m, rolls when blocked; env `HZE`: near → plate 0 + body hit, else plate damage), `sup` (≤ 2 at LOW, 3–5 tracer rounds at the last seen spot, no hit), `flank` (≥ 2 holding in front → spawns/`bk` points behind). Waves: `G.arms.topUp()` each wave; `G.story.straggle` per wave; AKM drops like b2. All numbers in the one table `XT` (+ coordinates `XC`).
+  - Existing fights (쉬움 = 1.05; every branch tests its knob before any `R()`): b1 `rpg` → `round(8·rpg)` gunners at fixed spawn indices 15–85 (no draw); b2 `flank` in `spawn2`, `nade` / `sup` in the hold branch (`e.lkp` = last seen spot — `e.lk` is battle2's route timer).
+- **Checkpoints** (`xCp(beat, d, k)` → `G.story.cp(5, beat, {k, kit:snap, …})`, toast only for a new `(beat,k)`; the latest one is kept in `XS.cp` for 다시 하기): b1 k0 (act) · b1 k1 at 50 kills `{kills, wrecked[]}` (resume removes the 8 pre-placed, re-wrecks those ids, `S.b1.kills=S.b1.n=50`) · b1b · rooftop · b2 `{hs}` · sweep `{hs}` · c2 `{hs}` · b3 (kit restored, floor). `RES()` = `COMBAT` (`ext=0`: without the 4 new beats) — `start(o)` resumes only those. Death card → `G.story.dhelp('5:'+beat+':'+k, card, retry)`; `retry()` = `go(beat,{cp:XS.cp.d})`.
+- **Hooks / tests**: `G.story5.XS` (segment state: `on name w k n …`), `EX`, `AX`, `XQ`, `XT`, `xwin()` (test: kill the rest, mark all spawned, put the player in the gate area → the script continues next frame). `G.hazard` calls are all guarded; `owner('s5')` at `init5` and segment start; `clear()` on `go`, segment start/end, `stop`, `end`. `node verify_story5.js ext` (보통 · LOW): hold rows · natural entry from the b1 gate · `ext=0` flow · per segment `go` → bot 900 steps (kills, people ≤ 40, no lines, RPG rockets) → `xwin` → hand-back (b1b→jump→rooftop, rooftop→b2, sweep→door→c2, c2→`atDoor`) · sweep death → checkpoint retry · b2 on 보통 → sweep · resume `{beat:'c2'}`. The older subsets run `&ext=0&diff=easy` and read `BEATS`/`XBEATS` from the source.
 
 # ★★★★★★★ CONTRACT v8 — difficulty 1.06 (harder; overrides the v5 "Difficulty" entry where they conflict)
 

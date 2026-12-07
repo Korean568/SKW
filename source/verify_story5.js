@@ -1,4 +1,5 @@
-// 스토리 5 검증 (주석궁 외부, 폐허가 된 서강시 : 복수) — node verify_story5.js [bot | nogr | beats | death | b2ai | kshot | slow | title | en | touch | finale | plates | m134 | look360 | credits] (인자 없으면 전부)
+// 스토리 5 검증 (주석궁 외부, 폐허가 된 서강시 : 복수) — node verify_story5.js [bot | nogr | beats | death | b2ai | kshot | slow | title | en | touch | finale | plates | m134 | look360 | credits | ext] (인자 없으면 전부)
+// 1.06: 기존 묶음은 1.05 흐름 그대로 (&ext=0 · &diff=easy = 1.05 보통) · 'ext' = 확장 구간 (b1b · rooftop · sweep · c2 — 봇 900걸음 진행 · 사람 수 · 오류 · 대본으로 되돌려 줌 · 체크포인트 · 이어하기)
 // 봇으로 끝 카드까지 · 대사 26줄 = story5.txt (괄호 지문 없음) · 전투 숫자 (100 / 구조물 12 · 25 · 2) · 바닥 총 규칙 · 슬로 모션 · K7 한 발 (자동 · 클릭)
 // · 전사 → 다시 하기 · 홈(싱글 · 멀티 — 장 고르기 없음) · 영어 사전 빠짐 없음 · 터치 버튼 묶음 · G.errors · 콘솔 오류. mod_grounds 없이(대체 경로)도 끝까지
 // · 결말(finale): 리옥선이 쓰러진 뒤 김민철이 심장을 부여잡음 (실제 G.tick · 슬로 모션 중 실제 시간 3초 · Space 로 못 줄임) → 쓰러짐 (손이 화면 아래로 빠짐) → 3인칭: 김민철 가까이에서 시작해 리옥선까지 두 시신 (16:9 · 4:3 iPad · 가림 없음 · 다른 시신보다 크게) → 끝 카드 · 건너뛰기 · 마지막 총이 K7 이어도 빈 소총 · 다시 시작(start) 하면 결말 상태가 남지 않음
@@ -10,10 +11,12 @@
 const fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
 const FLAGS = ['--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--autoplay-policy=no-user-gesture-required'];
-const MODS5 = 'gpu,sky,post,mesh,fx,audio,i18n,logo,people,guns,arms,cabin,fps,village,story2,palace,story3,ruins,story4,grounds,story5,story,credits,voice,desktop,touch,en1,en2,en3,en4,en5,enui,enarms';
+const MODS5 = 'gpu,sky,post,mesh,fx,audio,i18n,logo,brand,people,guns,arms,hazard,cabin,fps,village,story2,palace,story3,ruins,story4,grounds,story5,story,credits,voice,desktop,touch,en1,en2,en3,en4,en5,enui,enarms';
 const NOGR = MODS5.replace('grounds,', '');
 const STEP = `{const dt=.05;G.time+=dt;G.dt=dt;G.frame++;G.lights.length=0;for(const m of G.order)m.update&&m.update(dt);G.mods.people.prepare&&G.mods.people.prepare();}`;
-const BEATS = ['intro', 'heli', 'tower', 'b1', 'jump', 'b2', 'door', 'b3', 'final', 'credits', 'end'];
+// 장면 목록은 mod_story5.js 에서 읽음 (BEATS · XBEATS) — 기존 묶음은 1.05 장면 (확장 장면 빼고 · &ext=0)
+const SRC5 = fs.readFileSync(path.join(__dirname, 'mod_story5.js'), 'utf8'), arr5 = n => JSON.parse(SRC5.match(new RegExp('const ' + n + '=(\\[[^\\]]*\\])'))[1].replace(/'/g, '"'));
+const ALLB = arr5('BEATS'), XBEATS = arr5('XBEATS'), BEATS = ALLB.filter(b => !XBEATS.includes(b));
 const ALLOWED = ['k2', 'k2a', 'k2c', 'k14', 'akm', 'rpg7', 'm16', 'aug'];
 const only = process.argv.slice(2).filter(a => !a.startsWith('--'));
 const want = k => !only.length || only.includes(k);
@@ -47,7 +50,8 @@ function expected() {
   const open = async (q, mods = MODS5, vp = { width: 960, height: 540 }, po = {}) => {
     const p = await b.newPage(Object.assign({ viewport: vp }, po)), logs = [];
     p.on('console', m => (m.type() === 'error' || m.type() === 'warning') && !/CONTEXT_LOST|404|Failed to load/.test(m.text()) && logs.push(m.text().slice(0, 200))); p.on('pageerror', e => logs.push('pageerror ' + e.message));
-    await p.goto(`http://localhost:${PORT}/source/dev.html?step&q=LOW&mods=${mods}${q}`); await p.waitForFunction(() => window.G && (G.ready || G.dead), null, { timeout: 180000 }); return [p, logs];
+    const qx = (/[?&]ext=/.test(q) ? '' : '&ext=0') + (/[?&]diff=/.test(q) ? '' : '&diff=easy');// 1.05 흐름 · 1.05 보통 = 1.06 쉬움 (기존 검사의 숫자 그대로)
+    await p.goto(`http://localhost:${PORT}/source/dev.html?step&q=LOW&mods=${mods}${q}${qx}`); await p.waitForFunction(() => window.G && (G.ready || G.dead), null, { timeout: 180000 }); return [p, logs];
   };
   // 처음부터 끝 카드까지 봇 (대사창 · 장면 · 바닥 총 · 인원 기록)
   const BOT = `(async()=>{${STEP}
@@ -706,6 +710,58 @@ function expected() {
     });
     say(r.credits.rms > .003 && r.credits.mode === 'credits' && r.credits.rms < r.combat.rms && r.credits.pk < .9 && r.calm.rms > 0 && r.combat.rms > 0 && !r.errs.length && !logs.length,
       `music 'credits' (offline render, 70 BPM minor): rms ${r.credits.rms} · peak ${r.credits.pk} — quieter than combat (${r.combat.rms}); calm ${r.calm.rms} · combat still play`);
+    await p.close();
+  }
+  // x) 1.06 확장 구간 (보통 · LOW): 대본 자리(XQ) · 장면 점프 → 봇 900걸음 (처치 진행 · 사람 ≤ 40 · 오류 없음 · 대사 없음)
+  //    → xwin() 뒤 대본으로 되돌려 줌 (b1b → jump → 착지 뒤 rooftop · rooftop → b2 · sweep → door → c2 · c2 → '?atDoor') · 전사 → 체크포인트에서 다시 · 이어하기 · ?ext=0 이면 없음
+  if (want('ext')) {
+    const [p, logs] = await open('&lang=ko&ext=1&diff=normal');
+    const r = await p.evaluate(`(async()=>{${STEP}G.story.begin(5);const S5=G.story5,S=S5.S,XS=S5.XS,o={seg:{},errs:[]};
+      const run=async(n,stop)=>{let i=0;for(;i<n;i++){G.keys.Space=!S.mode&&!S.walk&&S.g!=='kshot'&&S.beat!=='end';${STEP}if(i%25===0)await null;if(stop&&stop())break;}G.keys.Space=false;return i;};
+      o.at=S5.XQ.map(q=>[q.name,q.at,S5.SC[q.at][0],S5.SC[q.at][1]]);
+      // 대본 자리에서 시작 (1번째 전투 관문을 넘기면 다음 줄 '!b1end' 앞에서 증원군) · ?ext=0 이면 바로 '!b1end'
+      S5.bot=true;S5.go('b1');await run(20);for(const e of S5.E)if(!e.P.dead){e.P.dead=true;e.P.pose='dead';}S.b1.kills=100;S.b1.n=100;S.b1.sd=99;for(const s of (G.grounds&&G.grounds.K?G.grounds.K.structs:[]))G.grounds.wreck&&G.grounds.wreck(s.id);
+      await run(200,()=>XS.on);o.entry={on:XS.on,name:XS.name,beat:S.beat,i:S.i,obj:S.obj};
+      G.params.set('ext','0');S5.go('b1');await run(20);S.b1.kills=100;S.b1.n=100;S.b1.sd=99;const sq0=[];await run(400,()=>{if(sq0[sq0.length-1]!==S.beat)sq0.push(S.beat);return S.beat==='jump';});
+      o.ext0={seq:sq0,on:XS.on,go:(S5.go('sweep'),S.beat)};G.params.set('ext','1');
+      const HB={b1b:()=>S.beat==='rooftop'&&XS.on,rooftop:()=>S.beat==='b2',sweep:()=>S.beat==='c2'&&XS.on,c2:()=>S.g==='atDoor'};
+      for(const b of ${JSON.stringify(XBEATS)}){
+        const L0=S5.D.lines.length;S5.bot=true;S5.go(b);await run(2);
+        const q=S5.XQ.find(x=>x.name===b),x={beat:S.beat,i:S.i,at:q.at,on:XS.on,cp:XS.cp&&XS.cp.beat,mode:S.mode,obj:S.obj};
+        if(b==='b1b'){G.params.set('god','1');S5.bot=false;await run(600);G.params.delete('god');S5.bot=true;x.rockets=G.hazard.D.rocket;x.rhit=G.hazard.D.hit;}// RPG 사수: 사격하지 않는 30초 동안 로켓이 헬기 문으로
+        let maxP=0,kmax=0,deaths=S5.D.deaths,lines=S5.D.lines.length;
+        for(let i=0;i<900;i++){${STEP}maxP=Math.max(maxP,G.people.list.length);kmax=Math.max(kmax,XS.k);if(i%25===0)await null;}
+        Object.assign(x,{kmax,maxP,w:XS.w,n:XS.n,deaths:S5.D.deaths-deaths,newLines:S5.D.lines.length-lines,D:S5.D.x[b]&&{...S5.D.x[b]},hz:G.hazard.D&&{...G.hazard.D}});
+        if(b==='sweep'){// 전사 → 그 구간의 체크포인트에서 (봇은 1.6초 뒤 저절로 다시 하기)
+          S.plate=0;S.spare=0;S5.hurt(5);S5.hurt(5);const dead=S.dead;await run(60,()=>!S.dead&&XS.on&&XS.k===0);x.retry={dead,beat:S.beat,on:XS.on,k:XS.k,dsp:getComputedStyle(document.getElementById('s5d')).display};
+        }
+        const seq=[];S5.xwin();const n=await run(b==='b1b'?3000:1500,()=>{if(seq[seq.length-1]!==S.beat)seq.push(S.beat);return HB[b]();});
+        x.hand={ok:HB[b](),seq,steps:n,g:S.g,lines:S5.D.lines.slice(L0).map(l=>l[1])};
+        o.seg[b]=x;
+      }
+      // 1번째 전투 처치 50 체크포인트에서 다시 (이어하기 · 다시 하기와 같은 길): 미리 세운 8명 없음 · 처치 50 · 부서진 구조물 그대로 · 장면 시작(act)의 k 0 이 덮지 않음
+      S5.bot=false;S5.go('b1',{cp:{k:1,kills:50,wrecked:['aa1','tw1','nope']}});await run(30);o.b1k={kills:S.b1.kills,n:S.b1.n,sd:S.b1.sd,pre:S5.E.filter(e=>e.st==='hold'&&!e.xs).length,cp:XS.cp&&[XS.cp.beat,XS.cp.d.k],live:S.b1.live,beat:S.beat};
+      // 2번째 전투 (보통): 측면 우회 · 수류탄 · 제압 사격 손잡이가 켜진 채 진행 · 25명 뒤 대본 자리에서 수색으로
+      S5.bot=true;S5.go('b2');await run(1200,()=>S.beat==='sweep');o.b2={kills:S.b2.kills,beat:S.beat,on:XS.on,supN:XS.supN,i:S.i};
+      o.lines=S5.D.lines.slice();
+      // 이어하기: 캠페인 체크포인트 {beat:'c2'} → c2 · ?ext=0 이면 처음부터
+      S5.stop();G.story.begin(5,{beat:'c2',d:{k:0}});await run(3);o.res1={beat:S.beat,on:XS.on};
+      G.params.set('ext','0');S5.stop();G.story.begin(5,{beat:'c2',d:{k:0}});await run(3);o.res0={beat:S.beat,on:XS.on};G.params.set('ext','1');
+      o.errs=G.errors.slice();return o;})()`);
+    const C = new Set(COPY.map(l => l[1]));
+    say(JSON.stringify(r.at) === JSON.stringify([['b1b', 33, '!', 'b1end'], ['rooftop', 41, '!', 'plant'], ['sweep', 49, '@', 'door'], ['c2', 51, '!', 'toDoor']]), 'ext: XQ hold points sit before the script rows ' + JSON.stringify(r.at));
+    say(r.entry.on && r.entry.name === 'b1b' && r.entry.beat === 'b1b' && r.entry.i === 33 && /증원군/.test(r.entry.obj), 'ext: battle 1 gate → the script waits at "!b1end" and the reinforcements start ' + JSON.stringify(r.entry));
+    say(!r.ext0.seq.includes('b1b') && r.ext0.seq.includes('jump') && !r.ext0.on && r.ext0.go === 'intro', 'ext=0: no reinforcements (1.05 flow) · go(sweep) → intro ' + JSON.stringify(r.ext0));
+    for (const b of XBEATS) {
+      const x = r.seg[b];
+      say(x.beat === b && x.on && x.i === x.at && x.cp === b && x.kmax > 0 && x.maxP <= 40 && x.newLines === 0 && (b !== 'b1b' || x.rockets > 0), `ext ${b}: go → held at SC ${x.at}, checkpoint, bot 900 steps → kills ${x.kmax} (wave ${x.w + 1}, spawned ${x.n}), people ≤ 40 (${x.maxP}), no new lines` + (b === 'b1b' ? `, RPG rockets ${x.rockets} (hits ${x.rhit})` : '') + ` · ${JSON.stringify({ mode: x.mode, obj: x.obj, deaths: x.deaths, D: x.D, hz: x.hz })}`);
+      say(x.hand.ok && x.hand.lines.every(l => C.has(l)), `ext ${b}: xwin → hands control back to the script: ${x.hand.seq.join(' → ')} in ${x.hand.steps} steps (g ${x.hand.g}) · script lines only ${JSON.stringify(x.hand.lines)}`);
+      if (x.retry) say(x.retry.dead && x.retry.beat === b && x.retry.on && x.retry.k === 0 && x.retry.dsp === 'none', `ext ${b}: death → retry from its checkpoint ${JSON.stringify(x.retry)}`);
+    }
+    say(r.b1k.kills === 50 && r.b1k.n >= 50 && r.b1k.sd === 2 && r.b1k.pre === 0 && r.b1k.cp[0] === 'b1' && r.b1k.cp[1] === 1 && r.b1k.live === 1 && r.b1k.beat === 'b1', 'ext: battle 1 checkpoint at 50 kills restores kills · wrecked structures, no pre-placed soldiers, keeps k 1 ' + JSON.stringify(r.b1k));
+    say(r.b2.kills > 0 && (r.b2.beat === 'b2' || r.b2.beat === 'sweep' && r.b2.on && r.b2.i === 49), 'ext: battle 2 on normal (flank · grenades · suppression knobs) progresses and hands over to the sweep at SC 49 ' + JSON.stringify(r.b2));
+    say(r.res1.beat === 'c2' && r.res1.on && r.res0.beat === 'intro' && !r.res0.on, 'ext: resume checkpoint {beat:c2} → c2 (ext=0 → intro) ' + JSON.stringify([r.res1, r.res0]));
+    say(r.lines.every(l => C.has(l[1])) && !r.errs.length && !logs.length, `ext: D.lines only script lines (${r.lines.length}) · no errors ${JSON.stringify(r.errs.slice(0, 3))} ${JSON.stringify(logs.slice(0, 3))}`);
     await p.close();
   }
   await b.close();
