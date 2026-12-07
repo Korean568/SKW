@@ -32,7 +32,7 @@
 //       --label <이름표>     게임의 G.LABEL 이 이것이어야 함 (배포 전: --label 1.01) · 기본은 빌드한 이름표와 같은지만
 //       --out <폴더>         스크린숏 pt_*.png · 결과 JSON (기본: 운영체제 임시 폴더/skw-campaign — 저장소 안에 두지 말 것 · 두 번 돌리면 <폴더>/execute · <폴더>/refuse)
 //       --choice both|execute|refuse  스토리 2 선택 (기본 both = 두 번) · --q <그래픽,…> 판마다 (기본 both 는 HIGH,LOW · 한 번은 LOW)
-//       --dt <초> (기본 1/60, 최대 0.05) · --draw <프레임> 그리기 간격 (기본 120) · --wall <분> 판마다 전체 제한 (기본 20)
+//       --dt <초> (기본 1/60, 최대 0.05) · --draw <프레임> 그리기 간격 (기본 120) · --wall <분> 판마다 전체 제한 (기본 50 — SwiftShader 에서 LOW 한 판 약 24분 · 1.06 확장 · 보통)
 //       --stall <게임초> 진행 없음 한도 (기본 240) · --verbose 장면 · 관문 · 전사 기록을 모두 출력
 //       --ext               1.06 확장 구간까지 (기본은 &ext=0)
 // 종료 코드 0 = 모든 판이 처음부터 끝까지 통과
@@ -588,7 +588,7 @@ function pageDriver(o) {
 /* ───────── Node 쪽 ───────── */
 const argv = process.argv.slice(2);
 const opt = (k, d) => { const i = argv.indexOf('--' + k); if (i < 0) return d; const v = argv[i + 1]; return v === undefined || v.startsWith('--') ? true : v; };
-const VERBOSE = !!opt('verbose', false), DT = +opt('dt', 1 / 60), WALL = +opt('wall', 20) * 60e3, STALL = +opt('stall', 240), DRAW = Math.max(1, +opt('draw', 120) | 0), WANT_LABEL = opt('label', '');
+const VERBOSE = !!opt('verbose', false), DT = +opt('dt', 1 / 60), WALL = +opt('wall', 50) * 60e3, STALL = +opt('stall', 240), DRAW = Math.max(1, +opt('draw', 120) | 0), WANT_LABEL = opt('label', '');
 const CH = String(opt('choice', 'both')), RUNS = CH === 'both' ? ['execute', 'refuse'] : [CH === 'refuse' ? 'refuse' : 'execute'];
 const QS = String(opt('q', RUNS.length > 1 ? 'HIGH,LOW' : 'LOW')).split(',').map(x => x.trim()).filter(Boolean);
 const OUT = path.resolve(String(opt('out', path.join(os.tmpdir(), 'skw-campaign'))));
