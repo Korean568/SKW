@@ -222,6 +222,16 @@
     get cur() { return cur && { k: cur.k, n: cur.n, st: cur.st, d: cur.d, p: cur.p, off: cur.off, at: cur.v ? cur.v.t - cur.v.o : null, rate: cur.v ? cur.v.s.playbackRate.value : null, fx: cur.fx }; }, // at = 클립 0 초의 AudioContext 시각
     get busy() { for (const k in B) if (B[k].st === 1 && performance.now() - B[k].t0 < 5000) return true; return false; }, // 디코드 중 (시험 하네스가 이벤트 루프에 양보)
     get vol() { return vv; },
+    // 입 벌림 (사람 모듈의 입술 맞춤 — 코드만, 대사 · 데이터는 그대로): 지금 나는 클립의 ±10 ms RMS → 0..1 (−42..−16 dB). 목소리가 없거나(끔 · 크기 0 · 디코드 전 · 일시정지) 끝났으면 −1
+    mouth() {
+      const c = cur, v = c && c.v; if (!v || !ac || c.p || G.paused || vv <= 0) return -1;
+      const q = K[c.k], b = q && B[q.n]; if (!b || b.st !== 2 || !b.b) return -1;
+      const d = b.b.getChannelData(0), r = b.b.sampleRate, s0 = q.o + b.sh, at = s0 + v.o + (ac.currentTime - v.t);
+      if (at < s0 || at > s0 + q.d) return 0;
+      const i0 = Math.max(0, (at - .01) * r | 0), i1 = Math.min(d.length, (at + .01) * r | 0); if (i1 <= i0) return 0;
+      let e = 0; for (let i = i0; i < i1; i++) e += d[i] * d[i];
+      return Math.min(1, Math.max(0, (10 * Math.log10(e / (i1 - i0) + 1e-12) + 42) / 26));
+    },
   };
   G.register('voice', {
     update(dt) {
