@@ -128,6 +128,8 @@
   });
   if (!has('fx')) { G.fx = { burst() { }, trail() { }, tracer() { }, emit() { } }; }
   if (!has('audio')) { G.sfx = { init() { }, play() { }, loop() { }, music() { }, listener() { }, volume() { } }; }
+  // 적 폭발물 (mod_hazard, 1.06): 없으면 아무것도 던지지 않음 — 스토리는 G.hazard&& 로 부르지만 시험 묶음에서도 같은 모양
+  if (!G.hazard) G.hazard = { nade() { return false; }, shell() { return null; }, rocket() { return null; }, cancel() { return false; }, clear() { }, owner(t) { return t ?? null; }, list() { return []; }, camper() { return 0; }, nadeOK() { return false; }, HZ: {}, D: {}, T: 0, n: 0, stub: 1 };
 
   // 데모 장면: 모듈 단독 확인용. ?cam=방위,고도,거리,목표높이  (예: cam=35,12,260,12)
   if (nav && !has('game')) G.register('game', {

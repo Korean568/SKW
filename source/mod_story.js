@@ -222,14 +222,14 @@
     ['스토리 5 — 주석궁 외부, 폐허가 된 서강시 : 복수 · 대한민국편','플레이어: 김민철 하사 · K2C1 소총 · K7 기관단총']];
   const SCN={2:'village',3:'palace',4:'ruins'};// 스토리 n → 장면 모듈 (G[이름].on) · 진행 모듈은 G['story'+n] · 스토리 5 는 폐허 → 주석궁 외부(grounds) → 주석궁을 스스로 바꿈
   const actN=()=>[2,3,4,5].some(n=>G['story' + n]&&G['story' + n].on);// 스토리 2~5 가 진행 중인가
-  function begin(n){// 스토리 n 시작 (처음 화면 · 장 넘김에서 — 시험 훅 G.story.begin(n) · ?story=N 도 이것)
+  function begin(n,o){// 스토리 n 시작 (처음 화면 · 장 넘김에서 — 시험 훅 G.story.begin(n) · ?story=N 도 이것) · o = 이어하기 체크포인트 {beat, d} (cpGet) — 스토리의 start(o) 로 넘김
     TR.n=0;G.credits&&G.credits.on&&G.credits.stop();
-    const st=G['story' + n];if(n<2||!st||!st.start) return start();
+    const st=G['story' + n];if(n<2||!st||!st.start) return start(n<2?o:undefined);
     ui.ov.style.display='none';ui.end.style.display='none';C.on=false;for(const k in SCN) G[SCN[k]]&&(G[SCN[k]].on=+k===n);G.grounds&&(G.grounds.on=false);PP.clear();
-    st.start();
+    st.start(o);
  }
   function title(q){// 처음 화면으로 (스토리 1~5 어디서든) · q: 정리만 (장 넘김 — 처음 화면 · 음악 없이 바로 다음 이야기)
-    TR.n=0;G.voice&&G.voice.stop('title');
+    TR.n=0;G.voice&&G.voice.stop('title');camp=0;hzOff();cpToast(0);sgHide();// 캠페인 실행 끝 (체크포인트를 저장소에 쓰지 않음 — play 가 다시 켬) · 적 폭발물 · 알림 · 표지 정리
     try {fpsOK()&&G.fps.on&&G.fps.stop&&G.fps.stop();} catch (e){G.err('[story] ' + e);}
     try {G.credits&&G.credits.on&&G.credits.stop();} catch (e){G.err('[story] ' + e);}
     for(const k of ['engine','cabin','wind','siren','missile']) G.sfx.loop(k,0);document.pointerLockElement&&document.exitPointerLock();
@@ -262,8 +262,8 @@
   }
   function saved(){mig||migrate();let v;try {v=localStorage.getItem(SKEY);} catch (e){return mem;}const n=+v;return n>=1&&n<=5?n|0:mem;}
   function save(n){mig||migrate();mem=n>=1&&n<=5?n|0:0;try {mem?localStorage.setItem(SKEY,String(mem)):localStorage.removeItem(SKEY);} catch (e){}}
-  function play(n){save(n);begin(n);}
-  const done=()=>{save(0);unlock();};// 스토리 5 를 마침 (mod_story5: 엔딩 크레딧이 시작될 때 · 끝 카드) → 홈의 싱글 칸은 처음부터만 · 엔딩을 봄 (크레딧 도중에 나가도)
+  function play(n,o){save(n);camp=n>=1&&n<=5?n|0:0;begin(n,o);}// 캠페인 시작 (이어하기 · 처음부터 · 장 넘김) — camp = 이 실행이 캠페인의 스토리 n (체크포인트를 저장소에 씀) · o = 이어 할 체크포인트
+  const done=()=>{save(0);cpClear();hzOff();unlock();};// 스토리 5 를 마침 (mod_story5: 엔딩 크레딧이 시작될 때 · 끝 카드) → 홈의 싱글 칸은 처음부터만 · 엔딩을 봄 (크레딧 도중에 나가도)
 
   /* ── 엔딩을 본 사람 ('skw-ending' = '1'): 홈의 '크레딧' 버튼 · 난이도 — 한 번 켜지면 그대로 (캠페인 저장을 지워도 · 처음부터 해도). 켜지는 때: 스토리 5 결말이 엔딩 크레딧으로 넘어갈 때(done) · 0.20 기록에 스토리 5 가 있을 때(migrate) ── */
   function seen(){mig||migrate();if(ended<0){ended=0;try {ended=localStorage.getItem(EKEY)==='1'?1:0;} catch (e){}}return ended;}
@@ -281,18 +281,95 @@
        spare 전투 시작 때 예비 방탄판 (최대 3 은 그대로 · 스토리 5 1번째 전투는 최소 2) · plate 스토리 1 시신의 방탄판 확률 · loot 시신 탄약 배율 (스토리 1 탄약 · 스토리 5 2번째 전투 AKM 의 탄) · drop 스토리 5 2번째 전투 AKM 떨굼 확률
        regen 스토리 3 회복 [몇 초 뒤, 초당 HP] · hcd 스토리 5 1번째 전투 한 번 맞은 뒤 다시 맞기까지 · press 살아 있는 적 +n (스토리 1: LOW 는 9명 그대로) · capb 스토리 5 2번째 전투 동시 적 (LOW · MEDIUM · HIGH)
        ally 스토리 5 2번째 전투 아군이 바로 쓰러뜨리는 수 상한 · rep 스토리 5 2번째 전투 안 보이면 자리 옮기기까지 초 · hold 스토리 1 적이 한 자리에서 버티는 시간 배율
+       (1.06 확장 · CONTRACT v9 — 쉬움은 모두 0 이라 난수를 뽑기 전에 걸러짐) flank 플레이어 뒤쪽 등장 비율 (앞에서 버티는 적이 2명 이상일 때만) · nade 적 수류탄 사이 최소 초 (전체 · 0 = 안 던짐)
+       fuse 수류탄 신관 초 · sup 동시에 제압 사격(보이기만 · 명중 없음)하는 적 수 상한 (LOW 는 2까지) · rush 곧장 돌진하는 적 비율 (스토리 1 · 4) · rpg 기존 전투의 RPG 사수 배율 (스토리 1 round(2·rpg) · 스토리 5 1번째 전투 round(8·rpg))
+       URL ?diff=easy|normal|hard = 시험용 고정 (저장소에 쓰지 않음 · 엔딩 전에도 어려움 가능 — 플레이어가 바꾸면 그때부터 보통 규칙)
      dmg · aim · re · rof 는 고르면 바로 (다음 총알부터), spare · hp · press · loot 는 다음 적 · 다음 전투 시작부터. 각본(컷신 · 정해진 죽음 · 결말 · 고혁명 · 아군 · 처치 수)은 그대로 */
   const DKEY='skw-diff',DL=['easy','normal','hard'],DN={easy:'쉬움',normal:'보통',hard:'어려움'};
   const DT={
-    easy:{dmg:1,aim:1,re:1,rof:1,hp:1,spare:3,plate:.15,loot:1,drop:.35,regen:[5,22],hcd:.7,press:0,capb:[4,5,6],ally:10,rep:2.5,hold:1},// = 1.05 보통 (정확히)
-    normal:{dmg:1.2,aim:1.2,re:.8,rof:.9,hp:1.2,spare:2,plate:.1,loot:.75,drop:.3,regen:[6,16],hcd:.6,press:1,capb:[5,6,7],ally:8,rep:1.8,hold:.85},
-    hard:{dmg:1.5,aim:1.4,re:.6,rof:.8,hp:1.5,spare:1,plate:.06,loot:.5,drop:.25,regen:[8,11],hcd:.5,press:2,capb:[5,7,8],ally:6,rep:1.2,hold:.7}};
-  let dw=null;// 고른 난이도 (저장소에서 처음 읽을 때 · 막혀 있으면 이번 실행 동안만)
-  const dWant=()=>{if(dw==null){dw='normal';try {const v=localStorage.getItem(DKEY);DT[v]&&(dw=v);} catch (e){}}return dw;};
+    easy:{dmg:1,aim:1,re:1,rof:1,hp:1,spare:3,plate:.15,loot:1,drop:.35,regen:[5,22],hcd:.7,press:0,capb:[4,5,6],ally:10,rep:2.5,hold:1,flank:0,nade:0,fuse:2.5,sup:0,rush:0,rpg:0},// = 1.05 보통 (정확히 — 새 손잡이도 모두 꺼짐)
+    normal:{dmg:1.2,aim:1.2,re:.8,rof:.9,hp:1.2,spare:2,plate:.1,loot:.75,drop:.3,regen:[6,16],hcd:.6,press:1,capb:[5,6,7],ally:8,rep:1.8,hold:.85,flank:.25,nade:20,fuse:2.5,sup:2,rush:0,rpg:1},
+    hard:{dmg:1.5,aim:1.4,re:.6,rof:.8,hp:1.5,spare:1,plate:.06,loot:.5,drop:.25,regen:[8,11],hcd:.5,press:2,capb:[5,7,8],ally:6,rep:1.2,hold:.7,flank:.4,nade:12,fuse:2,sup:3,rush:.125,rpg:1.5}};
+  let dw=null,dpin=0;// 고른 난이도 (저장소에서 처음 읽을 때 · 막혀 있으면 이번 실행 동안만) · dpin: 주소 ?diff= 로 고정됨 (시험용 — 저장소에 쓰지 않음)
+  const dURL=()=>{const v=G.params.get('diff');return DT[v]?v:null;};
+  const dWant=()=>{if(dw==null){dw='normal';const u=dURL();if(u){dw=u;dpin=1;} else try {const v=localStorage.getItem(DKEY);DT[v]&&(dw=v);} catch (e){}}return dw;};
   const dOpts=()=>seen()===1?DL:DL.slice(0,2);// 고를 수 있는 단계 (엔딩 전: 쉬움 · 보통)
-  const diff=G.diff=Object.assign({lv:'normal',L:DL,N:DN,T:DT,set:dSet,step:d=>{const L=dOpts();dSet(L[(L.indexOf(diff.lv) + L.length + (d<0?-1:1)) % L.length]);},get on(){return true;},get hardOK(){return seen()===1;}},DT.normal);
-  function dApply(){let l=dWant();l==='hard'&&seen()!==1&&(l='normal');Object.assign(diff,DT[l],{lv:l});dShow();}
-  function dSet(l){if(!DT[l]||!dOpts().includes(l)) return;dw=l;try {localStorage.setItem(DKEY,l);} catch (e){}dApply();}
+  const diff=G.diff=Object.assign({lv:'normal',L:DL,N:DN,T:DT,set:dSet,step:d=>{const L=dOpts(),i=L.indexOf(diff.lv);dSet(i<0?(d<0?L[L.length - 1]:L[0]):L[(i + L.length + (d<0?-1:1)) % L.length]);},get on(){return true;},get hardOK(){return seen()===1;},get pinned(){return !!dpin;}},DT.normal);
+  function dApply(){let l=dWant();l==='hard'&&seen()!==1&&!dpin&&(l='normal');Object.assign(diff,DT[l],{lv:l});dShow();}
+  function dSet(l){if(!DT[l]||!dOpts().includes(l)) return;dw=l;dpin=0;try {localStorage.setItem(DKEY,l);} catch (e){}dApply();}
+
+  /* ── 1.06 체크포인트 · 이어하기 ('skw-cp' · CONTRACT v9) — 각 스토리는 start(o) 에서 o.beat 가 자기 RESUME 목록에 있으면 그 자리부터 (모르는 beat · 망가진 d = 처음부터)
+     cp(n, beat, d): 스토리 n 의 체크포인트. 늘 메모리에 두고, 이 실행이 캠페인의 스토리 n 일 때만(camp — play 가 켜고 title 이 끔) localStorage 'skw-cp' = {v:1,n,beat,d}
+       d = JSON 으로 옮길 수 있는 객체 (예 {k, kit:G.arms.snap(), …}) · 시험 훅(go · begin · ?story=)으로 시작한 판은 저장소에 쓰지 않음 (save 와 같음) · 반환 true = 캠페인 체크포인트
+     cpGet(n=saved()) → {beat, d} | null: v===1 · n===saved() · beat 문자열 · d 객체 — 아니면 버림(저장소에서도 지움). 저장소가 막혔으면 이번 실행의 캠페인 체크포인트(메모리)
+     cpClear(): 장 넘김 카드(next) · 캠페인 끝(done) · 처음부터 · cpToast(): '체크포인트' 알림 1.6초 (cpToast(0) = 끔) */
+  const CKEY='skw-cp',CPV={toast:1.6,die:3,sgN:3,sgRush:20,sgKill:90};// ── 조절 표 (셸): 알림 초 · '난이도 낮추기'가 나오는 같은 체크포인트 전사 횟수 · 남은 적 몰이 (살아 있는 적 ≤ sgN · 처치 없이 sgRush 초 → 돌진 + ▼ · sgKill 초 → 강제 처치)
+  let camp=0,cpm=null,cpw=0,cpT=0;
+  function cp(n,beat,d){
+    n=+n;if(!(n>=1&&n<=5)||typeof beat!=='string'||!beat) return false;
+    let j;try {j=JSON.stringify({v:1,n,beat,d:d==null?{}:d});} catch (e){G.err('[story] cp ' + e);return false;}
+    cpm=Object.assign(JSON.parse(j),{camp:camp===n});if(camp!==n) return false;
+    try {localStorage.setItem(CKEY,j);cpw=0;} catch (e){cpw=1;}// 쓰기 실패(막힘 · 용량) → 이번 실행은 메모리로
+    return true;
+ }
+  const cpOk=(o,n)=>!!o&&typeof o==='object'&&o.v===1&&o.n===n&&typeof o.beat==='string'&&!!o.beat&&o.beat.length<=40&&(o.d==null||typeof o.d==='object'&&!Array.isArray(o.d));
+  function cpGet(n){
+    n=n==null?saved():+n;if(!(n>=1&&n<=5)||n!==saved()) return null;
+    let raw=null,rd=1;try {raw=localStorage.getItem(CKEY);} catch (e){rd=0;}
+    if(rd&&!cpw){
+      if(raw==null) return null;
+      let o=null;try {o=JSON.parse(raw);} catch (e){}
+      if(!cpOk(o,n)){try {localStorage.removeItem(CKEY);} catch (e){}return null;}// 망가짐 · 다른 스토리의 낡은 체크포인트 → 버림
+      return {beat:o.beat,d:o.d||{}};
+   }
+    return cpm&&cpm.camp&&cpOk(cpm,n)?JSON.parse(JSON.stringify({beat:cpm.beat,d:cpm.d||{}})):null;
+ }
+  function cpClear(){cpm=null;cpw=0;try {localStorage.removeItem(CKEY);} catch (e){}}
+  function cpToast(on=1){cpT=on?CPV.toast:0;ui.cpt&&ui.cpt.classList.toggle('on',!!on);}
+  function hzOff(){if(G.hazard) try {G.hazard.clear();G.hazard.owner(null);} catch (e){G.err('[story] hazard ' + e);}}// 적 폭발물 없앰 · 소유자 없음 (남은 탄이 플레이어를 다치게 하지 않음)
+
+  /* 전사 카드 도움 (1.06): dhelp(key, cardEl, retryFn) — 전사 카드를 띄울 때마다 한 번. 같은 체크포인트 key 에서 3번째 전사부터, G.diff.lv!=='easy' 이면
+     카드에 '난이도 낮추기' 버튼(class 'dn')을 기존 다시 하기 · 부활 버튼(뒤의 'Enter' 안내까지) 뒤에 넣어 보임 (앞에는 절대 넣지 않음 — 카드의 querySelector('button') 은 그대로)
+     → 누르면 G.diff.step(-1) 다음 retryFn(). 조건이 아니면 숨김. 반환 = 그 key 의 전사 횟수 (G.story.DH) */
+  const DH={};
+  function dhelp(key,card,retry){
+    key=String(key);const c=DH[key]=(DH[key]||0) + 1;if(!card||!card.querySelector) return c;
+    let b=card.querySelector('button.dn');const on=c>=CPV.die&&diff.lv!=='easy'&&typeof retry==='function';
+    if(on&&!b){
+      b=document.createElement('button');b.className='dn';b.textContent='난이도 낮추기';
+      const r=card.querySelector('button:not(.t):not(.dn)');let at=r?r.nextSibling:null;
+      while (at&&at.nodeType===3) at=at.nextSibling;
+      if(at&&at.nodeType===1&&at.tagName==='SMALL'&&/^\s*Enter\s*$/.test(at.textContent)) at=at.nextSibling;// 'Enter' 안내는 다시 하기 버튼 것
+      r?card.insertBefore(b,at):card.appendChild(b);
+   }
+    if(b){b.style.display=on?'':'none';b.onclick=on?e=>{e&&e.stopPropagation&&e.stopPropagation();b.style.display='none';diff.step(-1);try {retry();} catch (x){G.err('[story] dhelp ' + x);}}:null;}
+    return c;
+ }
+
+  /* 남은 적 몰이 (1.06 · 처치 수로 끝나는 구간 공용 — 마지막 적이 구석에서 버텨 끝나지 않는 일 막기): straggle(st, alive, dt, h) → st.m (0 평소 · 1 돌진 · 2 방금 강제 처치)
+     매 프레임 부름. st = 구간(웨이브)마다 새 객체 {} · alive = 살아 있는 적 배열 · h = {rush(e) 적마다 한 번 · kill(e) · pos(e)→[x,y,z] 월드 (없으면 e.M 이 있으면 M4.point(e.M,e.p), 아니면 e.p) · left 아직 나올 적 수 (> 0 이면 쉼)}
+     살아 있는 적 ≤ 3 이고 처치가 20초 없으면 rush(e) + 머리 위 ▼ 표지 (처치가 나와도 돌진은 그대로 · 시계만 다시) · 처치 없이 90초면 kill(e) 모두 */
+  const SG={f:-9,L:[]};
+  function straggle(st,alive,dt,h){
+    h=h||{};st=st||{};const n=alive?alive.length:0;
+    if(!n||n>CPV.sgN||h.left>0){st.t=0;st.n=n;st.m=0;st.r=null;return 0;}
+    if(st.n!=null&&n<st.n) st.t=0;// 처치 (또는 강제 처치) → 시계 다시
+    st.n=n;st.t=(st.t||0) + dt;st.m=st.m===1?1:0;
+    if(st.t>=CPV.sgKill){for(const e of alive.slice()) try {h.kill&&h.kill(e);} catch (x){G.err('[story] straggle ' + x);}st.t=0;st.m=2;st.r=null;return 2;}
+    if(st.t>=CPV.sgRush||st.m===1){
+      st.r||(st.r=new Set());
+      for(const e of alive) if(!st.r.has(e)){st.r.add(e);try {h.rush&&h.rush(e);} catch (x){G.err('[story] straggle ' + x);}}
+      st.m=1;SG.f=G.frame;
+      SG.L=alive.map(e=>{const p=h.pos?h.pos(e):e.M&&e.p?M4.point(e.M,e.p):e.p;return p&&[p[0],p[1] + 2.1,p[2]];}).filter(Boolean).slice(0,CPV.sgN);
+   }
+    return st.m||0;
+ }
+  function sgDraw(){// prepare: 이번 프레임에 straggle 이 표지를 갱신했을 때만 보임
+    if(!ui.sgm) return;let j=0;
+    if(SG.f===G.frame) for(const p of SG.L){const s=G.project(p);if(!(s[2]>0)) continue;const m=ui.sgm[j++];m.style.display='block';m.style.transform=`translate(${s[0].toFixed(1)}px,${s[1].toFixed(1)}px)`;}
+    for(;j<ui.sgm.length;j++) ui.sgm[j].style.display==='none'||(ui.sgm[j].style.display='none');
+ }
+  function sgHide(){SG.f=-9;SG.L=[];if(ui.sgm) for(const m of ui.sgm) m.style.display='none';}
 
   /* ── 장 넘김 카드: 스토리 n(1~4)이 끝나면 끝 카드 대신 '스토리 n — 끝' + 다음 이야기(제목 · 플레이어 줄 = CH) 4초 → 스토리 n+1 (처음 화면에서 begin 한 것과 같은 상태)
      #end 를 그대로 씀 (끝난 스토리는 카드 뒤에서 beat 'end' 로 켜진 채 → Esc · Android 뒤로 = 일시정지 메뉴, 세로 화면 · 앱 전환 = 멈춤, 처음 화면으로 = 취소 — 저장은 이미 n+1).
@@ -300,9 +377,10 @@
      시간은 update 의 실제 시간으로만 (타이머 없음 — 일시정지 중에는 update 가 불리지 않아 멈춤 · ?step 시험과 같은 시계) */
   const TR={n:0,t:0,go:0},TRT=4,TR0=.4;
   function next(n,extra){
+    hzOff();// 끝난 스토리의 적 폭발물이 카드 뒤에서 터지지 않게
     const nx=G['story' + (n + 1)];if(!(n>=1&&n<=4)||!nx||!nx.start||!ui.end) return false;// 다음 이야기 모듈이 없는 시험 묶음: 예전 끝 카드
     const [t,p]=CH[n],i=t.lastIndexOf(' · ');
-    Object.assign(TR,{n,t:0,go:0});save(n + 1);G.voice&&G.voice.stop('card');// 끝낸 스토리는 카드가 뜰 때 바로 저장 (카드에서 처음 화면으로 · 앱 종료 · 백그라운드에서 꺼져도 이어하기 = 다음 스토리)
+    Object.assign(TR,{n,t:0,go:0});save(n + 1);cpClear();G.voice&&G.voice.stop('card');// 끝낸 스토리는 카드가 뜰 때 바로 저장 (카드에서 처음 화면으로 · 앱 종료 · 백그라운드에서 꺼져도 이어하기 = 다음 스토리)
     ui.end.innerHTML=`<div class=tr><h2>스토리 ${n} — 끝</h2>${extra||''}<div class=nx><small>다음 이야기</small><b>${i<0?t:t.slice(0,i)}</b>${i<0?'':`<small class=ns>${t.slice(i + 3)}</small>`}<p>${p}</p></div><div class=ts>${G.touch&&G.touch.on?'':'Space · '}건너뛰기 ▸</div></div>`;
     ui.end.style.display='grid';ui.sk&&(ui.sk.style.display='none');// 건너뛰기 안내(#sk)는 카드 뒤에 남기지 않음
     return true;
@@ -343,7 +421,8 @@
   // 이어하기 아랫줄 (이어 할 스토리): 쉼표 · 쌍점 뒤에서 끊은 조각(span, inline-block) → 줄은 조각 사이에서 바뀜 (':' 로 시작하는 줄 · 'Seogang / City' 같은 끊김 없음)
   // (뒤돌아보기 정규식 (?<=…) 은 쓰지 않음 — 옛 Safari 에서는 스크립트 전체가 읽히지 않아 WebGPU 없음 안내도 못 띄움)
   // 영어는 여기서 G.tr 로 바꿔 넣음 — 조각은 사전에 없는 글자라 이 줄만 data-i18n-skip (언어를 바꾸면 다시 씀)
-  function ctl(n){const e=ui.ctl;e.textContent='';if(!n) return;(G.tr||(s=>s))(chName(n)).replace(/([,:]) /g,'$1\n').split('\n').forEach((s,i)=>{i&&e.append(' ');G.el('span',{textContent:s},e);});}
+  function ctl(n){const e=ui.ctl,tr=G.tr||(s=>s);e.textContent='';if(!n) return;tr(chName(n)).replace(/([,:]) /g,'$1\n').split('\n').forEach((s,i)=>{i&&e.append(' ');G.el('span',{textContent:s},e);});
+    if(cpGet(n)){e.append(' ');G.el('span',{className:'cpx',textContent:tr(' · 체크포인트').trim()},e);}}// 1.06: 이어 할 체크포인트가 있으면 ' · 체크포인트' (EN ' · Checkpoint')
   function ask(v){// 처음부터 확인 (이어하기 기록이 지워짐)
     H.cf=v?1:0;ui.ov.classList.toggle('vc',!!v);
     if(v) ui.cfp.textContent=`이어하기 기록(스토리 ${saved()})이 지워집니다. 처음부터 시작할까요?`;
@@ -356,7 +435,7 @@
     if(H.v==='single'){home('home');return true;}
     return false;
  }
-  function start(){G.sfx.init();G.sfx.loop('engine',1,{gain:.3,rate:1.6});G.sfx.loop('cabin',1,{gain:.4});G.sfx.music('calm');go((+G.params.get('story')||1)<2&&G.params.get('scene')||'cruise');}
+  function start(o){G.sfx.init();G.sfx.loop('engine',1,{gain:.3,rate:1.6});G.sfx.loop('cabin',1,{gain:.4});G.sfx.music('calm');go((+G.params.get('story')||1)<2&&G.params.get('scene')||'cruise');}// o = 이어하기 체크포인트 {beat, d} (begin 이 넘김 — 쓰는 것은 스토리 1 구역 · WP-B)
 
   /* ── 매 프레임 ── */
   function fly(dt){
@@ -466,6 +545,7 @@
      }
       const raw=G.rawF===G.frame&&G.rawDt!=null?G.rawDt:dt;// 실제 시간 (스토리 5 슬로 모션과 무관)
       if(H.mn>0){H.mn-=raw;if(H.mn<=0) ui.mn.classList.remove('on');}// 멀티 '준비 중' 안내
+      if(cpT>0){cpT-=raw;cpT<=0&&cpToast(0);}// 체크포인트 알림 (실제 시간)
       if(TR.n){// 장 넘김 카드 — 다른 길로 장면이 바뀌면(장면 점프 · 처음 화면 · 다시 시작) 취소
         const st=TR.n===1?{on:S.on,S}:G['story' + TR.n];
         if(!st||!st.on||!st.S||st.S.beat!=='end'||ui.end.style.display!=='grid'||!ui.end.querySelector('.tr')) TR.n=0;
@@ -498,7 +578,8 @@
  }
   // 시험 훅 · 다른 모듈: begin(n) · go(장면) · title() · CH (엔딩 크레딧) · next(n) 장 넘김 · done() 캠페인 끝(저장 지움 · 엔딩을 봄) · saved()/save(n) 이어하기 기록 · play(n) 캠페인 시작 · back() Android 뒤로 · H 홈 상태 · TR 장 넘김 상태
   //   · seen() 엔딩을 봤는가 (1/0) · credits() 홈의 크레딧 (엔딩을 본 사람만 — 열었으면 true) · 난이도는 G.diff
-  G.story={S,go,start,news,title,begin,CH,next,done,saved,save,play,back,H,TR,seen,credits};
+  //   · 1.06: cp(n,beat,d) · cpGet(n) · cpClear() · cpToast() 체크포인트 · dhelp(key,card,retry) 전사 카드 '난이도 낮추기' · straggle(st,alive,dt,h) 남은 적 몰이 · camp 캠페인 실행 중인 스토리(0 = 아님) · cpm 메모리 체크포인트 · DH 전사 횟수 · CPV 조절 표
+  G.story={S,go,start,news,title,begin,CH,next,done,saved,save,play,back,H,TR,seen,credits,cp,cpGet,cpClear,cpToast,dhelp,straggle,DH,CPV,get camp(){return camp;},get cpm(){return cpm&&JSON.parse(JSON.stringify(cpm));}};
   G.register('story',{
     init(){
       G.css(`#ov,#dl,#cap,#ttl,#vl,#bk,#sk,#end{position:absolute}
@@ -532,7 +613,10 @@ html:not(.touch) #dl{max-width:max(240px,calc(92vw - 356px - 2.8em))}/* 좁은 �
 #end:has(>.tr){background:radial-gradient(#0b1118,#020305);cursor:pointer}#end .tr{display:grid;justify-items:center;padding:0 6vw}#end .tr h2{font-size:min(5vw,9vh)}#end .tr>p{margin:0;color:#aebccb}/* 장 넘김 카드 (불투명) */
 #end .tr .nx{margin-top:2.2em;opacity:0;animation:trin .9s .8s ease-out forwards}#end .tr .nx small{display:block;font:600 max(11px,min(1vw,1.7vh)) system-ui;letter-spacing:.42em;margin-right:-.42em;color:#9fb1c4}
 #end .tr .nx b{display:block;margin:.9em 0 .25em;font:700 max(18px,min(2.4vw,4vh))/1.3 system-ui;letter-spacing:.04em;color:#fff}#end .tr .nx .ns{letter-spacing:.2em;margin-right:-.2em}#end .tr .nx p{margin:1em 0 0;color:#aebccb}
-#end .tr .ts{position:absolute;right:2vw;bottom:2vh;padding:.3em .9em;font:12px system-ui;color:#cdd6e0;background:#0008;border:1px solid #fff3;border-radius:4px}@keyframes trin{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}`);
+#end .tr .ts{position:absolute;right:2vw;bottom:2vh;padding:.3em .9em;font:12px system-ui;color:#cdd6e0;background:#0008;border:1px solid #fff3;border-radius:4px}@keyframes trin{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+#cpt{position:absolute;left:50%;top:15vh;transform:translateX(-50%);padding:.35em 1.4em .4em;font:700 max(13px,1.9vh) system-ui;letter-spacing:.3em;color:#fff;background:#000a;border:1px solid #fff5;border-radius:999px;opacity:0;transition:opacity .25s;pointer-events:none;text-shadow:0 1px 3px #000;white-space:nowrap}#cpt.on{opacity:1}/* 1.06 체크포인트 알림 */
+.sgm{position:absolute;left:-20px;top:-26px;width:40px;text-align:center;font:700 18px/1 system-ui;color:#fc6;text-shadow:0 0 2px #000,0 1px 3px #000;display:none;pointer-events:none}.sgm:after{content:'▼'}/* 남은 적 표지 */
+#fd button.dn,#s2d button.dn,#s3d button.dn,#s4d button.dn,#s5d button.dn,button.dn{margin:.2em 0 .4em;padding:.4em 1.6em;font:600 15px system-ui;letter-spacing:.2em;color:#fc6;background:#0000;border:1px solid #fc69;border-radius:8px;box-shadow:none;cursor:pointer}/* 전사 카드 '난이도 낮추기' (다시 하기 뒤) */`);
       const nh=G.params.has('nohud');
       ui.vl=G.el('div',{id:'vl'});ui.bk=G.el('div',{id:'bk'});
       const lg=G.logo&&G.logo.clkky;// 개발사 로고 (mod_logo — 없으면 빼고)
@@ -545,13 +629,14 @@ html:not(.touch) #dl{max-width:max(240px,calc(92vw - 356px - 2.8em))}/* 좁은 �
       Object.assign(ui,{sg:q('.sg'),mt:q('.mt'),cd:q('.hm .cd'),mn:q('.mn'),df:q('.sp .df'),dv:q('.df b'),ct:q('.ct'),ctl:q('.ct small'),nw:q('.nw'),cfp:q('.cf p'),cy:q('.cy'),cn:q('.cn'),back:q('.sp .bk')});
       ui.dl=G.el('div',{id:'dl'});ui.cap=G.el('div',{id:'cap'});ui.ttl=G.el('div',{id:'ttl'});
       ui.sk=G.el('div',{id:'sk',textContent:'Space · 건너뛰기 ▸'});ui.sk._k=ui.sk.textContent;ui.end=G.el('div',{id:'end'});
-      if(nh) for(const k of ['dl','cap','ttl','sk']) ui[k].style.visibility='hidden';
+      ui.cpt=G.el('div',{id:'cpt',textContent:'체크포인트'});ui.sgm=[0,1,2].map(()=>G.el('div',{className:'sgm'}));// 1.06: 체크포인트 알림 · 남은 적 ▼ 표지
+      if(nh) for(const k of ['dl','cap','ttl','sk','cpt']) ui[k].style.visibility='hidden';
       // 홈 버튼 (마우스 · 손가락) — 버튼은 포커스를 잡지 않음 (Enter 가 버튼 기본 동작과 겹쳐 두 번 눌리지 않게) · 마우스를 올리면 그 버튼이 고른 것
       ui.sg.onclick=()=>home('single');
       ui.mt.onclick=()=>{H.mn=2.5;ui.mn.classList.add('on');};// 멀티: 준비 중 안내 2.5초 (화면은 그대로)
-      ui.ct.onclick=()=>{const n=saved();n?play(n):home('single');};
-      ui.nw.onclick=()=>saved()>=2?ask(1):play(1);
-      ui.cy.onclick=()=>play(1);ui.cn.onclick=()=>ask(0);ui.back.onclick=()=>home('home');
+      ui.ct.onclick=()=>{const n=saved();n?play(n,cpGet(n)||undefined):home('single');};// 이어하기: 그 스토리 (체크포인트가 있으면 그 자리부터 — 스토리의 start(o))
+      ui.nw.onclick=()=>saved()>=2||cpGet(saved())?ask(1):(cpClear(),play(1));// 처음부터: 스토리 2 이상 저장 · 체크포인트가 있으면 확인
+      ui.cy.onclick=()=>{cpClear();play(1);};ui.cn.onclick=()=>ask(0);ui.back.onclick=()=>home('home');
       ui.cd&&(ui.cd.onclick=()=>credits());// 크레딧 (엔딩을 본 사람만 보임)
       ui.df.onclick=e=>{const b=e.target.closest&&e.target.closest('button');diff.step(b&&b.dataset.d==='-1'?-1:1);};// 난이도: ◂ ▸ · 줄의 나머지(또는 Enter) = 다음 단계 (마지막 다음은 쉬움 — 엔딩 전에는 쉬움 · 보통만)
       ui.ov.querySelectorAll('[data-f],.df button').forEach(b=>b.tabIndex=-1);
@@ -585,7 +670,8 @@ html:not(.touch) #dl{max-width:max(240px,calc(92vw - 356px - 2.8em))}/* 좁은 �
      });
       G.setEnv({cloud:.7,sunEl:34,sunAz:65,haze:.3});
    },
-    update
+    update,
+    prepare(){try {sgDraw();} catch (e){G.err('[story] ' + e);ui.sgm=null;}}
  },'story');
   G.mode==='story'&&G.order.unshift(G.order.pop());// 스토리 update 가 맨 앞: 기체 변환이 같은 프레임에 반영
 }

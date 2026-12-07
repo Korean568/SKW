@@ -95,13 +95,72 @@
   { s: -1,z: 13,n: 5,f: 6,dm: .8,cf: [3,2,1,1,2] },{ s: -1,z: 36,n: 8,f: 14,dm: .3,cf: [14,14,13,12,14,14,11,9] },{ s: -1,z: 64.5,n: 3,f: 5,dm: .4 }
  ];
  const SIGN=['행복슈퍼마켓','서강약국','미소분식','한빛부동산','새마을식당','24시 편의점','서강안경원','우리세탁소','서강시청 2km','중앙치킨'];
+ /* 아이스크림 가게 (제작자 요청): BLD[7] 칸 2 — 서쪽 1층 상가 (정면 x=−20, z 19.8~23.2, LZ 서쪽 약 20 m, 대로를 봄) · 스토리 5 아침 폐허에도 같은 거리로 보임.
+    띠 간판 = 아틀라스 칸 10 (크림 바탕 · 왼쪽 G.logo.bara 배지 · 분홍 '아이스크림') · 둥근 돌출 간판 = 칸 11 (배지만, 앞뒤 두 면) · 줄무늬 차양 잔해 · 냉동고 (가게 안).
+    rnd() 는 쓰지 않음 (그 칸의 무작위 간판은 뽑은 뒤 지움 → 나머지 배치 그대로) · 충돌 상자 추가 없음. 조절값은 이 표 한 곳 */
+ const IC={ b: 7,i: 2,band: 10,badge: 11,soot: .62,sootB: [.02,0],// 건물 · 칸 · 아틀라스 칸 · 그을음 씨앗 (띠 · 돌출 앞/뒤, 셰이더 i.t.y)
+  blade: { out: .9,y: 3.05,r: .42,roll: .07,at: .2,arm: .12,sag: .05 },// 돌출 간판: 외벽→중심 m · 중심 높이 (FY 위) · 반지름 · 기울어짐 · 칸 가장자리에서 · 팔 높이 (원 위) · 팔 끝 처짐
+  awn: { y: 2.36,out: .75,drop: .3,n: 10,tear: .58,val: .18 },// 차양: 벽 높이 · 앞으로 · 내려감 · 줄 수 · 찢긴 곳 (칸 폭 비율) · 앞 드림 길이
+  frz: { x: 1.05,z: -.78,w: 1.05,d: .62,h: .84,yaw: .1,lid: .38 }// 냉동고 (칸 로컬 중심 x, z · 폭 · 깊이 · 높이 · 비틀림 · 뚜껑 열림 rad)
+ };
+ let icAt=null,icYaw=0;// 가게 칸의 at() · 방위 (건물 루프에서 잡음)
+ const iceShop=signs=>{ // 인스턴스를 직접 만듦 (ins/insM 은 rnd() 를 부르므로 쓰지 않음)
+  if (!icAt) return;
+  const at=icAt,yaw=icYaw,I=(m,w=0,r=IC.soot,pt=1)=>[...m,pt,r,0,w],bl=IC.blade,R=bl.r,A=IC.awn,F=IC.frz;
+  const MT=[.16,.15,.14],WH=[.8,.79,.74],PK=[.86,.4,.55],CRM=[.93,.89,.8],GLS=[.05,.06,.07];
+  const h1=k=>{ const x=sin(k*12.9898+78.233)*43758.5453; return x-floor(x); };// 고정 해시 (rnd 대신)
+  // 띠 간판: 원래 간판 자리 (곧게)
+  signs.push(I(trsS(at(IC.i+.07,2.42),yaw,BW*.86,.62,1),IC.band,IC.soot,7));
+  // 둥근 돌출 간판: 정면에 수직 (모델 +X = 길 쪽), 앞뒤 두 면 (각자 앞에서 로고가 바로 읽힘) · 살짝 기울어짐
+  const yb=yaw-PI/2,C=at(IC.i+bl.at/BW,bl.y,-bl.out),disc=(yw,rl)=>{ const m=trsS([0,0,0],yw,2*R,2*R,2*R,0,rl),p=M4.point(m,[.5,.5,0]); m[12]=C[0]-p[0]; m[13]=C[1]-p[1]; m[14]=C[2]-p[2]; return m; };
+  bat(()=>surf(24,3,(u,v)=>[.5+.5*v*cos(u*2*PI),.5+.5*v*sin(u*2*PI),.025],[1,1,1],7,1),[I(disc(yb,bl.roll),IC.badge,IC.sootB[0],7),I(disc(yb+PI,-bl.roll),IC.badge,IC.sootB[1],7)]);
+  bat(()=>{ // 테 · 팔 (끝이 처짐) · 버팀대 · 걸이 2 · 벽 판 — 원점 = 외벽면 (간판 중심 높이), +X 길 쪽
+   tube(v=>[bl.out+(R+.012)*cos(v*2*PI),(R+.012)*sin(v*2*PI),0],.026,MT,13,6,40);
+   const L0=bl.out+R+.06,ay=x=>R+bl.arm-bl.sag*(x/L0)**2;
+   tube(v=>[v*L0,ay(v*L0),0],.022,MT,13,6,8);
+   tube(v=>[L(.02,bl.out*.55,v),L(-R*.35,ay(bl.out*.55),v),0],.016,MT,13,5,3);
+   for (const a of [PI/2+bl.roll+.62,PI/2+bl.roll-.62]) { const x=bl.out+R*cos(a),y=R*sin(a); tube(v=>[x,L(ay(x),y,v),0],.009,MT,13,4,2); }
+   blk(-.03,.03,-R*.5,R+bl.arm+.12,-.07,.07,MT,13,0,8,6,4);
+  },[I(M4.trs(at(IC.i+bl.at/BW,bl.y,0),yb),0)]);
+  // 줄무늬 차양 잔해 (칸 로컬: x 칸 폭, +z 길 쪽): 북쪽은 남아 있고 남쪽은 찢겨 늘어짐 · 앞 막대가 부러져 처짐
+  const xa=.45,xb=BW-.04,xt=L(xa,xb,A.tear),fy=v=>A.y-A.drop*v-.04*sin(PI*v),fz=v=>.05+A.out*v;
+  bat(()=>{
+   for (let k=0; k<A.n; k++) {
+    const x0=L(xa,xb,k/A.n),x1=L(xa,xb,(k+1)/A.n),c=k%2?CRM:PK;
+    if (x1<=xt+.01) { // 남은 천: 경사면 + 앞 드림 (줄마다 둥근 끝)
+     surf(2,5,(u,v)=>[L(x0,x1,u),fy(v),fz(v)],c,13);
+     surf(4,2,(u,v)=>[L(x0,x1,u),fy(1)-A.val*v*(.72+.28*sin(PI*u)),fz(1)+.01*v],c,13);
+    } else { // 찢긴 천: 벽 쪽에서 늘어진 조각 (아래로 갈수록 좁아짐)
+     const n=h1(k),ln=.35+.5*n,w=(x1-x0)*(.55+.4*h1(k+7)),xm=(x0+x1)/2+(h1(k+3)-.5)*.08;
+     surf(2,6,(u,v)=>{ const hw=w*.5*(1-.55*v),t=v*ln; return [xm+L(-hw,hw,u)+.05*sin(v*3+k)*v,A.y-.06*v-t*.9,fz(.22)+.12*sin(PI*min(v*1.4,1))-.05*v]; },c,13);
+    }
+   }
+   tube(v=>[L(xa-.04,xb+.02,v),A.y+.05,.05],.035,MT,13,6,4);// 감기 막대 (벽)
+   tube(v=>[xa,fy(v),fz(v)],.014,MT,13,5,4);// 북쪽 팔
+   tube(v=>[L(xa,xt+.15,v),fy(1),fz(1)],.014,MT,13,5,4);// 앞 막대 (남은 쪽)
+   tube(v=>[L(xt+.15,xb-.1,v),fy(1)-.75*v*v,fz(1)-.25*v],.014,MT,13,5,6);// 부러져 처진 앞 막대
+   tube(v=>[xb,A.y-.5*v,.05+.32*v-.1*v*v],.014,MT,13,5,4);// 휜 남쪽 팔
+  },[I(M4.trs(at(IC.i,0),yaw),0)]);
+  // 냉동고 (가게 안, 문턱 바로 뒤): 흰 몸통 · 분홍 띠 · 열린 유리 뚜껑 · 어두운 안
+  const hz=(p,a)=>{ const y=p[1]-F.h,z=p[2]+F.d/2; return [p[0],F.h+y*cos(a)+z*sin(a),-F.d/2+z*cos(a)-y*sin(a)]; };
+  bat(()=>{
+   const w=F.w/2,d=F.d/2,h=F.h;
+   blk(-w,w,.07,h,-d,d,WH,13,0,10,12,8);
+   blk(-w+.03,w-.03,0,.09,-d+.03,d-.03,[.12,.12,.11],13,0,8,6,3);
+   blk(-w+.05,w-.05,h*.56,h*.7,d-.006,d+.012,PK,13,0,12,8,3);
+   blk(-w+.05,w-.05,h-.025,h+.004,-d+.05,d-.05,[.04,.04,.04],12,0,8,6,3);
+   blk(-w+.01,w-.01,h,h+.045,-d+.01,d-.01,WH,13,p=>hz(p,F.lid),10,10,6);
+   blk(-w+.07,w-.07,h+.042,h+.052,-d+.07,d-.07,GLS,12,p=>hz(p,F.lid),10,8,4);
+  },[I(M4.trs(at(IC.i+F.x/BW,.16,-F.z),yaw+F.yaw),0)]);
+ };
  const build=()=>{
   const bays=[[],[],[]],shop=[],tops=[],hang=[],side=[],heaps=[],chunks=[],signs=[],shut=[],rebar=[];
   for (const b of BLD) {
    const s=b.s,x0=s*20,yaw=-s*PI/2,cf=i=>b.cf?b.cf[i]:b.f,col=floor(rnd()*4);
    const at=(i,y,d=0)=>[x0+s*d,FY+y,s>0?b.z+i*BW:b.z+(b.n-i)*BW];// 칸 i 의 원점 (외벽면)
    for (let i=0; i<b.n; i++) {
-    const c=cf(i);
+    const c=cf(i),ic=b===BLD[IC.b]&&i===IC.i,s0=signs.length;
+    if (ic) { icAt=at; icYaw=yaw; }
     for (let j=0; j<c; j++) {
      const r=rnd(),ty=r<b.dm*.35?2:r<b.dm?1:0;
      if (j==0) { shop.push(ins(at(i,0),yaw,1,col)); const k=floor(rnd()*SIGN.length);
@@ -110,6 +169,7 @@
       continue; }
      bays[ty].push(ins(at(i,j*SH),yaw,1,col));
     }
+    if (ic) signs.length=s0;// 아이스크림 가게: 이 칸의 무작위 간판은 뽑기만 하고 지움 (rnd 순서 그대로)
     tops.push(ins(at(i,c*SH),yaw,1,c<b.f?-1:col));
     if (c<b.f) { // 붕괴: 매달린 슬래브 · 잔해 더미
      hang.push(ins(at(i+.5,c*SH,DEP*.55),yaw,1,0,1,-.3-rnd()*.45,(rnd()-.5)*.2));
@@ -161,6 +221,7 @@
   bat(()=>{ // 셔터 (위에서 내려옴, 골판)
    surf(2,10,(u,v)=>[L(.45,BW-.05,u),-v,-.06+.012*sin(v*40*PI)],[.42,.42,.4],13);
   },shut);
+  iceShop(signs);
   bat(()=>surf(1,1,(u,v)=>[u,v,.15],[1,1,1],7),signs); // 간판 (아틀라스)
   bat(()=>{ // 잔해 더미 (단위 크기, 비정형)
    surf(32,12,(u,v)=>{ const a=u*2*PI,r=(1-v**1.6*.92)*(1+.18*sin(a*3+1)+.1*sin(a*7)),p=[r*cos(a),v**.8,r*sin(a)]; const n=noi([p[0]*3,p[1]*3,p[2]*3],1.3,2)+.5*noi([p[0]*9,p[1]*9,p[2]*9],1.1,5); return [p[0]*(1+.12*n),p[1]+.1*n*(1-v*.5),p[2]*(1+.12*n)]; },[.5,.46,.4],9,0);
@@ -382,8 +443,9 @@ else if(m==6.){ // 모래주머니 천
 let q=o.xz*40.;al*=(.85+.2*sin(q.x)*sin(q.y*1.1)*fd(.02,px))*(.8+.35*nz(P.xz*3.+P.yy*5.));al*=.85+.3*i.t.y;
 al=mix(al,vec3f(.3,.27,.2),smoothstep(.5,.8,nz(P.xz*2.))*.4);
 }
-else if(m==7.){ // 간판 (아틀라스 10 칸: 2 열 × 5 행)
-let k=f32(i32(i.t.w));let cell=vec2f(k%2.,floor(k/2.));let uv=(cell+vec2f(clamp(o.x,.01,.99),1.-clamp(o.y,.02,.98)))/vec2f(2.,5.);
+else if(m==7.){ // 간판 (아틀라스 1024²: 512×128 칸 2 열 — 0~9 · 10 아이스크림 띠 / 11 = 로고 배지 256² at (512,640), y 뒤집기 같음)
+let k=f32(i32(i.t.w));let cell=vec2f(k%2.,floor(k/2.));var uv=(cell+vec2f(clamp(o.x,.01,.99),1.-clamp(o.y,.02,.98)))/vec2f(2.,8.);
+if(k==11.){uv=(vec2f(512.,640.)+vec2f(clamp(o.x,.01,.99),1.-clamp(o.y,.01,.99))*256.)/1024.;}
 al=textureSampleLevel(sgt,linSamp,uv,0.).rgb;if(dot(i.n,E)<0.){al=vec3f(.25,.24,.22);}
 let so=smoothstep(.45,.8,nz(o.xy*vec2f(3.,1.)+i.t.y*7.));al=mix(al,vec3f(.04,.035,.03),so*.85);al*=.75+.3*nz(o.xy*9.);gl=.15;
 }
@@ -509,14 +571,31 @@ return vec4f(fogAt(c,v.w)*a,a);
    p.drawIndexed(b.n,hv?b.c:lo&&b.fl&8?b.c>>1:b.c,b.i0,0,hv?b.f2:b.f);
   }
  };
- const atlas=()=>{ // 간판 10 종 (일반 상호, 실존 상표 없음)
-  const cv=document.createElement('canvas'); cv.width=1024; cv.height=640; const x=cv.getContext('2d');
+ const FONT='"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR","NanumGothic",sans-serif';
+ let acx=null;// 아틀라스 캔버스 (로고가 늦게 풀리면 칸 10 · 11 만 다시 그림)
+ const atlas=()=>{ // 1024² : 간판 10 종 (512×128, 2 열 × 5 행 — 일반 상호, 실존 상표 없음) + 칸 10 아이스크림 띠 (6 행 왼쪽) + 칸 11 로고 배지 256² (512,640)
+  const cv=document.createElement('canvas'); cv.width=1024; cv.height=1024; const x=acx=cv.getContext('2d',{ willReadFrequently: true });
   const BG=['#1d4f9c','#2f8a3c','#d8d2c0','#b22a22','#e2b51c','#f4f4f0','#25255a','#2a7fae','#1f6d3a','#c4501c'],FG=['#fff','#fff','#c12','#fff','#222','#1d4f9c','#f6d36a','#fff','#fff','#fff'];
   SIGN.forEach((t,k)=>{ const ox=(k%2)*512,oy=floor(k/2)*128;
    x.fillStyle=BG[k]; x.fillRect(ox,oy,512,128); x.strokeStyle='#0005'; x.lineWidth=8; x.strokeRect(ox+4,oy+4,504,120);
-   x.fillStyle=FG[k]; x.textAlign='center'; x.textBaseline='middle'; x.font='bold 74px "Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR","NanumGothic",sans-serif';
+   x.fillStyle=FG[k]; x.textAlign='center'; x.textBaseline='middle'; x.font='bold 74px '+FONT;
    x.fillText(t,ox+256,oy+68,470); });
-  return x.getImageData(0,0,1024,640).data;
+  icCells(x,null);
+  return x.getImageData(0,0,1024,1024).data;
+ };
+ const badge=(x,X,Y,w,h,im)=>{ // 로고 배지 (im 없으면 대신: 분홍 원 + 글자)
+  if (im) { x.drawImage(im,X,Y,w,h); return; }
+  const cx=X+w/2,cy=Y+h/2; x.fillStyle='#fff'; x.beginPath(); x.ellipse(cx,cy,w/2,h/2,0,0,2*PI); x.fill();
+  x.fillStyle='#e8679a'; x.beginPath(); x.ellipse(cx,cy,w*.44,h*.44,0,0,2*PI); x.fill();
+  x.fillStyle='#fff'; x.textAlign='center'; x.textBaseline='middle'; x.font='bold '+(h*.2|0)+'px '+FONT; x.fillText('아이스크림',cx,cy+h*.02,w*.78);
+ };
+ const icCells=(x,im)=>{ // 칸 10: 크림 띠 · 위아래 분홍 줄 · 왼쪽 배지 (띠가 가로로 1.18 배 늘어나 보이므로 95×112 로 그려 둥글게) · 분홍 '아이스크림' / 칸 11: 배지만
+  const oy=640;
+  x.fillStyle='#fdf3e7'; x.fillRect(0,oy,512,128); x.fillStyle='#e8679a'; x.fillRect(0,oy+6,512,9); x.fillRect(0,oy+113,512,9);
+  x.strokeStyle='#0004'; x.lineWidth=8; x.strokeRect(4,oy+4,504,120);
+  badge(x,16,oy+8,95,112,im);
+  x.fillStyle='#e0507f'; x.textAlign='center'; x.textBaseline='middle'; x.font='bold 76px '+FONT; x.fillText('아이스크림',316,oy+68,370);
+  x.fillStyle='#fdf3e7'; x.fillRect(512,oy,256,256); badge(x,512,oy,256,256,im);
  };
   /* 헬기 상태 · 경로 (S.heli 0..1): 먼 하늘 → 대로 위 접근 → 감속·기수 들기 → 제자리 회전 → 착지 */
  const HP=[[-190,200,574],[-95,128,294],[-14,58,114],[0,22,30],[0,8.5,5],[0,4.2,.1],[0,0,0]],HS=[0,.2,.42,.62,.78,.9,1];
@@ -593,8 +672,13 @@ return vec4f(fogAt(c,v.w)*a,a);
    try { build(); const h0=B.length; buildHeli(); let k=0; for (let i=h0; i<B.length; i++) { B[i].f2=k; k+=B[i].c; } } catch (e) { G.err('ruins build '+(e.stack||e)); }
    vb=buf(new Float32Array(V),U.VERTEX); xb=buf(new Uint32Array(X),U.INDEX); ib=buf(new Float32Array(IN),U.VERTEX); V=X=IN=0;
    hb=buf(HBUF,U.VERTEX); db=buf(DBUF,U.VERTEX); ub=buf(UB,U.UNIFORM); pb=buf(PB,U.UNIFORM);
-   tex=dev.createTexture({ size: [1024,640],format: 'rgba8unorm',usage: T.TEXTURE_BINDING|T.COPY_DST });
-   try { dev.queue.writeTexture({ texture: tex },atlas(),{ bytesPerRow: 4096 },[1024,640]); } catch (e) { G.err('ruins atlas '+e); }
+   tex=dev.createTexture({ size: [1024,1024],format: 'rgba8unorm',usage: T.TEXTURE_BINDING|T.COPY_DST });
+   try { dev.queue.writeTexture({ texture: tex },atlas(),{ bytesPerRow: 4096 },[1024,1024]); } catch (e) { G.err('ruins atlas '+e); }
+   const cx=acx; acx=null;// 캔버스는 로고를 기다리는 동안만 잡아 둠
+   if (G.logo&&G.logo.bara&&G.logo.bara.src&&cx) try { // 아이스크림 가게 로고: 풀리면 칸 10 · 11 (행 640~895) 만 다시 그려 올림
+    const im=new Image(); im.onload=()=>{ try { icCells(cx,im); dev.queue.writeTexture({ texture: tex,origin: [0,640] },cx.getImageData(0,640,1024,256).data,{ bytesPerRow: 4096 },[1024,256]); } catch (e) { G.err('ruins logo '+e); } };
+    im.src=G.logo.bara.src;
+   } catch (e) { G.err('ruins logo '+e); }
    bgl=dev.createBindGroupLayout({ entries: [{ binding: 0,visibility: S2.VERTEX|S2.FRAGMENT,buffer: {} },{ binding: 1,visibility: S2.FRAGMENT,texture: {} },{ binding: 2,visibility: S2.VERTEX,buffer: {} }] });
    bg=dev.createBindGroup({ layout: bgl,entries: [{ binding: 0,resource: { buffer: ub } },{ binding: 1,resource: tex.createView() },{ binding: 2,resource: { buffer: pb } }] });
    mod=G.shader(WGSL,'ruins');

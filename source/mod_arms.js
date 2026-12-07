@@ -92,14 +92,41 @@
     inv.slot[s]=id;inv.mag[id]=w.mag;inv.mode[id]=0;inv.scope[id]=0;addPool(w.cal,full?CAP[w.cal]:w.pk[1]);
     inv.cur=s;inv.last[w.slot]=s;
   }
+  const KIT={1:[['k2c1',30,120],['k7',30,60]],2:[['akm',30,90]],4:[['k2c1',30,120]],5:[['k2c1',30,120],['k7',30,60]]}; // 스토리 시작 장비 [총, 장전, 예비]
+  let kitN=0; // 마지막으로 받은 시작 장비의 스토리 (snap · topUp · restore 가 씀)
   function kit(story){ // 스토리 시작 장비 (스토리 사이 이월 없음)
-    reset();
-    const K={1:[['k2c1',30,120],['k7',30,60]],2:[['akm',30,90]],4:[['k2c1',30,120]],5:[['k2c1',30,120],['k7',30,60]]}[story]||[];
+    reset();kitN=KIT[story]?story:0;
+    const K=KIT[story]||[];
     for(const[id,m,r]of K){const s=SLOTS[W[id].slot].find(i=>!inv.slot[i]);inv.slot[s]=id;inv.mag[id]=m;inv.mode[id]=0;inv.scope[id]=0;addPool(W[id].cal,r);}
     inv.cur=max(0,inv.slot.findIndex(Boolean));
     if(G.params.get('arms')==='all'){for(const id of['k2c1','k7','akm','rpg7']){const s=SLOTS[W[id].slot].find(i=>!inv.slot[i]);if(s!=null&&!inv.slot.includes(id)){inv.slot[s]=id;inv.mag[id]=W[id].mag;inv.mode[id]=0;inv.scope[id]=0;}}for(const c in CAP)inv.pool[c]=CAP[c];}
     const wp=G.params.get('wep');W[wp]&&give(wp,0);
     st.msg='';
+  }
+  /* ── 체크포인트 (1.06 · CONTRACT v9): snap() = JSON 으로 옮길 수 있는 인벤토리 · restore(s,{floor}) 되살리기 · topUp() 시작 탄약까지 채우기 ── */
+  function snap(){ // {v:1, k 시작 장비 스토리, slot[4], cur, mag{총}, pool{구경}, mode{총}, scope{총}, last{P,S,H}} — 바닥 드랍 · 손의 상태(장전 중 · 노리쇠)는 넣지 않음
+    const ids=inv.slot.filter(Boolean),pick=(o,ks)=>{const r={};for(const k of ks)if(o[k]!=null)r[k]=+o[k]||0;return r;};
+    return {v:1,k:kitN,slot:inv.slot.map(x=>x||null),cur:inv.cur,mag:pick(inv.mag,ids),pool:pick(inv.pool,Object.keys(CAP)),mode:pick(inv.mode,ids),scope:pick(inv.scope,ids),last:{P:inv.last.P,S:inv.last.S,H:inv.last.H}};
+  }
+  function topUp(k){ // 들고 있는 시작 장비 총의 예비 탄약(구경 공용)을 시작 때만큼으로 올림 — 칸 · 손에 든 총은 그대로. 늘어난 발 수
+    const K=KIT[k??kitN]||[];let n=0;
+    for(const[id,,r]of K)if(inv.slot.includes(id)){const c=W[id].cal,h=inv.pool[c]|0;if(h<r){inv.pool[c]=min(CAP[c],r);n+=inv.pool[c]-h;}}
+    return n;
+  }
+  function restore(s,o={}){ // snap() 을 되살림 (bind · kit 뒤에). 총 id · 칸 · 수를 검사 — 망가졌으면 시작 장비(kit). o.floor: topUp 까지. 들고 있는 총에 탄이 하나도 없으면 시작 장비. true = 스냅샷대로
+    const k=s&&KIT[s.k]?s.k:KIT[o.kit]?o.kit:kitN,num=(v,a,b)=>Number.isFinite(+v)?cl(Math.round(+v),a,b):a;
+    const ids=s&&Array.isArray(s.slot)?s.slot.filter(Boolean):[];
+    const ok=!!s&&typeof s==='object'&&s.v===1&&Array.isArray(s.slot)&&s.slot.length===4&&ids.length>0&&new Set(ids).size===ids.length
+      &&s.slot.every((id,i)=>id==null||typeof id==='string'&&W[id]&&SLOTS[W[id].slot].includes(i));
+    if(!ok){kit(k);return false;}
+    reset();kitN=k;inv.slot=s.slot.map(x=>x||null);
+    for(const id of ids){const w=W[id];inv.mag[id]=num(s.mag&&s.mag[id],0,w.mag+(w.ch?1:0));inv.mode[id]=num(s.mode&&s.mode[id],0,w.md.length-1);inv.scope[id]=w.sc===1&&s.scope&&s.scope[id]?1:0;}
+    for(const c in CAP)inv.pool[c]=num(s.pool&&s.pool[c],0,CAP[c]);
+    inv.cur=Number.isInteger(s.cur)&&inv.slot[s.cur]?s.cur:max(0,inv.slot.findIndex(Boolean));
+    for(const g of['P','S','H']){const v=s.last&&s.last[g];inv.last[g]=Number.isInteger(v)&&SLOTS[g].includes(v)?v:{P:0,S:1,H:3}[g];}
+    if(o.floor)topUp(k);
+    if(!ids.some(id=>(inv.mag[id]|0)>0||(inv.pool[W[id].cal]|0)>0)){kit(k);return false;}
+    st.msg='';return true;
   }
   function sw(s){ // 1~4 칸 교체 (빈 칸 무시) · 중화기는 .9초
     const id=inv.slot[s];if(!id||s===inv.cur)return;
@@ -485,7 +512,7 @@
   function unbind(){clear();rocketOff();sndOff();rlCut();A=null;pres=null;st.ads=st.so=0;Object.assign(view,{fovK:1,zoom:1,ov:'',ovA:0,kick:0,hide:0,sens:1,mv:1,ads:0,lock:0,scope:0});
     const fp=PP().fp;if(fp){fp.hide=fp.scope=0;fp.cyc=fp.spin=fp.bip=fp.dot=fp.fire=0;fp.loaded=1;}ui.wa&&(ui.wa.style.display='none');}
 
-  const api=G.arms={W,inv,inp,view,D,drops,CAP,MODE,ID,kit,bind,unbind,step,take,canTake,addPool,give,spread,pts,cancel(){st.rl>0&&rlCut();st.rl=0;st.bn=0;},
+  const api=G.arms={W,inv,inp,view,D,drops,CAP,MODE,ID,KIT,kit,snap,restore,topUp,get kitN(){return kitN;},bind,unbind,step,take,canTake,addPool,give,spread,pts,cancel(){st.rl>0&&rlCut();st.rl=0;st.bn=0;},
     present(id){pres=id&&W[id]?id:null;if(pres){st.ads=st.so=0;}},
     hud:hudHTML,get prompt(){return A?promptText():'';},get quiet(){return!!(st.lf&&W[st.lf].quiet&&T-st.lfT<2);},
     get cur(){return cur();},get mag(){const id=cur();return id?inv.mag[id]|0:0;},get pool(){const id=cur();return id?inv.pool[W[id].cal]|0:0;},

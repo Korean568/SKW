@@ -53,6 +53,10 @@
       '보안 연결(https 또는 localhost)': 'A secure connection (https or localhost)',
       '에서만 WebGPU 가 켜집니다.': ' is required for WebGPU.',
       '페이지를 새로고침(F5) 해 주세요.': 'Please reload the page (F5).',
+      /* ── 1.06 체크포인트 · 이어하기 (mod_story: 알림 · 이어하기 아랫줄 · 전사 카드) ── */
+      '체크포인트': 'Checkpoint', ' · 체크포인트': ' · Checkpoint',
+      '체크포인트부터 다시': 'Restarting from checkpoint',
+      '예비 방탄판이 없다 · 체크포인트부터 다시': 'No spare plates · Restart from checkpoint',
     });
     G.i18n.re([
       // 설정: 렌더 배율 출력 "75 % (자동)"

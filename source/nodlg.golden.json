@@ -1,0 +1,310 @@
+{
+ "arrays": {
+  "1": {
+   "file": "mod_story.js",
+   "len": 66,
+   "raw": "73ec0a5a5662099f47ab7e955648ad7b8c12114ffaf38153287017cd670526a3",
+   "json": "98a1a9f83c536c5d189fb0c278d965f690c04132841e0964e54542bd06dac9bb"
+  },
+  "2": {
+   "file": "mod_story2.js",
+   "len": 48,
+   "raw": "8f2edcf708940bca2415cdec50906bfd2ec04bee6c260dffc389f162a42eaa1d",
+   "json": "6ec84c68ba9c0522af2856d3496cbf86a75473a235576c27ce8f89d64114454d"
+  },
+  "3": {
+   "file": "mod_story3.js",
+   "len": 56,
+   "raw": "ff2d7d12b56c36e137a5dbf43ca721aa08bdcd3ab96de288e879ba3010d36057",
+   "json": "b49bb81232716fd39286680a51ceacd8734641361945597ddff3edaf8eaeacbc"
+  },
+  "4": {
+   "file": "mod_story4.js",
+   "len": 36,
+   "raw": "4c26e6a986edc411b4a795380f4fb67edb5abdb5edc3202d0891bf21ebd496eb",
+   "json": "cf18717103341f7f0bb3a20005ba4d85e8aca41cc5f29559b74f7ba23748aa1e"
+  },
+  "5": {
+   "file": "mod_story5.js",
+   "len": 88,
+   "raw": "f37194f8436332ad93529c55080d6d4d03dc02d2abede3acdfe647c2bceb853b",
+   "json": "340a39a4f1e5f56f2a6dd1d46d6771b0b4af470a4d65a5a3a32ba4ea2750b640"
+  }
+ },
+ "consts": {
+  "mod_story2.js:LAST": "e9ededc2b17460639bb3cc0f5a3bfd8d76d416698c0bcc810134ac464fc5cdfe",
+  "mod_story3.js:ME": "4c9294029aee709bab6e40cd2bae18f3bcebf5298533f048993b9e6a3424112a",
+  "mod_story4.js:NARR": "972782b834f073a0bac82455cbb9c9b52a22e54ec0df053f9956fc4f52c73349"
+ },
+ "voice": "030f6bc7d7f9d093b6ff420ee017b65490b3d1819eab4dbf820f1e9163fad8ec",
+ "counts": {
+  "mod_arms.js": {
+   "say": 4,
+   "vsay": 0,
+   "dl": 0,
+   "cap": 0,
+   "ttl": 0
+  },
+  "mod_audio.js": {
+   "say": 0,
+   "vsay": 0,
+   "dl": 0,
+   "cap": 0,
+   "ttl": 0
+  },
+  "mod_brand.js": {
+   "say": 0,
+   "vsay": 0,
+   "dl": 0,
+   "cap": 0,
+   "ttl": 0
+  },
+  "mod_cabin.js": {
+   "say": 0,
+   "vsay": 0,
+   "dl": 0,
+   "cap": 0,
+   "ttl": 0
+  },
+  "mod_credits.js": {
+   "say": 0,
+   "vsay": 0,
+   "dl": 0,
+   "cap": 0,
+   "ttl": 0
+  },
+  "mod_desktop.js": {
+   "say": 0,
+   "vsay": 0,
+   "dl": 0,
+   "cap": 0,
+   "ttl": 0
+  },
+  "mod_en1.js": {
+   "say": 0,
+   "vsay": 0,
+   "dl": 0,
+   "cap": 0,
+   "ttl": 0
+  },
+  "mod_en2.js": {
+   "say": 0,
+   "vsay": 0,
+   "dl": 0,
+   "cap": 0,
+   "ttl": 0
+  },
+  "mod_en3.js": {
+   "say": 0,
+   "vsay": 0,
+   "dl": 0,
+   "cap": 0,
+   "ttl": 0
+  },
+  "mod_en4.js": {
+   "say": 0,
+   "vsay": 0,
+   "dl": 0,
+   "cap": 0,
+   "ttl": 0
+  },
+  "mod_en5.js": {
+   "say": 0,
+   "vsay": 0,
+   "dl": 0,
+   "cap": 0,
+   "ttl": 0
+  },
+  "mod_enarms.js": {
+   "say": 0,
+   "vsay": 0,
+   "dl": 0,
+   "cap": 0,
+   "ttl": 0
+  },
+  "mod_ennav.js": {
+   "say": 0,
+   "vsay": 0,
+   "dl": 0,
+   "cap": 0,
+   "ttl": 0
+  },
+  "mod_enui.js": {
+   "say": 0,
+   "vsay": 0,
+   "dl": 0,
+   "cap": 0,
+   "ttl": 0
+  },
+  "mod_fps.js": {
+   "say": 0,
+   "vsay": 0,
+   "dl": 0,
+   "cap": 0,
+   "ttl": 0
+  },
+  "mod_fx.js": {
+   "say": 0,
+   "vsay": 0,
+   "dl": 0,
+   "cap": 0,
+   "ttl": 0
+  },
+  "mod_game.js": {
+   "say": 5,
+   "vsay": 0,
+   "dl": 0,
+   "cap": 0,
+   "ttl": 0
+  },
+  "mod_gpu.js": {
+   "say": 0,
+   "vsay": 0,
+   "dl": 0,
+   "cap": 0,
+   "ttl": 0
+  },
+  "mod_grounds.js": {
+   "say": 0,
+   "vsay": 0,
+   "dl": 0,
+   "cap": 0,
+   "ttl": 0
+  },
+  "mod_guns.js": {
+   "say": 0,
+   "vsay": 0,
+   "dl": 0,
+   "cap": 0,
+   "ttl": 0
+  },
+  "mod_i18n.js": {
+   "say": 0,
+   "vsay": 0,
+   "dl": 0,
+   "cap": 0,
+   "ttl": 0
+  },
+  "mod_logo.js": {
+   "say": 0,
+   "vsay": 0,
+   "dl": 0,
+   "cap": 0,
+   "ttl": 0
+  },
+  "mod_mesh.js": {
+   "say": 0,
+   "vsay": 0,
+   "dl": 0,
+   "cap": 0,
+   "ttl": 0
+  },
+  "mod_models.js": {
+   "say": 0,
+   "vsay": 0,
+   "dl": 0,
+   "cap": 0,
+   "ttl": 0
+  },
+  "mod_ocean.js": {
+   "say": 0,
+   "vsay": 0,
+   "dl": 0,
+   "cap": 0,
+   "ttl": 0
+  },
+  "mod_palace.js": {
+   "say": 0,
+   "vsay": 0,
+   "dl": 0,
+   "cap": 0,
+   "ttl": 0
+  },
+  "mod_people.js": {
+   "say": 0,
+   "vsay": 0,
+   "dl": 0,
+   "cap": 0,
+   "ttl": 0
+  },
+  "mod_post.js": {
+   "say": 0,
+   "vsay": 0,
+   "dl": 0,
+   "cap": 0,
+   "ttl": 0
+  },
+  "mod_ruins.js": {
+   "say": 0,
+   "vsay": 0,
+   "dl": 0,
+   "cap": 0,
+   "ttl": 0
+  },
+  "mod_sky.js": {
+   "say": 0,
+   "vsay": 0,
+   "dl": 0,
+   "cap": 0,
+   "ttl": 0
+  },
+  "mod_story.js": {
+   "say": 3,
+   "vsay": 1,
+   "dl": 1,
+   "cap": 1,
+   "ttl": 1
+  },
+  "mod_story2.js": {
+   "say": 3,
+   "vsay": 1,
+   "dl": 1,
+   "cap": 1,
+   "ttl": 1
+  },
+  "mod_story3.js": {
+   "say": 3,
+   "vsay": 1,
+   "dl": 1,
+   "cap": 1,
+   "ttl": 0
+  },
+  "mod_story4.js": {
+   "say": 3,
+   "vsay": 1,
+   "dl": 1,
+   "cap": 1,
+   "ttl": 1
+  },
+  "mod_story5.js": {
+   "say": 3,
+   "vsay": 1,
+   "dl": 1,
+   "cap": 0,
+   "ttl": 4
+  },
+  "mod_touch.js": {
+   "say": 0,
+   "vsay": 0,
+   "dl": 0,
+   "cap": 0,
+   "ttl": 0
+  },
+  "mod_village.js": {
+   "say": 0,
+   "vsay": 0,
+   "dl": 0,
+   "cap": 0,
+   "ttl": 0
+  },
+  "mod_voice.js": {
+   "say": 1,
+   "vsay": 0,
+   "dl": 0,
+   "cap": 0,
+   "ttl": 0
+  }
+ },
+ "base": "b4f30bb",
+ "at": "2026-12-07"
+}
