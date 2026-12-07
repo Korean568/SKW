@@ -2,13 +2,15 @@
 // 등급 전환·리사이즈 · 스토리 1 처음부터 끝까지 진행(총격전은 자동 플레이) → 장 넘김 카드 → 스토리 2 · 패배 경로 · 실시간 루프와 홈(Enter = 싱글 → Enter = 처음부터) · WebGPU 미지원 안내
 const { chromium } = require('playwright');
 const FLAGS = ['--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--autoplay-policy=no-user-gesture-required'];
+// 1.06: 1.05 의 동작으로 고정 — ext=0 (확장 구간 끔: 스토리 1 은 50명에서 끝) · diff=easy (쉬움 = 1.05 보통과 비트 단위로 같음 · 저장소를 읽지도 쓰지도 않음 · 새 손잡이 수류탄 · RPG · 제압 모두 꺼짐)
+const X106 = 'ext=0&diff=easy';
 const STEP = `const dt=.05;G.time+=dt;G.dt=dt;G.frame++;G.lights.length=0;for(const m of G.order)m.update&&m.update(dt);G.mods.people.prepare&&G.mods.people.prepare();`;
 (async () => {
   const PORT = await require('./srv.js')(), U = `http://localhost:${PORT}/${process.argv[2] || 'index.html'}`;
   let bad = 0; const say = (ok, m) => { if (!ok) bad++; console.log((ok ? 'PASS ' : 'FAIL ') + m); };
   const b = await chromium.launch({ args: FLAGS });
   const open = async (q, vp = { width: 960, height: 540 }) => { const p = await b.newPage({ viewport: vp }), logs = []; p.on('console', m => (m.type() === 'error' || m.type() === 'warning') && !/CONTEXT_LOST/.test(m.text()) && logs.push(m.text().slice(0, 200))); p.on('pageerror', e => logs.push('pageerror ' + e.message));
-    await p.goto(U + (q || '?') + (/lang=/.test(q) ? '' : (q ? '&' : '') + 'lang=ko')); await p.waitForFunction(() => window.G && (G.ready || G.dead), null, { timeout: 180000 }); return [p, logs]; };
+    await p.goto(U + (q || '?') + (q ? '&' : '') + X106 + (/lang=/.test(q) ? '' : '&lang=ko')); await p.waitForFunction(() => window.G && (G.ready || G.dead), null, { timeout: 180000 }); return [p, logs]; };
   { const [p, logs] = await open('?step&q=HIGH');
     const r = await p.evaluate(async () => { for (const q of ['HIGH', 'LOW', 'MEDIUM', 'HIGH']) { G.setQuality(q, 1); await G.test.run(2); } G.dyn = .7; G.resize(); await G.test.run(2); G.dyn = 1; G.resize(); await G.test.run(2); return G.errors; });
     say(!r.length && !logs.length, 'preset switch + resize: ' + JSON.stringify(r) + ' ' + JSON.stringify(logs)); await p.close(); }

@@ -5,7 +5,9 @@
 // · M134 '개사기' (자석 조준 9° · 65 피해): 일부러 6° 빗겨 쏴도 명중 (죽지 않는 표적으로 명중률 · 자석 끄면 · 실제 처치)
 const { chromium } = require('playwright');
 const FLAGS = ['--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--autoplay-policy=no-user-gesture-required'];
-const MODS = 'gpu,sky,post,mesh,fx,audio,i18n,logo,people,guns,arms,cabin,fps,village,story2,palace,story3,ruins,story4,story,voice,desktop,touch,en1,en2,en3,en4,enui,enarms';
+// 1.06: 1.05 의 동작으로 고정 — ext=0 (확장 구간 끔) · diff=easy (쉬움 = 1.05 보통과 비트 단위로 같음 · 저장소를 읽지도 쓰지도 않음 · 새 손잡이 수류탄 · RPG · 제압 모두 꺼짐)
+const X106 = 'ext=0&diff=easy';
+const MODS = 'gpu,sky,post,mesh,fx,audio,i18n,logo,brand,people,guns,arms,hazard,cabin,fps,village,story2,palace,story3,ruins,story4,story,voice,desktop,touch,en1,en2,en3,en4,enui,enarms';
 const STEP = `const dt=.05;G.time+=dt;G.dt=dt;G.frame++;G.lights.length=0;for(const m of G.order)m.update&&m.update(dt);G.mods.people.prepare&&G.mods.people.prepare();`;
 const only = process.argv.slice(2).filter(a => !a.startsWith('--'));
 const AUD = require('fs').readFileSync(__dirname + '/mod_audio.js', 'utf8'); // 소리 이름 표 (SND 원샷 · LOOP 지속음 · 총 id 별칭)
@@ -20,7 +22,7 @@ const SLOG = `const LOG=[];let FR=0;{const p0=G.sfx.play,l0=G.sfx.loop;G.sfx.pla
   const b = await chromium.launch({ args: FLAGS });
   const open = async q => { const p = await b.newPage({ viewport: { width: 960, height: 540 } }), logs = [];
     p.on('console', m => (m.type() === 'error' || m.type() === 'warning') && !/CONTEXT_LOST|404|Failed to load/.test(m.text()) && logs.push(m.text().slice(0, 200))); p.on('pageerror', e => logs.push('pageerror ' + e.message));
-    await p.goto(`http://localhost:${PORT}/source/dev.html?step${/&q=/.test(q) ? '' : '&q=LOW'}&lang=ko&mods=${MODS}${q}`); await p.waitForFunction(() => window.G && (G.ready || G.dead), null, { timeout: 180000 }); return [p, logs]; };
+    await p.goto(`http://localhost:${PORT}/source/dev.html?step${/&q=/.test(q) ? '' : '&q=LOW'}&lang=ko&${X106}&mods=${MODS}${q}`); await p.waitForFunction(() => window.G && (G.ready || G.dead), null, { timeout: 180000 }); return [p, logs]; };
   const want = k => only.length ? only.includes(k) : !['cost', 'prep'].includes(k);
 
   // 1) 봇 승리 — 장비별 (무기별 처치 수 기록, M134 는 혼자 이겨도 됨: 기록만)

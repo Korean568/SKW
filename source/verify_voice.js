@@ -12,7 +12,9 @@
 'use strict';
 const { chromium } = require('playwright');
 const FLAGS = ['--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--autoplay-policy=no-user-gesture-required'];
-const MODS = 'gpu,sky,post,mesh,fx,audio,i18n,logo,people,guns,arms,cabin,fps,village,story2,palace,story3,ruins,story4,grounds,story5,story,credits,voice,desktop,touch,en1,en2,en3,en4,en5,enui,enarms';
+// 1.06: 1.05 의 동작으로 고정 — ext=0 (확장 구간 끔) · diff=easy (쉬움 = 1.05 보통과 비트 단위로 같음 · 저장소를 읽지도 쓰지도 않음 · 새 손잡이 수류탄 · RPG · 제압 모두 꺼짐)
+const X106 = 'ext=0&diff=easy';
+const MODS = 'gpu,sky,post,mesh,fx,audio,i18n,logo,brand,people,guns,arms,hazard,cabin,fps,village,story2,palace,story3,ruins,story4,grounds,story5,story,credits,voice,desktop,touch,en1,en2,en3,en4,en5,enui,enarms';
 const STEP = `{const dt=.05;G.time+=dt;G.dt=dt;G.frame++;G.lights.length=0;for(const m of G.order)m.update&&m.update(dt);G.mods.people.prepare&&G.mods.people.prepare();}`;
 const COUNT = { 1: 36, 2: 11, 3: 19, 4: 16, 5: 26 };
 const IGN = /CONTEXT_LOST|404|Failed to load|GPU 장치 잃음 \(자동화 브라우저라 무시\)/; // 자동화 브라우저(swiftshader)의 장치 잃음은 게임이 스스로 무시한다고 알림
@@ -28,7 +30,7 @@ const DECODE = `G.sfx.init();for(const n of [1,2,3,4,5])G.voice.load(n);{const t
   const open = async (q, vp = { width: 960, height: 540 }) => {
     const p = await b.newPage({ viewport: vp }), logs = [];
     p.on('console', m => (m.type() === 'error' || m.type() === 'warning') && !IGN.test(m.text()) && logs.push(m.text().slice(0, 200))); p.on('pageerror', e => logs.push('pageerror ' + e.message));
-    await p.goto(`http://localhost:${PORT}/source/dev.html?q=LOW&mods=${MODS}${q}`, { timeout: 120000 }); await p.waitForFunction(() => window.G && (G.ready || G.dead), null, { timeout: 180000 }); return [p, logs];
+    await p.goto(`http://localhost:${PORT}/source/dev.html?q=LOW&${X106}&mods=${MODS}${q}`, { timeout: 120000 }); await p.waitForFunction(() => window.G && (G.ready || G.dead), null, { timeout: 180000 }); return [p, logs];
   };
 
   // 1) 데이터 ↔ 대본
@@ -234,7 +236,7 @@ const DECODE = `G.sfx.init();for(const n of [1,2,3,4,5])G.voice.load(n);{const t
   if (want('settings')) {
     const ctx = await b.newContext({ viewport: { width: 1280, height: 720 } }), p = await ctx.newPage(), logs = [];
     p.on('console', m => (m.type() === 'error' || m.type() === 'warning') && !IGN.test(m.text()) && logs.push(m.text().slice(0, 200))); p.on('pageerror', e => logs.push('pageerror ' + e.message));
-    const go = async q => { await p.goto(`http://localhost:${PORT}/source/dev.html?q=LOW&step&desktop&mods=${MODS}${q}`, { timeout: 120000 }); await p.waitForFunction(() => window.G && (G.ready || G.dead), null, { timeout: 180000 }); };
+    const go = async q => { await p.goto(`http://localhost:${PORT}/source/dev.html?q=LOW&step&desktop&${X106}&mods=${MODS}${q}`, { timeout: 120000 }); await p.waitForFunction(() => window.G && (G.ready || G.dead), null, { timeout: 180000 }); };
     await go('&lang=ko');
     const a = await p.evaluate(() => {
       G.desktop.settings('title'); const row = document.querySelector('#dk [data-k=voice]'), lab = row && row.previousElementSibling, prev = lab && lab.previousElementSibling;

@@ -43,7 +43,12 @@
     '[E] 투척단검 줍기':'[E] Pick up throwing knife',
     // 전사 화면
     '리충성이 쓰러졌다':'Ri Chung-seong has fallen',
+    // 1.06 확장 (고혁명 엄호 단계): 목표 줄 · 실패 카드 (고혁명이 쓰러짐) — 공세 수는 아래 G.i18n.re
+    '▸ 고혁명을 엄호하라':'▸ Cover Ko Hyeok-myeong','고혁명을 엄호하라':'Cover Ko Hyeok-myeong',
+    '▸ 층계참을 확보하라':'▸ Secure the stair landing','층계참을 확보하라':'Secure the stair landing',
+    '실패':'Failed','고혁명이 쓰러졌다':'Ko Hyeok-myeong has fallen',
   });
+  G.i18n.re([[/^공세 (\d+) \/ (\d+)$/,'Wave $1 / $2']]);// 1.06 버티기 공세 수 (#s3w)
   // 영어일 때만: 긴 영어 제목이 넘치지 않게 (한국어 화면은 그대로)
   G.css(`html[lang=en] #s3t b{font-size:4.8vh;letter-spacing:.06em}html[lang=en] #s3t small{letter-spacing:.3em}
 html[lang=en] #s3d b{font-size:clamp(34px,5.4vw,72px);letter-spacing:.16em;margin-right:-.16em}`);

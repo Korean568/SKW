@@ -2,7 +2,9 @@
 // 방아쇠는 언제나 안전 (Q2) · 대본 인물 무피해 · 선택지(1/2) 도달 · 숫자 반복 무시(R7) · 문 E 우선(R6) · 붙잡은 뒤로 AKM(Q3/R8) · 바닥 총 자리(벽 안 · 인물 아래 없음 · S4 4.5 m 구역) · G.errors
 const { chromium } = require('playwright');
 const FLAGS = ['--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--autoplay-policy=no-user-gesture-required'];
-const MODS = 'gpu,sky,post,mesh,fx,audio,i18n,logo,people,guns,arms,cabin,fps,village,story2,palace,story3,ruins,story4,story,voice,desktop,touch,en1,en2,en3,en4,enui,enarms';
+// 1.06: 1.05 의 동작으로 고정 — ext=0 (확장 구간 끔) · diff=easy (쉬움 = 1.05 보통과 비트 단위로 같음 · 저장소를 읽지도 쓰지도 않음 · 새 손잡이 수류탄 · RPG · 제압 모두 꺼짐)
+const X106 = 'ext=0&diff=easy';
+const MODS = 'gpu,sky,post,mesh,fx,audio,i18n,logo,brand,people,guns,arms,hazard,cabin,fps,village,story2,palace,story3,ruins,story4,story,voice,desktop,touch,en1,en2,en3,en4,enui,enarms';
 const STEP = `{const dt=.05;G.time+=dt;G.dt=dt;G.frame++;G.lights.length=0;for(const m of G.order)m.update&&m.update(dt);G.mods.people.prepare&&G.mods.people.prepare();}`;
 const only = process.argv.slice(2).filter(a => !a.startsWith('--'));
 const want = k => !only.length || only.includes(k);
@@ -17,7 +19,7 @@ const PLACE = `(st)=>{const L=G.arms.drops.list,col=st===2?G.village.collide:G.r
   const b = await chromium.launch({ args: FLAGS });
   const open = async q => { const p = await b.newPage({ viewport: { width: 960, height: 540 } }), logs = [];
     p.on('console', m => (m.type() === 'error' || m.type() === 'warning') && !/CONTEXT_LOST|404|Failed to load/.test(m.text()) && logs.push(m.text().slice(0, 200))); p.on('pageerror', e => logs.push('pageerror ' + e.message));
-    await p.goto(`http://localhost:${PORT}/source/dev.html?step&q=LOW&lang=ko&mods=${MODS}${q}`); await p.waitForFunction(() => window.G && (G.ready || G.dead), null, { timeout: 180000 }); return [p, logs]; };
+    await p.goto(`http://localhost:${PORT}/source/dev.html?step&q=LOW&lang=ko&${X106}&mods=${MODS}${q}`); await p.waitForFunction(() => window.G && (G.ready || G.dead), null, { timeout: 180000 }); return [p, logs]; };
 
   // 1) 스토리 2 봇 — 처형 · 거절 두 갈래 (drops=all · wep=rpg7)
   for (const ch of ['execute', 'refuse']) {
