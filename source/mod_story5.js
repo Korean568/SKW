@@ -585,7 +585,7 @@
       for(const q in APOST){const P=W[q],a2=APOST[q];walk(P,[pcol([a2[0],0,a2[2]],.3)],2.6,Q=>{Q.pose=a2[3]?'crouch':'aim';},'run');AL.push({P,post:a2,cd:.5 + R(),bn:0,tg:null,scan:0});}
       xCp('b2',{hs:{n:S.hs.n,cap:S.hs.cap}});
    }
-    if(a==='b2end'){const ar=AR();if(ar&&ar.bound){D.b2.shots=ar.D.shots;D.b2.hits=ar.D.hits;}G.sfx.music('calm');S.obj='';S.holeL=0;}
+    if(a==='b2end'){G.hazard&&G.hazard.clear();const ar=AR();if(ar&&ar.bound){D.b2.shots=ar.D.shots;D.b2.hits=ar.D.hits;}G.sfx.music('calm');S.obj='';S.holeL=0;}
     if(a==='toDoor'){
       for(const q in DOORW){const P=W[q];if(!P||P.dead) continue;walk(P,navPath(P.p,DOORW[q]),1.7,Q=>{Q.pose='stand';Q.yaw=yawTo(Q.p,[19,0,60.2]);});}
       AL.length=0;S.obj=OBJ.door;
