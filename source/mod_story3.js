@@ -1,6 +1,6 @@
 'use strict';
 /* STORY 3 — 북한 주석궁 : 다시 지금 북한으로 (조선민주주의인민공화국편) · 흐름 · 1인칭 · 단검/투척단검 호위전 · 엔딩
-   1.06 (EXT): 두 전투 구간은 고혁명 조작 (동무 1인칭 · 68식 권총만) — 리충성은 따라오는 AI (체력). 장면 · 대사는 리충성 시점 그대로 */
+   1.06 (EXT): 두 전투 구간은 고혁명 조작 (동무 1인칭 · 백두산 권총만) — 리충성은 따라오는 AI (체력). 장면 · 대사는 리충성 시점 그대로 */
 {
   const PP=G.people,{sin,cos,atan2,hypot:H,min:mn,max:mx,abs:ab,PI}=Math,cl=G.clamp,R=Math.random;
   const dif=(k,d=1)=>G.diff&&G.diff[k]!=null?G.diff[k]:d;// 난이도 (mod_story 의 G.diff · d = 1.05 의 값 = 쉬움): dmg 적 총탄 피해 · aim 'me' 적의 명중 확률 · re 'me' 적의 반응 지연 · regen 회복 [몇 초 뒤, 초당 HP] — 적 체력은 그대로 (단검 · 뒤찌르기)
@@ -110,6 +110,7 @@
 
   /* ── 인물 ── */
   const add=(k,o)=>PP.add(k,Object.assign({pose:'stand',gun:0},o));
+  const KG=()=>EXT()&&G.gunModels&&G.gunModels.bds?'bds':'pistol';// 1.06: 고혁명의 권총 = 백두산 권총 모델 (mod_guns R.bds · 없거나 ?ext=0 이면 옛 'pistol')
   function walk(P,pts,sp,done,pose){P.wp=pts.map(q=>q.slice());P.sp=sp;P.done=done;P.wpose=pose||'walk';P.pose=P.wpose;P.vis=true;P.stk=0;}
   function stage(n){// n = 장면 번호: 그 장면 시작 상태를 배치
     const k=K(),m=k.meet,c=m.centre;
@@ -121,7 +122,7 @@
    });
     W.me=add('suit',{p:seat(m.head),yaw:m.head[3],pose:'sitchair',seed:5,vis:false});// 시작 장면에서만 보이는 리충성
     const kp=n>=5?k.path[S.mid=mid()]:k.ko;
-    W.ko=add('nko',{p:at(kp),yaw:kp[3]||0,gun:'pistol',seed:23,vis:n>=4&&n<7});
+    W.ko=add('nko',{p:at(kp),yaw:kp[3]||0,gun:KG(),seed:23,vis:n>=4&&n<7});
     W.ok=add('nkf',{p:at(k.office.ok),yaw:k.office.ok[3],seed:71,vis:n>=8});
     k.office.ambush.slice(0,2).forEach((q,i)=>W.amb.push(add('nk',{p:at(q),yaw:q[3]||0,gun:'ak',seed:41 + i*9,vis:n>=8})));
     // 플레이어
@@ -255,9 +256,10 @@
     idle:10,gap:1.5,knives:6,stabY:1.2,koSp:1.9,koWarp:8,rush:4,// 살아 있는 적 · 대기열이 10초 비면 다음 공세를 당김 · 단계 사이 쉼 · 단계 시작 단검 최소 · 단검 높이 차 한도 · 고혁명 걸음 · 자리까지 8초 넘으면 옮김 · 돌진 적이 서는 거리
     ko:{hp:100,wait:6,regen:8,hit:.22,dmg:[5,8],far:9,near:16,bot:.35,lo:35},// 고혁명 체력: 6초 맞지 않으면 초당 8 회복 · 플레이어에게서 9 m 넘게 떨어진 플레이어 몫 적이 16 m 안 고혁명을 보면 고혁명을 쏨 (명중 .22×aim · 피해 5~8 ×dmg · 봇 ×.35) · 35 아래 붉은 막대
     //   고혁명 조작 (아래 vip): 같은 숫자가 리충성의 체력 · 회복 · 명중 · 피해 — 모든 단계에서, 'ko' 몫 적은 보이면 리충성을 쏨
-    vip:{gap:2.4,go:3,near:1.2,walk:2,run:3.6,runD:5,warp:10,stuck:3,back:2.5,door:3.5,inT:15,wp:1.8,fade:2,pk:.5,pd:1.4,crE:.5},
+    vip:{gap:2.4,go:3,near:1.2,walk:2,run:3.6,runD:5,warp:10,stuck:3,back:2.5,door:3.5,inT:15,wp:1.8,fade:2,pk:.5,pd:1.4,crE:.5,kR:12,kcd:[2.6,1.4],kerr:.25,kv:20},
+    //   리충성 투척단검 (주인 요청): 12 m 안 보이는 적 가슴으로 한 자루 · 2.6~4초마다 · 겨눔 오차 ±.125 m · 속도 20 m/s (포물선 보정) · 바닥에 남지 않음 · 단검 수 무한
     //   리충성 따라오기: 2.4 m 안이면 멈춤 · 3 m 넘으면 다시 걸음 · 1.2 m 안이면 물러섬 · 걸음 2 / 5 m 넘게 처지면 달림 3.6 · 10 m 넘거나 3초 막히면 플레이어가 걸어온 길 2.5 m 뒤로 옮김
-    //   집무실: 플레이어가 문 3.5 m 안 → 리충성이 걸어 들어감 (15초 넘으면 옮김) · 호위 경로점 도착 1.8 m · 암전 1/2초 · 'ko' 몫이 리충성 대신 플레이어를 쏠 때 명중 × .5 · 68식 피해 × 1.4 (몸 2발 · 머리 1발) · 앉기(C) 눈높이 −.5 m
+    //   집무실: 플레이어가 문 3.5 m 안 → 리충성이 걸어 들어감 (15초 넘으면 옮김) · 호위 경로점 도착 1.8 m · 암전 1/2초 · 'ko' 몫이 리충성 대신 플레이어를 쏠 때 명중 × .5 · 백두산 피해 × 1.4 (몸 2발 · 머리 1발) · 앉기(C) 눈높이 −.5 m
     K:{// 적 종류: r 소총수 · of 장교 (권총 · 빠름 · 가까이) · sn 저격수 (제자리 · 총구 반짝 뒤 한 발) · po 층계참을 지키는 소총수 (제자리) — dmg [기본, +난수 폭] (× 난이도 dmg 는 hurt 가)
       r:{sp:3.1,stop:10,keep:14,re:1,n:3,pause:[1.2,1.3],gun:'ak',snd:'rifle',dmg:[9,5]},
       of:{sp:3.6,stop:5,keep:7,re:.75,n:2,pause:[.9,.9],gun:'pistol',snd:'pistol',dmg:[9,5]},
@@ -417,19 +419,19 @@
       const pv=ph==='esc1'?P[near(k.ko)]:ph==='c2'?P[N - 1]:P[mid() - 1],u=dir2(kp,pv);
       W.ko.p=at(kp);W.ko.yaw=atan2(-u[0],-u[2]);me.p=offAt(kp,u,2.5);me.yaw=me.y0=yawTo(me.p,kp);
    }
-    koOn();// 1.06: 체크포인트는 늘 고혁명 조작 (옛 체크포인트의 인벤토리 · 단검은 보지 않음 — 68식 권총 시작 장비)
+    koOn();// 1.06: 체크포인트는 늘 고혁명 조작 (옛 체크포인트의 인벤토리 · 단검은 보지 않음 — 백두산 권총 시작 장비)
     G.sfx.music('combat');G.hazard&&G.hazard.clear();
  }
 
   /* ── 1.06 고혁명 조작 (EXT · 전투만 — 주인 결정 "플레이어가 고혁명을 조종하게 하자"): '!fight1' 에서 짧은 암전 → 플레이어 = 고혁명
-     (스토리 2 동무와 같은 1인칭 'nk' 소매 · G.arms 68식 권총만 — 바닥 총 · 줍기 · 단검 없음) · 고혁명 모델(W.ko)은 숨기고 리충성(W.me)이 따라오는 AI
+     (스토리 2 동무와 같은 1인칭 'nk' 소매 · G.arms 백두산 권총만 — 바닥 총 · 줍기 · 단검 없음) · 고혁명 모델(W.ko)은 숨기고 리충성(W.me)이 따라오는 AI
      (체력 S.khp · koHurt) → '?office' 관문은 리충성이 집무실에 들어가면 열림 → '!bye' 직전에 다시 리충성 시점 (고혁명은 1.05 처럼 경례하고 돌아감) ── */
   const AR=()=>G.arms&&G.arms.bind?G.arms:null;
   const VIP=()=>S.ko?W.me:W.ko;// 'ko' 몫 적이 겨누는 사람 · S.khp 의 주인 (1.06 버티기의 고혁명 · 고혁명 조작 중이면 리충성)
   const koFree=()=>!!(S.on&&S.ko&&S.cm==='fp'&&S.walk&&!S.dead&&S.bk<.5&&S.beat!=='end');
   const A_ON={free:1,fire:1,ads:1,sw:0,use:0,rl:1},A_OFF={free:0,fire:0,ads:0,sw:0,use:0,rl:0};
   function rayE(o,d,t){const F=[W.me,W.ko].filter(Boolean),v=F.map(P=>P.vis);for(const P of F) P.vis=false;let h=null;try {h=PP.ray(o,d,t);} finally {F.forEach((P,i)=>P.vis=v[i]);}return h;}// 리충성 · 고혁명은 맞지 않음
-  function adapter(){// G.arms 어댑터 (스토리 4 · 5 의 걸어서 전투처럼 hits 'enemy') — 적 체력 100: 68식 36 × XT.vip.pd (몸 2발) · 팔다리 ×.6 · 머리 즉사
+  function adapter(){// G.arms 어댑터 (스토리 4 · 5 의 걸어서 전투처럼 hits 'enemy') — 적 체력 100: 백두산 36 × XT.vip.pd (몸 2발) · 팔다리 ×.6 · 머리 즉사
     return{story:3,hits:'enemy',hud:'lite',eye:eyeMe,fwd:look,solid:(o,d,m)=>wray(o,d,m),ground:(x,z)=>gnd(x,z),collide:(p,r)=>col(p,r),
       me:()=>({p:me.p,yaw:me.yaw,pit:me.pit,mv:S.v||0,cr:me.cr||0,run:S.run||0,air:me.j.y>0?1:0}),
       recoil:(dp,dy)=>{me.pit=cl(me.pit + dp,-1.3,1.3);me.yaw+=dy;},ray:(o,d,t)=>rayE(o,d,t),
@@ -437,7 +439,7 @@
         if(P.hp<=0){kill(e);return 2;}P.pose='hit';if(e.st===0) e.t*=dif('re');e.st=1;return 1;},// 단검처럼: 다가오던 적이 맞으면 멈춰 섬
       onBlast:null,hurtSelf:null,allow:()=>koFree()?A_ON:A_OFF,busyE:()=>true,people:()=>PP.list.map(P=>P.p.slice())};
  }
-  function koArms(on){// 묶기 = 스토리 3 시작 장비 (mod_arms KIT[3] = 68식 13 + 91) · 풀기
+  function koArms(on){// 묶기 = 스토리 3 시작 장비 (mod_arms KIT[3] = 백두산 15 + 90) · 풀기
     const a=AR();if(!a) return;
     try {
       if(on){a.bind(adapter());a.kit(3);a.topUp(3);S.ab=1;}
@@ -449,6 +451,7 @@
     const f=koFree();
     if(!f||S.bot){a.bot=true;if(!f) for(const q in a.inp) a.inp[q]=0;} else a.bot=false;
     a.step(dt);
+    const w=a.W.bds;if(w&&a.inv.slot.includes('bds')) a.inv.mag.bds=w.mag;// 주인 요청: 권총 탄창 무한 (쏜 만큼 바로 채움 → 재장전 없음)
  }
   function koReset(){S.ko=0;koArms(0);me.cr=0;me.ehR=2;}// go · resume · stop: 리충성 시점으로 (인물은 stage 가 새로 만듦)
   function koOn(){// 조작을 고혁명으로: 플레이어 = 고혁명이 서 있던 자리 · 길 쪽을 봄 · 서서 보는 눈높이 · 리충성 = 플레이어가 서 있던 자리 · 짧은 암전
@@ -457,13 +460,13 @@
     Object.assign(W.me,{p:o,yaw:yawTo(o,q),pose:'stand',vis:true,dead:false,wp:null,look:null,aim:null,gun:0,talk:0});
     W.ko.vis=false;W.ko.wp=null;W.ko.aim=null;
     me.p=q;me.yaw=me.y0=yawTo(q,P[mn(j + 1,P.length - 1)]);me.pit=-.04;me.eh=me.ehT=1.62;me.ehR=8;me.j={};me.jo=0;me.hp=100;me.ht=-9;me.cr=0;
-    Object.assign(S,{ko:1,khp:XT.ko.hp,tr:[],vsT:0,vsp:null,vg:null,vgT:0,vmv:0,win:0,fix:null,v:0,run:0,bk:1,bkT:0,bkR:XT.vip.fade});
+    Object.assign(S,{ko:1,vkT:1.5,vth:0,khp:XT.ko.hp,tr:[],vsT:0,vsp:null,vg:null,vgT:0,vmv:0,win:0,fix:null,v:0,run:0,bk:1,bkT:0,bkR:XT.vip.fade});
     koArms(1);
  }
   function koOff(fade){// 다시 리충성: 고혁명(W.ko) = 플레이어의 마지막 자리 · 방향 (문턱을 넘었으면 1.05 의 문 옆 자리) · 리충성 모델은 숨김
     if(!S.ko) return;koReset();
     const k=K(),P=W.ko,Lr=W.me,o=k.office.door,u=oIn(),inO=room(me.p)==='office'||(me.p[0] - o[0])*u[0] + (me.p[2] - o[2])*u[2]>-.3;
-    Object.assign(P,{p:inO?offAt(o,u,-1.2,1.2):at(me.p),yaw:me.yaw,vis:true,dead:false,wp:null,pose:'stand',gun:'pistol',aim:null,look:null});
+    Object.assign(P,{p:inO?offAt(o,u,-1.2,1.2):at(me.p),yaw:me.yaw,vis:true,dead:false,wp:null,pose:'stand',gun:KG(),aim:null,look:null});
     if(Lr){me.p=at(Lr.p);me.yaw=me.y0=yawTo(Lr.p,P.p);Lr.vis=false;Lr.wp=null;}
     me.pit=-.04;me.eh=me.ehT=1.62;me.hp=100;me.j={};me.jo=0;S.arm=0;S.v=S.run=0;PP.fp.on=0;
     if(fade){S.bk=1;S.bkT=0;S.bkR=XT.vip.fade;}
@@ -489,16 +492,29 @@
       walk(Lr,[offAt(o.door,u,-1),offAt(o.door,u,1.2),at(o.centre)],1.8,Q=>{Q.yaw=yawTo(Q.p,me.p);Q.look=eyeMe();});return;
    }
     if(Lr.wp) return;// 집무실로 걸어 들어가는 중 (npc)
+    vipKnife(Lr,dt);// 주인 요청: 리충성도 투척단검
     const d=dxz(Lr.p,me.p),foe=S.fight&&E.some(e=>!e.P.dead);
     S.vmv=S.vmv?d>v.gap:d>v.go;
     if(S.vmv&&(!S.vsp||dxz(Lr.p,S.vsp)>.4)){S.vsp=Lr.p.slice();S.vsT=0;} else S.vsT=S.vmv?S.vsT + dt:0;
     if(d>v.warp||S.vsT>v.stuck){const q=crumb(v.back);Lr.p=q;Lr.yaw=yawTo(q,me.p);S.vsT=0;S.vsp=q.slice();S.vg=null;return;}
     if(d<v.near){const u=dir2(me.p,Lr.p),s=1.4*dt;Lr.p=col([Lr.p[0] + u[0]*s,Lr.p[1],Lr.p[2] + u[2]*s],.28);Lr.pose='walk';Lr.look=null;Lr.yaw+=wrap(yawTo(Lr.p,me.p) - Lr.yaw)*mn(1,dt*6);return;}// 너무 가까움: 물러섬
-    if(!S.vmv){Lr.pose=foe?'cower':'stand';Lr.look=foe?null:eyeMe();Lr.yaw+=wrap(yawTo(Lr.p,me.p) - Lr.yaw)*mn(1,dt*4);return;}
+    if(!S.vmv){Lr.pose=foe&&!(S.t<S.vth)?'cower':'stand';Lr.look=foe?null:eyeMe();Lr.yaw+=wrap(yawTo(Lr.p,me.p) - Lr.yaw)*mn(1,dt*4);return;}
     S.vgT-=dt;if(!S.vg||S.vgT<=0){S.vgT=.3;S.vg=vGoal(Lr);}
     const g=S.vg,dx=g[0] - Lr.p[0],dz=g[2] - Lr.p[2],l=H(dx,dz);if(l<.05){S.vg=null;return;}
     const r=d>v.runD,s=mn(l,(r?v.run:v.walk)*dt);Lr.p=col([Lr.p[0] + dx/l*s,Lr.p[1],Lr.p[2] + dz/l*s],.28);
     Lr.yaw+=wrap(atan2(dx,dz) - Lr.yaw)*mn(1,dt*8);Lr.pose=r?'run':'walk';Lr.look=null;
+ }
+  function vipKnife(Lr,dt){// 리충성 투척단검 (고혁명 조작 · 전투 중): 12 m 안 보이는 가장 가까운 적의 가슴으로 — 날아가는 단검은 플레이어 것과 같음 (kn.fly · 맞으면 몸 100 · 팔다리 60)
+    const v=XT.vip;S.vkT-=dt;if(S.vkT>0||!S.fight||S.dead||Lr.dead||S.bk>.5) return;
+    const e0=[Lr.p[0],Lr.p[1] + 1.45,Lr.p[2]];let b=null,bd=v.kR;
+    for(const e of E){if(e.P.dead||e.P.vis===false) continue;const d=dxz(e.P.p,Lr.p);if(d<bd&&los(e0,eye(e.P))){bd=d;b=e;}}
+    if(!b){S.vkT=.3;return;}
+    S.vkT=v.kcd[0] + R()*v.kcd[1];S.vth=S.t + .7;Lr.pose='stand';Lr.look=null;
+    const c=eye(b.P),er=()=>(R() - .5)*v.kerr,q=[c[0] + er(),c[1] - .35 + er(),c[2] + er()],yw=yawTo(Lr.p,q);Lr.yaw=yw;
+    const r=[-cos(yw),0,sin(yw)],o=[e0[0] + sin(yw)*.35 + r[0]*.15,e0[1],e0[2] + cos(yw)*.35 + r[2]*.15];
+    const dx=q[0] - o[0],dy=q[1] - o[1],dz=q[2] - o[2],t=(H(dx,dy,dz)||1)/v.kv;
+    kn.fly.push({p:o,v:[dx/t,dy/t + 3.5*t,dz/t],s:0,yaw:yw,t:0,npc:1});// 중력 7 m/s² 보정 → 겨눈 점에 닿음
+    sfx('click',{gain:.4,rate:.3,pos:o});
  }
   function koLead(){// 호위 단계 (고혁명 조작): 플레이어가 경로점에 이르면 그 웨이브 · 끝 경로점을 지나 적이 없고 리충성이 7 m 안이면 다음 단계
     if(!S.ko||!S.fight||X.cfg||!X.ph||S.dead) return;
@@ -543,13 +559,13 @@
       const tw=wray(k.p,d,l);
       if(h&&h.t<=tw){
         const e=E.find(x=>x.P===h.P&&!x.P.dead);
-        if(e){h.P.hp-=h.part==='limb'?60:100;mark();sfx('hit',{gain:.45,rate:.5});if(h.P.hp<=0) kill(e);else {h.P.pose='hit';if(e.st===0) e.t*=dif('re');e.st=1;}// 단검처럼: 다가오던 적이 멈추면 첫 발 타이머 × 난이도 반응 배율
-          drop([h.P.p[0] + d[0]*.4,0,h.P.p[2] + d[2]*.4],k.yaw);}
-        else drop([k.p[0] + d[0]*(h.t - .3),0,k.p[2] + d[2]*(h.t - .3)]);
+        if(e){h.P.hp-=h.part==='limb'?60:100;k.npc||mark();sfx('hit',{gain:.45,rate:.5});if(h.P.hp<=0) kill(e);else {h.P.pose='hit';if(e.st===0) e.t*=dif('re');e.st=1;}// 단검처럼: 다가오던 적이 멈추면 첫 발 타이머 × 난이도 반응 배율
+          k.npc||drop([h.P.p[0] + d[0]*.4,0,h.P.p[2] + d[2]*.4],k.yaw);}
+        else k.npc||drop([k.p[0] + d[0]*(h.t - .3),0,k.p[2] + d[2]*(h.t - .3)]);// 리충성 단검(npc)은 바닥에 남지 않음
         kn.fly.splice(i,1);continue;
      }
       if(tw<l||k.p[1]<gnd(k.p[0],k.p[2]) + .03||k.t>3){
-        const s=mx(0,tw - .15);drop([k.p[0] + d[0]*s,0,k.p[2] + d[2]*s]);sfx('click',{gain:.35,rate:1.7,pos:k.p});kn.fly.splice(i,1);continue;
+        const s=mx(0,tw - .15);k.npc||drop([k.p[0] + d[0]*s,0,k.p[2] + d[2]*s]);sfx('click',{gain:.35,rate:1.7,pos:k.p});kn.fly.splice(i,1);continue;
      }
       for(let j=0;j<3;j++) k.p[j]+=d[j]*l;
       k.s+=dt*24;
@@ -653,7 +669,7 @@
       koOff(1);// 1.06: 다시 리충성 시점 (짧은 암전)
       S.walk=0;const P=W.ko,N=k.path.length - 1;P.wp=null;P.look=eyeMe();P.yaw=yawTo(P.p,me.p);S.fix=P;S.fixF=S.t + 3;S.fixR=2;
       P.pose='salute';P.gun=0;// 경례 (권총은 집어넣고. 인물 모듈에 없으면 'stand' 처럼 보임) → 1.6 초 뒤 돌아서 복도로
-      later(1.6,()=>{P.look=null;P.gun='pistol';walk(P,[k.path[N - 1],k.path[mx(0,N - 3)]],1.6,Q=>Q.vis=false);});
+      later(1.6,()=>{P.look=null;P.gun=KG();walk(P,[k.path[N - 1],k.path[mx(0,N - 3)]],1.6,Q=>Q.vis=false);});
       later(2.4,()=>{S.dof=0;S.dofR=.5;});
    }
     if(a==='grab'){// 숨어 있던 부하 둘이 양팔을 잡고 무릎 꿇림
@@ -745,7 +761,7 @@
     const a=wrap(yawTo(me.p,g) - me.yaw);me.yaw+=a*mn(1,G.dt*7);me.pit+=(-.05 - me.pit)*mn(1,G.dt*3);
     return ab(a)<.8?1:.2;
  }
-  function botKo(){// 자동 진행 (고혁명 조작): 보이는 적 가슴 → 68식 (반자동 · 12 m 넘으면 조준 · 비면 장전), 호위 = 다음 경로점 (리충성이 6 m 넘게 처지면 기다림), 버티기 = 남은 적 쪽으로
+  function botKo(){// 자동 진행 (고혁명 조작): 보이는 적 가슴 → 백두산 권총 (반자동 · 12 m 넘으면 조준 · 비면 장전), 호위 = 다음 경로점 (리충성이 6 m 넘게 처지면 기다림), 버티기 = 남은 적 쪽으로
     const a=AR(),I=a&&a.bound?a.inp:null,e0=eyeMe();let b=null,bd=1e9,bc=null;
     for(const e of E){if(e.P.dead||e.P.vis===false) continue;const c=eye(e.P),q=[c[0],c[1] - .4,c[2]],d=dxz(e.P.p,me.p);if(d<bd&&d<45&&los(e0,q)){bd=d;b=e;bc=q;}}
     if(I&&a.mag===0&&a.pool>0) I.rl=1;
@@ -854,7 +870,7 @@
     ui.n.style.opacity=S.t<(S.hintT||0)?1:.35;
     xHud();
  }
-  const HINT='좌클릭 단검 · 우클릭/Q 투척단검 · E 줍기 · Shift 달리기 · Space 점프',HINTK='좌클릭 사격 · 우클릭 조준 · R 재장전 · C 앉기 · Shift 달리기 · Space 점프';
+  const HINT='좌클릭 단검 · 우클릭/Q 투척단검 · E 줍기 · Shift 달리기 · Space 점프',HINTK='좌클릭 사격 · 우클릭 조준 · C 앉기 · Shift 달리기 · Space 점프';// 고혁명: 탄창 무한 → 재장전 없음
   function xHud(){// 1.06 버티기: 공세 n / m · 고혁명 체력 막대 (바뀔 때만 씀) · 고혁명 조작: 모든 단계에 리충성 체력 막대
     const w=ui.xw,c=X.cfg;if(!w) return;
     const kh=S.ko?!!X.ph:!!(c&&c.kh),wc=!!(c&&c.wc),on=(kh||wc)&&!S.dead,hp=on&&kh?Math.ceil(mx(0,S.khp)):-1,s=on?hp + '|' + (wc?mn(X.wv,c.W.length) + '/' + c.W.length:'') + '|' + S.ko:'';
@@ -934,7 +950,7 @@
       if(S.walk&&S.cm==='fp'&&!S.dead) stepMe(dt);
       // 점프 (Space): 걸어서 조작 중에만 (붙잡힘 · 무릎 꿇기 · 고정 · 쓰러짐 · 봇 아님) — 주석궁은 천장이 높아 그대로
       me.jo=PP.hop(me.j,dt,!!(S.walk&&S.cm==='fp'&&!S.dead&&!S.bot&&S.bk<.5&&!S.lock&&!S.held&&me.ehT>1.5),null,()=>sfx('click',{gain:.7,rate:.15 + R()*.03}));
-      armsStep(dt);// 고혁명 조작: 68식 권총 (G.arms)
+      armsStep(dt);// 고혁명 조작: 백두산 권총 (G.arms)
       if(S.arm&&!S.dead&&!S.ko){if(S.ml){S.ml=0;stab();}if(S.mr){S.mr=0;toss();}}// 고혁명 조작 중에는 단검 · 투척단검 없음
       S.ml=S.mr=0;knives(dt);S.eq=0;drawKnives();X.ph&&xCorpse();
       for(const e of E) if(e.P.dead&&!e.hid&&dxz(e.P.p,me.p)>30){e.P.vis=false;e.hid=1;}// 멀리 남은 시신은 숨김 (인원 예산)

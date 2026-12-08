@@ -1,5 +1,5 @@
 // 스토리 3 확장 검증 (1.06 · WP-D · 계획 §7.3) — NODE_PATH=$(npm root -g) node verify_story3.js [phases | full | cp | ko | en | low | pov | old] (인자 없으면 전부)
-//   1.06 고혁명 조작 (주인 결정 — 전투만): '!fight1' 에서 플레이어 = 고혁명 (동무 1인칭 'nk' · 68식 권총만) · 리충성 = 따라오는 AI (체력) · '!bye' 직전에 다시 리충성
+//   1.06 고혁명 조작 (주인 결정 — 전투만): '!fight1' 에서 플레이어 = 고혁명 (동무 1인칭 'nk' · 백두산 권총만) · 리충성 = 따라오는 AI (체력) · '!bye' 직전에 다시 리충성
 //   pov:    '@escort' 대사 뒤 암전 → 고혁명 자리 · 리충성 = 플레이어 자리 · 고혁명 모델 숨김 · 'nk' 소매 · 68식 13+91 만 (바닥 총 · 줍기 · 단검 · 투척 없음) · 리충성 따라오기 · 처지면 옮김
 //   old:    1.06 옛 체크포인트 ('skw-cp' {v:1,n:3,beat,d:{ph, 옛 kit · 단검 수}}) → 처음 화면 '이어하기' → 같은 단계 · 고혁명 · 68식 시작 장비
 //   phases: go('escort') + 봇 → 단계 rear → esc1 이상 (2400 걸음 안) · ?ext=0 이면 1.05 그대로 (단계 · 체크포인트 없음)
@@ -66,7 +66,7 @@ const LIB = `const S3=G.story3,S=S3.S,X=S3.X,SC=S3.SC,me=S3.me,kn=S3.kn,E=S3.E;
       if (want('phases')) {
         const iE = r.ph.indexOf('esc1');
         say(r.ph[0] === 'rear' && iE > 0, `bot from go('escort'): phases ${r.ph.join(' → ')} (${r.steps} steps · kills ${r.kills} · deaths ${r.deaths} (Ri fell ${r.kfall}) · now ${r.cur}/${r.beat})`);
-        say(r.pov.ko === 1 && r.pov.kind === 'nk' && r.pov.cur === 'p68' && JSON.stringify(r.pov.slot) === '["p68"]' && !r.pov.kovis && r.pov.lvis && r.pov.drops === 0 && r.shots[0] > 0 && r.shots[1] > 0, `bot plays 고혁명 with the 68식 only: ${JSON.stringify(r.pov)} · shots/hits ${r.shots.join('/')} · Ri Chung-seong max ${r.maxF} m behind`);
+        say(r.pov.ko === 1 && r.pov.kind === 'nk' && r.pov.cur === 'bds' && JSON.stringify(r.pov.slot) === '["bds"]' && !r.pov.kovis && r.pov.lvis && r.pov.drops === 0 && r.shots[0] > 0 && r.shots[1] > 0, `bot plays 고혁명 with the 68식 only: ${JSON.stringify(r.pov)} · shots/hits ${r.shots.join('/')} · Ri Chung-seong max ${r.maxF} m behind`);
         say(JSON.stringify(r.lines) === '[29,30]', `only the existing escort lines were spoken (S.line ${JSON.stringify(r.lines)})`);
         say(r.cpm && r.cpm.n === 3 && r.cpm.beat === 'escort' && r.cpm.d && PH(r.cpm.d.ph) && !r.cpm.camp, `checkpoint in memory only (test hook): ${JSON.stringify(r.cpm)}`);
         console.log(`INFO Ri Chung-seong HP min ${r.minK.toFixed(1)} (bot) during holds (enemies shooting him)`);
@@ -84,7 +84,7 @@ const LIB = `const S3=G.story3,S=S3.S,X=S3.X,SC=S3.SC,me=S3.me,kn=S3.kn,E=S3.E;
           if(!o.off&&S.beat==='office'&&S.g==='office')o.off=[S.ko,F.kind,A.cur];
           return S.beat==='ambush';});
         step(40);o.n=n;o.ph=T.ph.filter(Boolean);o.beat=S.beat;o.lines=T.lines;o.amb=[S.ko,F.kind,A.bound,W.ko.vis,W.me.vis,S.dead];S3.bot=false;return o;})()`);
-      say(f.off && f.off[0] === 1 && f.off[1] === 'nk' && f.off[2] === 'p68' && ['rear', 'esc1', 'hall', 'stairs', 'esc2', 'c2'].every(x => f.ph.includes(x)), `full bot run (as 고혁명) reaches '@office': ${f.n} steps · phases ${f.ph.join(' ')} · seconds ${JSON.stringify(f.t)} · deaths ${f.deaths} (Ri fell ${f.kfall}) · Ri HP min ${JSON.stringify(f.k)} · lines ${JSON.stringify(f.lines)} · at office ${JSON.stringify(f.off)}`);
+      say(f.off && f.off[0] === 1 && f.off[1] === 'nk' && f.off[2] === 'bds' && ['rear', 'esc1', 'hall', 'stairs', 'esc2', 'c2'].every(x => f.ph.includes(x)), `full bot run (as 고혁명) reaches '@office': ${f.n} steps · phases ${f.ph.join(' ')} · seconds ${JSON.stringify(f.t)} · deaths ${f.deaths} (Ri fell ${f.kfall}) · Ri HP min ${JSON.stringify(f.k)} · lines ${JSON.stringify(f.lines)} · at office ${JSON.stringify(f.off)}`);
       say(f.beat === 'ambush' && f.amb[0] === 0 && f.amb[1] === 'suit' && !f.amb[2] && f.amb[3] && !f.amb[4], `then '!bye' → ambush as 리충성 (POV ${JSON.stringify(f.amb)})`);
     }
     if (want('phases')) {
@@ -133,11 +133,11 @@ const LIB = `const S3=G.story3,S=S3.S,X=S3.X,SC=S3.SC,me=S3.me,kn=S3.kn,E=S3.E;
         G.story.title();o.p3=[G.story.camp,S3.on];G.story.cpClear();G.story.save(0);
         return o;})()`);
       say(c.a[0] === 'escort' && c.a[1] === 32 && c.a[2] === 'hall' && c.a[3] === 100 && c.a[5] === 100 && /리충성 동지를 지켜라/.test(c.a[6]) && c.a[7] === 'flex' && /^공세 \d+ \/ 7$/.test(c.a[8]), `resume {escort, hall}: ${JSON.stringify(c.a)}`);
-      say(c.pv.ko === 1 && c.pv.kind === 'nk' && !c.pv.kovis && c.pv.lvis && c.pv.cur === 'p68' && JSON.stringify(c.pv.slot) === '["p68"]' && c.ko[0] < 1.5 && c.ko[1] > 1 && c.ko[1] < 4.5, `resume hall as 고혁명: player (Ko) ${c.ko[0]} m from path[7] · 리충성 ${c.ko[1]} m away · ${JSON.stringify(c.pv)}`);
+      say(c.pv.ko === 1 && c.pv.kind === 'nk' && !c.pv.kovis && c.pv.lvis && c.pv.cur === 'bds' && JSON.stringify(c.pv.slot) === '["bds"]' && c.ko[0] < 1.5 && c.ko[1] > 1 && c.ko[1] < 4.5, `resume hall as 고혁명: player (Ko) ${c.ko[0]} m from path[7] · 리충성 ${c.ko[1]} m away · ${JSON.stringify(c.pv)}`);
       say(c.al[0] === 0 && c.al[1] === 0 && c.al[2] === 0, `resume plays no line (S.line spoken ${c.al[0]}, #dl ${c.al[1]}, voice ${c.al[2]})`);
       say(c.junk.every(j => j === 'meet/null'), `junk / wrong-segment checkpoints start from the beginning: ${c.junk.join(' ')}`);
       say(c.d[0] === 1 && c.d[1] === 'grid' && c.d[2] === '전사' && c.r[0] === 0 && c.r[1] === 'none' && c.r[2] === 'c2' && c.r[3] === 'escort2' && c.r[4] === 37 && c.r[6] === 100 && c.r[7] === 100 && c.r[8] === 0 && c.r[9] === 0 && c.r[10] === 0, `death in c2 → 다시 하기 → c2 again: ${JSON.stringify(c.d)} → ${JSON.stringify(c.r)}`);
-      say(c.m0[0] === 8 && c.rp.ko === 1 && c.rp.cur === 'p68' && c.rp.mag === 13 && c.rp.pool === 91 && c.rp.kind === 'nk', `retry refills the 68식: mag ${c.m0.join('+')} before death → ${c.rp.mag}+${c.rp.pool} after (POV ko ${c.rp.ko}, sleeves ${c.rp.kind})`);
+      say(c.m0[0] === 8 && c.rp.ko === 1 && c.rp.cur === 'bds' && c.rp.mag === 15 && c.rp.kind === 'nk', `retry refills the 백두산: mag ${c.m0.join('+')} before death → ${c.rp.mag}+${c.rp.pool} after (POV ko ${c.rp.ko}, sleeves ${c.rp.kind})`);
       say(c.p1[0] === 3 && c.p1[1] === 'esc1' && c.p1[2] && c.p1[2].v === 1 && c.p1[2].n === 3 && c.p1[2].beat === 'escort' && c.p1[2].d.ph === 'esc1' && !c.p1[3] && c.p2[0] === 'hall' && c.p2[1].d.ph === 'hall' && c.p2[2] && c.p2[3] === '{"beat":"escort","d":{"ph":"hall"}}' && c.p3[0] === 0, `campaign run writes skw-cp (resume esc1: no toast ${!c.p1[3]}) → hall: ${JSON.stringify(c.p2[1])} toast ${c.p2[2]} · title() ends camp ${c.p3[0]}`);
     }
     if (want('ko')) {

@@ -5,7 +5,7 @@ if(G.i18n){
     /* ── 이야기 5편의 플레이어 줄 (장 넘김 카드 · 엔딩 크레딧) · 처음 화면 조작 안내 ── */
     '플레이어: 김민철 하사':'Player: Staff Sgt. Kim Min-cheol',
     '플레이어: 북한 군인(동무) · AKM 소총':'Player: KPA soldier (Comrade) · AKM rifle',
-    '플레이어: 리충성 · 고혁명 · 권총':'Player: Ri Chung-seong · Ko Hyeok-myeong · Pistol',
+    '플레이어: 리충성 · 고혁명 · 백두산 권총':'Player: Ri Chung-seong · Ko Hyeok-myeong · Baekdusan pistol',
     '플레이어: 김민철 하사 · K2C1 소총':'Player: Staff Sgt. Kim Min-cheol · K2C1 rifle',
     '컷신':'Cutscenes','전투':'Combat',
     '마우스: 둘러보기 · Space: 건너뛰기 (누르고 있으면 빨리 감기)':'Mouse: look around · Space: skip (hold to fast-forward)',
