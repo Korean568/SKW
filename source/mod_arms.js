@@ -29,6 +29,7 @@
   const SLOTS={P:[0,2],S:[1],H:[3]},HEAVY=id=>W[id]&&W[id].slot==='H';
   const ON={free:1,fire:1,ads:1,sw:1,use:1,rl:1},OFF={free:0,fire:0,ads:0,sw:0,use:0,rl:0};
   const ID=Object.keys(W).filter(k=>k!=='k5'); // 바닥에 놓이는 11종
+  def('p68','68식 권총','T68',{slot:'S',cal:'9',mag:13,rate:.17,md:['semi'],dmg:36,sp:.01,ad:.4,kick:.03,rl:1.4,fv:.85,mv:1.08,sc:0,snd:'pistol',cls:'pistol',fb:'pistol'}); // 스토리 3 고혁명 (1.06): K5 와 같은 수치 · 'pistol' 모델 · 9 mm 공용 — ID 뒤에 정의 (바닥에 놓이지 않음)
   const OV0={pgo:.3,ring:.45}; // 겹침이 시작되는 조준 정도 (기본 .6)
 
   /* ── 상태 ── */
@@ -92,7 +93,7 @@
     inv.slot[s]=id;inv.mag[id]=w.mag;inv.mode[id]=0;inv.scope[id]=0;addPool(w.cal,full?CAP[w.cal]:w.pk[1]);
     inv.cur=s;inv.last[w.slot]=s;
   }
-  const KIT={1:[['k2c1',30,120],['k7',30,60]],2:[['akm',30,90]],4:[['k2c1',30,120]],5:[['k2c1',30,120],['k7',30,60]]}; // 스토리 시작 장비 [총, 장전, 예비]
+  const KIT={1:[['k2c1',30,120],['k7',30,60]],2:[['akm',30,90]],3:[['p68',13,91]],4:[['k2c1',30,120]],5:[['k2c1',30,120],['k7',30,60]]}; // 스토리 시작 장비 [총, 장전, 예비] · 3 = 고혁명 68식 권총만
   let kitN=0; // 마지막으로 받은 시작 장비의 스토리 (snap · topUp · restore 가 씀)
   function kit(story){ // 스토리 시작 장비 (스토리 사이 이월 없음)
     reset();kitN=KIT[story]?story:0;

@@ -47,6 +47,11 @@
     '▸ 고혁명을 엄호하라':'▸ Cover Ko Hyeok-myeong','고혁명을 엄호하라':'Cover Ko Hyeok-myeong',
     '▸ 층계참을 확보하라':'▸ Secure the stair landing','층계참을 확보하라':'Secure the stair landing',
     '실패':'Failed','고혁명이 쓰러졌다':'Ko Hyeok-myeong has fallen',
+    // 1.06 고혁명 조작 (전투 구간): 목표 줄 · 권총 조작 안내 — 막대 이름 '리충성' · 카드 '리충성이 쓰러졌다' · 권총 이름은 이미 있음 (mod_i18n · 위 · mod_enarms)
+    '▸ 리충성 동지를 집무실까지 경호하라':'▸ Escort Ri Chung-seong to his office','리충성 동지를 집무실까지 경호하라':'Escort Ri Chung-seong to his office',
+    '▸ 리충성 동지를 지켜라':'▸ Protect Ri Chung-seong','리충성 동지를 지켜라':'Protect Ri Chung-seong',
+    '▸ 리충성 동지를 집무실로 모셔라':'▸ Bring Ri Chung-seong into his office','리충성 동지를 집무실로 모셔라':'Bring Ri Chung-seong into his office',
+    '좌클릭 사격 · 우클릭 조준 · R 재장전 · C 앉기 · Shift 달리기 · Space 점프':'Left click fire · Right click aim · R reload · C crouch · Shift run · Space jump',
   });
   G.i18n.re([[/^공세 (\d+) \/ (\d+)$/,'Wave $1 / $2']]);// 1.06 버티기 공세 수 (#s3w)
   // 영어일 때만: 긴 영어 제목이 넘치지 않게 (한국어 화면은 그대로)

@@ -94,7 +94,7 @@
       }
       C.look = fp ? 1 : 0;
       if (C.n === 4) { C.move = fp && !bot ? 1 : 0; C.set = C.move ? (S.mode === 'foot' ? 's5' : 's4') : ''; } // 스토리 4 착륙장 방어(1.06): 걸어서 전투 = 스토리 5 와 같은 버튼 묶음
-      else { C.move = S.walk && fp && !bot ? 1 : 0; C.set = C.move ? (C.n === 3 ? (S.arm ? 's3f' : 's3') : 's2') : ''; }
+      else { C.move = S.walk && fp && !bot ? 1 : 0; C.set = C.move ? (C.n === 3 ? (S.ko ? 's5' : S.arm ? 's3f' : 's3') : 's2') : ''; } // 스토리 3 고혁명 조작(1.06): 권총 = 걸어서 전투 버튼 묶음 (s5)
       return C;
     }
     const shown = e => e && e.style.display === 'block' && e.textContent;
@@ -261,6 +261,7 @@
       if (C.set === 's5' || C.set === 's5g') { const S5 = G['story' + C.n].S; cls('plate', 'hl', S5.plate <= 10 && S5.spare > 0 && !(S5.pw > 0)); } // 스토리 5 방탄판 (스토리 1 과 같음): 10 이하 · 예비 있음 → 강조
       if (C.set === 's5') { // 스토리 5 걸어서 전투: 바닥 총 줍기 [E] · 재장전 [R] 강조 · 스코프 · 사격 모드 (스토리 1 과 같은 규칙)
         cls('use', 'v', wk === 'KeyE'); cls('reload', 'hl', wk === 'KeyR'); cls('scope', 'on', A && A.view.scope); cls('scope', 'dim', W && W.sc !== 1); cls('mode', 'dim', W && W.md.length < 2);
+        if (C.n === 3) for (const a of ['plate', 'weapon', 'scope', 'mode']) cls(a, 'v', 0); // 스토리 3 고혁명: 권총 하나 · 방탄판 없음
       }
       if (C.set === 's2' || C.set === 's4') { // 스토리 2·4: 줍기 · 들기 · 바꾸기 · 조준만 (방아쇠는 늘 잠김 → 사격 버튼 없음). 무기 HUD(#wh)가 보일 때(자유 조작)만
         const wh = $('wh'), fr = !!(A && W && wh && wh.style.display === 'block');

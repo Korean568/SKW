@@ -6,7 +6,7 @@
 if (G.i18n) {
   const N = { // 총 이름 (G.arms.W[id].n) — 'RPG-7' 은 한글이 없어 그대로
     'K2 소총': 'K2 Rifle', 'K2C1 소총': 'K2C1 Rifle', 'K2C 카빈': 'K2C Carbine', 'K2A 소총': 'K2A Rifle', 'M16 소총': 'M16 Rifle',
-    'AUG A1 소총': 'AUG A1 Rifle', 'AKM 소총': 'AKM Rifle', 'K14 저격소총': 'K14 Sniper Rifle', 'K7 기관단총': 'K7 SMG', 'K5 권총': 'K5 Pistol',
+    'AUG A1 소총': 'AUG A1 Rifle', 'AKM 소총': 'AKM Rifle', 'K14 저격소총': 'K14 Sniper Rifle', 'K7 기관단총': 'K7 SMG', 'K5 권총': 'K5 Pistol', '68식 권총': 'Type 68 Pistol',
     'M134 미니건': 'M134 Minigun',
   };
   const n = s => { s = s.trim(); return N[s] || G.i18n.D.get(s) || s; }; // 패턴 안의 총 이름
