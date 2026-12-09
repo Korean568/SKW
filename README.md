@@ -11,12 +11,10 @@
 
 PC · Chrome/Edge 최신 버전 권장 (WebGPU 필요).
 
-### 받기 잠금 (지금: 잠김)
-`desktop/package.json` 의 **한 줄** `"skwLock": true` 가 스토리 게임의 받기를 잠급니다. 다시 열 때는 이 줄을 `"skwLock": false` 로 바꾸고 평소처럼 배포합니다 (publish-update → 커밋 · 푸시).
-- 잠긴 동안: 게임 안 설정의 **업데이트 확인** 버튼이 회색 **곧 열려요** (눌러도 아무 일 없음) · 새 앱 받기(itch.io ↗ / App Store ↗) 버튼과 '새 버전' 알림이 안 나옴 — 빌드 때 `G.LOCKED`.
-- 자동 업데이트 파일: 잠그는 첫 배포 한 번만 `latest.json` 에 `"lock": true` 를 달아 내고, 그 뒤 `npm run publish-update` 는 `update/latest.json` · `game.gz` 를 그대로 둡니다 → 이미 설치된 PC · Android · iPhone 앱(옛 앱 포함)이 새로 받을 것이 없습니다.
-- 다시 열면 lock 없는 새 `latest.json` 이 나가고, 앱 껍데기가 켜질 때 · 30분마다 스스로 받아 갑니다 (잠긴 게임에서도 받아 둔 새 버전의 '지금 적용' 은 열림).
-- 브라우저판(▶ 바로 하기)은 받기가 아니라서 잠그지 않습니다. 저장소 밖의 홈페이지(GAMETOPIA) · itch.io 페이지의 받기 버튼은 이 저장소에서 바꿀 수 없습니다.
+### 받기 잠금 (지금: 게임 안 업데이트 열림 · GAMETOPIA 받기 버튼만 잠김)
+- **GAMETOPIA 홈페이지의 받기 버튼**: 잠김 (회색 「🔒 곧 열려요」). 홈페이지는 이 저장소가 아니라 `Korean568/geulbeot` 의 `games3d/games.js` — `skw` 줄의 `locked: true` 를 지우면 다시 열립니다.
+- **게임 안 업데이트**: 열림 — `desktop/package.json` 의 `"skwLock": false`. 이 한 줄을 `true` 로 바꾸고 배포하면 게임 안 **업데이트 확인** 버튼이 회색 **곧 열려요** 가 되고(빌드 때 `G.LOCKED`), 그 뒤 `npm run publish-update` 는 `update/latest.json` · `game.gz` 를 그대로 둡니다(잠그는 첫 배포만 `"lock": true` 로 냄). `false` 로 되돌리면 lock 없는 새 `latest.json` 이 나가고 앱 껍데기가 켜질 때 · 30분마다 스스로 받아 갑니다.
+- 브라우저판(▶ 바로 하기)은 받기가 아니라서 잠그지 않습니다. itch.io 페이지는 itch.io 대시보드에서 바꿉니다.
 
 스토리 게임의 판: **PC 앱**(Windows · macOS · Linux, `desktop/`) · **Android 앱**(`android/`) · **브라우저판**(`web/`) · **iPhone · iPad 앱**(`ios/`, iOS 26 이상 — 빌드와 Simulator 시험까지 됨. 서명 없는 IPA `SecondKoreanWars.ipa` 를 GitHub Releases · itch.io(`ios` 채널)에서 받아 AltStore · SideStore · Sideloadly 로 사이드로딩: `ios/README-ios.md` 3-1. App Store · TestFlight 는 Apple 개발자 계정이 생긴 뒤). 세 앱(PC · Android · iPhone/iPad)은 같은 게임 내용 자동 업데이트(`desktop/update/`)를 씁니다.
 
