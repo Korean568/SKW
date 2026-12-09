@@ -1,6 +1,6 @@
 // 홈 · 캠페인 검증 — node verify_home.js [home | keys | save | migrate | blocked | chain | s2 | logo | touch | en | ending | cp | shots] [--shots=<폴더>] (인자 없으면 shots 빼고 전부)
 // 1.06: 모든 페이지는 &ext=0 (확장 구간 끔 — 1.05 의 장면 흐름) · 난이도는 고정하지 않음 (이 시험이 난이도 줄 · 저장을 봄) · 표는 게임의 G.diff.T 에서 읽음
-// 홈: 캠페인 · 온라인 (장 고르기 없음 · 크레딧 버튼은 엔딩을 본 사람만) · 온라인 = 준비 중 안내 2.5초 · 캠페인 칸(이어하기 · 처음부터 · 뒤로) · 처음부터 확인 · 키보드(Enter · Esc · Backspace · ↑ ↓ · 누르고 있기)
+// 홈: 캠페인 · 온라인 (장 고르기 없음 · 크레딧 버튼은 엔딩을 본 사람만) · 온라인 = 방 만들기 · 참가 (mod_lobby — 여기 묶음에는 없어 '쓸 수 없는 기기' 안내 2.5초) · 캠페인 칸(이어하기 · 처음부터 · 뒤로) · 처음부터 확인 · 키보드(Enter · Esc · Backspace · ↑ ↓ · 누르고 있기)
 //   · Esc 는 홈에서 일시정지 메뉴를 열지 않음 · 이어하기: 저장 없으면 숨김 · 있으면 이어 할 스토리 줄 · 새로고침해도 남음 · 0.20 진행 기록(skw-progress)을 옮김 · 저장소가 막혀도 동작
 // 캠페인: 장 넘김 카드 1→2 · 2→3(처형 · 거절 두 갈래) · 3→4 · 4→5 (4초 · Space · Enter · 클릭 · 탭 · 처음 .4초와 자동 반복은 무시 · 일시정지 중 멈춤 · 처음 화면으로 · 장면 점프 = 취소)
 //   · 스토리 5 크레딧 → 끝 카드 = 처음 화면만 · 이어하기 기록 지움
@@ -16,7 +16,7 @@
 const fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
 const FLAGS = ['--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--autoplay-policy=no-user-gesture-required'];
-const MODS = 'gpu,sky,post,mesh,fx,audio,i18n,logo,brand,people,guns,arms,hazard,cabin,fps,village,story2,palace,story3,ruins,story4,grounds,story5,story,credits,voice,desktop,touch,en1,en2,en3,en4,en5,enui,enarms';
+const MODS = 'gpu,sky,post,mesh,fx,audio,i18n,logo,brand,people,guns,arms,hazard,cabin,fps,village,story2,palace,story3,ruins,story4,grounds,story5,story,credits,voice,desktop,touch,en1,en2,en3,en4,en5,enui,enarms,ennet';
 const STEP = `{const dt=.05;G.time+=dt;G.dt=dt;G.frame++;G.lights.length=0;for(const m of G.order)m.update&&m.update(dt);G.mods.people.prepare&&G.mods.people.prepare();}`;
 const args = process.argv.slice(2), only = args.filter(a => !a.startsWith('--'));
 const want = k => only.length ? only.includes(k) : k !== 'shots';
@@ -64,7 +64,7 @@ const TXT = `const txt=r=>{let s='';const w=document.createTreeWalker(r,5,{accep
   if (want('home')) {
     const [p, logs] = await open('&lang=ko&desktop');
     const r = await ev(p, `const o={};const nf=()=>$q('#ov .mn').classList.contains('on');
-      o.hm=$a('#ov .hm button').filter(e=>e.style.display!=='none').map(e=>e.firstChild.nodeValue.trim());o.hid={cd:!!$q('#ov .hm .cd')&&!shown($q('#ov .hm .cd')),df:$q('#ov .sp .df').style.display!=='none',seen:G.story.seen()};o.tag=$q('#ov .mt small').textContent;o.row=$a('#ov .dkb button').map(e=>e.textContent);
+      o.hm=$a('#ov .hm button').filter(e=>e.style.display!=='none').map(e=>e.firstChild.nodeValue.trim());o.hid={cd:!!$q('#ov .hm .cd')&&!shown($q('#ov .hm .cd')),df:$q('#ov .sp .df').style.display!=='none',seen:G.story.seen()};o.tag=$q('#ov .mt small')?$q('#ov .mt small').textContent:null;o.row=$a('#ov .dkb button').map(e=>e.textContent);
       o.old={ch:!!$q('#ov .ch'),cr:!!$q('#ov .cr'),start:$a('#ov button').some(e=>/시 작/.test(e.textContent)),credits:/크레딧/.test($q('#ov').innerText),badge:!!$q('#ov .tb,#ov a[href]')||/GAMETOPIA/i.test($q('#ov').textContent)};
       o.v0={view:H.v,hm:vis($q('#ov .hm')),sp:vis($q('#ov .sp')),f:fc(),mt:+getComputedStyle($q('#ov .mt')).opacity};
       $q('#ov .mn').style.transition='none';$q('#ov .mt').click();o.mn={on:nf(),op:+getComputedStyle($q('#ov .mn')).opacity,txt:$q('#ov .mn').textContent,view:H.v,s:st()};run(40);o.mn.at2=nf();run(12);o.mn.at26=nf();
@@ -73,9 +73,9 @@ const TXT = `const txt=r=>{let s='';const w=document.createTreeWalker(r,5,{accep
       $q('#ov .sg').click();$q('#ov .nw').click();o.nw={...st(),beat:G.story.S.beat,ls:localStorage.getItem('skw-campaign')};run(10);
       G.story.title();o.ttl={...st(),sp:vis($q('#ov .sp')),music:G.sfx.mode()};$q('#ov .sg').click();o.ttl.ct=vis($q('#ov .ct'));o.ttl.ctl=$q('#ov .ct small').textContent;o.ttl.f=fc();
       o.errs=G.errors.slice();return o;`);
-    say(JSON.stringify(r.hm) === '["캠페인","온라인"]' && r.hid.cd && r.hid.df === true && r.hid.seen === 0 && r.tag === '준비 중' && JSON.stringify(r.row) === '["설정","게임 종료"]' && !r.old.ch && !r.old.cr && !r.old.start && !r.old.credits && !r.old.badge
-      && r.v0.view === 'home' && r.v0.hm && !r.v0.sp && r.v0.f === 'sg' && r.v0.mt < 1, 'home: 캠페인 · 온라인(흐림 · 준비 중 꼬리표) · 앱 줄 설정 · 게임 종료 · no chapter list / 시 작 / GAMETOPIA badge · 크레딧 button hidden before the ending · 난이도 row present from the first launch (1.06): ' + JSON.stringify({ hm: r.hm, hid: r.hid, tag: r.tag, row: r.row, old: r.old, v0: r.v0 }));
-    say(r.mn.on && r.mn.op > .9 && r.mn.txt === '온라인은 준비 중입니다' && r.mn.view === 'home' && !r.mn.s.s1 && !r.mn.s.on.length && r.mn.s.ov === 'grid' && r.mn.at2 && !r.mn.at26, '온라인: does not navigate, shows 온라인은 준비 중입니다 for ~2.5 s: ' + JSON.stringify(r.mn));
+    say(JSON.stringify(r.hm) === '["캠페인","온라인"]' && r.hid.cd && r.hid.df === true && r.hid.seen === 0 && r.tag === null && JSON.stringify(r.row) === '["설정","게임 종료"]' && !r.old.ch && !r.old.cr && !r.old.start && !r.old.credits && !r.old.badge
+      && r.v0.view === 'home' && r.v0.hm && !r.v0.sp && r.v0.f === 'sg' && r.v0.mt === 1, 'home: 캠페인 · 온라인(1.07: 흐림 · 준비 중 꼬리표 없음) · 앱 줄 설정 · 게임 종료 · no chapter list / 시 작 / GAMETOPIA badge · 크레딧 button hidden before the ending · 난이도 row present from the first launch (1.06): ' + JSON.stringify({ hm: r.hm, hid: r.hid, tag: r.tag, row: r.row, old: r.old, v0: r.v0 }));
+    say(r.mn.on && r.mn.op > .9 && r.mn.txt === '이 기기에서는 쓸 수 없습니다' && r.mn.view === 'home' && !r.mn.s.s1 && !r.mn.s.on.length && r.mn.s.ov === 'grid' && r.mn.at2 && !r.mn.at26, '온라인 (온라인 모듈이 없는 묶음 = 쓸 수 없는 기기): does not navigate, shows 이 기기에서는 쓸 수 없습니다 for ~2.5 s (방 화면은 verify_online): ' + JSON.stringify(r.mn));
     say(r.sp.view === 'single' && r.sp.df && r.sp.dv === '보통' && !r.sp.hm && !r.sp.dkb && !r.sp.ct && r.sp.nw && r.sp.bk && !r.sp.cf && r.sp.f === 'nw' && r.sp.nwTxt === '처음부터' && r.sp.bkTxt === '◂ 뒤로' && r.back.view === 'home' && r.back.hm && r.back.f === 'sg',
       'Campaign panel without a save: 난이도 ◂ 보통 ▸ · 처음부터 (highlighted) · ◂ 뒤로 (no 이어하기, no app row) · 뒤로 → home: ' + JSON.stringify({ sp: r.sp, back: r.back }));
     say(r.nw.s1 === 1 && r.nw.beat === 'cruise' && r.nw.ov === 'none' && r.nw.save === 1 && r.nw.ls === '1' && !r.nw.cf && r.ttl.view === 'home' && !r.ttl.sp && r.ttl.ov === 'grid' && r.ttl.music === 'calm' && r.ttl.ct && r.ttl.ctl === '스토리 1 — 서강시 : 전쟁의 시작' && r.ttl.f === 'ct' && !r.errs.length && !logs.length,
@@ -103,7 +103,7 @@ const TXT = `const txt=r=>{let s='';const w=document.createTreeWalker(r,5,{accep
     say(r.e1.view === 'single' && r.e1.rep.view === 'single' && !r.e1.rep.s1 && !r.e1.rep.on.length && r.esc1.view === 'home' && r.esc2.view === 'home' && r.esc2.menu === '' && !r.esc2.paused && r.esc2.ov === 'grid'
       && r.bs.view === 'home' && r.dig.view === 'home' && !r.dig.s1 && !r.dig.on.length && r.dig.f === 'sg',
       'keys: Enter on home = 캠페인 · held Enter (repeat) does nothing · Esc / Backspace = back · Esc on home opens no pause menu · Digit1–5 do nothing: ' + JSON.stringify({ e1: r.e1, esc1: r.esc1, esc2: r.esc2, bs: r.bs, dig: r.dig }));
-    say(r.ad === 'mt' && r.mn && r.au === 'sg' && r.au2 === 'mt', 'keys: ↑ ↓ move the highlight (wraps) · Enter on 온라인 = 준비 중 note: ' + JSON.stringify({ ad: r.ad, mn: r.mn, au: r.au, au2: r.au2 }));
+    say(r.ad === 'mt' && r.mn && r.au === 'sg' && r.au2 === 'mt', 'keys: ↑ ↓ move the highlight (wraps) · Enter on 온라인 = the note (no online module here): ' + JSON.stringify({ ad: r.ad, mn: r.mn, au: r.au, au2: r.au2 }));
     say(r.s4.f === 'ct' && r.s4.ctl === '스토리 4 — 폐허가 된 서강 : 고혁명의 배신' && r.s4.f1 === 'nw' && r.s4.f2 === 'bk' && r.s4.f3 === 'df' && r.s4.f4 === 'ct' && JSON.stringify(r.s4.after.on) === '[4]' && r.s4.after.beat === 'intro' && r.s4.after.ov === 'none' && r.s4.after.save === 4 && !r.s4.after.s1
       && JSON.stringify(r.s4.held.on) === '[4]', 'keys with a save (Story 4): Campaign panel starts on 이어하기 · ↓ 처음부터 · 뒤로 · wraps to the 난이도 row · ↓ 이어하기 · Enter = 이어하기 → Story 4 from its start (save kept): ' + JSON.stringify(r.s4));
     const c = r.cf;
@@ -307,12 +307,12 @@ const TXT = `const txt=r=>{let s='';const w=document.createTreeWalker(r,5,{accep
       G.story.credits();run(3);await null;o.cr=G.credits.el.innerText.replace(/\\s+/g,' ').slice(0,60);G.credits.skip();run(2);await null;
       o.miss=[...G.i18n.miss];o.errs=G.errors.slice();return o;`);
     const all = [r.home, r.note, r.single, r.confirm, r.c1, r.c4, r.fin, r.home2, r.homeE, r.singleE, r.set, r.cr].join(' | ');
-    say(!KO.test(all) && !r.miss.length && /Campaign/.test(r.home) && /Online/.test(r.home) && /Coming soon/.test(r.home) && /Settings/.test(r.home) && /Graphics settings/.test(r.home) && /Select · Esc Back/.test(r.home)
-      && r.note === 'Online is coming soon' && r.ct === 'Continue Story 3 — The Presidential Palace: Back to the Present' && /New Game/.test(r.single) && /◂ Back/.test(r.single)
+    say(!KO.test(all) && !r.miss.length && /Campaign/.test(r.home) && /Online/.test(r.home) && !/Coming soon/.test(r.home) && /Settings/.test(r.home) && /Graphics settings/.test(r.home) && /Select · Esc Back/.test(r.home)
+      && r.note === 'Not available on this device' && r.ct === 'Continue Story 3 — The Presidential Palace: Back to the Present' && /New Game/.test(r.single) && /◂ Back/.test(r.single)
       && /Your saved progress \(Story 3\) will be erased\. Start a new game\?/.test(r.confirm) && /Start Cancel/.test(r.confirm)
       && /^Story 1 — The End KPA killed 0 \/ 50 Next Chapter Story 2 — A North Korean Village: Five Days Earlier Democratic People's Republic of Korea Player: KPA soldier \(Comrade\) · AKM rifle Space · Skip ▸$/.test(r.c1)
       && /Story 4 — The End Next Chapter Story 5 — Outside the Presidential Palace, Seogang in Ruins: Revenge Republic of Korea Player: Staff Sgt\. Kim Min-cheol · K2C1 rifle · K7 SMG/.test(r.c4)
-      && /^Story 5 — The End .* Title Screen$/.test(r.fin) && r.s2 && r.s5 && !/Credits|Difficulty/.test(r.home) && !/Credits|Hard/.test(r.single) && /Difficulty ◂ Medium ▸ Continue New Game ◂ Back/.test(r.single) && /Campaign Online Coming soon Credits/.test(r.homeE)
+      && /^Story 5 — The End .* Title Screen$/.test(r.fin) && r.s2 && r.s5 && !/Credits|Difficulty/.test(r.home) && !/Credits|Hard/.test(r.single) && /Difficulty ◂ Medium ▸ Continue New Game ◂ Back/.test(r.single) && /Campaign Online Credits/.test(r.homeE)
       && JSON.stringify(r.df) === JSON.stringify(['Difficulty ◂ Medium ▸', 'Difficulty ◂ Hard ▸', 'Difficulty ◂ Easy ▸', 'Difficulty ◂ Medium ▸']) && JSON.stringify(r.aria) === '["Lower difficulty","Raise difficulty"]' && r.set === 'Difficulty | Easy Medium Hard' && r.swKo === '스토리 3 — 북한 주석궁 : 다시 지금 북한으로' && r.swEn === 'Story 3 — The Presidential Palace: Back to the Present' && !r.errs.length && !logs.length,
       'English: home · 온라인 note · Campaign panel · confirm · chapter cards · final card have no Korean (G.i18n.miss ' + JSON.stringify(r.miss) + '): ' + JSON.stringify(r) + (logs.length ? ' ' + JSON.stringify(logs.slice(0, 3)) : ''));
     await p.close();

@@ -1,0 +1,610 @@
+'use strict';
+/* COOP (1.07 · 온라인 = 친구와 함께 캠페인) — 게임 쪽 연결 (통신은 mod_net · 화면은 mod_lobby). 친구는 늘 같은 편 (서로 맞지 않음)
+   방장(0번)이 이야기 · 적 · 아군 · 폭발물 · 처치를 맡고, 손님은 자기 병사만 (이동 · 사격 · 방탄판 · HUD)
+   1단계 = 스토리 1 전체 (컷신 · 전투 50 · 꼬리 · 사수 · 장 넘김 카드) → 카드 뒤 모두 방(로비)으로
+   컷신: 모두 같은 대본을 돌리되 손님은 방장이 이미 지난 줄까지만 (gate) · 손님 시계는 방장 쪽으로 ×0.8~1.25 로 맞춤 (말하는 중에는 끊지 않음)
+     건너뛰기 · 빨리 감기는 방장만 (방장이 건너뛴 줄을 손님도 같은 줄에서 건너뜀) · 대사 · 목소리는 각자 기존 코드가 그대로
+   전투: 방장만 적을 만들고 움직임 → 손님에게 20번/초 상태 사진(snap 바이너리) · 손님은 그 사진으로 적 모습(대리)을 만들어 쏨
+     손님의 명중 = 방장에게 'hit' (방장이 피해 · 처치 · 누가 잡았는지) · 적 총탄 · 폭발이 손님을 맞히면 방장이 그 손님에게 'dmg'
+     바닥 총 · 시신의 방탄판 · 탄약은 사람마다 따로 (각자 줍기 — 서로 뺏지 않음)
+   쓰러짐: 예비 방탄판으로 부활 (혼자와 같음) · 없으면 10초 뒤 집결지 (누군가 서 있을 때) · 모두 쓰러지면 2초 뒤 모두 체크포인트부터
+   사람 수(N)에 따라: 전투 50 그대로 · 동시에 나오는 적 · 꼬리 · 사수 적 수가 늘어남 (적 체력 · 명중 · 피해는 그대로) · 난이도 · 그래픽 등급(시뮬레이션)은 방 전체가 같음
+   혼자 할 때: K.on=false → 모든 갈림길이 원래 식 그대로 (연결 · 타이머 없음)
+   G.coop = {on, play, host, pid, N, NS, QL, ep, scope, by, hs, kc, lv, at(k), seat(), gate(n,i), sk(x), skip(n,row), emit(t,m), advance(n), …} · 시험 훅 G.coop.test (?step · localhost) */
+{
+  const PP=G.people,{hypot,min,max,abs,sin,cos,atan2,PI,round,sqrt}=Math,cl=G.clamp,R=Math.random;
+  const tst=G.params.has('step')||/^(127\.0\.0\.1|localhost)$/.test(location.hostname);
+  const SEAT=[[13,'D'],[13,'E'],[13,'F'],[12,'D'],[12,'E'],[12,'F'],[14,'E'],[14,'F'],[15,'D'],[15,'E']];// 좌석 (0번 = 김민철 13D 그대로 · 분대 · 승객 자리 피함)
+  const STAND=[1.55,2.4,3.95,-1.45,5.75,-2.25,6.55,-3.05,7.35,-3.85];// 선 자리 · 전투 시작 자리 (통로 x 0 · 기체 z — 0번 = 1.05 그대로)
+  const POSE=['stand','walk','run','aim','fire','crouch','kneel','dead','hit','throw','stumble','sit','brace','sleep','handsup','cower','drag','grip','escort','held','point','salute','shake'];
+  const pIdx=s=>{const i=POSE.indexOf(s);return i<0?0:i;};
+  let GUN=null;const guns=()=>GUN||(GUN=['',...Object.keys(G.arms&&G.arms.W||{}).sort(),'rifle','ak','pistol']);
+  const gIdx=s=>{const i=guns().indexOf(s||'');return i<0?0:i;},gName=i=>guns()[i]||'';
+  const AV0=900,QM=50,ALLY=65001;// 손님 모습 얼굴 seed · 위치 1/50 m · 아군 번호
+  const SEG={fight:1,tail:2,defend:3},SEGN=['','fight','tail','defend'],PH={ret:0,brk:1,wave:2},PHN=['ret','brk','wave'];
+  const K={on:false,play:false,host:false,pid:-1,N:1,NS:1,QL:0,ep:0,scope:0,by:-1,hs:0,lv:'normal',kc:{},H:null,row:-1,lastRow:-1,skq:[],away:0,hp:0,wipeT:0,wt:0,wait:0,ing:new Set(),lost:0,wjoin:0};
+  const RP=new Map(),AV=new Map(),G2=new Map(),RM=new Map(),PX=new Map(),GONE=new Set(),KQ=new Map();// 다른 사람 상태 · 모습 · 방장: 손님 정보 · 손님: 받은 인물 기록 · 적 대리 · 지운 번호 · 대리 전 처치
+  let pxE=null,nidSeq=0,prevN=new Set(),seq=0,iseq=0,lastSeq=-1,cache=null,cacheT=-1,shots=0,shotT=-9;
+  const NETOK=()=>!!G.net;
+  const S1=()=>G.story&&G.story.S,FP=()=>G.fps&&typeof G.fps.start==='function'?G.fps:null,FN=()=>{const F=FP();return F&&F.net;};
+  const now=()=>performance.now();
+  const bc=m=>G.net&&G.net.bcast(m),sd=(pid,m)=>G.net&&G.net.send(pid,m);
+  const ros=()=>G.net&&G.net.room&&G.net.room.roster||[];
+
+  /* ── 자리 (스토리 1 무대) ── */
+  function at(k){const s=K.pid>0&&K.pid<10?K.pid:0,z=STAND[s];
+    if(k==='stand') return s?[0,1.62,z]:[0,1.62,1.55];
+    if(k==='spawn') return s?[0,0,z]:[0,0,1.6];
+    if(k==='eye') return s?[0,1.62,z]:[0,1.62,1.6];
+    return [0,0,0];}
+  const seat=()=>SEAT[K.pid>0&&K.pid<10?K.pid:0];
+  function roff(seg){// 집결지 · 체크포인트 자리 차이 (평면 x,z → 월드): 전투 = 자기 시작 자리라 0
+    if(seg==='fight'||K.pid<=0) return [0,0,0];
+    const k=K.pid,C=G.cabin,a=C.w([(k % 3 - 1)*.6,0,-(k/3|0)*.7]),o=C.w([0,0,0]);return [a[0]-o[0],0,a[2]-o[2]];
+  }
+
+  /* ── 사람들 ── */
+  const me=()=>{const F=FP(),p=F&&F.pl;return p?{pid:K.pid,p:p.p,cr:p.cr,ins:p.ins,dead:!!p.dead,away:K.away,fps:F.on,eh:1.62-.62*p.cr,mv:p.mv,me:1,pl:p}:null;};
+  const fresh=r=>!!r&&now()-r.ts<(tst?1500:400);
+  function present(r){// 적이 노릴 수 있음 · 쓰러짐 확인에 셈 (자리 비움 · 끊김 · 아직 안 들어옴 제외)
+    if(!r||r.away||!r.fps||!fresh(r)) return false;
+    const q=ros().find(x=>x.pid===r.pid);return !!q&&q.st==='ok'&&(!K.host||K.ing.has(r.pid));
+  }
+  function players(){// 방장: [나(0)] + 들어온 손님 (살아 있고 지금 전투 중)
+    const L=[];const m=me();if(m&&m.fps&&!m.away) L.push(m);
+    for(const r of RP.values()) if(present(r)) L.push(r);
+    return L;
+  }
+  const chestOf=pid=>{if(pid===K.pid||pid==null){const m=me();return m?[m.p[0],m.p[1]+1.25-.5*m.cr,m.p[2]]:[0,0,0];}const r=RP.get(pid);return r?[r.p[0],r.p[1]+1.25-.5*r.cr,r.p[2]]:[0,0,0];};
+  const eyeOf=r=>[r.p[0],r.p[1]+(r.eh||1.55),r.p[2]];
+  function pp(pid){if(pid===K.pid||pid==null) return FP().pl;const r=RP.get(pid);return r&&present(r)?r:FP().pl;}// 적이 노리는 사람 (없으면 방장)
+  function nPresent(){let n=1;for(const r of RP.values()){const q=ros().find(x=>x.pid===r.pid);if(q&&q.st==='ok'&&K.ing.has(r.pid)&&!r.away) n++;}return min(10,n);}
+  function allDown(){// 방장: 전투에 있는 모든 사람이 쓰러짐 (자리 비움 · 끊긴 사람 제외)
+    const F=FP();if(!F||!F.on) return false;
+    if(!F.pl.dead) return false;
+    for(const r of RP.values()) if(present(r)&&!r.dead) return false;
+    return true;
+  }
+  function anyUp(){// 나 말고 서 있는 사람이 있는가 (집결지 부활 조건)
+    for(const r of RP.values()) if(r.fps&&fresh(r)&&!r.dead&&!r.away) return true;
+    return false;
+  }
+  const any=f=>{const m=me();if(m&&f(m)) return true;for(const r of RP.values()) if(r.fps&&fresh(r)&&f(r)) return true;return false;};
+
+  /* ── 사람 수 배율 ── */
+  const fN=()=>min(3,1+.35*(K.NS-1));
+  const tot=x=>K.NS>1?round(x*fN()):x;
+  const extra=(base,QL)=>K.NS>1?max(0,min(round(1.5*(K.NS-1)),(QL?20:14)-base)):0;
+  const rate=()=>K.NS>1?sqrt(K.NS):1;
+  const capAdd=c=>K.NS>1?round(c*(min(2,1+.25*(K.NS-1))-1)):0;
+
+  /* ── 적이 고르는 표적 (방장) ── */
+  function pick(e,eye,los,A,chest,AR){
+    const F=FP(),pl=F.pl,opts=[];
+    const ps=[];
+    if(!pl.dead&&!K.away){const pe=[pl.p[0],pl.p[1]+1.55-.55*pl.cr,pl.p[2]];if(los(eye,pe)) ps.push({pl:1,p:pe,pid:K.pid,q:AR.quiet,d:hypot(pe[0]-eye[0],pe[2]-eye[2])});}
+    for(const r of RP.values()){if(!present(r)||r.dead) continue;const c=[r.p[0],r.p[1]+1.5-.55*r.cr,r.p[2]];if(hypot(c[0]-eye[0],c[2]-eye[2])<80&&los(eye,eyeOf(r))) ps.push({pl:2,p:c,pid:r.pid,q:r.quiet,d:hypot(c[0]-eye[0],c[2]-eye[2])});}
+    ps.sort((a,b)=>a.d-b.d);opts.push(...ps);
+    if(ps.length) e.seen=F.net.T;
+    for(const a of A){const c=chest(a.P);if(hypot(...V3.sub(c,eye))<40&&los(eye,c)) opts.push({a,p:c});}
+    const k=opts.length?(opts[0].pl&&R()<(opts[0].q?.35:.65)?opts[0]:opts[(R()*opts.length)|0]):null;
+    if(k&&k.pl) e.tq=k.pid;
+    return k;
+  }
+  function vis1(eye,los){// RPG 사수: 가장 가까운 보이는 사람
+    let b=null,bd=1e9;
+    for(const r of players()){if(r.dead) continue;const pe=[r.p[0],r.p[1]+1.4-.5*r.cr,r.p[2]],d=hypot(pe[0]-eye[0],pe[2]-eye[2]);if(d<bd&&los(eye,pe)){bd=d;b={pl:r.me?1:2,pid:r.pid,p:pe};}}
+    return b;
+  }
+  function near(p){// 돌진: 가장 가까운 사람
+    let b=FP().pl,bd=1e9;for(const r of players()){if(r.dead) continue;const d=hypot(r.p[0]-p[0],r.p[2]-p[2]);if(d<bd){bd=d;b=r.me?r.pl:r;}}return b;
+  }
+  function anyLos(c,los){for(const r of players()) if(los(eyeOf(r.me?{p:r.p,eh:1.6}:r),c)) return true;return false;}
+  function camp(){// 수류탄: 한 자리에 가장 오래 머문 사람 {pid,p,t}
+    const H=G.hazard,F=FP();let b={pid:K.pid,p:F.pl.p,t:F.pl.dead?0:H.camper(F.pl.p)};
+    for(const r of RP.values()){if(!present(r)||r.dead) continue;const t=campT(r);if(t>b.t) b={pid:r.pid,p:r.p,t};}
+    return b;
+  }
+  function campT(r){const c=r.cs||(r.cs=[]),t=now()/1000,z=c[c.length - 1];if(!z||t-z[0]>=.25){c.push([t,r.p[0],r.p[2]]);while (c.length&&t-c[0][0]>30) c.shift();}
+    let t0=t;for(let i=c.length - 1;i>=0;i--){const s=c[i];if(hypot(s[1]-r.p[0],s[2]-r.p[2])>=2) break;t0=s[0];}return t-t0;}
+  function env(pid){// 폭발물: 그 사람을 노린 탄 (로켓은 그 사람 가슴 가까이에서 터짐 · 피해는 boom 이 모두에게)
+    const F=FN();if(pid===K.pid||pid==null) return F.env;
+    return Object.assign({},F.env,{chest:()=>chestOf(pid)});
+  }
+
+  /* ── 적 사격이 다른 사람을 맞힘 (방장) ── */
+  function shoot(e,tg,d,dif){
+    const r=RP.get(tg.pid);if(!present(r)||r.dead) return 0;
+    const F=FN();if(!F.los(PP.eye(e.P),eyeOf(r))) return 0;// 엄폐 뒤 = 빗나감
+    const acc=cl(.035+(r.ex||0)*.045,.035,.26)*(r.cr>.5?.6:1)*(r.mv>3?.65:1)*(d<7?1.3:d>22?.55:1)*dif('aim');
+    if(R()>=acc) return 0;
+    const m=PP.muzzle(e.P);sd(r.pid,{t:'dmg',ep:K.ep,k:'b',dm:6+R()*6,from:[m[0],m[1],m[2]]});return 1;
+  }
+  function boom(k,o,p){// 적 폭발물이 터짐 (방장): 반경 안 · 가려지지 않은 사람 모두 (나 = 바로 · 손님 = dmg)
+    const H=G.hazard,F=FN();if(!F||!FP().on||H.owner()!=='s1') return;
+    const b=Object.assign({},H.HZ.blast[k],o.R!=null&&{R:o.R},o.near!=null&&{near:o.near},o.P!=null&&{P:o.P});
+    const one=(c,f)=>{const v=[c[0]-p[0],c[1]-p[1],c[2]-p[2]],dd=hypot(...v);if(dd>=b.R) return;
+      const q=[p[0],p[1]+H.HZ.lift,p[2]],w=[c[0]-q[0],c[1]-q[1],c[2]-q[2]],wl=hypot(...w);
+      if(wl>1e-3&&F.solid(q,[w[0]/wl,w[1]/wl,w[2]/wl],wl)<wl-H.HZ.los) return;
+      const near=dd<b.near;f({k,p:p.slice(),d:dd,near,plate:near?null:b.P*(1-dd/b.R)**1.5});};
+    const pl=FP().pl;if(!pl.dead&&!pl.end&&!K.away) one(chestOf(K.pid),x=>F.hz(Object.assign(x,{plate:x.near?Infinity:x.plate})));
+    for(const r of RP.values()) if(present(r)&&!r.dead) one(chestOf(r.pid),x=>sd(r.pid,{t:'dmg',ep:K.ep,k:'hz',b:x}));
+  }
+  // 폭발물 만들 때 (방장 · 스토리 1 적 시뮬레이션 안에서만): 손님에게 같은 탄을 보여 줌 (피해 없는 거울) · 피해는 boom
+  if(G.hazard) for(const k of ['nade','rocket']){
+    const f0=G.hazard[k];
+    G.hazard[k]=function(a,b,e,o){
+      if(!(K.on&&K.play&&K.host&&K.hs)) return f0.apply(this,arguments);
+      o=o||{};const o2=Object.assign({},o,{onImpact:p=>{o.onImpact&&o.onImpact(p);boom(k,o2,p);}}),e2=Object.assign({},e,{hit:()=>{}});
+      const q=f0.call(this,a,b,e2,o2);
+      if(q){const oo={};for(const x in o) typeof o[x]==='number'||typeof o[x]==='boolean'?oo[x]=o[x]:0;bc({t:'hz',ep:K.ep,k,a:[...a].slice(0,3),b:[b[0],b[1]==null?null:b[1],b[2]],o:oo});}
+      return q;
+    };
+  }
+
+  /* ── 모습 (다른 사람) ── */
+  const clear0=PP.clear,ray0=PP.ray;
+  PP.clear=function(){clear0.call(PP);if(AV.size) for(const P of AV.values()) PP.list.unshift(P);};// 장면을 새로 세워도 친구 모습은 남음 (맨 앞 = 그리기 상한 안)
+  PP.ray=function(){// 친구 모습은 총알이 지나감 (서로 맞지 않음)
+    if(!AV.size) return ray0.apply(PP,arguments);
+    const s=[];for(const P of AV.values()){s.push(P.vis);P.vis=false;}
+    try {return ray0.apply(PP,arguments);} finally {let i=0;for(const P of AV.values()) P.vis=s[i++];}
+  };
+  function avSync(){
+    const want=new Set();
+    if(K.play) for(const r of ros()) if(r.pid!==K.pid&&K.ing.has(r.pid)) want.add(r.pid);
+    for(const [pid,P] of AV) if(!want.has(pid)){PP.remove(P);AV.delete(pid);tags.del(pid);}
+    for(const pid of want) if(!AV.has(pid)){const P=PP.add('rok',{p:[0,0,0],yaw:0,pose:'sit',gun:'k2c1',seed:AV0 + 13*pid});P.vis=false;P._av=pid;AV.set(pid,P);}
+  }
+  const wrp=a=>atan2(sin(a),cos(a));
+  function avPose(dt){
+    const S=S1(),F=FP(),C=G.cabin;if(!S) return;
+    for(const [pid,P] of AV){
+      const r=RP.get(pid),inF=F&&F.on&&r&&r.fps&&fresh(r);
+      if(inF){
+        if(P.M){P.M=null;P.p=r.p.slice();}
+        sm(P.p,r.p,dt,12);P.yaw=P._fy=P._fy==null?r.yaw:P._fy + wrp(r.yaw-P._fy)*min(1,dt*14);
+        const f=[sin(r.yaw)*cos(r.pit),sin(r.pit),cos(r.yaw)*cos(r.pit)],e=[r.p[0],r.p[1]+(r.eh||1.5),r.p[2]];
+        P.gun=r.gun||'k2c1';P.vis=true;P.dead=!!r.dead;
+        P.pose=r.dead?'dead':r.fire?'fire':r.ads?'aim':r.cr>.5?'crouch':r.run?'run':r.mv>.6?'walk':'stand';
+        P.aim=r.dead||!(r.fire||r.ads)?null:[e[0]+f[0]*20,e[1]+f[1]*20,e[2]+f[2]*20];P.look=r.dead?null:[e[0]+f[0]*5,e[1]+f[1]*5,e[2]+f[2]*5];
+        r.fire&&!r.dead&&fireFx(P,P._fx||(P._fx={t:0}),dt,'r556');
+      } else if(S.on&&S.cm!=='title'&&C){
+        P._fy=null;P.M=C.M;P.dead=false;P.aim=null;P.look=null;P.vis=true;P.gun='k2c1';
+        if(S.cm==='stand'||S.cm==='fps'){P.p=[0,0,STAND[pid]||1];P.yaw=.55;P.pose='stand';}
+        else {const s=C.seat(...SEAT[pid]||SEAT[1]);P.p=s.p.slice();P.yaw=0;P.pose=S.sh>.8?'brace':'sit';}
+      } else P.vis=false;
+    }
+  }
+  function sm(p,t,dt,k){const d=hypot(t[0]-p[0],t[1]-p[1],t[2]-p[2]);if(d>4){p[0]=t[0];p[1]=t[1];p[2]=t[2];return;}const a=min(1,dt*k);p[0]+=(t[0]-p[0])*a;p[1]+=(t[1]-p[1])*a;p[2]+=(t[2]-p[2])*a;}
+  function fireFx(P,s,dt,snd){// 쏘는 모습 (손님 화면의 적 · 아군 · 친구): 예광탄 · 총구 불꽃 · 소리 — 보기만 (피해는 방장이)
+    if(!P._ok||!P.aim||!G.fx) return;
+    if((s.t-=dt)>0) return;s.t=.11 + R()*.09;
+    const m=PP.muzzle(P),o=[m[0],m[1],m[2]],a=P.aim,d=hypot(a[0]-o[0],a[1]-o[1],a[2]-o[2])||1,ms=.35 + d*.03;
+    const tp=[a[0]+(R()-.5)*ms*2,a[1]+(R()-.6)*ms,a[2]+(R()-.5)*ms*2],dl=hypot(tp[0]-o[0],tp[1]-o[1],tp[2]-o[2])||1,dd=[(tp[0]-o[0])/dl,(tp[1]-o[1])/dl,(tp[2]-o[2])/dl];
+    try {G.fx.tracer(o,dd,320,0);G.fx.burst('muzzle',o,{size:.025,dir:dd});G.addLight(o,[1,.7,.35],2.5,4,.05);G.sfx.play(snd,{pos:o,gain:.6});} catch (e){}
+  }
+
+  /* ── 호출 부호 꼬리표 (전투 · 선 자세) ── */
+  const tags={el:null,m:new Map(),
+    get(pid){if(!this.el){G.css(`#cst{position:absolute;inset:0;pointer-events:none;overflow:hidden}#cst div{position:absolute;left:0;top:0;transform:translate(-999px,0);font:700 12px system-ui;letter-spacing:.12em;color:#bfe6ff;text-shadow:0 0 2px #000,0 1px 3px #000;white-space:nowrap}#cst div i{font-style:normal;color:#ffd27a;margin-left:.5em}#cst div.dn{color:#ff9a8a}`);this.el=G.el('div',{id:'cst'});}
+      let t=this.m.get(pid);if(!t){t=G.el('div',{},this.el);G.el('span',{textContent:G.net?G.net.cs(pid):String(pid)},t);t._i=G.el('i',{textContent:'자리 비움'},t);t._i.style.display='none';this.m.set(pid,t);}return t;},
+    del(pid){const t=this.m.get(pid);t&&t.remove();this.m.delete(pid);},
+    hide(){for(const t of this.m.values()) t.style.transform='translate(-999px,0)';}};
+  function tagDraw(){
+    const S=S1(),F=FP(),show=K.play&&S&&(F&&F.on||S.cm==='stand');
+    if(!show){tags.hide();return;}
+    for(const [pid,P] of AV){
+      const t=tags.get(pid);let s=null;
+      if(P.vis!==false&&P._ok){const e=PP.eye(P);s=G.project([e[0],e[1]+.42,e[2]]);}
+      if(!s||!(s[2]>0)){t.style.transform='translate(-999px,0)';continue;}
+      t.style.transform=`translate(${(s[0]-30).toFixed(0)}px,${(s[1]-10).toFixed(0)}px)`;
+      const r=RP.get(pid),aw=!!(r&&r.away);aw!==t._aw&&(t._aw=aw,t._i.style.display=aw?'':'none');
+      const dn=!!(r&&r.dead);dn!==t._dn&&(t._dn=dn,t.classList.toggle('dn',dn));
+    }
+  }
+
+  /* ── 바이너리: 상태 사진 (방장 → 손님) · 입력 (손님 → 방장) ── */
+  const I16=v=>max(-32767,min(32767,round(v*QM))),YB=a=>((round(a/(2*PI)*256) % 256)+256) % 256,BY=b=>b/256*2*PI;
+  function header(v,o,pc){
+    const S=S1(),F=FP(),fo=!!(F&&F.on),sg=fo&&F.net?F.net.sg:null;
+    v.setUint8(0,0x53);v.setUint8(1,K.ep);v.setUint16(2,seq,true);v.setUint8(4,pc);
+    v.setUint8(5,(G.paused||document.hidden?1:0)|(fo?2:0)|(S&&S.on?4:0)|(fo&&F.pl.end?8:0));
+    v.setUint16(6,S?min(65535,S.i):0,true);v.setFloat32(8,S?S.t:0,true);v.setUint8(12,K.skL||1);
+    v.setUint8(13,(fo?SEG[F.seg]||0:0)|((sg&&PH[sg.ph]||0)<<4));
+    v.setUint16(14,fo?F.S.kills:0,true);v.setUint16(16,fo?F.S.total:0,true);v.setUint8(18,sg?sg.wave|0:0);
+    v.setFloat32(20,sg&&sg.bt||0,true);v.setFloat32(24,o[0],true);v.setFloat32(28,o[1],true);v.setFloat32(32,o[2],true);
+  }
+  function build(){// 이번 틱의 공통 기록 (손님마다 다시 만들지 않음)
+    const F=FP(),fo=!!(F&&F.on),o=G.cabin?G.cabin.w([0,0,0]).map(x=>round(x)):[0,0,0],L=[],P=[];
+    if(fo){
+      const pl=F.pl;
+      P.push({pid:K.pid,f:(pl.dead?1:0)|(K.away?2:0)|(shotT>now()-150?4:0)|(F.pl.ads>.5?8:0)|(pl.run?16:0)|32|(K.wait?64:0),p:pl.p,yaw:pl.yaw,pit:pl.pit,gun:G.arms.cur,cr:pl.cr,ins:pl.ins});
+      for(const r of RP.values()) if(r.fps&&fresh(r)&&K.ing.has(r.pid)) P.push({pid:r.pid,f:(r.dead?1:0)|(r.away?2:0)|(r.fire?4:0)|(r.ads?8:0)|(r.run?16:0)|32|(r.wait?64:0)|(r.quiet?128:0),p:r.p,yaw:r.yaw,pit:r.pit,gun:r.gun,cr:r.cr,ins:r.ins});
+      const E=F.E(),A=F.net.A;
+      for(const e of E){const Q=e.P;if(!e.nid) continue;if(Q.dead&&(seq + e.nid) % 10) continue;L.push({nid:e.nid,P:Q});}
+      A.forEach((a,i)=>L.push({nid:ALLY + i,P:a.P}));
+    }
+    const sgm=[];const st=G.story&&G.story.SG;if(fo&&st&&st.f>=G.frame-2) for(const p of st.L||[]) sgm.length<3&&p&&sgm.push(p);// 남은 적 ▼ 표지 (자리)
+    return {o,P,L,sgm};
+  }
+  function snapper(pid){
+    const t=now();if(!cache||t-cacheT>25){cache=build();cacheT=t;seq=(seq + 1)&65535;}
+    const {o,P,L,sgm}=cache,out=[];
+    let buf=new ArrayBuffer(1100),v=new DataView(buf),n=40,np=0,ne=0;
+    const head=()=>{v.setUint8(37,sgm.length);for(const x of sgm){v.setInt16(n,I16(x[0]-o[0]),true);v.setInt16(n+2,I16(x[1]-o[1]),true);v.setInt16(n+4,I16(x[2]-o[2]),true);n+=6;}};
+    head();
+    const PL=P.filter(x=>x.pid!==pid);
+    for(const r of PL){
+      v.setUint8(n,r.pid);v.setUint8(n+1,r.f);v.setInt16(n+2,I16(r.p[0]-o[0]),true);v.setInt16(n+4,I16(r.p[1]-o[1]),true);v.setInt16(n+6,I16(r.p[2]-o[2]),true);
+      v.setUint8(n+8,YB(r.yaw));v.setInt8(n+9,max(-127,min(127,round(r.pit/1.4*127))));v.setUint8(n+10,gIdx(r.gun));v.setUint8(n+11,(min(15,round((r.cr||0)*15)))|((r.ins&3)<<4));n+=12;np++;
+    }
+    const fin=()=>{v.setUint8(19,np);v.setUint8(36,ne);out.push(buf.slice(0,n));};
+    for(const x of L){
+      const Q=x.P,M=!!Q.M,aim=Q.aim&&!Q.dead,sz=14+(aim?6:0);
+      if(n+sz>1100){fin();if(out.length>=3) break;buf=new ArrayBuffer(1100);v=new DataView(buf);n=40;np=0;ne=0;head();}
+      const b=M?[0,0,0]:o;
+      v.setUint16(n,x.nid,true);v.setUint8(n+2,(Q.dead?1:0)|(Q.vis!==false?2:0)|(aim?4:0)|(M?8:0));v.setUint8(n+3,pIdx(Q.pose));
+      v.setInt16(n+4,I16(Q.p[0]-b[0]),true);v.setInt16(n+6,I16(Q.p[1]-b[1]),true);v.setInt16(n+8,I16(Q.p[2]-b[2]),true);v.setUint8(n+10,YB(Q.yaw||0));
+      v.setUint16(n+11,(Q.seed|0)&65535,true);n+=13;
+      v.setUint8(n,gIdx(Q.gun===0?'':Q.gun));n+=1;
+      if(aim){v.setInt16(n,I16(Q.aim[0]-o[0]),true);v.setInt16(n+2,I16(Q.aim[1]-o[1]),true);v.setInt16(n+4,I16(Q.aim[2]-o[2]),true);n+=6;}
+      ne++;
+    }
+    fin();
+    const c=out.length;out.forEach((b,i)=>header(new DataView(b),o,(i<<4)|c));// 머리 (np · ne · 표지 수 칸은 건드리지 않음)
+    return out;
+  }
+  function decode(buf){// 손님: 상태 사진 → K.H · RP · RM
+    const v=new DataView(buf);if(buf.byteLength<40||v.getUint8(0)!==0x53) return;
+    if(v.getUint8(1)!==K.ep) return;
+    const sq=v.getUint16(2,true);if(lastSeq>=0&&((sq - lastSeq)&65535)>32768) return;// 늦게 온 옛 사진
+    lastSeq=sq;
+    const fl=v.getUint8(5),sgb=v.getUint8(13),o=[v.getFloat32(24,true),v.getFloat32(28,true),v.getFloat32(32,true)];
+    const H=K.H||(K.H={});
+    Object.assign(H,{paused:!!(fl&1),fps:!!(fl&2),on:!!(fl&4),fin:!!(fl&8),row:v.getUint16(6,true),st:v.getFloat32(8,true),sk:v.getUint8(12)||1,seg:SEGN[sgb&15]||'',ph:PHN[sgb>>4]||'ret',
+      kills:v.getUint16(14,true),total:v.getUint16(16,true),wave:v.getUint8(18),bt:v.getFloat32(20,true),rx:now()});
+    if(H.row>K.row) K.row=H.row;
+    let n=40;const ns=v.getUint8(37),np=v.getUint8(19),ne=v.getUint8(36);
+    H.sgm=[];for(let i=0;i<ns;i++){H.sgm.push([o[0]+v.getInt16(n,true)/QM,o[1]+v.getInt16(n+2,true)/QM,o[2]+v.getInt16(n+4,true)/QM]);n+=6;}
+    for(let i=0;i<np&&n+12<=buf.byteLength;i++){
+      const pid=v.getUint8(n),f=v.getUint8(n+1),r=RP.get(pid)||{pid,p:[0,0,0]};
+      r.p=[o[0]+v.getInt16(n+2,true)/QM,o[1]+v.getInt16(n+4,true)/QM,o[2]+v.getInt16(n+6,true)/QM];r.yaw=BY(v.getUint8(n+8));r.pit=v.getInt8(n+9)/127*1.4;r.gun=gName(v.getUint8(n+10));
+      const c=v.getUint8(n+11);r.cr=(c&15)/15;r.ins=(c>>4)&3;
+      Object.assign(r,{dead:!!(f&1),away:!!(f&2),fire:!!(f&4),ads:!!(f&8),run:!!(f&16),fps:!!(f&32),wait:!!(f&64),quiet:!!(f&128),ts:now(),eh:1.62-.62*r.cr});
+      RP.set(pid,r);n+=12;
+    }
+    for(let i=0;i<ne&&n+14<=buf.byteLength;i++){
+      const nid=v.getUint16(n,true),f=v.getUint8(n+2),M=!!(f&8),b=M?[0,0,0]:o;
+      const r={nid,dead:!!(f&1),vis:!!(f&2),M,pose:POSE[v.getUint8(n+3)]||'stand',p:[b[0]+v.getInt16(n+4,true)/QM,b[1]+v.getInt16(n+6,true)/QM,b[2]+v.getInt16(n+8,true)/QM],yaw:BY(v.getUint8(n+10)),seed:v.getUint16(n+11,true),gun:gName(v.getUint8(n+13)),aim:null};
+      n+=14;
+      if(f&4){r.aim=[o[0]+v.getInt16(n,true)/QM,o[1]+v.getInt16(n+2,true)/QM,o[2]+v.getInt16(n+4,true)/QM];n+=6;}
+      if(!GONE.has(nid)) RM.set(nid,r);
+    }
+  }
+  function inputer(){// 손님 → 방장 (20번/초)
+    const b=new ArrayBuffer(26),v=new DataView(b),F=FP(),fo=!!(F&&F.on&&K.play),pl=fo?F.pl:null;
+    iseq=(iseq + 1)&65535;v.setUint8(0,0x49);v.setUint8(1,K.ep);v.setUint16(2,iseq,true);
+    if(pl){
+      v.setFloat32(4,pl.p[0],true);v.setFloat32(8,pl.p[1],true);v.setFloat32(12,pl.p[2],true);
+      v.setUint16(16,round((wrp(pl.yaw)+PI)/(2*PI)*65535),true);v.setInt16(18,round(cl(pl.pit,-1.5,1.5)*10000),true);
+      v.setUint8(20,min(15,round(pl.cr*15))|((pl.ins&3)<<4));v.setUint8(21,min(255,round((pl.mv||0)*20)));
+      v.setUint8(23,gIdx(G.arms.cur));v.setUint8(24,round((1.62-.62*pl.cr)*100));
+    }
+    v.setUint8(22,(pl&&pl.dead?1:0)|(pl&&pl.ads>.5?2:0)|(shotT>now()-150?4:0)|(K.away?8:0)|(pl&&pl.run?16:0)|(fo?32:0)|(G.arms&&G.arms.quiet?64:0)|(K.wait?128:0));
+    return b;
+  }
+  function onInput(buf,pid){// 방장: 손님 입력
+    const v=new DataView(buf);if(buf.byteLength<26||v.getUint8(0)!==0x49) return;
+    const r=RP.get(pid)||{pid,p:[0,0,0],ex:0};RP.set(pid,r);
+    const f=v.getUint8(22);r.ts=now();r.away=!!(f&8);
+    if(v.getUint8(1)!==K.ep){r.fps=false;return;}// 다른 판의 입력 (다시 하기 직후)
+    r.fps=!!(f&32);if(!r.fps) return;
+    r.p=[v.getFloat32(4,true),v.getFloat32(8,true),v.getFloat32(12,true)];r.yaw=v.getUint16(16,true)/65535*2*PI - PI;r.pit=v.getInt16(18,true)/10000;
+    const c=v.getUint8(20);r.cr=(c&15)/15;r.ins=(c>>4)&3;r.mv=v.getUint8(21)/20;r.gun=gName(v.getUint8(23));r.eh=v.getUint8(24)/100;
+    Object.assign(r,{dead:!!(f&1),ads:!!(f&2),fire:!!(f&4),run:!!(f&16),quiet:!!(f&64),wait:!!(f&128)});
+  }
+  function onBin(buf,from){if(K.host) onInput(buf,from);else decode(buf);}
+
+  /* ── 손님: 적 대리 · 아군 ── */
+  function proxies(dt){
+    const F=FP();if(!F||!F.on){if(PX.size) clearPx();return;}
+    const E=F.E(),A=F.net.A,T=F.net.T;
+    if(pxE!==E){for(const x of PX.values()) PP.remove(x.P);PX.clear();pxE=E;}// 전투를 새로 · 체크포인트부터 (적 목록이 새 배열)
+    for(const [nid,r] of RM){
+      if(nid>=ALLY){const a=A[nid-ALLY];if(!a) continue;const P=a.P;sm(P.p,r.p,dt,10);P.yaw=P.yaw + wrp(r.yaw-P.yaw)*min(1,dt*12);P.pose=r.pose;P.aim=r.aim?C2L(P,r.aim):null;P.look=P.aim;P.vis=r.vis;
+        r.pose==='fire'&&fireFx(P,a._fx||(a._fx={t:0}),dt,'r556');continue;}
+      let x=PX.get(nid);
+      if(!x){
+        const P=PP.add('nk',{p:r.p.slice(),yaw:r.yaw,pose:r.pose,gun:r.gun||'ak',seed:r.seed});
+        x={P,nid,proxy:1,hp:100,pl:0,ammo:0,gun:0,td:T-1,st:'',fx:{t:0}};
+        const k=KQ.get(nid);if(k){Object.assign(x,{pl:k.pl,ammo:k.ammo,gun:k.gun,td:T});KQ.delete(nid);}
+        PX.set(nid,x);E.push(x);
+      }
+      const P=x.P;sm(P.p,r.p,dt,12);P.yaw=P.yaw + wrp(r.yaw-P.yaw)*min(1,dt*14);
+      if(!x.kd){P.pose=r.pose;P.dead=r.dead;}else {P.pose='dead';P.dead=true;}
+      P.vis=r.vis;P.aim=r.aim;P.look=r.aim;
+      !P.dead&&r.pose==='fire'&&fireFx(P,x.fx,dt,r.gun==='rpg7'?'r556':'r762');
+    }
+    // 방장이 지운 사람 (시신 정리 · 다시 하기)
+    for(const [nid,x] of PX) if(!RM.has(nid)){PP.remove(x.P);PX.delete(nid);const i=E.indexOf(x);i>=0&&E.splice(i,1);}
+  }
+  const C2L=(P,w)=>w;// 아군 조준점: 월드 그대로 (사람 모듈이 월드로 읽음)
+  function clearPx(){const F=FP();const E=F?F.E():[];for(const x of PX.values()){PP.remove(x.P);const i=E.indexOf(x);i>=0&&E.splice(i,1);}PX.clear();RM.clear();}
+
+  /* ── 손님: 쏨 · 맞힘 (방장에게 알림) ── */
+  function claim(e,dmg,part){
+    if(!e||!e.nid||e.P.dead) return 0;
+    const pl=FP().pl;sd(0,{t:'hit',ep:K.ep,nid:e.nid,dm:+dmg.toFixed(2),part,eye:[pl.p[0],pl.p[1]+1.5,pl.p[2]]});
+    return 1;
+  }
+  function blast(p,r){sd(0,{t:'blast',ep:K.ep,p:[p[0],p[1],p[2]],r});return 0;}
+  const tb=new Map();// 방장: 사람마다 명중 알림 한도 (초당 60)
+  function okRate(pid){const t=now()/1000,b=tb.get(pid)||{n:60,t};b.n=min(60,b.n + (t-b.t)*60);b.t=t;tb.set(pid,b);if(b.n<1) return false;b.n--;return true;}
+
+  /* ── 방장: 이야기 · 전투 상태 보내기 · 받기 ── */
+  function nidOf(e){return e.nid||(e.nid=(nidSeq=nidSeq % 60000 + 1));}
+  function hostTick(dt){
+    const F=FP(),S=S1();
+    K.skL=S&&S.on&&(G.keys.Space||G.keys.Tab)&&S.cm!=='fps'?4:1;
+    if(S&&S.i!==K.lastRow){K.lastRow=S.i;bc({t:'row',ep:K.ep,i:S.i});}
+    if(F&&F.on){
+      const E=F.E(),cur=new Set();for(const e of E) cur.add(nidOf(e));
+      const rm=[];for(const n of prevN) if(!cur.has(n)) rm.push(n);prevN=cur;
+      rm.length&&bc({t:'prm',ep:K.ep,L:rm});
+      for(const r of RP.values()){// 노출: 버티는 적이 그 사람을 노리면 명중률이 오름 (혼자 할 때 pl.ex 와 같은 식)
+        let seen=0;for(const e of E) if(e.st==='hold'&&e.tg&&e.tg.pl===2&&e.tg.pid===r.pid) {seen=1;break;}
+        r.ex=seen?min(5,(r.ex||0)+dt*(r.quiet?.5:1)):max(0,(r.ex||0)-dt*2);
+      }
+      if(F.pl.end&&!K.fin){K.fin=1;bc({t:'fin',ep:K.ep});}
+      // 모두 쓰러짐 → 2초 뒤 모두 체크포인트부터 (체크포인트 없음 = 전투 시작부터)
+      if(!F.pl.end&&allDown()){if((K.wipeT+=dt)>=2) wipe();} else K.wipeT=0;
+      // 늦게 들어온 사람: 전투 중일 때 그 자리로
+      for(const [pid,g] of G2) if(g.late&&g.ok){g.late=0;lateGo(pid);}
+    } else {prevN.clear();K.fin=0;for(const [pid,g] of G2) if(g.late&&g.ok&&!g.told){g.told=1;sd(pid,{t:'lwait'});}}
+  }
+  function wipe(){
+    const F=FP(),ck=F.ck();K.wipeT=0;K.ep=(K.ep + 1)&255;K.wt=0;
+    toast('모두 쓰러졌다 · 체크포인트부터 다시');
+    if(ck){bc({t:'retry',ep:K.ep,seg:ck.seg,k:ck.k});}
+    else {bc(goMsg({k0:1}));K.lastRow=-1;}
+    F.net.retry();
+  }
+  function goMsg(x){return Object.assign({t:'go',ep:K.ep,n:1,diff:K.lv,QL:K.QL,N:K.NS},x);}
+  function lateGo(pid){// 시작한 판에 들어옴: 지금 구간으로 바로 (대본 줄을 읽지 않는 길 — k ≥ 1)
+    const F=FP(),ck=F.ck(),sg=F.net.sg;
+    sd(pid,goMsg({late:1,beat:F.seg,cp:{seg:F.seg,k:max(1,ck?ck.k:1),kills:F.S.kills,wave:sg.wave|0}}));
+    K.ing.add(pid);ingSend();
+  }
+  const ingSend=()=>bc({t:'ing',L:[...K.ing]});
+  function start(){// 방장: 시작 (로비 버튼)
+    if(!K.host||K.play) return false;
+    const L=ros().filter(r=>r.st==='ok');
+    let ql=G.Q?G.Q.level|0:0;for(const r of L) if(r.pid) {const g=G2.get(r.pid);g&&g.ql!=null&&(ql=min(ql,g.ql));}
+    K.QL=ql;K.NS=min(10,L.length);K.ep=(K.ep + 1)&255;K.ing=new Set(L.map(r=>r.pid));K.kc={};
+    for(const g of G2.values()){g.late=0;g.told=0;}
+    G.net.setRoom('play');bc(goMsg({}));ingSend();
+    begin1();
+    return true;
+  }
+  function begin1(o){
+    K.play=true;K.scope=1;K.lastRow=-1;K.row=-1;K.H=null;K.skq=[];K.wait=0;K.fin=0;K.wipeT=0;lastSeq=-1;GONE.clear();clearPx();
+    G.diff&&G.diff.pin&&G.diff.pin(K.lv);
+    G.lobby&&G.lobby.game();
+    avSync();
+    G.story.title(1);G.story.begin(1,o);
+  }
+  function advance(n){// 장 넘김 카드가 끝남 (방장 · 1단계: 다음 이야기 같이 하기는 다음 업데이트) → 모두 방으로
+    if(!K.host) return;
+    bc({t:'lobbyret',ep:K.ep,n});room();
+  }
+  function room(note){
+    K.play=false;K.scope=0;K.wait=0;K.H=null;clearPx();avSync();tags.hide();G.paused=false;
+    K.host&&G.net.setRoom('lobby');
+    G.lobby&&G.lobby.room(note===undefined?'다음 이야기는 다음 업데이트에서 함께할 수 있습니다':note);
+  }
+
+  /* ── 손님: 시계 맞추기 · 줄 막기 ── */
+  const D0=.1;
+  function hostSt(){const H=K.H;if(!H) return null;if(H.paused) return H.st;return H.st + (G.params.has('step')?0:H.sk*(now()-H.rx)/1000) - D0;}
+  function sk(local){// mod_story: 이번 프레임 시계 배율 (방장 = 자기 Space · 손님 = 방장 배율 × 맞춤)
+    if(K.host) return local;
+    const H=K.H,S=S1();if(!H||!S) return 1;
+    const t=hostSt(),err=t - S.t;
+    return H.sk*cl(1 + err/2,.8,1.25);
+  }
+  function gate(n,i){return K.host||i<K.row;}
+  function steer(){
+    const S=S1(),H=K.H;if(!S||!S.on||!H||S.cm==='fps') return;
+    const t=hostSt(),err=t - S.t;
+    if(err>2&&S.t>=(S.lineEnd||0)&&S.nx>S.t) S.t=min(t,S.nx);// 말하는 중이 아닐 때만 건너뜀
+    if(err>6&&S.t<(S.lineEnd||0)){S.nx=min(S.nx,S.t);S.lineEnd=S.t;}// 많이 늦음: 건너뛰기 버튼과 같은 것
+    for(let j=K.skq.length - 1;j>=0;j--){const r=K.skq[j];if(S.line===r){S.nx=min(S.nx,S.t);S.lineEnd=S.t;K.skq.splice(j,1);} else if(S.line>r) K.skq.splice(j,1);}
+  }
+  function skip(n,row){K.host&&bc({t:'skip',ep:K.ep,row});}
+  function guestTick(dt){
+    const F=FP(),H=K.H;
+    steer();
+    if(F&&F.on&&H&&H.fps&&H.seg===F.seg){// 같은 구간의 사진만 (구간 바꿈 ctl 보다 늦게 온 예전 사진은 무시)
+      F.S.kills=H.kills;H.total&&(F.S.total=H.total);
+      const sg=F.net.sg;if(sg.id==='defend'){sg.ph=H.ph;sg.wave=F.S.wave=H.wave;sg.bt=H.bt;}
+      H.sgm&&H.sgm.length&&G.story.sgShow&&G.story.sgShow(H.sgm);
+    }
+    proxies(dt);
+  }
+
+  /* ── 쓰러짐: 예비 방탄판 없음 → 10초 뒤 집결지 (누군가 서 있으면) ── */
+  function wait1(){if(!K.wait){K.wait=1;K.wt=0;}}
+  function card(b,n){wait1();b.style.display='none';const t=anyUp()?`${max(1,Math.ceil(10 - K.wt))}초 뒤 집결지에서 다시`:'다른 사람을 기다리는 중';n.textContent!==t&&(n.textContent=t);}
+  function waitTick(dt){
+    const F=FP();if(!F||!F.on||!K.wait) return;
+    if(!F.pl.dead){K.wait=0;return;}
+    K.wt+=dt;
+    if(K.wt>=10&&anyUp()&&F.S.kills<F.S.total){K.wait=0;F.net.respawn(roff(F.seg));}
+  }
+
+  /* ── ctl 메시지 ── */
+  const H_={
+    me(m,from){if(!K.host) return;const g=G2.get(from)||{};g.ql=m.ql|0;G2.set(from,g);},
+    hit(m,from){
+      if(!K.host||m.ep!==K.ep||!okRate(from)) return;
+      const F=FP();if(!F||!F.on) return;const e=F.E().find(x=>x.nid===m.nid);if(!e||e.P.dead) return;
+      const dm=+m.dm;if(!(dm>0&&dm<=500)) return;
+      const part=m.part==='head'||m.part==='limb'?m.part:'body';
+      K.by=from;try {F.net.damage(e,dm,part);} finally {K.by=-1;}
+    },
+    blast(m,from){
+      if(!K.host||m.ep!==K.ep) return;const F=FP();if(!F||!F.on||!Array.isArray(m.p)) return;
+      K.by=from;try {F.net.blast(m.p.map(Number),min(10,+m.r||7));} finally {K.by=-1;}
+    },
+    st(m,from){if(!K.host) return;const r=RP.get(from);r&&(r.away=!!m.away);},
+    // ── 손님이 받음 ──
+    go(m){
+      if(K.host) return;
+      K.ep=m.ep&255;K.QL=m.QL|0;K.NS=m.N|0||1;K.lv=m.diff||'normal';lastSeq=-1;GONE.clear();RM.clear();clearPx();K.wait=0;K.fin=0;
+      if(m.k0&&K.play){K.row=-1;K.H=null;K.skq=[];G.story.go('fight');G.story.S.cp=1;return;}
+      if(m.jump&&K.play){K.row=-1;K.H=null;K.skq=[];G.story.go(m.jump,m.o);return;}
+      K.ing=new Set(m.ing||[...K.ing,K.pid]);K.ing.add(K.pid);
+      begin1(m.beat?{beat:m.beat,d:m.cp}:undefined);
+    },
+    ing(m){if(!K.host){K.ing=new Set(m.L||[]);K.ing.add(K.pid);avSync();}},
+    row(m){if(!K.host&&m.ep===K.ep&&m.i>K.row) K.row=m.i;},
+    skip(m){if(!K.host&&m.ep===K.ep) K.skq.push(m.row|0);},
+    lwait(){if(!K.host) G.lobby&&G.lobby.waitJoin();},
+    end(m){if(!K.host&&m.ep===K.ep&&K.play){try {G.story.end(!!m.win,{k:m.k|0,rn:m.rn||null});} catch (e){G.err('[coop] end ' + e);}}},
+    fin(m){if(!K.host&&m.ep===K.ep){const F=FN();F&&F.fin();}},
+    lobbyret(){if(!K.host){G.story.title(1);room();}},
+    lobby(m){if(!K.host){K.lv=m.diff||K.lv;G.lobby&&G.lobby.refresh();}},
+    pause(m){if(!K.host){K.hp=m.on?1:0;K.hpWhy=m.why;}},
+    seg(m){if(!K.host&&m.ep===K.ep){const F=FN();F&&F.segUI(m.id);}},
+    ckp(m){if(!K.host&&m.ep===K.ep){const F=FP();if(F&&F.on){F.S.kills=m.kills|0;F.net.sg.wave=m.wave|0;F.net.mk(m.k|0);}}},
+    retry(m){
+      if(K.host) return;K.ep=m.ep&255;lastSeq=-1;RM.clear();clearPx();GONE.clear();K.wait=0;
+      const F=FN();if(!F||!F.restore()){G.story.go('fight');G.story.S.cp=1;}
+    },
+    wipe(){if(!K.host) toast('모두 쓰러졌다 · 체크포인트부터 다시');},
+    dmg(m){
+      if(K.host||m.ep!==K.ep) return;const F=FP();if(!F||!F.on||F.pl.dead) return;
+      if(m.k==='b'){const f=m.from||F.pl.p;F.net.hurt(+m.dm||0,atan2(f[0]-F.pl.p[0],f[2]-F.pl.p[2]));}
+      else if(m.k==='hz'&&m.b){const b=m.b;F.net.hz({k:b.k,p:b.p,d:b.d,near:!!b.near,plate:b.near?Infinity:+b.plate||0});}
+    },
+    kill(m){
+      if(m.ep!==K.ep) return;
+      m.by>=0&&(K.kc[m.by]=(K.kc[m.by]||0)+1);
+      if(K.host) return;
+      const x=PX.get(m.nid),F=FN(),T=F?F.T:0;
+      if(x){x.kd=1;x.P.dead=true;x.P.pose='dead';x.P.aim=null;Object.assign(x,{pl:m.pl?1:0,ammo:m.ammo|0,gun:m.gun?1:0,td:T});}
+      else KQ.set(m.nid,{pl:m.pl?1:0,ammo:m.ammo|0,gun:m.gun?1:0});
+      m.by===K.pid&&F&&F.hm(2);
+    },
+    prm(m){if(K.host||m.ep!==K.ep) return;for(const n of m.L||[]){GONE.add(n);RM.delete(n);KQ.delete(n);}},
+    hz(m){
+      if(K.host||m.ep!==K.ep||!G.hazard) return;const F=FN();if(!F||!FP().on) return;
+      const e=Object.assign({},F.env,{hit:()=>{}}),o=Object.assign({},m.o||{},{own:'mirror'});
+      try {m.k==='nade'?G.hazard.nade(m.a,m.b,e,o):G.hazard.rocket(m.a,m.b,e,o);} catch (x){G.err('[coop] hz ' + x);}
+    },
+  };
+  function emit(t,m){// mod_story · mod_fps 가 부름 (방장만 보냄)
+    if(!K.on||!K.host||!K.play) return;
+    if(t==='end'){bc(Object.assign({t:'end',ep:K.ep},m));return;}
+    if(t==='seg'||t==='ckp'){bc(Object.assign({t,ep:K.ep},m));return;}
+  }
+  function kill(e){// mod_fps kill() (방장): 누가 잡았는지 · 시신의 것 (손님은 각자 줍기)
+    if(!K.on||!K.host||!K.play) return;
+    const m={t:'kill',ep:K.ep,nid:nidOf(e),by:K.by,pl:e.pl?1:0,ammo:e.ammo|0,gun:e.gun?1:0};
+    H_.kill(m);bc(m);
+  }
+  function fpsStart(){// mod_fps start() 끝: 손님은 적 대리를 새로
+    if(!K.on||!K.play) return;
+    if(!K.host){RM.clear();clearPx();}
+    else {prevN.clear();K.NS=max(K.NS,1);}
+  }
+
+  /* ── 일시정지 · 자리 비움 ── */
+  function onPause(v){
+    if(!K.on||!K.play) return;
+    if(K.host){bc({t:'pause',on:v?1:0,why:'menu'});return;}
+    K.awayM=v?1:0;
+  }
+  document.addEventListener('visibilitychange',()=>{if(K.on&&K.play&&K.host) bc({t:'pause',on:document.hidden||G.paused?1:0,why:document.hidden?'away':'menu'});});
+
+  /* ── 알림 · 방 나가기 확인 ── */
+  const toast=(s,b)=>G.lobby&&G.lobby.toast(s,b);
+  function ask(cb){if(!K.on) return false;G.lobby&&G.lobby.confirm(K.host,()=>{G.net.leave('leave');});return true;}
+
+  /* ── 연결 이벤트 ── */
+  function wire(){
+    const N=G.net;
+    N.setSnapper(pid=>K.play&&K.host?snapper(pid):null);
+    N.setInputer(()=>K.play&&!K.host?inputer():null);
+    N.onSnap(onBin);
+    for(const t in H_) N.on(t,(m,from)=>{try {H_[t](m,from);} catch (e){G.err('[coop] ' + t + ' ' + (e.stack||e));}});
+    N.on('state',s=>{
+      const on=s==='room';
+      if(on&&!K.on){K.on=true;K.host=N.role==='host';K.pid=N.pid;K.ep=0;K.kc={};K.lv=G.diff?G.diff.lv:'normal';RP.clear();G2.clear();K.ing=new Set([K.pid]);
+        K.host||N.send(0,{t:'me',ql:G.Q?G.Q.level|0:0});}
+    });
+    N.on('closed',(why,was)=>{
+      const wasPlay=K.play;
+      K.on=false;K.play=false;K.scope=0;K.host=false;K.H=null;K.wait=0;K.hp=0;
+      for(const P of AV.values()) PP.remove(P);AV.clear();for(const pid of [...tags.m.keys()]) tags.del(pid);
+      clearPx();RP.clear();G2.clear();
+      G.diff&&G.diff.unpin&&G.diff.unpin();
+      if(wasPlay){try {G.desktop&&typeof G.desktop.toTitle==='function'?G.desktop.toTitle():G.story&&G.story.title();} catch (e){G.err('[coop] ' + e);}G.paused=false;}
+      G.lobby&&G.lobby.closed(why,was,wasPlay);
+    });
+    N.on('join',pid=>{// 방장: 손님이 들어옴 (시작한 판이면 다음 안전한 자리에서)
+      if(!K.host) return;const g=G2.get(pid)||{};g.ok=1;G2.set(pid,g);N.send(pid,{t:'lobby',diff:K.lv});// 난이도 (방 화면)
+      if(K.play){g.late=1;g.told=0;K.ing.delete(pid);toast(N.cs(pid) + ' 참가');}
+    });
+    N.on('leave',pid=>{if(!K.host) return;RP.delete(pid);G2.delete(pid);if(K.ing.delete(pid)){ingSend();}K.play&&toast(N.cs(pid) + ' 나감');});
+    N.on('lost',pid=>{K.play&&toast(N.cs(pid) + ' 연결 끊김 · 기다리는 중');});
+    N.on('room',()=>{if(!K.host){for(const pid of [...RP.keys()]) if(!ros().some(r=>r.pid===pid)) RP.delete(pid);}avSync();});
+    N.on('hostlost',()=>{K.lost=1;});N.on('hostback',()=>{K.lost=0;});
+  }
+
+  /* ── 매 프레임 ── */
+  function update(dt){
+    if(!K.on||!K.play) return;
+    try {
+      const F=FP();if(F&&F.on&&G.arms&&G.arms.D.shots!==shots){shots=G.arms.D.shots;shotT=now();}
+      K.away=K.host?0:(K.awayM||document.hidden?1:0);
+      K.N=K.host?nPresent():ros().length;
+      if(K.host) hostTick(dt);else guestTick(dt);
+      waitTick(dt);
+      avSync();avPose(dt);
+    } catch (e){G.err('[coop] ' + (e.stack||e));}
+  }
+  function prepare(){
+    if(!K.on||!K.play) return;
+    try {
+      if(!K.host) G.paused=!!(K.hp||K.H&&K.H.paused&&K.H.on||K.lost);// 손님: 방장이 멈추면 멈춤 · 내 메뉴로는 세상이 멈추지 않음 (자리 비움)
+      tagDraw();
+    } catch (e){G.err('[coop] ' + (e.stack||e));}
+  }
+
+  // 이야기 'title' 감싸기: 손님 · 방장이 스스로 '처음 화면'을 누르면 방을 나갈지 먼저 물음 (안의 정리용 title(1) 은 그대로)
+  function wrapTitle(){
+    const st=G.story;if(!st||st._cw) return;st._cw=1;const t0=st.title;
+    st.title=function(q){if(K.on&&K.play&&!q){ask();return;}return t0.apply(this,arguments);};
+  }
+
+  G.coop={get on(){return K.on;},get play(){return K.play;},get host(){return K.host;},get guest(){return K.on&&!K.host;},get pid(){return K.pid;},
+    get N(){return K.N;},get NS(){return K.NS;},get QL(){return K.QL;},get ep(){return K.ep;},get scope(){return K.scope;},get kc(){return K.kc;},
+    get by(){return K.by;},set by(v){K.by=v;},get hs(){return K.hs;},set hs(v){K.hs=v;},get lv(){return K.lv;},get waiting(){return !!K.wait;},
+    get hostPaused(){return !!(K.hp||K.H&&K.H.paused&&K.H.on);},get hostLost(){return !!K.lost;},get away(){return !!K.away;},
+    setLv(l){if(!K.host||!(G.diff&&G.diff.T&&G.diff.T[l])) return;if(l==='hard'&&G.story&&G.story.seen()!==1) return;K.lv=l;bc({t:'lobby',diff:l});},
+    at,seat,roff,gate,sk,skip,emit,advance,start,kill,fpsStart,claim,blast,shoot,pick,vis1,near,anyLos,camp,env,pp,chest:chestOf,
+    allDown,any,extra,rate,capAdd,tot,wait1,card,onPause,ask,
+    D:{RP,AV,RM,PX,G2,K},
+    test:tst?{
+      jump(b,o){if(!K.host) return;K.ep=(K.ep + 1)&255;bc(goMsg({jump:b,o}));K.lastRow=-1;G.story.go(b,o);},
+      shoot(pid,dm){if(!K.host) return;const F=FP();const r=RP.get(pid);if(!r||!F.on) return 0;sd(pid,{t:'dmg',ep:K.ep,k:'b',dm,from:[r.p[0]+3,r.p[1]+1.5,r.p[2]]});return 1;},
+      down(){const F=FP();F&&F.on&&F.die();},
+      tp(p){const F=FP();if(F&&F.on){F.pl.p=p.slice();}}
+    }:null};
+  G.register('coop',{
+    init(){wrapTitle();if(NETOK()) wire();},
+    update,prepare
+  },'story');
+}

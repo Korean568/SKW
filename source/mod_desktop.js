@@ -74,8 +74,9 @@
       G.paused = true; vol(); openT = performance.now();
       if (document.pointerLockElement) document.exitPointerLock();
       show('pause');
+      G.coop && G.coop.onPause && G.coop.onPause(true); // 온라인: 방장이 멈추면 모두 멈춤 · 손님은 '자리 비움' (세상은 그대로)
     }
-    function resume(esc) { show(''); G.paused = false; G.keys = {}; vol(); held = 0; esc || relock(); }
+    function resume(esc) { show(''); G.paused = false; G.keys = {}; vol(); held = 0; esc || relock(); G.coop && G.coop.onPause && G.coop.onPause(false); }
     // '계속하기'(클릭 · Enter)로 돌아가면 시점 조작도 바로: 화면 가운데를 누른 것처럼 캔버스 클릭을 보냄 → 고정 여부는 스토리 · 전투 모듈의 캔버스 클릭 처리가 정함 (한 번만 요청)
     //   방금 누른 입력이 있을 때만 (Esc 는 사용자 활성화가 아니라 고정이 거부됨) · 가운데를 덮은 카드(전사 · 끝 · 크레딧)가 있으면 보내지 않음 · 터치는 고정 없음
     function relock() {
@@ -91,6 +92,7 @@
     function settings(f) { from = f; show('set'); }
     function back() { from === 'pause' ? show('pause') : show(''); }
     function toTitle() {
+      if (G.coop && G.coop.on && G.coop.play && G.coop.ask()) return; // 온라인: 방을 나갈지 먼저 물음 (나가면 mod_coop 이 다시 부름)
       show(''); G.paused = false; G.keys = {}; held = 0; vol();
       try { G.fps && G.fps.on && G.fps.stop(); } catch (e) { G.err('[desktop] ' + e); }
       try { G.story && G.story.title && G.story.title(); } catch (e) { G.err('[desktop] ' + e); }
@@ -104,7 +106,7 @@
     /* ── 설정 화면 갱신 ── */
     function sync() {
       const r = ui.s, seg = (k, v) => r.querySelectorAll(`[data-k=${k}] button`).forEach(b => b.classList.toggle('on', b.dataset.v === String(v)));
-      const df = r.querySelector('[data-k=dif]'); if (df) { const on = !!(G.diff && G.diff.on); df.style.display = df.previousElementSibling.style.display = on ? '' : 'none'; if (on) { const hb = df.querySelector('[data-v=hard]'); hb && (hb.style.display = G.diff.hardOK === false ? 'none' : ''); seg('dif', G.diff.lv); } } // 난이도: 처음부터 보임 (mod_story 의 G.diff) · 어려움 버튼은 엔딩을 본 사람만 (hardOK)
+      const df = r.querySelector('[data-k=dif]'); if (df) { const on = !!(G.diff && G.diff.on) && !(G.coop && G.coop.on); df.style.display = df.previousElementSibling.style.display = on ? '' : 'none'; if (on) { const hb = df.querySelector('[data-v=hard]'); hb && (hb.style.display = G.diff.hardOK === false ? 'none' : ''); seg('dif', G.diff.lv); } } // 난이도: 처음부터 보임 (mod_story 의 G.diff) · 어려움 버튼은 엔딩을 본 사람만 (hardOK)
       seg('q', G.qManual ? G.Q.name : 'auto'); r.querySelector('[data-k=q] .qa').textContent = ` (${autoName()})`; seg('sub', cfg.sub); G.i18n && seg('lang', G.lang); seg('sc', cfg.scale ? '' : 'auto');
       const sc = r.querySelector('[data-k=sc] input'); sc.value = cfg.scale || Math.round(G.dyn * 100);
       r.querySelector('[data-k=sc] output').textContent = scOut(cfg.scale || Math.round(G.dyn * 100));
@@ -205,6 +207,7 @@
       if (oldApp) { uSet({ state: 'checking', latest: us && us.latest }); feed().then(uSet, () => { }); }
     }
     function uApply() { // "지금 적용": 앱이 새 게임으로 다시 불러온다 (처음 화면부터). 스토리 중이면 한 번 더 눌러야 적용
+      if (G.coop && G.coop.on) { G.lobby && G.lobby.toast('방을 나간 뒤 적용됩니다'); return; } // 온라인 방 안: 다시 불러오면 방이 끊김
       if (story() && !uask) { uask = 1; return uRow(); }
       uask = 0;
       UP && quiet(UP.apply().then(ok => ok || UP.status().then(uSet)));

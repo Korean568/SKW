@@ -27,6 +27,7 @@
       '버전': 'Version', '업데이트 확인': 'Check for Updates', '지금 적용': 'Apply Now', '그래도 적용': 'Apply Anyway', '닫기': 'Close',
       '확인 중…': 'Checking…', '최신 버전입니다': 'You have the latest version',
       '곧 열려요': 'Coming soon', '업데이트는 곧 열려요': 'Updates are coming soon', // 받기 잠금 (G.LOCKED — desktop/package.json "skwLock")
+      '이 기기에서는 쓸 수 없습니다': 'Not available on this device', // 처음 화면 온라인 버튼 아래 (짧게 — 휴대폰 가로 화면에서 한 줄 · 스토리만 켠 화면에도 있어 여기)
       '확인 실패 — 인터넷 연결을 확인하세요': 'Check failed — please check your internet connection',
       '지금 적용하면 처음 화면으로 돌아갑니다': 'Applying now returns to the title screen',
       '그래도 안 바뀌면 itch.io 에서 새로 받아 주세요': 'If it still does not change, download it again from itch.io',

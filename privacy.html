@@ -21,9 +21,9 @@ a{color:#0b57d0}
 
 <section lang="ko">
 <h1>개인정보처리방침</h1>
-<p class="meta">Second Korean Wars (제 2차 한국전쟁) · Android 앱 · iPhone · iPad 앱 · 시행일 2026년 11월 28일</p>
+<p class="meta">Second Korean Wars (제 2차 한국전쟁) · Android 앱 · iPhone · iPad 앱 · 시행일 2026년 12월 9일</p>
 
-<p>이 게임은 이용자의 개인정보를 <strong>수집하지도, 저장하지도, 어디로 보내지도 않습니다.</strong></p>
+<p>이 게임은 이용자의 개인정보를 <strong>수집하지도, 저장하지도, 어디로 보내지도 않습니다.</strong> (온라인을 쓸 때 아래 "온라인" 의 서버를 거치는 연결 정보는 제외)</p>
 
 <h2>수집하는 정보</h2>
 <ul>
@@ -33,15 +33,25 @@ a{color:#0b57d0}
 <li>인앱 결제가 없습니다.</li>
 </ul>
 
-<h2>네트워크 사용 (게임 자동 업데이트)</h2>
-<p>Android 앱이 요청하는 권한은 <strong>인터넷 권한 하나</strong>뿐이며, 오직 <strong>게임 자동 업데이트</strong>에 씁니다. 그 밖의 어떤 권한(카메라, 마이크, 위치, 연락처, 저장 공간 등)도 요청하지 않습니다.</p>
-<p>iPhone · iPad 앱은 어떤 권한(카메라, 마이크, 위치, 사진, 연락처, 앱 추적 등)도 요청하지 않으며, 인터넷은 Android 앱과 똑같이 <strong>게임 자동 업데이트</strong>에만 씁니다.</p>
+<h2>네트워크 사용 (게임 자동 업데이트 · 온라인)</h2>
+<p>Android 앱이 요청하는 권한은 <strong>인터넷 권한 하나</strong>뿐이며, <strong>게임 자동 업데이트와 온라인(친구와 함께 하기)</strong>에만 씁니다. 그 밖의 어떤 권한(카메라, 마이크, 위치, 연락처, 저장 공간 등)도 요청하지 않습니다.</p>
+<p>iPhone · iPad 앱은 어떤 권한(카메라, 마이크, 위치, 사진, 연락처, 앱 추적 등)도 요청하지 않으며, 인터넷은 Android 앱과 똑같이 <strong>게임 자동 업데이트와 온라인</strong>에만 씁니다.</p>
 <ul>
 <li>앱을 켤 때와 켜 둔 동안 30분마다, 그리고 설정에서 <strong>업데이트 확인</strong>을 누를 때, 이 게임의 공개 저장소(GitHub: <code>raw.githubusercontent.com</code> · <code>korean568.github.io</code>)에서 최신 버전 정보(<code>latest.json</code>)를 확인하고, 새 버전이 있으면 게임 파일(<code>game.gz</code>)을 내려받습니다.</li>
 <li>이때 앱은 <strong>파일을 받기만 하고, 이용자에 대한 어떤 정보도 보내지 않습니다.</strong> 계정, 기기 식별자, 광고 ID, 사용 기록, 설정, 진행 상황 등은 전송되지 않습니다.</li>
 <li>인터넷에 연결하는 모든 앱과 마찬가지로, 파일을 내주는 GitHub 의 서버는 연결에 필요한 정보(IP 주소, 요청 시각 등)를 받게 되며, 이는 <a href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement">GitHub 의 개인정보처리방침</a>에 따라 처리됩니다. 개발자는 이 정보를 받거나 볼 수 없습니다.</li>
 <li>받은 게임 파일은 기기 안의 앱 전용 공간에만 저장되며, 확인 기록(시각과 결과)도 기기 안에만 남습니다.</li>
 <li>인터넷이 없어도 앱 안에 들어 있는 게임으로 그대로 플레이할 수 있습니다.</li>
+</ul>
+
+<h2>온라인 (친구와 함께 하기)</h2>
+<p>홈의 <strong>온라인</strong>에서 방을 만들거나 참가할 때만 연결합니다 (누르기 전에는 어떤 연결도 하지 않습니다).</p>
+<ul>
+<li>서로를 찾기 위해 공개 신호 서버(PeerJS, <code>0.peerjs.com</code>)에 접속해 임시 번호와 연결 정보(IP 주소 등)를 주고받습니다 — PeerJS 의 정책에 따라 처리됩니다.</li>
+<li>게임 내용은 기기끼리 직접(WebRTC, 암호화) 주고받고, 직접 연결이 안 되면 PeerJS 의 중계 서버(TURN)를 거칩니다.</li>
+<li>같은 방의 참가자는 연결 과정에서 서로의 IP 주소를 알 수 있습니다 — 방 코드는 아는 사람과만 나누세요.</li>
+<li>이름 · 계정 · 채팅이 없고 알파 · 브라보 같은 호출 부호만 보입니다. 개발자는 아무것도 받거나 저장하지 않습니다.</li>
+<li>다시 연결에 쓰는 방 코드 · 임시 값은 앱을 닫으면 지워지는 저장소(sessionStorage)에만 둡니다.</li>
 </ul>
 
 <h2>기기에 저장되는 것</h2>
@@ -65,9 +75,9 @@ a{color:#0b57d0}
 
 <section lang="en">
 <h1>Privacy Policy</h1>
-<p class="meta">Second Korean Wars (제 2차 한국전쟁) · Android app · iPhone and iPad app · Effective 28 November 2026</p>
+<p class="meta">Second Korean Wars (제 2차 한국전쟁) · Android app · iPhone and iPad app · Effective 9 December 2026</p>
 
-<p>This game <strong>does not collect, store or send any personal data.</strong></p>
+<p>This game <strong>does not collect, store or send any personal data.</strong> (Except the connection information that passes through the servers described under "Online" below when you play online.)</p>
 
 <h2>Information we collect</h2>
 <ul>
@@ -77,15 +87,25 @@ a{color:#0b57d0}
 <li>There are no in-app purchases.</li>
 </ul>
 
-<h2>Network use (automatic game updates)</h2>
-<p>The only permission the Android app requests is <strong>internet access</strong>, and it is used <strong>only for automatic game updates</strong>. The app requests no other permission (camera, microphone, location, contacts, storage and so on).</p>
-<p>The iPhone and iPad app requests no permissions at all (camera, microphone, location, photos, contacts, app tracking and so on) and, like the Android app, uses the internet <strong>only for automatic game updates</strong>.</p>
+<h2>Network use (automatic game updates · online)</h2>
+<p>The only permission the Android app requests is <strong>internet access</strong>, and it is used <strong>only for automatic game updates and online play with friends</strong>. The app requests no other permission (camera, microphone, location, contacts, storage and so on).</p>
+<p>The iPhone and iPad app requests no permissions at all (camera, microphone, location, photos, contacts, app tracking and so on) and, like the Android app, uses the internet <strong>only for automatic game updates and online play</strong>.</p>
 <ul>
 <li>When the app starts, every 30 minutes while it is open, and when you tap <strong>Check for Updates</strong> in Settings, the app reads the latest version information (<code>latest.json</code>) from the game's public repository on GitHub (<code>raw.githubusercontent.com</code> and <code>korean568.github.io</code>) and, if a newer version exists, downloads the game file (<code>game.gz</code>).</li>
 <li>The app <strong>only downloads these files and sends no information about you.</strong> No account, device identifier, advertising ID, usage history, settings or progress is transmitted.</li>
 <li>As with any app that connects to the internet, GitHub's servers that deliver the files receive the information needed for the connection (such as your IP address and the time of the request), which GitHub handles under the <a href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement">GitHub General Privacy Statement</a>. The developer does not receive or see this information.</li>
 <li>Downloaded game files are stored only in the app's private storage on your device, and the update log (times and results of checks) also stays on your device.</li>
 <li>Without an internet connection, you can keep playing the version of the game that is built into the app.</li>
+</ul>
+
+<h2>Online (playing with friends)</h2>
+<p>The game connects only when you create or join a room from <strong>Online</strong> on the home screen (nothing connects before you tap it).</p>
+<ul>
+<li>To find each other, the game connects to a public signaling server (PeerJS, <code>0.peerjs.com</code>) and exchanges a temporary ID and connection information (such as IP addresses); PeerJS handles this under its own policy.</li>
+<li>Game data goes directly between devices (WebRTC, encrypted); if a direct connection is not possible, it goes through PeerJS's relay server (TURN).</li>
+<li>Players in the same room can learn each other's IP addresses while connecting, so share the room code only with people you know.</li>
+<li>There are no names, accounts or chat; only call signs such as Alpha and Bravo are shown. The developer receives and stores nothing.</li>
+<li>The room code and temporary value used to reconnect are kept only in storage that is cleared when the app closes (sessionStorage).</li>
 </ul>
 
 <h2>What is stored on your device</h2>

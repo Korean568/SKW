@@ -206,6 +206,7 @@
           홈의 캠페인 칸 · 처음부터 확인 = 닫기 · 홈에서 연 크레딧 = 건너뛰기 (홈으로 — 앱 종료 안내가 아님: G.story.back) · 스토리 · 장 넘김 카드 · 스토리 5 크레딧 = 일시정지 메뉴 */
     window.skwBack = () => {
       try {
+        if (G.lobby && G.lobby.back && G.lobby.back()) return true; // 온라인 로비 · 확인 창: 닫기 / 뒤로
         const d = G.desktop, m = d && d.menu, st = G.story;
         if (!m && st && st.back && st.back()) return true;
         if (!d) return false;

@@ -513,7 +513,7 @@
   function unbind(){clear();rocketOff();sndOff();rlCut();A=null;pres=null;st.ads=st.so=0;Object.assign(view,{fovK:1,zoom:1,ov:'',ovA:0,kick:0,hide:0,sens:1,mv:1,ads:0,lock:0,scope:0});
     const fp=PP().fp;if(fp){fp.hide=fp.scope=0;fp.cyc=fp.spin=fp.bip=fp.dot=fp.fire=0;fp.loaded=1;}ui.wa&&(ui.wa.style.display='none');}
 
-  const api=G.arms={W,inv,inp,view,D,drops,CAP,MODE,ID,KIT,kit,snap,restore,topUp,get kitN(){return kitN;},bind,unbind,step,take,canTake,addPool,give,spread,pts,cancel(){st.rl>0&&rlCut();st.rl=0;st.bn=0;},
+  const api=G.arms={blastF,W,inv,inp,view,D,drops,CAP,MODE,ID,KIT,kit,snap,restore,topUp,get kitN(){return kitN;},bind,unbind,step,take,canTake,addPool,give,spread,pts,cancel(){st.rl>0&&rlCut();st.rl=0;st.bn=0;},
     present(id){pres=id&&W[id]?id:null;if(pres){st.ads=st.so=0;}},
     hud:hudHTML,get prompt(){return A?promptText():'';},get quiet(){return!!(st.lf&&W[st.lf].quiet&&T-st.lfT<2);},
     get cur(){return cur();},get mag(){const id=cur();return id?inv.mag[id]|0:0;},get pool(){const id=cur();return id?inv.pool[W[id].cal]|0:0;},

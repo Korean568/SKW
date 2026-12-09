@@ -2,7 +2,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <!-- 권한은 INTERNET 하나: 게임 자동 업데이트(Updater)가 GitHub 의 공개 파일 desktop/update/latest.json · game.gz 만 받는다
-         (보내는 정보 없음, 게임 페이지 자체는 앱 밖 주소를 불러오지 않음). 인터넷이 없어도 앱에 든 게임으로 그대로 동작한다. -->
+         (보내는 정보 없음, 게임 페이지 자체는 앱 밖 주소를 불러오지 않음). 인터넷이 없어도 앱에 든 게임으로 그대로 동작한다.
+         1.07 온라인(친구와 함께 하기): 홈의 온라인에서 방을 만들거나 참가할 때만 신호 서버(PeerJS WebSocket)와 WebRTC 로 연결 (같은 INTERNET 권한 · 개인정보처리방침의 "온라인") -->
     <uses-permission android:name="android.permission.INTERNET" />
 
     <!-- WebGPU 는 Vulkan 1.1 위에서 돈다: Play 스토어가 지원하지 않는 기기를 걸러 준다 -->

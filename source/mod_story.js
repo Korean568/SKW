@@ -3,6 +3,7 @@
 {
   const C=G.cabin,PP=G.people,sin=Math.sin,cos=Math.cos,PI=Math.PI,cl=G.clamp,R=Math.random;
   const wrp=a=>Math.atan2(sin(a),cos(a));// 각도 −π…π (시점 한 바퀴: 짧은 쪽으로 돌기)
+  const NG=()=>!!(G.coop&&G.coop.on),NGG=()=>NG()&&!G.coop.host;// 1.07 온라인: 방 안 · 손님 (혼자 할 때는 모든 갈림길이 원래 식 그대로)
   // [화자,대사] / '*' 해설 / '#' 장면 제목 / '!' 연출(글자 없음),대기초 / '@' 장면
   G.STORY=[
     ['@','cruise'],['!','ext',1.2],
@@ -108,7 +109,7 @@
   function squadUp1(P,q){P.vis=true;P.wp=null;P.p=[q[0],0,q[1]];P.yaw=q[2] - PI + .3;P.pose='stand';P.gun='pistol';}
   function storm(){// 북한군: 구멍 밖 · 앞문 · 꼬리 절단부 · 창밖 들판
     for(const P of EN) PP.remove(P);EN.length=0;
-    const n=G.Q.level?18:12,M=C.M;
+    const n=(NG()?G.coop.QL:G.Q.level)?18:12,M=C.M;// 온라인: 방 전체 등급 (모두 같은 수)
     for(let i=0;i<n;i++){
       let p,k=i % 4;
       if(k===0) p=C.w([3.2 + (i % 3)*1.1,0,1.4 + (i*.9) % 3.2]);
@@ -175,7 +176,7 @@
       for(const P of EN) PP.remove(P);EN.length=0;
       const cp=o.cp||S.cp,seg=o.seg||'fight';S.cp=0;// 체크포인트(예비 방탄판 없이 전사) → 전투 시작부터 다시 · 객체 = 이어하기 · 구간
       // onSeg: 구간이 바뀌거나 중간 체크포인트 (전투 25명 · 꼬리 · 사수 · 공격 4) → 장면 이름 + G.story.cp (캠페인이면 저장 + 알림)
-      try {G.fps.start({pos:C.w([0,0,1.6]),eye:C.w([0,1.62,1.6]),yaw:C.K.site.yaw,allies,total:50,onEnd:end,cp,seg,ext:EXT(),onRetry:()=>{go('fight');S.cp=1;},
+      try {G.fps.start({pos:C.w(NG()?G.coop.at('spawn'):[0,0,1.6]),eye:C.w(NG()?G.coop.at('eye'):[0,1.62,1.6]),yaw:C.K.site.yaw,allies,total:50,onEnd:end,cp,seg,ext:EXT(),onRetry:()=>{go('fight');S.cp=1;},
         onSeg:(b,d)=>{if(S.beat==='end') return;S.beat=b;cp1(b,d);}});
         if(seg==='fight'&&!(cp&&typeof cp==='object')) cp1('fight',{k:0});// k0: 전투 시작 (이어하기 = 1.05 길 go('fight') — 함성 다시)
      }
@@ -190,12 +191,13 @@
     if(S.fbt>.7&&live.length){S.fbt=0;const P=live[0];P.dead=true;P.pose='dead';S.kills++;G.sfx.play('pistol');G.sfx.play('gun');G.fx.burst('muzzle',PP.muzzle(W.park),{size:.5});}
     if(!live.length&&S.fbt>2) end(true);
  }
-  function end(win){
+  function end(win,nk){// nk (온라인 손님): 방장이 센 처치 수 {k, rn}
     if(S.beat==='end') return;
     S.beat='end';S.win=win;S.cm=S.cm==='fps'?'stand':S.cm;S.fb=0;S.nx=1e9;showDl(0);
     try {fpsOK()&&G.fps.on&&G.fps.stop&&G.fps.stop();} catch (e){G.err('[story] fps.stop ' + e);}
     G.hazard&&G.hazard.clear();
-    const F1=fpsOK()&&G.fps,sf=F1&&F1.D&&F1.D.seg&&F1.D.seg.fight,k=(sf?sf.kills:F1&&F1.S&&F1.S.kills)||S.kills,rn=win&&F1&&F1.rein&&F1.rein();// 사살 = 1차 공격(전투 구간)의 처치 · 1.06 증원 = 꼬리 + 사수 구간
+    const F1=fpsOK()&&G.fps,sf=F1&&F1.D&&F1.D.seg&&F1.D.seg.fight,k=nk?nk.k:(sf?sf.kills:F1&&F1.S&&F1.S.kills)||S.kills,rn=nk?nk.rn:win&&F1&&F1.rein&&F1.rein();
+    NG()&&G.coop.host&&G.coop.emit('end',{n:1,win,k,rn});// 온라인 방장: 손님도 같은 카드 (같은 숫자)// 사살 = 1차 공격(전투 구간)의 처치 · 1.06 증원 = 꼬리 + 사수 구간
     document.pointerLockElement&&document.exitPointerLock();
     G.sfx.music(win?'calm':'off');
     const kl=`<p>사살한 북한군 <b>${k}</b> / 50</p>` + (rn?`<p>증원 북한군 <b>${rn.k}</b> / ${rn.n}</p>`:'');
@@ -277,9 +279,9 @@
     } catch (e){}
   }
   function saved(){mig||migrate();let v;try {v=localStorage.getItem(SKEY);} catch (e){return mem;}const n=+v;return n>=1&&n<=5?n|0:mem;}
-  function save(n){mig||migrate();mem=n>=1&&n<=5?n|0:0;try {mem?localStorage.setItem(SKEY,String(mem)):localStorage.removeItem(SKEY);} catch (e){}}
+  function save(n){if(NG()) return;mig||migrate();mem=n>=1&&n<=5?n|0:0;try {mem?localStorage.setItem(SKEY,String(mem)):localStorage.removeItem(SKEY);} catch (e){}}
   function play(n,o){save(n);camp=n>=1&&n<=5?n|0:0;begin(n,o);}// 캠페인 시작 (이어하기 · 처음부터 · 장 넘김) — camp = 이 실행이 캠페인의 스토리 n (체크포인트를 저장소에 씀) · o = 이어 할 체크포인트
-  const done=()=>{save(0);cpClear();hzOff();unlock();};// 스토리 5 를 마침 (mod_story5: 엔딩 크레딧이 시작될 때 · 끝 카드) → 홈의 캠페인 칸은 처음부터만 · 엔딩을 봄 (크레딧 도중에 나가도)
+  const done=()=>{NG()||(save(0),cpClear());hzOff();unlock();};// 스토리 5 를 마침 (mod_story5: 엔딩 크레딧이 시작될 때 · 끝 카드) → 홈의 캠페인 칸은 처음부터만 · 엔딩을 봄 (크레딧 도중에 나가도)
 
   /* ── 엔딩을 본 사람 ('skw-ending' = '1'): 홈의 '크레딧' 버튼 · 난이도 — 한 번 켜지면 그대로 (캠페인 저장을 지워도 · 처음부터 해도). 켜지는 때: 스토리 5 결말이 엔딩 크레딧으로 넘어갈 때(done) · 0.20 기록에 스토리 5 가 있을 때(migrate) ── */
   function seen(){mig||migrate();if(ended<0){ended=0;try {ended=localStorage.getItem(EKEY)==='1'?1:0;} catch (e){}}return ended;}
@@ -313,6 +315,7 @@
   const diff=G.diff=Object.assign({lv:'normal',L:DL,N:DN,T:DT,set:dSet,step:d=>{const L=dOpts(),i=L.indexOf(diff.lv);dSet(i<0?(d<0?L[L.length - 1]:L[0]):L[(i + L.length + (d<0?-1:1)) % L.length]);},get on(){return true;},get hardOK(){return seen()===1;},get pinned(){return !!dpin;}},DT.normal);
   function dApply(){let l=dWant();l==='hard'&&seen()!==1&&!dpin&&(l='normal');Object.assign(diff,DT[l],{lv:l});dShow();}
   function dSet(l){if(!DT[l]||!dOpts().includes(l)) return;dw=l;dpin=0;try {localStorage.setItem(DKEY,l);} catch (e){}dApply();}
+  diff.pin=l=>{if(!DT[l]) return;dw=l;dpin=1;dApply();};diff.unpin=()=>{dw=null;dpin=0;dApply();};// 1.07 온라인: 방장이 고른 난이도로 고정 (저장소에 쓰지 않음) · 방을 나가면 원래대로
 
   /* ── 1.06 체크포인트 · 이어하기 ('skw-cp' · CONTRACT v9) — 각 스토리는 start(o) 에서 o.beat 가 자기 RESUME 목록에 있으면 그 자리부터 (모르는 beat · 망가진 d = 처음부터)
      cp(n, beat, d): 스토리 n 의 체크포인트. 늘 메모리에 두고, 이 실행이 캠페인의 스토리 n 일 때만(camp — play 가 켜고 title 이 끔) localStorage 'skw-cp' = {v:1,n,beat,d}
@@ -350,7 +353,7 @@
   const DH={};
   function dhelp(key,card,retry){
     key=String(key);const c=DH[key]=(DH[key]||0) + 1;if(!card||!card.querySelector) return c;
-    let b=card.querySelector('button.dn');const on=c>=CPV.die&&diff.lv!=='easy'&&typeof retry==='function';
+    let b=card.querySelector('button.dn');const on=!NG()&&c>=CPV.die&&diff.lv!=='easy'&&typeof retry==='function';
     if(on&&!b){
       b=document.createElement('button');b.className='dn';b.textContent='난이도 낮추기';
       const r=card.querySelector('button:not(.t):not(.dn)');let at=r?r.nextSibling:null;
@@ -386,6 +389,7 @@
     for(;j<ui.sgm.length;j++) ui.sgm[j].style.display==='none'||(ui.sgm[j].style.display='none');
  }
   function sgHide(){SG.f=-9;SG.L=[];if(ui.sgm) for(const m of ui.sgm) m.style.display='none';}
+  const sgShow=L=>{SG.f=G.frame;SG.L=L;};// 온라인 손님: 방장의 ▼ 표지 자리
 
   /* ── 장 넘김 카드: 스토리 n(1~4)이 끝나면 끝 카드 대신 '스토리 n — 끝' + 다음 이야기(제목 · 플레이어 줄 = CH) 4초 → 스토리 n+1 (처음 화면에서 begin 한 것과 같은 상태)
      #end 를 그대로 씀 (끝난 스토리는 카드 뒤에서 beat 'end' 로 켜진 채 → Esc · Android 뒤로 = 일시정지 메뉴, 세로 화면 · 앱 전환 = 멈춤, 처음 화면으로 = 취소 — 저장은 이미 n+1).
@@ -396,21 +400,21 @@
     hzOff();// 끝난 스토리의 적 폭발물이 카드 뒤에서 터지지 않게
     const nx=G['story' + (n + 1)];if(!(n>=1&&n<=4)||!nx||!nx.start||!ui.end) return false;// 다음 이야기 모듈이 없는 시험 묶음: 예전 끝 카드
     const [t,p]=CH[n],i=t.lastIndexOf(' · ');
-    Object.assign(TR,{n,t:0,go:0});save(n + 1);cpClear();G.voice&&G.voice.stop('card');// 끝낸 스토리는 카드가 뜰 때 바로 저장 (카드에서 처음 화면으로 · 앱 종료 · 백그라운드에서 꺼져도 이어하기 = 다음 스토리)
+    Object.assign(TR,{n,t:0,go:0});NG()||(save(n + 1),cpClear());G.voice&&G.voice.stop('card');// 끝낸 스토리는 카드가 뜰 때 바로 저장 (카드에서 처음 화면으로 · 앱 종료 · 백그라운드에서 꺼져도 이어하기 = 다음 스토리)
     ui.end.innerHTML=`<div class=tr><h2>스토리 ${n} — 끝</h2>${extra||''}<div class=nx><small>다음 이야기</small><b>${i<0?t:t.slice(0,i)}</b>${i<0?'':`<small class=ns>${t.slice(i + 3)}</small>`}<p>${p}</p></div><div class=ts>${G.touch&&G.touch.on?'':'Space · '}건너뛰기 ▸</div></div>`;
     ui.end.style.display='grid';ui.sk&&(ui.sk.style.display='none');// 건너뛰기 안내(#sk)는 카드 뒤에 남기지 않음
     return true;
  }
-  const trSkip=()=>{if(TR.n&&TR.t>=TR0) TR.go=1;};
+  const trSkip=()=>{if(NGG()) return;if(TR.n&&TR.t>=TR0) TR.go=1;};// 온라인: 카드 넘김은 방장만
   function advance(){// 처음 화면으로 갈 때와 똑같이 정리 (G.story.title: PC판은 시작 환경으로도 되돌림) → 바로 스토리 n+1
     const n=TR.n + 1;TR.n=0;G.keys={};// 건너뛸 때 누른 Space(빨리 감기)가 다음 이야기 첫 장면에 남지 않게
     G.story.title(1);
     for(const l of ['sea','m134s','m134f']) G.sfx.loop(l,0);for(const e of [ui.dl,ui.cap,ui.ttl]) e&&(e.style.opacity=0);
-    play(n);
+    NG()?G.coop.advance(n):play(n);
  }
 
   /* ── 홈 (처음 화면): 캠페인 · 온라인 (· 크레딧 — 엔딩을 본 사람만) → 캠페인 칸: (난이도 ◂ 보통 ▸ — 처음부터 늘 · 어려움은 엔딩을 본 사람만) · 이어하기(저장이 있을 때 · 아랫줄 = 이어 할 스토리) · 처음부터(스토리 2 이상 저장이 있으면 확인) · 뒤로
-     온라인 = 준비 중 (누르면 안내 2.5초). 키: ↑ ↓ 고르기 · Enter 누르기 (홈 = 캠페인, 캠페인 칸 = 이어하기 또는 처음부터 · 난이도 줄 = 다음 단계) · ← → 난이도 줄에서 바꾸기 · Esc · Backspace 뒤로 (홈에서는 아무 일 없음 — 일시정지 메뉴 아님)
+     온라인 = 방 만들기 · 참가 (mod_lobby · 1.07 — 이 기기에서 못 쓰면 안내 2.5초). 키: ↑ ↓ 고르기 · Enter 누르기 (홈 = 캠페인, 캠페인 칸 = 이어하기 또는 처음부터 · 난이도 줄 = 다음 단계) · ← → 난이도 줄에서 바꾸기 · Esc · Backspace 뒤로 (홈에서는 아무 일 없음 — 일시정지 메뉴 아님)
      #ov 의 글자는 다시 쓰지 않음 (mod_i18n · mod_desktop · mod_touch 가 붙인 것이 있음) — 칸을 보이고 숨기기만 (크레딧 버튼 · 난이도 줄은 처음부터 있고 엔딩을 안 봤으면 display:none) */
   const H={v:'home',cf:0,f:0,mn:0,n:0};// n = 이어하기 줄에 적은 스토리
   const chName=n=>{const t=CH[n - 1][0],i=t.lastIndexOf(' · ');return i<0?t:t.slice(0,i);};// '스토리 3 — 북한 주석궁 : 다시 지금 북한으로' (편 이름 없이)
@@ -498,7 +502,7 @@
       return;
    }
     // 1인칭 (좌석 · 화면 · 선 자세): 기체 좌표에서 계산 → 월드로
-    const stand=S.cm==='stand',st=stand?[0,1.62,1.55]:seatP(13,'D'),eye=stand?st.slice():[st[0],st[1] + .7,st[2] + .04];
+    const stand=S.cm==='stand',st=stand?(NG()?G.coop.at('stand'):[0,1.62,1.55]):(NG()?seatP(...G.coop.seat()):seatP(13,'D')),eye=stand?st.slice():[st[0],st[1] + .7,st[2] + .04];
     S.mv-=dt;
     let tgt=S.fix?C.w(S.fix):(S.spk&&S.spk!=='me'&&S.spk!=='tv'&&W[S.spk]&&W[S.spk].vis!==false?PP.eye(W[S.spk]):null);
     if(W.park.wp&&W.park.vis!==false&&!S.spk) tgt=PP.eye(W.park);
@@ -564,19 +568,19 @@
         if(!S.on&&!actN()){stage();const q=+G.params.get('story')||1;if(q>1) begin(q);else if(G.params.has('autostart')||G.params.has('scene')) start();}
      }
       const raw=G.rawF===G.frame&&G.rawDt!=null?G.rawDt:dt;// 실제 시간 (스토리 5 슬로 모션과 무관)
-      if(H.mn>0){H.mn-=raw;if(H.mn<=0) ui.mn.classList.remove('on');}// 온라인 '준비 중' 안내
+      if(H.mn>0){H.mn-=raw;if(H.mn<=0) ui.mn.classList.remove('on');}// 온라인 '쓸 수 없음' 안내
       if(cpT>0){cpT-=raw;cpT<=0&&cpToast(0);}// 체크포인트 알림 (실제 시간)
       if(TR.n){// 장 넘김 카드 — 다른 길로 장면이 바뀌면(장면 점프 · 처음 화면 · 다시 시작) 취소
         const st=TR.n===1?{on:S.on,S}:G['story' + TR.n];
         if(!st||!st.on||!st.S||st.S.beat!=='end'||ui.end.style.display!=='grid'||!ui.end.querySelector('.tr')) TR.n=0;
-        else {TR.t+=raw;if(TR.t>=TRT||TR.go){advance();return;}}
+        else {TR.t+=raw;if((TR.t>=TRT||TR.go)&&!NGG()){advance();return;}}
      }
       if(actN()) return;// 스토리 2~5 진행 중: 스토리 1 은 쉼
-      const sk=S.on&&(G.keys.Space||G.keys.Tab)&&S.cm!=='fps'?4:1,sd=dt*sk;// Space 누르고 있으면 빨리 감기 (Tab 도 됨)
+      const sk=NG()?G.coop.sk(S.on&&(G.keys.Space||G.keys.Tab)&&S.cm!=='fps'?4:1):S.on&&(G.keys.Space||G.keys.Tab)&&S.cm!=='fps'?4:1,sd=dt*sk;// Space 누르고 있으면 빨리 감기 (Tab 도 됨) · 온라인 손님 = 방장 시계에 맞춤
       if(S.on){
         S.t+=sd;
         for(let i=wait.length - 1;i>=0;i--) if(S.t>=wait[i][0]){const f=wait[i][1];wait.splice(i,1);f();}
-        while (S.on&&S.t>=S.nx&&S.i<G.STORY.length){
+        while (S.on&&S.t>=S.nx&&S.i<G.STORY.length&&(!NG()||G.coop.gate(1,S.i))){// 온라인 손님: 방장이 지난 줄까지만
           const l=G.STORY[S.i++];S.line=S.i - 1;
           if(l[0]==='@'){S.beat=l[1];continue;}
           if(l[0]==='!'){if(l[2]>.5) showDl(0),S.spk=null;act(l[1]);if(l[1]!=='hold') S.nx=S.t + l[2];} else say(l);
@@ -592,14 +596,14 @@
       // 구름층 통과 (1000~3000 m): 창 · 구멍으로 하얀 장막
       S.veil+=((S.fm===1&&S.y<3050&&S.y>1000?.22 + .12*sin(G.time*2.3):0) - S.veil)*Math.min(1,dt*2);
       ui.vl&&(ui.vl.style.opacity=S.cm==='ext'?0:S.veil);ui.bk&&(ui.bk.style.opacity=S.blk);
-      ui.sk&&(ui.sk.style.display=S.on&&S.cm!=='fps'&&S.beat!=='end'?'block':'none');
+      ui.sk&&(ui.sk.style.display=S.on&&S.cm!=='fps'&&S.beat!=='end'&&!NGG()?'block':'none');
       if(G.frame % 6===0&&G.cam.target) G.sfx.listener(G.cam.pos,V3.norm(V3.sub(G.cam.target,G.cam.pos)));
    } catch (e){G.err('[story] ' + (e.stack||e));}
  }
   // 시험 훅 · 다른 모듈: begin(n) · go(장면) · title() · CH (엔딩 크레딧) · next(n) 장 넘김 · done() 캠페인 끝(저장 지움 · 엔딩을 봄) · saved()/save(n) 이어하기 기록 · play(n) 캠페인 시작 · back() Android 뒤로 · H 홈 상태 · TR 장 넘김 상태
   //   · seen() 엔딩을 봤는가 (1/0) · credits() 홈의 크레딧 (엔딩을 본 사람만 — 열었으면 true) · 난이도는 G.diff
   //   · 1.06: cp(n,beat,d) · cpGet(n) · cpClear() · cpToast() 체크포인트 · dhelp(key,card,retry) 전사 카드 '난이도 낮추기' · straggle(st,alive,dt,h) 남은 적 몰이 · camp 캠페인 실행 중인 스토리(0 = 아님) · cpm 메모리 체크포인트 · DH 전사 횟수 · CPV 조절 표
-  G.story={S,go,start,news,title,begin,CH,next,done,saved,save,play,back,H,TR,seen,credits,cp,cpGet,cpClear,cpToast,dhelp,straggle,DH,CPV,get camp(){return camp;},get cpm(){return cpm&&JSON.parse(JSON.stringify(cpm));}};
+  G.story={S,go,start,news,title,begin,CH,next,done,saved,save,play,back,H,TR,seen,credits,cp,cpGet,cpClear,cpToast,dhelp,straggle,DH,CPV,end,sgShow,SG,get camp(){return camp;},get cpm(){return cpm&&JSON.parse(JSON.stringify(cpm));}};
   G.register('story',{
     init(){
       G.css(`#ov,#dl,#cap,#ttl,#vl,#bk,#sk,#end{position:absolute}
@@ -610,8 +614,7 @@
 #ov button,#end button{margin:1.1em 0 .2em;padding:.5em 2.4em;font:700 max(18px,1.9vw) system-ui;letter-spacing:.3em;color:#0b0f14;background:#fff;border:0;border-radius:6px;cursor:pointer;box-shadow:0 6px 30px #fff4;pointer-events:auto}
 #ov .hm,#ov .sp{display:grid;gap:.55em;margin:1.3em 0 .3em;font-size:max(18px,min(1.9vw,3.1vh))}#ov .sp{width:min(16em,80vw)}#ov .hm{min-width:9em}/* 홈: 캠페인 · 온라인 / 캠페인 칸: 이어하기 · 처음부터 · 뒤로 — 예전 '시 작'과 같은 큰 흰 버튼 · 글자 크기는 너비와 높이 중 작은 쪽 (16:9 보다 넓은 창 · PC판 기본 1280×720) */
 #ov .hm button,#ov .sp button{margin:0;font-size:1em}#ov>h1{grid-area:1/1}#ov>.hm,#ov>.sp{grid-area:2/1;align-self:start}#ov>.dkb{grid-area:3/1}#ov>.k{grid-area:4/1}#ov.vs .hm,#ov:not(.vs) .sp,#ov.vs .dkb,#ov.vc .sp>button{visibility:hidden}#ov:not(.vc) .cf{display:none}#ov .sp{position:relative}#ov .cf{position:absolute;top:0;left:0;right:0}/* 홈 · 캠페인 칸(vs) · 처음부터 확인(vc): 홈과 캠페인 칸은 같은 칸(2행)에 겹치고 안 보이는 쪽은 visibility 로만 숨김, 확인은 캠페인 칸 버튼 자리 위에 → 칸을 바꿔도 높이가 같아 제목 · 로고가 움직이지 않음 */#ov [data-f].f{outline:2px solid #fff;outline-offset:4px}
-#ov .mt{opacity:.62;box-shadow:none}#ov .mt small{display:inline-block;margin-left:.9em;padding:.15em .6em .2em;font:700 max(10px,.45em) system-ui;letter-spacing:.1em;vertical-align:.3em;border:1px solid currentColor;border-radius:999px}/* 온라인: 준비 중 (흐리게 · 작은 꼬리표) */
-#ov .mn{margin:0;font-size:max(12px,min(1.1vw,1.85vh));letter-spacing:.06em;color:#ffd27a;opacity:0;transition:opacity .25s;width:0;min-width:100%}#ov .mn.on{opacity:1}
+#ov .mn{margin:0;font-size:max(12px,min(1.1vw,1.85vh));letter-spacing:.06em;color:#ffd27a;opacity:0;transition:opacity .25s;width:0;min-width:100%;white-space:nowrap}#ov .mn.on{opacity:1}
 #ov .ct small{display:block;margin-top:.4em;font:600 max(11px,.5em)/1.35 system-ui;letter-spacing:.03em;color:#3d4955;white-space:normal;word-break:keep-all;text-wrap:balance}#ov .ct small span{display:inline-block}/* 이어하기 아랫줄: 이어 할 스토리 (조각 = ctl()) */
 #ov .sp>.df{display:flex;align-items:center;gap:.45em;font:600 max(12px,.62em) system-ui;letter-spacing:.2em;color:#9fb1c4}#ov .df>span{flex:1 1 auto;white-space:nowrap}#ov .df b{min-width:4.4em;text-align:center;font-weight:700;letter-spacing:.1em;color:#fff;white-space:nowrap}
 #ov .sp .df button{padding:.2em .7em;font:600 1.3em/1.15 system-ui;letter-spacing:0;color:#dfe8f2;background:#0006;border:1px solid #fff5;box-shadow:none}#ov .sp .df button:hover{color:#fff;border-color:#fff}#ov.vc .sp>.df{visibility:hidden}/* 캠페인 칸 맨 위 난이도 줄 (엔딩을 본 사람만): 뒤로 버튼처럼 작은 테두리 · 확인이 뜨면 숨김 */
@@ -641,7 +644,7 @@ html:not(.touch) #dl{max-width:max(240px,calc(92vw - 356px - 2.8em))}/* 좁은 �
       ui.vl=G.el('div',{id:'vl'});ui.bk=G.el('div',{id:'bk'});
       const lg=G.logo&&G.logo.clkky;// 개발사 로고 (mod_logo — 없으면 빼고)
       ui.ov=G.el('div',{id:'ov',innerHTML:`<h1>SECOND<i>KOREAN WARS</i></h1>`
-        + `<div class=hm><button class=sg data-f>캠페인</button><button class=mt data-f>온라인<small>준비 중</small></button>${G.credits?'<button class=cd data-f style=display:none>크레딧</button>':''}<p class=mn role=status>온라인은 준비 중입니다</p></div>`
+        + `<div class=hm><button class=sg data-f>캠페인</button><button class=mt data-f>온라인</button>${G.credits?'<button class=cd data-f style=display:none>크레딧</button>':''}<p class=mn role=status>이 기기에서는 쓸 수 없습니다</p></div>`
         + `<div class=sp><div class=df data-f style=display:none><span>난이도</span><button class=dd data-d=-1 aria-label="난이도 낮추기">◂</button><b></b><button class=du data-d=1 aria-label="난이도 올리기">▸</button></div><button class=ct data-f>이어하기<small data-i18n-skip></small></button><button class=nw data-f>처음부터</button><div class=cf><p></p><div><button class=cy data-f>시작</button><button class=cn data-f>취소</button></div></div><button class=bk data-f>◂ 뒤로</button></div>`
         + `<div class=dkb></div><div class=k><b>컷신</b> 마우스: 둘러보기 · Space: 건너뛰기 (누르고 있으면 빨리 감기)<br><b>전투</b> WASD 이동 · 마우스 조준 · 왼쪽 클릭 사격 · 오른쪽 클릭 정조준 · R 재장전 · E 줍기 · Shift 달리기 · Space 점프 · C 앉기<br><b>F2</b> 그래픽 설정 · <b>↑ ↓ Enter</b> 선택 · <b>Esc</b> 뒤로</div>`
         + (lg?`<img class=lg src="${lg.src}" alt="${lg.alt||'CLKKY STUDIO'}" width=${lg.w||800} height=${lg.h||612} draggable=false>`:'')});
@@ -653,7 +656,7 @@ html:not(.touch) #dl{max-width:max(240px,calc(92vw - 356px - 2.8em))}/* 좁은 �
       if(nh) for(const k of ['dl','cap','ttl','sk','cpt']) ui[k].style.visibility='hidden';
       // 홈 버튼 (마우스 · 손가락) — 버튼은 포커스를 잡지 않음 (Enter 가 버튼 기본 동작과 겹쳐 두 번 눌리지 않게) · 마우스를 올리면 그 버튼이 고른 것
       ui.sg.onclick=()=>home('single');
-      ui.mt.onclick=()=>{H.mn=2.5;ui.mn.classList.add('on');};// 온라인: 준비 중 안내 2.5초 (화면은 그대로)
+      ui.mt.onclick=()=>{if(G.lobby&&G.lobby.open()) return;H.mn=2.5;ui.mn.classList.add('on');};// 온라인: 방 만들기 · 참가 (mod_lobby) — 이 기기에서 못 쓰면 안내 2.5초 (화면은 그대로)
       ui.ct.onclick=()=>{const n=saved();n?play(n,cpGet(n)||undefined):home('single');};// 이어하기: 그 스토리 (체크포인트가 있으면 그 자리부터 — 스토리의 start(o))
       ui.nw.onclick=()=>saved()>=2||cpGet(saved())?ask(1):(cpClear(),play(1));// 처음부터: 스토리 2 이상 저장 · 체크포인트가 있으면 확인
       ui.cy.onclick=()=>{cpClear();play(1);};ui.cn.onclick=()=>ask(0);ui.back.onclick=()=>home('home');
@@ -664,7 +667,7 @@ html:not(.touch) #dl{max-width:max(240px,calc(92vw - 356px - 2.8em))}/* 좁은 �
       ui.ov.addEventListener('mouseover',e=>{const b=e.target.closest&&e.target.closest('[data-f]'),i=b?items().indexOf(b):-1;if(i>=0&&i!==H.f){H.f=i;focus();}});
       ui.end.addEventListener('click',()=>{TR.n&&trSkip();});// 장 넘김 카드: 클릭 · 탭 = 건너뛰기
       home('home');G.i18n&&G.i18n.onChange&&G.i18n.onChange(()=>ctl(H.n));// 언어를 바꾸면 이어하기 줄을 다시 씀
-      ui.sk.onclick=()=>{S.nx=Math.min(S.nx,S.t);S.lineEnd=S.t;};
+      ui.sk.onclick=()=>{if(NGG()) return;S.nx=Math.min(S.nx,S.t);S.lineEnd=S.t;NG()&&G.coop.skip(1,S.line);};// 온라인: 방장만 · 손님도 같은 줄에서 건너뜀
       // Space 한 번 = 건너뛰기 버튼 (스토리 1~5 공용 #sk, 보일 때만 · 일시정지 중 제외) · 누르고 있으면 빨리 감기
       //   걸어서 조작 중(G.foot)에는 Space = 점프 → 건너뛰기는 Tab (#sk 가 그때도 보이는 것은 스토리 4 의 1인칭뿐 · 터치 #sk 도 그때는 Tab 을 보냄)
       addEventListener('keydown',e=>{if(e.code!==(G.foot?'Tab':'Space')||e.repeat||G.paused)return;const b=document.getElementById('sk');if(b&&b.style.display==='block'&&b.style.visibility!=='hidden')b.click();});
