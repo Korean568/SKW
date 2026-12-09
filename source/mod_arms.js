@@ -29,7 +29,7 @@
   const SLOTS={P:[0,2],S:[1],H:[3]},HEAVY=id=>W[id]&&W[id].slot==='H';
   const ON={free:1,fire:1,ads:1,sw:1,use:1,rl:1},OFF={free:0,fire:0,ads:0,sw:0,use:0,rl:0};
   const ID=Object.keys(W).filter(k=>k!=='k5'); // 바닥에 놓이는 11종
-  def('bds','백두산 권총','백두산',{slot:'S',cal:'9',mag:15,rate:.17,md:['semi'],dmg:36,sp:.01,ad:.4,kick:.03,rl:1.4,fv:.85,mv:1.08,sc:0,snd:'pistol',cls:'pistol',fb:'pistol'}); // 스토리 3 고혁명 (1.06): 북한 백두산 권총 (CZ 75 계열 · 15발) · K5 와 같은 수치 · 모델 R.bds (mod_guns, 없으면 'pistol') · 9 mm 공용 — ID 뒤에 정의 (바닥에 놓이지 않음)
+  def('bds','백두산 권총','백두산',{inf:1,slot:'S',cal:'9',mag:15,rate:.17,md:['semi'],dmg:36,sp:.01,ad:.4,kick:.03,rl:1.4,fv:.85,mv:1.08,sc:0,snd:'pistol',cls:'pistol',fb:'pistol'}); // 스토리 3 고혁명 (1.06): 북한 백두산 권총 (CZ 75 계열 · 15발) · K5 와 같은 수치 · 모델 R.bds (mod_guns, 없으면 'pistol') · 9 mm 공용 — ID 뒤에 정의 (바닥에 놓이지 않음)
   const OV0={pgo:.3,ring:.45}; // 겹침이 시작되는 조준 정도 (기본 .6)
 
   /* ── 상태 ── */
@@ -462,7 +462,7 @@
   function hudHTML(){ // 각 조각은 따로 된 요소 (i18n 은 글자 노드 단위)
     const id=cur();if(!id)return'';
     const w=W[id],m=inv.mag[id]|0,p=inv.pool[w.cal]|0,md=w.md[inv.mode[id]|0];
-    let s=`<b>${m}</b> / ${p}<small><span>${w.n}</span>`;
+    let s=`<b>${m}</b> / ${w.inf?'∞':p}<small><span>${w.n}</span>`; // inf: 예비 탄창 무한 (스토리 3 백두산 권총 — 예비는 mod_story3 가 채움)
     if(w.md.length>1||md==='bolt')s+=`<span>${MODE[md]}</span>`;
     if(scoped(id))s+=`<span>${G.i18n&&!G.i18n.D.has('스코프 장착')?'스코프':'스코프 장착'}</span>`; // HUD 전용 키 (터치 버튼 '스코프'→'SCOPE' 와 구분) — 영어 사전에 없으면 예전 키
     s+='</small>';
