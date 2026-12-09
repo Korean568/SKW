@@ -4,10 +4,11 @@
 //   hold  : '!quiet' 뒤 3.4초 → 대본을 붙잡고 lz 로 (S.i 그대로 · 대사 줄 수 그대로)
 //   cp    : 들어갈 때 · 공격을 막을 때마다 체크포인트 (탄약 채움 · 헬기 100) · 캠페인(play)이면 'skw-cp' 에 씀 · start({beat:'lz',d}) 로 그 공격부터 · 망가진 d · 모르는 beat → 처음
 //   death : 몸 2발 → '전사' 카드 → 다시 하기 (같은 공격) · 헬기 0 → '작전 실패' · 같은 자리 3번째 → '난이도 낮추기' 가 다시 하기(+ Enter 안내) 뒤 · Enter 로 다시 하기
-//   xwin  : 남은 공격을 끝내는 훅 → 3.2초 모으기 → '@end' → 장 넘김 카드 (대본으로 돌아감 · critique #7)
+//   xwin  : 남은 공격을 끝내는 훅 → 폐허 수색 (자리 6 · 체크포인트 {w:2,s:1}) → swin (다 찾음) → '수색 완료' → doneT 뒤 3.2초 모으기 → '@end' → 장 넘김 카드 (대본으로 돌아감 · critique #7)
+//           · 수색 체크포인트로 go('lz',{cp}) → 곧장 수색 (공격 · 쉼 없음 · 6곳 모두 남음)
 //   shop  : 아이스크림 가게 돌출 간판 (칸 11) 이 로고가 풀린 뒤 대체 그림이 아님 (남색 · 파랑 픽셀) — 스크린숏은 scratch 로 (--shot=경로)
 //   noext : ?ext=0 → '!quiet' 뒤 곧장 끝 (붙잡지 않음) · go('lz') → intro
-//   en    : 영어: 착륙장 HUD · 전사 카드에 한글 없음
+//   en    : 영어: 착륙장 HUD · 전사 카드 · 수색 목표 줄 · [E] 안내에 한글 없음
 // 헤드리스 SwiftShader · q=LOW · dev.html?mods=all (brand · hazard 포함)
 'use strict';
 const { chromium } = require('playwright');
@@ -98,12 +99,17 @@ const SHOP = `S4.go('lz');await run(3);G.paused=true;const c=G.cam,B=[-19.1,3.2,
       chk(!r.err.length, `death: errors ${JSON.stringify(r.err)}`);
     }
     if (want('xwin')) {
-      const r = await ev(`S4.go('lz');await run(120);const l0=D.lines,o={};o.ok=S4.xwin();await run(2);o.mid={mode:S.mode,i:S.i,xs:S.xs};
+      const r = await ev(`S4.go('lz');await run(120);const l0=D.lines,o={};o.ok=S4.xwin();await run(2);
+        o.sr={mode:S.mode,i:S.i,on:!!S.sr,n:S.sr?S.sr.d.length:0,k:S.sr?S.sr.k:-1,wv:!!S.wv,cps:S.cpd&&S.cpd.s,cpw:S.cpd&&S.cpd.w,hh:S.hh};const cpd=JSON.parse(JSON.stringify(S.cpd));
+        o.ok2=S4.swin();await run(Math.ceil(S4.X4.srch.doneT/.05)+3);o.mid={mode:S.mode,i:S.i,xs:S.xs};
         let i=0;for(;i<400&&S.beat!=='end';i++){${STEP}await null;}o.steps=i;await run(3);const e=document.getElementById('end');
-        o.end={beat:S.beat,xs:S.xs,i:S.i,card:e&&e.style.display,txt:e&&e.innerText.slice(0,80),tr:G.story.TR&&G.story.TR.n};o.dl=D.lines-l0;o.hz=G.hazard.list().length;o.err=G.errors.slice(0,3);
-        G.story.title();await run(2);return o;`);
-      chk(r.ok && r.mid.mode === 'safe' && r.mid.i === 34, `xwin: segment won → mode ${r.mid.mode} (safe adapter) · still holding at ${r.mid.i}`);
+        o.end={beat:S.beat,xs:S.xs,i:S.i,card:e&&e.style.display,txt:e&&e.innerText.slice(0,80),tr:G.story.TR&&G.story.TR.n};o.dl=D.lines-l0;o.hz=G.hazard.list().length;
+        G.story.title();await run(2);S4.go('lz',{cp:cpd});await run(40);o.res={beat:S.beat,mode:S.mode,on:!!S.sr,k:S.sr?S.sr.k:-1,left:S.sr?S.sr.d.filter(x=>!x).length:-1,wv:!!S.wv,w:S.w,e:S4.E.filter(x=>!x.P.dead).length};
+        o.err=G.errors.slice(0,3);G.story.title();await run(2);return o;`);
+      chk(r.ok && r.sr.mode === 'foot' && r.sr.on && r.sr.n === 6 && r.sr.k === 0 && !r.sr.wv && r.sr.i === 34 && r.sr.cps === 1 && r.sr.cpw === 2 && r.sr.hh === 100, `xwin: waves won → search (${r.sr.n} spots, found ${r.sr.k}) · mode ${r.sr.mode} · no wave · checkpoint {w:${r.sr.cpw}, s:${r.sr.cps}} · heli ${r.sr.hh}`);
+      chk(r.ok2 && r.mid.mode === 'safe' && r.mid.i === 34, `swin: search done → mode ${r.mid.mode} (safe adapter) after doneT · still holding at ${r.mid.i}`);
       chk(r.end.beat === 'end' && r.end.xs === 2 && r.end.i === 36 && r.dl === 0 && r.end.card && r.end.card !== 'none', `xwin: hand-back after ${r.steps} steps → '@end' '!end' (S.i ${r.end.i}) → chapter card '${r.end.card}' ${JSON.stringify(r.end.txt)} · lines +${r.dl} · hazards ${r.hz}`);
+      chk(r.res.beat === 'lz' && r.res.mode === 'foot' && r.res.on && r.res.k === 0 && r.res.left === 6 && !r.res.wv && r.res.w === 2 && r.res.e === 0, `xwin: go('lz',{cp:search}) → search again (${r.res.left} left · wave ${r.res.wv} · w ${r.res.w} · enemies ${r.res.e})`);
       chk(!r.err.length, `xwin: errors ${JSON.stringify(r.err)}`);
     }
     if (want('shop')) {
@@ -138,9 +144,12 @@ const SHOP = `S4.go('lz');await run(3);G.paused=true;const c=G.cam,B=[-19.1,3.2,
       await run(110);await new Promise(r=>setTimeout(r,50));o.hud=document.getElementById('s4g').innerText;
       S.plate=0;S.body=0;await run(2);await new Promise(r=>setTimeout(r,50));o.pl=document.getElementById('s4g').innerText;
       S4.heli.hit(500);await run(25);await new Promise(r=>setTimeout(r,50));o.d=document.getElementById('s4d').innerText;S4.retry();await run(2);
-      S4.hurt(0,1);S4.hurt(0,1);await run(25);await new Promise(r=>setTimeout(r,50));o.d2=document.getElementById('s4d').innerText;S4.retry();await run(2);o.err=G.errors.slice(0,3);G.story.title();await run(2);return o;})()`);
-    const all = [r.lull, r.k, r.hud, r.pl, r.d, r.d2].join(' | ');
+      S4.hurt(0,1);S4.hurt(0,1);await run(25);await new Promise(r=>setTimeout(r,50));o.d2=document.getElementById('s4d').innerText;S4.retry();await run(2);
+      S4.xwin();await run(3);await new Promise(r=>setTimeout(r,50));o.sr=document.getElementById('s4g').innerText;S4.me.p=S.sr.P[2].slice();await run(2);await new Promise(r=>setTimeout(r,50));o.sr2=document.getElementById('s4g').innerText;
+      o.err=G.errors.slice(0,3);G.story.title();await run(2);return o;})()`);
+    const all = [r.lull, r.k, r.hud, r.pl, r.d, r.d2, r.sr, r.sr2].join(' | ');
     chk(!KO.test(all) && /Wave 1\/5|KPA/.test(r.hud) && /Helicopter \d+%/.test(r.hud) && /Mission failed/.test(r.d), `en: lz HUD + cards have no Korean — ${JSON.stringify(all.replace(/\s+/g, ' ').slice(0, 330))}`);
+    chk(/Search the ruins \(0\/6\)/.test(r.sr) && /\[E\] Search/.test(r.sr2), `en: search objective + [E] prompt — ${JSON.stringify((r.sr + ' | ' + r.sr2).replace(/\s+/g, ' ').slice(0, 200))}`);
     chk(!r.err.length && !logs.length, `en: errors ${JSON.stringify(r.err.concat(logs).slice(0, 4))}`);
     await p.close();
   }

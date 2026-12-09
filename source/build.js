@@ -83,7 +83,8 @@ if (MODE !== 'naval') {
   const ok = v => typeof v === 'string' && /^[0-9A-Za-z.+-]{1,24}$/.test(v);
   if (ok(label)) code += `\nG.LABEL = ${JSON.stringify(label)};`;
   if (ok(ver)) code += `\nG.VERSION = ${JSON.stringify(ver)};`;
-  console.log(`  버전: ${ok(label) ? label : '(표시 번호 없음)'} (내부 ${ok(ver) ? ver : '-'})`);
+  if (pkg.skwLock === true) code += `\nG.LOCKED = true;`; // 받기 잠금 (desktop/package.json 의 "skwLock") → mod_desktop 의 업데이트 · 새 앱 받기 버튼이 회색 '곧 열려요'
+  console.log(`  버전: ${ok(label) ? label : '(표시 번호 없음)'} (내부 ${ok(ver) ? ver : '-'})${pkg.skwLock === true ? ' · 받기 잠금' : ''}`);
 }
 for (const m of MODS) {
   if (!fs.existsSync(path.join(D, `mod_${m}.js`))) { console.log(`  (없음) mod_${m}.js`); continue; }

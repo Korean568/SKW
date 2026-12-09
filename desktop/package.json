@@ -1,8 +1,9 @@
 {
   "name": "second-korean-wars",
   "productName": "Second Korean Wars",
-  "version": "2.6.6",
+  "version": "2.6.7",
   "skwLabel": "1.06",
+  "skwLock": true,
   "description": "Second Korean Wars (제 2차 한국전쟁) - PC 다운로드판 (itch.io)",
   "author": "CLKKY STUDIO",
   "license": "UNLICENSED",

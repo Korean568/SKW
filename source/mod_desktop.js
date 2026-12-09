@@ -136,6 +136,9 @@
     // App Store 의 이 앱 주소 — 앱을 올린 뒤 'https://apps.apple.com/app/id<번호>' 로 채운다. 비어 있으면 iPhone · iPad 앱에서는 스토어 버튼을 숨김 (itch.io 로 보내지 않음)
     const APP_STORE = '', STORE = ios ? APP_STORE : ITCH, STORE_BTN = ios ? 'App Store ↗' : 'itch.io ↗';
     const oldApp = !UP && !web && !!D && /^(win32|darwin|linux|android)$/.test(D.platform);
+    // 받기 잠금 (desktop/package.json "skwLock": true → build.js 가 G.LOCKED): 업데이트 확인 · 새 앱 받기 버튼을 회색 '곧 열려요' 로 잠근다.
+    // 잠긴 동안 latest.json 이 멈춰 있어 받을 것도 없다. 다시 열면 앱 껍데기가 스스로 새 게임을 받아 'ready' 가 되므로 그때 '지금 적용' 만은 연다
+    const LOCK = !!G.LOCKED, LOCK_T = '곧 열려요', locked = s => LOCK && !(s && s.state === 'ready');
     const FEED = ['https://raw.githubusercontent.com/Korean568/SKW/main/desktop/update/', 'https://korean568.github.io/SKW/desktop/update/'];
     const vn = v => String(v || '0').split('.').map(n => parseInt(n, 10) || 0);
     const vNewer = (a, b) => { const x = vn(a), y = vn(b); for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
@@ -151,11 +154,13 @@
     function uRow() {
       const r = ui && ui.s.querySelector('[data-k=up]'); if (!r) return;
       const s = us, st = s && s.state, $ = q => r.querySelector(q), cur = menu === 'set' && items()[sel];
-      put($('.us'), uask ? '지금 적용하면 처음 화면으로 돌아갑니다' : uText(s));
-      put($('.ue'), st === 'error' && s.error && !shellOld(s) ? '(' + s.error + ')' : '');
+      const lk = locked(s), ck = $('[data-a=upchk]');
+      put($('.us'), lk ? '업데이트는 ' + LOCK_T : uask ? '지금 적용하면 처음 화면으로 돌아갑니다' : uText(s));
+      put($('.ue'), !lk && st === 'error' && s.error && !shellOld(s) ? '(' + s.error + ')' : '');
+      lk ? put(ck, LOCK_T) : ck._t === LOCK_T && put(ck, '업데이트 확인'); ck.disabled = lk; ck.classList.toggle('lock', lk); // 받기 잠금: 회색 · 눌러도 아무 일 없음
       put($('[data-a=upapp]'), uask ? '그래도 적용' : '지금 적용');
       $('[data-a=upapp]').style.display = st === 'ready' ? '' : 'none';
-      $('[data-a=upitch]').style.display = (st === 'old' || shellOld(s)) && STORE ? '' : 'none';
+      $('[data-a=upitch]').style.display = !lk && (st === 'old' || shellOld(s)) && STORE ? '' : 'none'; // 새 앱 받기 (itch.io · App Store): 잠긴 동안 숨김
       $('[data-a=upchk]').classList.toggle('busy', st === 'checking' || st === 'downloading');
       if (cur) { sel = items().indexOf(cur); sel < 0 && (sel = bk()); hi(); } // 버튼이 나타나거나 숨어도 고른 것 그대로 (숨으면 '돌아가기')
     }
@@ -172,7 +177,7 @@
       if (!s || typeof s !== 'object') return;
       us = s; uRow();
       const v = s.latest && s.latest.version;
-      if (!v || v === uSeen || !(s.state === 'ready' || s.state === 'old' || shellOld(s))) return;
+      if (!v || v === uSeen || !(s.state === 'ready' || s.state === 'old' || shellOld(s)) || locked(s)) return; // 받기 잠금: '새 버전 · 새 앱 받기' 알림 없음
       uSeen = v;
       if (s.state === 'ready') toast([`새 버전 ${uLab(s)} 준비됨`], ['지금 적용', uApply]);
       else toast(s.state === 'old' && !s.need && D.platform !== 'android' ? [uText(s), '그래도 안 바뀌면 itch.io 에서 새로 받아 주세요'] : [uText(s)], STORE ? [STORE_BTN, uItch] : null);
@@ -194,7 +199,8 @@
       const label = typeof best.label === 'string' && /^[\w.+-]{1,24}$/.test(best.label) ? best.label : '';
       return { state: vNewer(best.version, G.VERSION || D.gameVersion || D.version) ? 'old' : 'latest', latest: { version: best.version, label }, need: vNewer(best.minShell, D.version), error: null };
     };
-    function uCheck() { // "업데이트 확인"
+    function uCheck() { // "업데이트 확인" (받기 잠금 중이면 아무 일 없음)
+      if (locked(us)) return;
       if (UP) return quiet(UP.check().then(uSet));
       if (oldApp) { uSet({ state: 'checking', latest: us && us.latest }); feed().then(uSet, () => { }); }
     }
@@ -203,7 +209,7 @@
       uask = 0;
       UP && quiet(UP.apply().then(ok => ok || UP.status().then(uSet)));
     }
-    function uItch() { D && STORE && quiet(D.openExternal(STORE)); } // 새 앱 받기: PC · Android = itch.io, iOS = App Store (주소가 있을 때만)
+    function uItch() { !LOCK && D && STORE && quiet(D.openExternal(STORE)); } // 새 앱 받기: PC · Android = itch.io, iOS = App Store (주소가 있을 때만)
 
     /* ── 입력 ── */
     addEventListener('keydown', e => {
@@ -253,7 +259,7 @@ html.touch #dk .g [data-k=q] button{min-width:0;min-height:40px;padding:.25em .2
 #dk input[type=range]{width:clamp(150px,15vw,300px);accent-color:#fff;cursor:pointer}#dk output{min-width:6.5em;color:#fff;font-variant-numeric:tabular-nums}
 #dk .bk{margin-top:1.6em;padding:.45em 2.2em;font:700 1.2em system-ui;letter-spacing:.3em;color:#0b0f14;background:#fff;border:0;border-radius:6px;cursor:pointer;box-shadow:0 6px 30px #fff4}#dk .bk.sel{outline:2px solid #fff;outline-offset:3px}
 #ov .dkb{display:flex;gap:.7em;margin:.2em 0 0}#ov .dkb button{margin:.5em 0 0;padding:.35em 1.5em;font:600 max(11px,1.05vw) system-ui;letter-spacing:.22em;color:#dfe8f2;background:#0006;border:1px solid #fff5;border-radius:6px;box-shadow:none}#ov .dkb button:hover{color:#fff;border-color:#fff}
-#dk [data-k=up]{flex-wrap:wrap}#dk [data-k=up] output{min-width:0;margin-right:.6em}#dk [data-k=up] .us{color:#aebccb}#dk [data-k=up] .ue{color:#ff9a7a;font-size:.85em}#dk .g button.sel{outline:2px solid #fff;outline-offset:2px}#dk .g button.busy{opacity:.5}
+#dk [data-k=up]{flex-wrap:wrap}#dk [data-k=up] output{min-width:0;margin-right:.6em}#dk [data-k=up] .us{color:#aebccb}#dk [data-k=up] .ue{color:#ff9a7a;font-size:.85em}#dk .g button.sel{outline:2px solid #fff;outline-offset:2px}#dk .g button.busy{opacity:.5}#dk .g button.lock,#dk .g button:disabled{color:#8d969f!important;background:#2a2f35!important;border-color:#444b53!important;box-shadow:none!important;cursor:not-allowed;filter:grayscale(1)}
 #ov .dkup{position:absolute;right:2vw;bottom:calc(2vh + 22px);max-width:min(30em,70vw);padding:.7em 2.4em .8em 1em;font:max(11px,.85vw)/1.45 system-ui;color:#dfe8f2;background:#0b0f14e8;border:1px solid #fff3;border-radius:8px;box-shadow:0 6px 24px #0008;animation:dkup .4s ease-out}
 #ov .dkup b{display:block;font-weight:600;color:#fff}#ov .dkup small{display:block;margin-top:.15em;color:#9fb1c4;font-size:.92em}
 #ov .dkup button{margin:.6em 0 0;padding:.3em 1.1em;font:600 1em system-ui;letter-spacing:.08em;color:#0b0f14;background:#fff;border:0;border-radius:5px;box-shadow:none;cursor:pointer}

@@ -35,10 +35,16 @@
     // 1.06 착륙장 방어 (lz): 목표 · 전사 카드 (헬기를 잃음) — 방탄판 HUD · '전사' · '김민철 하사가 쓰러졌다' · 걸어서 조작 안내는 mod_en1 · mod_en5 · mod_i18n
     '▸ 고혁명의 헬기를 지켜라':"▸ Protect Ko Hyeok-myeong's helicopter",
     '작전 실패':'Mission failed','헬기가 파괴되었다':'The helicopter was destroyed',
+    // 1.06 수정판 폐허 수색 (2번째 공격 뒤): 표지 · [E] 안내 · 찾은 물건 알림 (목표 줄 '▸ 폐허를 수색하라 (n/6)' 은 아래 패턴)
+    '폐허 수색':'Search the ruins','수색 완료':'Search complete',
+    '[E] 수색':'[E] Search','수색 중…':'Searching…',
+    '탄약 상자를 찾았다':'Found an ammo crate','방탄판을 찾았다':'Found an armor plate','구급상자를 찾았다':'Found a first-aid kit',
+    '무전기를 찾았다':'Found a radio','지도를 찾았다':'Found a map','북한군 문서를 찾았다':'Found North Korean documents',
   });
-  G.i18n.re([// 수가 들어간 글자 (1.06 착륙장): 헬기 막대 · 공격 표지 · 쉼 세기
+  G.i18n.re([// 수가 들어간 글자 (1.06 착륙장): 헬기 막대 · 공격 표지 · 쉼 세기 · 수색 목표 줄
     [/^헬기 (\d+)%$/,'Helicopter $1%'],
     [/^공격 (\d+)\/(\d+)$/,'Wave $1/$2'],
     [/^다음 공격까지 (\d+)초$/,'Next wave in $1s'],
+    [/^▸ 폐허를 수색하라 \((\d+)\/(\d+)\)$/,'▸ Search the ruins ($1/$2)'],
   ]);
 }

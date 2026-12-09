@@ -3,7 +3,7 @@
  *
  * 만드는 것 (저장소에 커밋하면 바로 배포됨):
  *   update/game.gz      스토리 게임 HTML (오프닝 없음) 을 gzip 한 것 — 브라우저에서 바로 열리지 않는 형식
- *   update/latest.json  { version, label, file, sha256, size, minShell, date }
+ *   update/latest.json  { version, label, file, sha256, size, minShell, date, lock? }
  *
  * 앱(main.js)은 켜질 때 · 켜져 있는 동안 30분마다 · 게임의 "업데이트 확인" 때 latest.json 을 (raw · github.io 둘 다) 보고
  * version 이 지금 것보다 새것이면 game.gz 를 받아 sha256 을 확인한 뒤 사용자 폴더에 저장하고 그 게임을 띄운다 (켜질 때 4초 안에 못 받으면 "지금 적용").
@@ -26,8 +26,15 @@ const DESK = path.join(__dirname, '..');
 const OUT = path.join(DESK, 'update');
 const MIN_SHELL = '1.2.0'; // 자동 업데이트를 처음 넣은 앱 버전
 
-const { version, label } = readVersion();
+const { version, label, lock } = readVersion();
 let prev = null; try { prev = JSON.parse(fs.readFileSync(path.join(OUT, 'latest.json'), 'utf8')); } catch (e) { /* 처음 */ }
+// 받기 잠금 (package.json 의 "skwLock": true): 잠그는 첫 번 한 번만 새 게임(회색 '곧 열려요' 버튼이 든 게임)을 lock: true 로 내고,
+// 그 뒤로는 latest.json · game.gz 를 그대로 둔다 → 설치된 앱(옛 앱 포함 — 앱은 version 이 올라야만 받는다)이 새로 받을 게 없다.
+// 다시 열기: "skwLock": false 로 바꾸고 이 명령을 다시 → lock 없는 새 latest.json → 앱들이 다음 확인 때 받아 간다
+if (lock && prev && prev.lock) {
+  console.log(`[publish-update] 받기 잠금 중 ("skwLock": true) — update/latest.json · game.gz 는 ${prev.version} 그대로 둡니다 (설치된 앱이 새로 받지 않음). 열 때는 desktop/package.json 의 "skwLock" 을 false 로`);
+  process.exit(0);
+}
 const { html } = buildStory();
 const buf = Buffer.from(html, 'utf8');
 const gz = zlib.gzipSync(buf, { level: 9 });
@@ -41,9 +48,10 @@ const meta = {
   size: buf.length,
   minShell: MIN_SHELL,
   date: new Date().toISOString(),
+  ...(lock ? { lock: true } : {}), // 받기 잠금 표시 (앱 껍데기는 모르는 칸이라 무시 — 게임이 G.LOCKED 로 버튼을 잠근다)
 };
 fs.writeFileSync(path.join(OUT, 'latest.json'), JSON.stringify(meta, null, 2) + '\n');
-console.log(`[publish-update] update/game.gz (${(gz.length / 1024).toFixed(0)} KB) · latest.json version ${meta.version} (표시 ${meta.label}) · minShell ${meta.minShell} · sha256 ${meta.sha256.slice(0, 12)}…`);
+console.log(`[publish-update] update/game.gz (${(gz.length / 1024).toFixed(0)} KB) · latest.json version ${meta.version} (표시 ${meta.label}) · minShell ${meta.minShell} · sha256 ${meta.sha256.slice(0, 12)}…${lock ? ' · 받기 잠금 (다음 publish-update 부터 그대로 둠)' : ''}`);
 // 내부 번호를 안 올리고 내용만 바꾸면, 그 번호를 이미 받은 앱은 이 게임을 받지 않는다 → 이미 푸시한 번호라면 version 을 올릴 것
 const vn = (v) => String(v || '0').split('.').map((x) => parseInt(x, 10) || 0);
 const cmp = (a, b) => { const x = vn(a), y = vn(b); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0); return 0; };
