@@ -87,12 +87,12 @@
     '처음 화면':'Title Screen','처음 화면으로':'Back to Title','다시 하기':'Try Again','다시 싸우기':'Fight Again',
     '부활':'Revive','전사':'Killed in Action','건너뛰기 ▸':'Skip ▸','계속하기':'Resume','설정':'Settings','게임 종료':'Quit Game',
     '플레이어':'Player',// 엔딩 크레딧의 플레이어 표시
-    // 홈 (처음 화면): 싱글 · 멀티 · 크레딧 · 싱글 칸 · 장 넘김 카드 (mod_story)
-    '싱글':'Single Player','멀티':'Multiplayer','준비 중':'Coming soon','멀티플레이는 준비 중입니다':'Multiplayer is coming soon',
+    // 홈 (처음 화면): 캠페인 · 온라인 · 크레딧 · 캠페인 칸 · 장 넘김 카드 (mod_story)
+    '캠페인':'Campaign','온라인':'Online','준비 중':'Coming soon','온라인은 준비 중입니다':'Online is coming soon',
     '이어하기':'Continue','처음부터':'New Game','◂ 뒤로':'◂ Back','시작':'Start','취소':'Cancel','뒤로':'Back',
     '다음 이야기':'Next Chapter',
     '크레딧':'Credits',// 홈의 크레딧 버튼 (엔딩을 본 사람만)
-    '난이도':'Difficulty','쉬움':'Easy','어려움':'Hard','난이도 낮추기':'Lower difficulty','난이도 올리기':'Raise difficulty',// 난이도 (싱글 칸 · 설정 — 1.06 부터 처음부터 보임 · 어려움은 엔딩을 본 사람만) · '보통' = 'Medium' (mod_enui — 자막 크기와 같은 말)
+    '난이도':'Difficulty','쉬움':'Easy','어려움':'Hard','난이도 낮추기':'Lower difficulty','난이도 올리기':'Raise difficulty',// 난이도 (캠페인 칸 · 설정 — 1.06 부터 처음부터 보임 · 어려움은 엔딩을 본 사람만) · '보통' = 'Medium' (mod_enui — 자막 크기와 같은 말)
   });
   G.i18n.re([
     [/^고위간부 (\d+)$/,'Senior Official $1'],

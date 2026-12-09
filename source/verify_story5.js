@@ -1,13 +1,13 @@
 // 스토리 5 검증 (주석궁 외부, 폐허가 된 서강시 : 복수) — node verify_story5.js [bot | nogr | beats | death | b2ai | kshot | slow | title | en | touch | finale | plates | m134 | look360 | credits | ext] (인자 없으면 전부)
 // 1.06: 기존 묶음은 1.05 흐름 그대로 (&ext=0 · &diff=easy = 1.05 보통) · 'ext' = 확장 구간 (b1b · rooftop · sweep · c2 — 봇 900걸음 진행 · 사람 수 · 오류 · 대본으로 되돌려 줌 · 체크포인트 · 이어하기)
 // 봇으로 끝 카드까지 · 대사 26줄 = story5.txt (괄호 지문 없음) · 전투 숫자 (100 / 구조물 12 · 25 · 2) · 바닥 총 규칙 · 슬로 모션 · K7 한 발 (자동 · 클릭)
-// · 전사 → 다시 하기 · 홈(싱글 · 멀티 — 장 고르기 없음) · 영어 사전 빠짐 없음 · 터치 버튼 묶음 · G.errors · 콘솔 오류. mod_grounds 없이(대체 경로)도 끝까지
+// · 전사 → 다시 하기 · 홈(캠페인 · 온라인 — 장 고르기 없음) · 영어 사전 빠짐 없음 · 터치 버튼 묶음 · G.errors · 콘솔 오류. mod_grounds 없이(대체 경로)도 끝까지
 // · 결말(finale): 리옥선이 쓰러진 뒤 김민철이 심장을 부여잡음 (실제 G.tick · 슬로 모션 중 실제 시간 3초 · Space 로 못 줄임) → 쓰러짐 (손이 화면 아래로 빠짐) → 3인칭: 김민철 가까이에서 시작해 리옥선까지 두 시신 (16:9 · 4:3 iPad · 가림 없음 · 다른 시신보다 크게) → 끝 카드 · 건너뛰기 · 마지막 총이 K7 이어도 빈 소총 · 다시 시작(start) 하면 결말 상태가 남지 않음
 // · 방탄판 (스토리 1 과 같음: HUD · F 교체 2초 · 예비 3 · 무방비 몸 2발 → 전사 → 다시 하기) · M134 자석 조준 (일부러 6° 빗겨 쏴도 명중)
 // · 엔딩 크레딧(credits): 3인칭 결말 뒤 → 크레딧 → 끝 카드(처음 화면만 · 이어하기 기록 지움) · 내용(이야기 5편 = G.story.CH · 개발사 로고 그림 그대로 · 등장인물 · 쓰러진 이들 · 무기 · 만든 방법 · 영감을 받은 작품 · 감사) · 마지막 줄까지 · 4배 빨리 · Esc/Enter/버튼
 //   · 영어(한국어 없음) · 터치 배치 · 크레딧이 시작되면 엔딩을 본 것 → 홈에 '크레딧' 버튼 (홈에서 연 크레딧은 verify_home.js ending) · 음악 'credits' → 꺼짐 · 정리(다시 시작 · 처음 화면 · 장면 점프 · 언어) · 오류 없음
 //   · 저절로 끝날 때 밝은 장면이 한 프레임도 비치지 않음 · Android 뒤로 가기 = 일시정지 · 세로 화면 멈춤 · 영어 홈 버튼 한 줄
-//   (홈 · 싱글 칸 · 이어하기 · 장 넘김(캠페인)은 verify_home.js)
+//   (홈 · 캠페인 칸 · 이어하기 · 장 넘김(캠페인)은 verify_home.js)
 const fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
 const FLAGS = ['--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--autoplay-policy=no-user-gesture-required'];
@@ -186,7 +186,7 @@ function expected() {
     say(ok && !r.errs.length && !logs.length, 'slow motion under the real G.tick (G.dt = .05·timeK, story clock raw): ' + JSON.stringify(r.o[0]) + ' ×' + r.o.length);
     await p.close();
   }
-  // g) 홈: 싱글 · 멀티 (장 고르기 없음) · 이어하기 줄 = 스토리 5 제목 · begin(5) · title() 로 깨끗하게 (싱글 칸 닫힘) · ?story=5&scene=b2 · 일시정지 이름
+  // g) 홈: 캠페인 · 온라인 (장 고르기 없음) · 이어하기 줄 = 스토리 5 제목 · begin(5) · title() 로 깨끗하게 (캠페인 칸 닫힘) · ?story=5&scene=b2 · 일시정지 이름
   if (want('title')) {
     let [p, logs] = await open('&lang=ko&desktop');
     let r = await p.evaluate(`(()=>{${STEP}G.story.title();const o={};o.ch=document.querySelectorAll('#ov .ch').length;o.hm=[...document.querySelectorAll('#ov .hm button')].filter(e=>e.style.display!=='none').map(e=>e.firstChild.nodeValue);
@@ -197,29 +197,29 @@ function expected() {
       Object.assign(o,{off:!G.story5.on,grounds:!!G.grounds.on,ext:G.ruins.ext,timeK:G.timeK,bound:!!G.arms.bound,blown:!!(P.doors&&P.doors.blown),hole:P.hole,cabin:G.cabin.on,ovd:document.getElementById('ov').style.display,
         palace:!!G.palace.on,ruins:!!G.ruins.on,kit:[G.grounds.kit.cabin.on,...G.grounds.kit.chutes.map(c=>c.on),...G.grounds.kit.charges.map(c=>c.on),...G.grounds.kit.ropes.map(c=>c.on)].some(Boolean),
         hud:getComputedStyle(document.getElementById('s5h')).display,view:G.story.H.v,sp:getComputedStyle(document.querySelector('#ov .sp')).visibility,errs:G.errors.slice()});
-      // 키보드: 숫자(예전 장 고르기)는 아무 일 없음 · 아래 화살표는 싱글 → 멀티 → 싱글
+      // 키보드: 숫자(예전 장 고르기)는 아무 일 없음 · 아래 화살표는 캠페인 → 온라인 → 캠페인
       for(const d of [1,2,3,4,5])dispatchEvent(new KeyboardEvent('keydown',{code:'Digit'+d}));for(let i=0;i<2;i++){${STEP}}o.digit={s1:G.story.S.on,s5:G.story5.on,view:G.story.H.v,ov:document.getElementById('ov').style.display};
       const fc=()=>(document.querySelector('#ov .f')||{}).className;dispatchEvent(new KeyboardEvent('keydown',{code:'ArrowDown'}));o.d1=fc();dispatchEvent(new KeyboardEvent('keydown',{code:'ArrowDown'}));o.wrap=fc();
       return o;})()`);
-    say(r.ch === 0 && JSON.stringify(r.hm) === JSON.stringify(['싱글', '멀티']) && /이어하기/.test(r.t5) && /스토리 5 — 주석궁 외부, 폐허가 된 서강시 : 복수/.test(r.t5) && r.on && r.ov === 'none' && /스토리 5 — 주석궁 외부/.test(r.pause) && r.tkMid < 1
+    say(r.ch === 0 && JSON.stringify(r.hm) === JSON.stringify(['캠페인', '온라인']) && /이어하기/.test(r.t5) && /스토리 5 — 주석궁 외부, 폐허가 된 서강시 : 복수/.test(r.t5) && r.on && r.ov === 'none' && /스토리 5 — 주석궁 외부/.test(r.pause) && r.tkMid < 1
       && r.off && !r.grounds && r.ext == null && !(r.timeK < 1) && !r.bound && !r.blown && r.hole == null && r.cabin === true && r.ovd === 'grid' && r.view === 'home' && r.sp === 'hidden' && !r.palace && !r.ruins && !r.kit && r.hud === 'none'
-      && !r.digit.s1 && !r.digit.s5 && r.digit.view === 'home' && r.digit.ov === 'grid' && r.d1 === 'mt f' && r.wrap === 'sg f' && !r.errs.length && !logs.length, 'title: home 싱글 · 멀티 (no chapter list · digits do nothing), 이어하기 line names Story 5, begin(5), pause name, title() cleans up and closes the Single panel: ' + JSON.stringify(r) + ' ' + JSON.stringify(logs.slice(0, 3)));
-    // PC 홈(?desktop): 싱글 · 멀티 · 설정 줄 · 조작 안내 · 로고 / 싱글 칸(이어하기 줄) 이 PC판 기본 창(1280×720)과 흔한 창 크기 안에 다 들어감
+      && !r.digit.s1 && !r.digit.s5 && r.digit.view === 'home' && r.digit.ov === 'grid' && r.d1 === 'mt f' && r.wrap === 'sg f' && !r.errs.length && !logs.length, 'title: home 캠페인 · 온라인 (no chapter list · digits do nothing), 이어하기 line names Story 5, begin(5), pause name, title() cleans up and closes the Campaign panel: ' + JSON.stringify(r) + ' ' + JSON.stringify(logs.slice(0, 3)));
+    // PC 홈(?desktop): 캠페인 · 온라인 · 설정 줄 · 조작 안내 · 로고 / 캠페인 칸(이어하기 줄) 이 PC판 기본 창(1280×720)과 흔한 창 크기 안에 다 들어감
     for (const [w, h] of [[1280, 720], [1366, 768], [1536, 730], [1920, 1080], [960, 540]]) {
       await p.setViewportSize({ width: w, height: h });
       const q = await p.evaluate(`(()=>{const fit=()=>{const ov=document.getElementById('ov'),L=[...ov.querySelectorAll('*')].filter(e=>e.offsetParent&&e.getBoundingClientRect().height>0).map(e=>e.getBoundingClientRect());
         return {top:Math.min(...L.map(r=>r.top))|0,bottom:Math.max(...L.map(r=>r.bottom))|0,right:Math.max(...L.map(r=>r.right))|0};};
         G.story.title();const a=fit();G.story.save(5);G.story.title();document.querySelector('#ov .sg').click();const b=fit();G.story.save(0);G.story.title();return {home:a,single:b,w:innerWidth,h:innerHeight};})()`);
-      say([q.home, q.single].every(x => x.top >= 0 && x.bottom <= q.h && x.right <= q.w), `PC home ${w}×${h} fits (home · Single panel): ` + JSON.stringify(q));
+      say([q.home, q.single].every(x => x.top >= 0 && x.bottom <= q.h && x.right <= q.w), `PC home ${w}×${h} fits (home · Campaign panel): ` + JSON.stringify(q));
     }
-    // 엔딩을 본 뒤(크레딧 버튼 · 난이도 줄 — 홈 · 싱글 칸이 한 줄씩 길어짐)에도 같은 창 크기 안에 다 들어감
+    // 엔딩을 본 뒤(크레딧 버튼 · 난이도 줄 — 홈 · 캠페인 칸이 한 줄씩 길어짐)에도 같은 창 크기 안에 다 들어감
     await p.evaluate(() => G.story.done());
     for (const [w, h] of [[1280, 720], [1366, 768], [1536, 730], [1920, 1080], [960, 540]]) {
       await p.setViewportSize({ width: w, height: h });
       const q = await p.evaluate(`(()=>{const fit=()=>{const ov=document.getElementById('ov'),L=[...ov.querySelectorAll('*')].filter(e=>e.offsetParent&&e.getBoundingClientRect().height>0).map(e=>e.getBoundingClientRect());
         return {top:Math.min(...L.map(r=>r.top))|0,bottom:Math.max(...L.map(r=>r.bottom))|0,right:Math.max(...L.map(r=>r.right))|0};};
         G.story.save(5);G.story.title();const a=fit();a.cd=document.querySelector('#ov .cd').offsetHeight;document.querySelector('#ov .sg').click();const b=fit();b.df=document.querySelector('#ov .df').offsetHeight;G.story.save(0);G.story.title();return {home:a,single:b,w:innerWidth,h:innerHeight};})()`);
-      say([q.home, q.single].every(x => x.top >= 0 && x.bottom <= q.h && x.right <= q.w) && q.home.cd > 0 && q.single.df > 0, `PC home ${w}×${h} fits after the ending (home with 크레딧 · Single panel with 난이도): ` + JSON.stringify(q));
+      say([q.home, q.single].every(x => x.top >= 0 && x.bottom <= q.h && x.right <= q.w) && q.home.cd > 0 && q.single.df > 0, `PC home ${w}×${h} fits after the ending (home with 크레딧 · Campaign panel with 난이도): ` + JSON.stringify(q));
     }
     await p.close();
     [p, logs] = await open('&lang=ko&story=5&scene=b2');
@@ -280,11 +280,11 @@ function expected() {
     say(r.intro.set === '' && !r.intro.move && r.b1.set === 's5g' && /\bfire\b/.test(r.b1.btn) && /\baim\b/.test(r.b1.btn) && /\bplate\b/.test(r.b1.btn) && !r.b1.move && r.b1.look
       && r.b2.set === 's5' && r.b2.move === 1 && /\bfire\b/.test(r.b2.btn) && /\breload\b/.test(r.b2.btn) && /\bcrouch\b/.test(r.b2.btn) && /\bplate\b/.test(r.b2.btn) && r.plateTap && r.plateHl
       && r.kshot.set === 's5k' && r.kshot.btn === 'fire' && r.pk === 'Enter' && r.bot.set === '' && !logs.length, 'touch sets: ' + JSON.stringify(r));
-    // 홈(싱글 · 멀티)이 짧은 가로 화면(844×390 · 667×375)에 다 들어감 · 손가락 44px 이상 (자세한 배치는 verify_home.js)
+    // 홈(캠페인 · 온라인)이 짧은 가로 화면(844×390 · 667×375)에 다 들어감 · 손가락 44px 이상 (자세한 배치는 verify_home.js)
     for (const [w, h] of [[844, 390], [667, 375]]) {
       await p.setViewportSize({ width: w, height: h });
       const q = await p.evaluate(`(()=>{G.story.title();const L=[...document.querySelectorAll('#ov .hm button')].filter(e=>e.style.display!=='none').map(e=>e.getBoundingClientRect()),ov=document.getElementById('ov');return {n:L.length,bottom:Math.max(...L.map(r=>r.bottom))|0,top:Math.min(...L.map(r=>r.top))|0,hMin:Math.min(...L.map(r=>r.height))|0,h:innerHeight,scroll:ov.scrollHeight>ov.clientHeight+1};})()`);
-      say(q.n === 2 && q.bottom <= q.h && q.top >= 0 && q.hMin >= 44, `touch home ${w}×${h}: 싱글 · 멀티 within the screen, ≥44 px ` + JSON.stringify(q));
+      say(q.n === 2 && q.bottom <= q.h && q.top >= 0 && q.hMin >= 44, `touch home ${w}×${h}: 캠페인 · 온라인 within the screen, ≥44 px ` + JSON.stringify(q));
     }
     await p.close();
   }
@@ -599,7 +599,7 @@ function expected() {
       o.errs=G.errors.slice();return o;})()`);
     say(r.secs >= 90 && r.secs <= 112 && r.fdEnd > .95 && r.uiEnd < .05 && !r.flash.length && r.beat === 'end' && !r.on && r.music === 'off' && r.bk > .95 && /스토리 5 — 끝/.test(r.end) && JSON.stringify(r.btns) === '["처음 화면"]' && !/다시 하기/.test(r.end) && r.save0 === 0 && r.save === 0 && r.save2 === 0 && r.ends.skip === 0 && !r.cls && r.crDisp === 'none'
       && r.title.ov === 'grid' && !r.title.on && r.title.music === 'calm' && !r.title.cr && r.title.view === 'home' && r.title.ct === 'none' && r.end2 === 'grid' && r.retry.beat === 'intro' && r.retry.on && !r.retry.cr && r.retry.music === 'calm' && !r.retry.cls && r.retry.timeK === 1 && !r.errs.length,
-      `credits roll to the end at normal speed (${r.secs} s) → black (no lit frame between the fade and the card) → end card (music off, only 처음 화면, campaign save cleared when the credits start) · 처음 화면 → home (Single panel: no 이어하기) · restart → Story 5 intro, nothing left over: ` + JSON.stringify(r));
+      `credits roll to the end at normal speed (${r.secs} s) → black (no lit frame between the fade and the card) → end card (music off, only 처음 화면, campaign save cleared when the credits start) · 처음 화면 → home (Campaign panel: no 이어하기) · restart → Story 5 intro, nothing left over: ` + JSON.stringify(r));
     // 5) 건너뛰기: Esc (PC판: 일시정지 메뉴가 아니라 건너뛰기) · Enter · '건너뛰기 ▸' 버튼 → 끝 카드
     r = await p.evaluate(`(()=>{const C=G.credits,S5=G.story5,S=S5.S,o={};
       const one=f=>{S5.go('credits');for(let j=0;j<60;j++){${STEP}}f();for(let j=0;j<3;j++){${STEP}}return {end:document.getElementById('end').style.display,beat:S.beat,on:C.on,menu:G.desktop.menu,paused:!!G.paused,music:G.sfx.mode(),skip:(C.D.ends.slice(-1)[0]||{}).skip};};
@@ -614,10 +614,10 @@ function expected() {
     say(['esc', 'enter', 'btn'].every(k => r[k].end === 'grid' && r[k].beat === 'end' && !r[k].on && r[k].menu === '' && !r[k].paused && r[k].skip === 1 && r[k].music === 'off') && /건너뛰기 ▸/.test(r.btnTxt)
       && r.held.menu === '' && !r.held.paused && r.held.end === 'grid' && r.held.beat === 'end' && !r.errs.length,
       'skip to the end card with Esc (not the pause menu) · Enter · the 건너뛰기 ▸ button · holding Esc (auto-repeat) does not open the pause menu: ' + JSON.stringify(r));
-    // 6) 스토리 5 크레딧을 본 뒤(엔딩을 봄): 홈에 크레딧 버튼 (싱글 · 멀티 아래 — 앱 줄은 설정 · 게임 종료 그대로) · 지금까지의 크레딧은 모두 스토리 5 에서 (from 's5') · 옛 미리 보기 버튼(.cr)은 없음
+    // 6) 스토리 5 크레딧을 본 뒤(엔딩을 봄): 홈에 크레딧 버튼 (캠페인 · 온라인 아래 — 앱 줄은 설정 · 게임 종료 그대로) · 지금까지의 크레딧은 모두 스토리 5 에서 (from 's5') · 옛 미리 보기 버튼(.cr)은 없음
     r = await p.evaluate(`(()=>{G.story.title();for(let j=0;j<3;j++){${STEP}}const cd=document.querySelector('#ov .hm .cd');return {old:!!document.querySelector('#ov .cr'),seen:G.story.seen(),cd:!!cd&&cd.style.display!=='none'&&cd.offsetHeight>0,hm:[...document.querySelectorAll('#ov .hm button')].filter(e=>e.style.display!=='none').map(e=>e.firstChild.nodeValue),row:[...document.querySelectorAll('#ov .dkb button')].map(e=>e.textContent),from:G.credits.D.ends.map(e=>e.from),errs:G.errors.slice()};})()`);
-    say(!r.old && r.seen === 1 && r.cd && JSON.stringify(r.hm) === JSON.stringify(['싱글', '멀티', '크레딧']) && JSON.stringify(r.row) === JSON.stringify(['설정', '게임 종료']) && r.from.every(f => f === 's5') && !r.errs.length,
-      'after the Story 5 credits the ending counts as seen → home 싱글 · 멀티 · 크레딧 (app row 설정 · 게임 종료 unchanged) · every roll so far came from Story 5: ' + JSON.stringify({ old: r.old, seen: r.seen, hm: r.hm, row: r.row, from: [...new Set(r.from)] }));
+    say(!r.old && r.seen === 1 && r.cd && JSON.stringify(r.hm) === JSON.stringify(['캠페인', '온라인', '크레딧']) && JSON.stringify(r.row) === JSON.stringify(['설정', '게임 종료']) && r.from.every(f => f === 's5') && !r.errs.length,
+      'after the Story 5 credits the ending counts as seen → home 캠페인 · 온라인 · 크레딧 (app row 설정 · 게임 종료 unchanged) · every roll so far came from Story 5: ' + JSON.stringify({ old: r.old, seen: r.seen, hm: r.hm, row: r.row, from: [...new Set(r.from)] }));
     // 7) 정리: 크레딧 중 처음 화면으로(일시정지 메뉴) · 장면 점프(전사 뒤 다시 하기 경로 = go) · 언어 바꾸기 → 남는 것 없음
     r = await p.evaluate(`(()=>{const C=G.credits,S5=G.story5,o={};G.story.begin(5);
       S5.go('credits');for(let j=0;j<40;j++){${STEP}}G.desktop.pause();G.desktop.toTitle();for(let j=0;j<3;j++){${STEP}}
@@ -670,7 +670,7 @@ function expected() {
       const ov = (a, b) => a && b && a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b;
       const box4 = [...r.hm, r.lng, r.lg].filter(Boolean), okT = !r.cr && r.hm.length >= 3 && r.hm.every(b => b.h >= 44 && b.b <= r.vh && b.r <= r.vw && b.t >= 0 && b.l >= 0) && box4.every((a, i) => box4.every((c, j) => i === j || !ov(a, c))) && (!r.lng || r.lng.b <= r.vh + 8);
       const okS = r.sk.w >= 46 && r.sk.h >= 46 && r.sk.r <= r.vw - 10 && r.sk.b <= r.vh - 8 && r.sk.l >= 0 && r.sk.t >= 0 && !ov(r.sk, r.hn) && r.hn.l >= 0 && r.kbd === 'none' && /화면을 누르고 있으면/.test(r.hnTxt) && r.col.l >= 16 && r.col.r <= r.vw - 16 && r.set === '' && !r.tcBtns.filter(a => a !== 'pause').length;
-      say(okT && okS, `touch ${w}×${h}: home buttons 싱글 · 멀티 · app row ${JSON.stringify(r.hm)} (≥44 px, on screen, clear of each other, the language toggle and the logo ${JSON.stringify(r.lg)}, no 크레딧), credits skip button ${JSON.stringify(r.sk)} (≥46 px, inside the safe margins, clear of the hint ${JSON.stringify(r.hn)}), column ${r.col.l}–${r.col.r} of ${r.vw}, no touch combat buttons`);
+      say(okT && okS, `touch ${w}×${h}: home buttons 캠페인 · 온라인 · app row ${JSON.stringify(r.hm)} (≥44 px, on screen, clear of each other, the language toggle and the logo ${JSON.stringify(r.lg)}, no 크레딧), credits skip button ${JSON.stringify(r.sk)} (≥46 px, inside the safe margins, clear of the hint ${JSON.stringify(r.hn)}), column ${r.col.l}–${r.col.r} of ${r.vw}, no touch combat buttons`);
       // 손가락: 화면을 누르고 있기 = 4배 · 건너뛰기 버튼 탭 = 끝 카드
       const t0 = await p.evaluate(() => G.credits.S.t);
       await p.touchscreen.tap(w / 2, h / 2); // 짧은 탭은 건너뛰지 않음
@@ -681,7 +681,7 @@ function expected() {
       const after = await p.evaluate(`(()=>{for(let j=0;j<3;j++){${STEP}}return {on:G.credits.on,end:document.getElementById('end').style.display,errs:G.errors.slice()};})()`);
       say(box && ff[0] >= 3.9 && Math.abs(ff[1] - 1) < .01 && ff[2] && !after.on && after.end === 'grid' && !after.errs.length && !logs.length, `touch ${w}×${h}: press-and-hold ×4 (${ff[0]} s per 1 s), release ×1 (${ff[1]}), tap 건너뛰기 → end card: ` + JSON.stringify(after) + JSON.stringify(logs.slice(0, 2)));
       if (w === 844) {
-        // Android 뒤로 가기 (앱이 window.skwBack 호출 · false = 앱 종료 안내): 홈 = false · 싱글 칸 · 처음부터 확인 = 닫기(true) · 스토리 5 크레딧 = 일시정지 메뉴 (다른 장면과 같음)
+        // Android 뒤로 가기 (앱이 window.skwBack 호출 · false = 앱 종료 안내): 홈 = false · 캠페인 칸 · 처음부터 확인 = 닫기(true) · 스토리 5 크레딧 = 일시정지 메뉴 (다른 장면과 같음)
         const bb = await p.evaluate(`(()=>{G.story.title();for(let j=0;j<3;j++){${STEP}}const H=G.story.H,o={home:window.skwBack()};
           document.querySelector('#ov .sg').click();o.sp=window.skwBack();o.v1=H.v;
           G.story.save(3);G.story.title();document.querySelector('#ov .sg').click();document.querySelector('#ov .nw').click();o.cf0=H.cf;o.cf=window.skwBack();o.cf1={cf:H.cf,v:H.v};o.sp2=window.skwBack();o.v2=H.v;G.story.save(0);
@@ -693,7 +693,7 @@ function expected() {
         const rot2 = await p.evaluate(`(async()=>{const t=G.credits.S.t;await G.test.run(20,.05);const o={por:G.touch.portrait(),paused:!!G.paused,d:+(G.credits.S.t-t).toFixed(2),on:G.credits.on};G.credits.skip();for(let j=0;j<3;j++){${STEP}}o.end=document.getElementById('end').style.display;o.errs=G.errors.slice();return o;})()`);
         say(bb.home === false && bb.sp === true && bb.v1 === 'home' && bb.cf0 === 1 && bb.cf === true && bb.cf1.cf === 0 && bb.cf1.v === 'single' && bb.sp2 === true && bb.v2 === 'home'
           && bb.s5.ret === true && bb.s5.menu === 'pause' && bb.s5.on && bb.s5.paused && rot.por && rot.paused && rot.d === 0 && rot.on && !rot2.por && !rot2.paused && Math.abs(rot2.d - 1) < .01 && rot2.end === 'grid' && !rot2.errs.length,
-          `touch ${w}×${h}: Android back — home → false (exit prompt) · confirm → Single panel → home (true) · opens the pause menu over Story 5 credits · portrait holds Story 5 credits: ` + JSON.stringify({ bb, rot, rot2 }));
+          `touch ${w}×${h}: Android back — home → false (exit prompt) · confirm → Campaign panel → home (true) · opens the pause menu over Story 5 credits · portrait holds Story 5 credits: ` + JSON.stringify({ bb, rot, rot2 }));
       }
       if (w === 667) {
         // 영어 · 앱(설정 · 게임 종료): 휴대폰 좁은 화면에서도 버튼 한 줄 (한국어와 같음) · 오른쪽 칸의 로고와 겹치지 않음

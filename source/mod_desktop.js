@@ -296,7 +296,7 @@ ${ios ? '<span>개인정보</span><div data-k=pp><button data-a=privacy>개인�
         // 타이틀: 설정 · 게임 종료 버튼, 버전
         const o = ov();
         if (o) {
-          let bar = o.querySelector('.dkb'); // 처음 화면이 싱글 · 멀티 아래에 둔 작은 버튼 줄: 설정 · 게임 종료
+          let bar = o.querySelector('.dkb'); // 처음 화면이 캠페인 · 온라인 아래에 둔 작은 버튼 줄: 설정 · 게임 종료
           if (!bar) bar = G.el('div', { className: 'dkb' }, o);
           bar.insertBefore(G.el('button', { textContent: '설정', onclick: () => settings('title') }, bar), bar.firstChild);
           canQuit && G.el('button', { textContent: '게임 종료', onclick: quit }, bar);

@@ -1,5 +1,5 @@
 // 빌드 검증 (스토리 게임): node verify.js [서버 루트(이 폴더의 한 단계 위) 기준 경로 — 먼저 npm run build:story 로 source/story.html 을 만들고 source/story.html 을 넘김]
-// 등급 전환·리사이즈 · 스토리 1 처음부터 끝까지 진행(총격전은 자동 플레이) → 장 넘김 카드 → 스토리 2 · 패배 경로 · 실시간 루프와 홈(Enter = 싱글 → Enter = 처음부터) · WebGPU 미지원 안내
+// 등급 전환·리사이즈 · 스토리 1 처음부터 끝까지 진행(총격전은 자동 플레이) → 장 넘김 카드 → 스토리 2 · 패배 경로 · 실시간 루프와 홈(Enter = 캠페인 → Enter = 처음부터) · WebGPU 미지원 안내
 const { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 // 빌드의 오프닝 <script src="clkky-opening.js"> 는 배포 때 HTML 옆에 놓이는 파일 — source/story.html 옆에는 없어 404 콘솔 오류가 됨 → 저장소 맨 위의 실제 파일로 응답 (verify_campaign 과 같은 방식)
 const ROOT = path.join(__dirname, '..'), OPENING = path.join(ROOT, 'clkky-opening.js');
@@ -28,10 +28,10 @@ const STEP = `const dt=.05;G.time+=dt;G.dt=dt;G.frame++;G.lights.length=0;for(co
     for (let k = 0; k < 6; k++) { [p, logs] = await open('', { width: 1280, height: 720 }); let ok = 0;
       for (let i = 0; i < 25 && !ok; i++) { await p.waitForTimeout(1000); ok = await p.evaluate(() => window.G && G.ready && !G.dead && G.frame > 20).catch(() => 0); }
       if (ok) break; lost++; await p.close(); }
-    const f0 = await p.evaluate(() => G.frame); await p.keyboard.press('Enter'); await p.waitForTimeout(800); // 홈: Enter = 싱글 (싱글 칸이 열림)
-    const v = await p.evaluate(() => ({ view: G.story.H.v, on: !!G.story.S.on })); await p.keyboard.press('Enter'); await p.waitForTimeout(6000); // 싱글 칸: 저장 없음 → Enter = 처음부터
+    const f0 = await p.evaluate(() => G.frame); await p.keyboard.press('Enter'); await p.waitForTimeout(800); // 홈: Enter = 캠페인 (캠페인 칸이 열림)
+    const v = await p.evaluate(() => ({ view: G.story.H.v, on: !!G.story.S.on })); await p.keyboard.press('Enter'); await p.waitForTimeout(6000); // 캠페인 칸: 저장 없음 → Enter = 처음부터
     const s = await p.evaluate(() => ({ frame: G.frame, beat: G.story.S.beat, on: !!G.story.S.on, dead: !!G.dead, save: G.story.saved(), errs: G.errors }));
-    say(s.frame > f0 && v.view === 'single' && !v.on && s.on && s.save === 1 && !s.dead && !s.errs.length, `realtime start: Enter → Single panel ${JSON.stringify(v)} → Enter → Story 1 (device-loss retries ${lost}): ` + JSON.stringify(s) + ' ' + JSON.stringify(logs.slice(0, 3))); await p.close(); }
+    say(s.frame > f0 && v.view === 'single' && !v.on && s.on && s.save === 1 && !s.dead && !s.errs.length, `realtime start: Enter → Campaign panel ${JSON.stringify(v)} → Enter → Story 1 (device-loss retries ${lost}): ` + JSON.stringify(s) + ' ' + JSON.stringify(logs.slice(0, 3))); await p.close(); }
   await b.close();
   { const b2 = await chromium.launch({ args: ['--disable-gpu', '--disable-features=WebGPU'] }), p = await b2.newPage(); await p.goto(U); await p.waitForTimeout(2000);
     const t = await p.evaluate(() => (document.getElementById('fatal') || {}).innerText || ''); say(/WebGPU/.test(t), 'unsupported message: ' + t.replace(/\s+/g, ' ').slice(0, 80)); await b2.close(); }

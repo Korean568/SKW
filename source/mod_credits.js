@@ -95,7 +95,7 @@
     return true;
   }
   function stop(){if(!S.on) return;S.on=0;S.hold=0;S.onEnd=null;el&&(el.className='');document.documentElement.classList.remove('cred');}
-  let eat=0;// 롤 위를 누른 채(빨리 감기) 롤이 끝나면: 그 손가락 · 마우스를 뗄 때 생기는 click 한 번은 버림 — 롤이 닫힌 자리에 나온 홈 버튼(싱글 · 크레딧)이나 끝 카드 버튼이 눌리지 않게 (새로 누르면 풀림)
+  let eat=0;// 롤 위를 누른 채(빨리 감기) 롤이 끝나면: 그 손가락 · 마우스를 뗄 때 생기는 click 한 번은 버림 — 롤이 닫힌 자리에 나온 홈 버튼(캠페인 · 크레딧)이나 끝 카드 버튼이 눌리지 않게 (새로 누르면 풀림)
   function finish(skip){
     if(!S.on) return;const f=S.onEnd;eat=S.hold?1:0;D.ends.push({from:S.from,skip:skip?1:0,t:+S.t.toFixed(2)});
     stop();try {G.sfx.music('off',skip?.25:1.2);} catch (e){}

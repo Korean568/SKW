@@ -1,5 +1,5 @@
 'use strict';
-/* STORY — 홈(싱글 · 멀티) · 캠페인(장 넘김 카드 · 이어하기 저장) · 스토리 1: 컷신 · 자동 대사 · 전투 인계 */
+/* STORY — 홈(캠페인 · 온라인) · 캠페인(장 넘김 카드 · 이어하기 저장) · 스토리 1: 컷신 · 자동 대사 · 전투 인계 */
 {
   const C=G.cabin,PP=G.people,sin=Math.sin,cos=Math.cos,PI=Math.PI,cl=G.clamp,R=Math.random;
   const wrp=a=>Math.atan2(sin(a),cos(a));// 각도 −π…π (시점 한 바퀴: 짧은 쪽으로 돌기)
@@ -251,11 +251,11 @@
     for(const k of ['engine','cabin','wind','siren','missile']) G.sfx.loop(k,0);document.pointerLockElement&&document.exitPointerLock();
     for(const n of [2,3,4,5]) try {const st=G['story' + n];st&&st.on&&st.stop&&st.stop();} catch (e){G.err('[story] ' + e);}
     C.on=true;for(const k in SCN) G[SCN[k]]&&(G[SCN[k]].on=false);G.grounds&&(G.grounds.on=false);G.ruins&&(G.ruins.ext=null);G.timeK=1;S.on=0;S.beat='title';S.cm='title';S.blk=0;wait.length=0;stage();
-    G.setEnv({sunEl:34,sunAz:65,indoor:0,exposure:1});ui.end.style.display='none';home('home');// 싱글 칸 · 확인 · 멀티 안내는 닫힌 홈으로
+    G.setEnv({sunEl:34,sunAz:65,indoor:0,exposure:1});ui.end.style.display='none';home('home');// 캠페인 칸 · 확인 · 온라인 안내는 닫힌 홈으로
     if(!q){ui.ov.style.display='grid';G.sfx.music('calm');}
  }
 
-  /* ── 캠페인 (싱글): 스토리 1 → 2 → 3 → 4 → 5 → 엔딩 크레딧 → 끝 카드 (처음 화면만) ──
+  /* ── 캠페인: 스토리 1 → 2 → 3 → 4 → 5 → 엔딩 크레딧 → 끝 카드 (처음 화면만) ──
      이어하기 저장: 스토리 n 이 캠페인 안에서(이어하기 · 처음부터 · 장 넘김) 시작할 때 n 을 적고, 스토리 n(1~4)을 끝내 장 넘김 카드가 뜰 때 n+1 을 적음
      → 이어하기 = 그 스토리의 처음 · 스토리 5 를 마치면(엔딩 크레딧) 지움.
      시험 훅(G.story.begin · ?story=N · G.storyN.start)으로 시작할 때는 적지 않음. 브라우저 · PC판(Electron) · Android/iOS 앱 모두 localStorage —
@@ -279,7 +279,7 @@
   function saved(){mig||migrate();let v;try {v=localStorage.getItem(SKEY);} catch (e){return mem;}const n=+v;return n>=1&&n<=5?n|0:mem;}
   function save(n){mig||migrate();mem=n>=1&&n<=5?n|0:0;try {mem?localStorage.setItem(SKEY,String(mem)):localStorage.removeItem(SKEY);} catch (e){}}
   function play(n,o){save(n);camp=n>=1&&n<=5?n|0:0;begin(n,o);}// 캠페인 시작 (이어하기 · 처음부터 · 장 넘김) — camp = 이 실행이 캠페인의 스토리 n (체크포인트를 저장소에 씀) · o = 이어 할 체크포인트
-  const done=()=>{save(0);cpClear();hzOff();unlock();};// 스토리 5 를 마침 (mod_story5: 엔딩 크레딧이 시작될 때 · 끝 카드) → 홈의 싱글 칸은 처음부터만 · 엔딩을 봄 (크레딧 도중에 나가도)
+  const done=()=>{save(0);cpClear();hzOff();unlock();};// 스토리 5 를 마침 (mod_story5: 엔딩 크레딧이 시작될 때 · 끝 카드) → 홈의 캠페인 칸은 처음부터만 · 엔딩을 봄 (크레딧 도중에 나가도)
 
   /* ── 엔딩을 본 사람 ('skw-ending' = '1'): 홈의 '크레딧' 버튼 · 난이도 — 한 번 켜지면 그대로 (캠페인 저장을 지워도 · 처음부터 해도). 켜지는 때: 스토리 5 결말이 엔딩 크레딧으로 넘어갈 때(done) · 0.20 기록에 스토리 5 가 있을 때(migrate) ── */
   function seen(){mig||migrate();if(ended<0){ended=0;try {ended=localStorage.getItem(EKEY)==='1'?1:0;} catch (e){}}return ended;}
@@ -288,7 +288,7 @@
     dApply();
  }
 
-  /* ── 난이도 ('skw-diff' · 1.06): 쉬움 · 보통 · 어려움 — 난이도 줄은 처음 실행부터 보임 (싱글 칸 · 설정). 엔딩 전에는 쉬움 · 보통만 (◂ ▸ 가 어려움을 건너뜀 · 설정은 어려움 버튼을 숨김), 엔딩을 본 뒤에는 셋 다
+  /* ── 난이도 ('skw-diff' · 1.06): 쉬움 · 보통 · 어려움 — 난이도 줄은 처음 실행부터 보임 (캠페인 칸 · 설정). 엔딩 전에는 쉬움 · 보통만 (◂ ▸ 가 어려움을 건너뜀 · 설정은 어려움 버튼을 숨김), 엔딩을 본 뒤에는 셋 다
      저장 없음 = 보통 · 엔딩 전에 저장된 'hard' = 보통으로 씀 (저장은 그대로 — 엔딩을 보면 어려움). 1.05 의 옛 쉬움(.5 · .65 · 1.4)은 없앰: 새 쉬움 = 1.05 의 보통 그대로 (모든 배율이 1.05 값 → 숫자 · 난수 순서가 비트 단위로 같음)
      G.diff = {lv, ...배율, set(lv), step(±1), on(늘 true), hardOK(엔딩을 봄 = 어려움을 고를 수 있음), L, N, T}: 스토리 1 · 3 · 5 가 읽음 (스토리 2 · 4 는 플레이어가 다치지 않음)
        모듈은 dif=(k,d)=>G.diff&&G.diff[k]!=null?G.diff[k]:d 로 읽음 — d = 1.05 의 값 (mod_story 가 없는 시험 묶음에서도 그대로 동작)
@@ -409,8 +409,8 @@
     play(n);
  }
 
-  /* ── 홈 (처음 화면): 싱글 · 멀티 (· 크레딧 — 엔딩을 본 사람만) → 싱글 칸: (난이도 ◂ 보통 ▸ — 처음부터 늘 · 어려움은 엔딩을 본 사람만) · 이어하기(저장이 있을 때 · 아랫줄 = 이어 할 스토리) · 처음부터(스토리 2 이상 저장이 있으면 확인) · 뒤로
-     멀티 = 준비 중 (누르면 안내 2.5초). 키: ↑ ↓ 고르기 · Enter 누르기 (홈 = 싱글, 싱글 칸 = 이어하기 또는 처음부터 · 난이도 줄 = 다음 단계) · ← → 난이도 줄에서 바꾸기 · Esc · Backspace 뒤로 (홈에서는 아무 일 없음 — 일시정지 메뉴 아님)
+  /* ── 홈 (처음 화면): 캠페인 · 온라인 (· 크레딧 — 엔딩을 본 사람만) → 캠페인 칸: (난이도 ◂ 보통 ▸ — 처음부터 늘 · 어려움은 엔딩을 본 사람만) · 이어하기(저장이 있을 때 · 아랫줄 = 이어 할 스토리) · 처음부터(스토리 2 이상 저장이 있으면 확인) · 뒤로
+     온라인 = 준비 중 (누르면 안내 2.5초). 키: ↑ ↓ 고르기 · Enter 누르기 (홈 = 캠페인, 캠페인 칸 = 이어하기 또는 처음부터 · 난이도 줄 = 다음 단계) · ← → 난이도 줄에서 바꾸기 · Esc · Backspace 뒤로 (홈에서는 아무 일 없음 — 일시정지 메뉴 아님)
      #ov 의 글자는 다시 쓰지 않음 (mod_i18n · mod_desktop · mod_touch 가 붙인 것이 있음) — 칸을 보이고 숨기기만 (크레딧 버튼 · 난이도 줄은 처음부터 있고 엔딩을 안 봤으면 display:none) */
   const H={v:'home',cf:0,f:0,mn:0,n:0};// n = 이어하기 줄에 적은 스토리
   const chName=n=>{const t=CH[n - 1][0],i=t.lastIndexOf(' · ');return i<0?t:t.slice(0,i);};// '스토리 3 — 북한 주석궁 : 다시 지금 북한으로' (편 이름 없이)
@@ -421,11 +421,11 @@
     H.v=v==='single'?'single':'home';H.cf=0;H.mn=0;const n=saved();
     ui.ov.classList.toggle('vs',H.v==='single');ui.ov.classList.remove('vc');ui.mn.classList.remove('on');
     ui.ct.style.display=n?'':'none';ctl(H.n=n);dApply();
-    H.f=H.v==='single'?Math.max(0,items().indexOf(n?ui.ct:ui.nw)):0;focus();// 싱글 칸은 이어하기(없으면 처음부터)에서 시작 — 위의 난이도 줄이 아님
+    H.f=H.v==='single'?Math.max(0,items().indexOf(n?ui.ct:ui.nw)):0;focus();// 캠페인 칸은 이어하기(없으면 처음부터)에서 시작 — 위의 난이도 줄이 아님
  }
-  function dShow(){// 싱글 칸의 난이도 줄 (1.06: 처음부터 늘 보임) · 홈의 크레딧 버튼 (엔딩을 본 사람만 — 숨김 = display:none → ↑ ↓ 고르기에서도 빠짐) · 난이도 글자 (사전이 바꿈 — 단계가 바뀔 때만 다시 씀)
+  function dShow(){// 캠페인 칸의 난이도 줄 (1.06: 처음부터 늘 보임) · 홈의 크레딧 버튼 (엔딩을 본 사람만 — 숨김 = display:none → ↑ ↓ 고르기에서도 빠짐) · 난이도 글자 (사전이 바꿈 — 단계가 바뀔 때만 다시 씀)
     if(!ui.df) return;const on=seen()===1;
-    ui.cd&&(ui.cd.style.display=on?'':'none');ui.df.style.display='';ui.ov.classList.toggle('ed',on);ui.ov.classList.add('dr');// #ov.ed: 홈이 크레딧 버튼만큼 길어짐 · #ov.dr: 싱글 칸이 난이도 줄만큼 길어짐 (mod_touch 가 낮은 가로 화면에서 둘 다 조금 촘촘하게)
+    ui.cd&&(ui.cd.style.display=on?'':'none');ui.df.style.display='';ui.ov.classList.toggle('ed',on);ui.ov.classList.add('dr');// #ov.ed: 홈이 크레딧 버튼만큼 길어짐 · #ov.dr: 캠페인 칸이 난이도 줄만큼 길어짐 (mod_touch 가 낮은 가로 화면에서 둘 다 조금 촘촘하게)
     if(ui.dv.dataset.v!==diff.lv){ui.dv.dataset.v=diff.lv;ui.dv.textContent=DN[diff.lv];}
  }
   function credits(){// 홈의 '크레딧' (엔딩을 본 사람만): 홈 글자를 숨기고 엔딩 크레딧 전체를 어두운 배경 위로 (스토리 5 장면 · 끝 카드 없음) → 끝나거나 건너뛰면 홈 그대로 (고른 버튼 · 저장 그대로)
@@ -444,7 +444,7 @@
     if(v) ui.cfp.textContent=`이어하기 기록(스토리 ${saved()})이 지워집니다. 처음부터 시작할까요?`;
     H.f=v?1:items().indexOf(ui.nw);focus();// 확인은 '취소'에서 시작
  }
-  function back(){// Android 뒤로 가기 (mod_touch): 홈에서 연 크레딧 → 건너뛰기(홈으로) · 확인 → 싱글 칸 → 홈. 처리했으면 true (홈에서는 false = 앱의 종료 안내)
+  function back(){// Android 뒤로 가기 (mod_touch): 홈에서 연 크레딧 → 건너뛰기(홈으로) · 확인 → 캠페인 칸 → 홈. 처리했으면 true (홈에서는 false = 앱의 종료 안내)
     const K=G.credits;if(K&&K.on&&K.S.from==='home'&&!S.on&&!actN()){K.skip();return true;}
     if(S.on||actN()||!ui.ov||ui.ov.style.display==='none') return false;
     if(H.cf){ask(0);return true;}
@@ -564,7 +564,7 @@
         if(!S.on&&!actN()){stage();const q=+G.params.get('story')||1;if(q>1) begin(q);else if(G.params.has('autostart')||G.params.has('scene')) start();}
      }
       const raw=G.rawF===G.frame&&G.rawDt!=null?G.rawDt:dt;// 실제 시간 (스토리 5 슬로 모션과 무관)
-      if(H.mn>0){H.mn-=raw;if(H.mn<=0) ui.mn.classList.remove('on');}// 멀티 '준비 중' 안내
+      if(H.mn>0){H.mn-=raw;if(H.mn<=0) ui.mn.classList.remove('on');}// 온라인 '준비 중' 안내
       if(cpT>0){cpT-=raw;cpT<=0&&cpToast(0);}// 체크포인트 알림 (실제 시간)
       if(TR.n){// 장 넘김 카드 — 다른 길로 장면이 바뀌면(장면 점프 · 처음 화면 · 다시 시작) 취소
         const st=TR.n===1?{on:S.on,S}:G['story' + TR.n];
@@ -608,18 +608,18 @@
 #ov p{margin:.35em 0;font-size:max(15px,min(1.6vw,2.6vh))}
 #ov .k{font-size:max(11px,min(1.05vw,1.72vh));color:#9fb1c4;line-height:1.7;margin-top:1.4em}#ov .k b{color:#dfe8f2;font-weight:600}
 #ov button,#end button{margin:1.1em 0 .2em;padding:.5em 2.4em;font:700 max(18px,1.9vw) system-ui;letter-spacing:.3em;color:#0b0f14;background:#fff;border:0;border-radius:6px;cursor:pointer;box-shadow:0 6px 30px #fff4;pointer-events:auto}
-#ov .hm,#ov .sp{display:grid;gap:.55em;margin:1.3em 0 .3em;font-size:max(18px,min(1.9vw,3.1vh))}#ov .sp{width:min(16em,80vw)}#ov .hm{min-width:9em}/* 홈: 싱글 · 멀티 / 싱글 칸: 이어하기 · 처음부터 · 뒤로 — 예전 '시 작'과 같은 큰 흰 버튼 · 글자 크기는 너비와 높이 중 작은 쪽 (16:9 보다 넓은 창 · PC판 기본 1280×720) */
-#ov .hm button,#ov .sp button{margin:0;font-size:1em}#ov>h1{grid-area:1/1}#ov>.hm,#ov>.sp{grid-area:2/1;align-self:start}#ov>.dkb{grid-area:3/1}#ov>.k{grid-area:4/1}#ov.vs .hm,#ov:not(.vs) .sp,#ov.vs .dkb,#ov.vc .sp>button{visibility:hidden}#ov:not(.vc) .cf{display:none}#ov .sp{position:relative}#ov .cf{position:absolute;top:0;left:0;right:0}/* 홈 · 싱글 칸(vs) · 처음부터 확인(vc): 홈과 싱글 칸은 같은 칸(2행)에 겹치고 안 보이는 쪽은 visibility 로만 숨김, 확인은 싱글 칸 버튼 자리 위에 → 칸을 바꿔도 높이가 같아 제목 · 로고가 움직이지 않음 */#ov [data-f].f{outline:2px solid #fff;outline-offset:4px}
-#ov .mt{opacity:.62;box-shadow:none}#ov .mt small{display:inline-block;margin-left:.9em;padding:.15em .6em .2em;font:700 max(10px,.45em) system-ui;letter-spacing:.1em;vertical-align:.3em;border:1px solid currentColor;border-radius:999px}/* 멀티: 준비 중 (흐리게 · 작은 꼬리표) */
+#ov .hm,#ov .sp{display:grid;gap:.55em;margin:1.3em 0 .3em;font-size:max(18px,min(1.9vw,3.1vh))}#ov .sp{width:min(16em,80vw)}#ov .hm{min-width:9em}/* 홈: 캠페인 · 온라인 / 캠페인 칸: 이어하기 · 처음부터 · 뒤로 — 예전 '시 작'과 같은 큰 흰 버튼 · 글자 크기는 너비와 높이 중 작은 쪽 (16:9 보다 넓은 창 · PC판 기본 1280×720) */
+#ov .hm button,#ov .sp button{margin:0;font-size:1em}#ov>h1{grid-area:1/1}#ov>.hm,#ov>.sp{grid-area:2/1;align-self:start}#ov>.dkb{grid-area:3/1}#ov>.k{grid-area:4/1}#ov.vs .hm,#ov:not(.vs) .sp,#ov.vs .dkb,#ov.vc .sp>button{visibility:hidden}#ov:not(.vc) .cf{display:none}#ov .sp{position:relative}#ov .cf{position:absolute;top:0;left:0;right:0}/* 홈 · 캠페인 칸(vs) · 처음부터 확인(vc): 홈과 캠페인 칸은 같은 칸(2행)에 겹치고 안 보이는 쪽은 visibility 로만 숨김, 확인은 캠페인 칸 버튼 자리 위에 → 칸을 바꿔도 높이가 같아 제목 · 로고가 움직이지 않음 */#ov [data-f].f{outline:2px solid #fff;outline-offset:4px}
+#ov .mt{opacity:.62;box-shadow:none}#ov .mt small{display:inline-block;margin-left:.9em;padding:.15em .6em .2em;font:700 max(10px,.45em) system-ui;letter-spacing:.1em;vertical-align:.3em;border:1px solid currentColor;border-radius:999px}/* 온라인: 준비 중 (흐리게 · 작은 꼬리표) */
 #ov .mn{margin:0;font-size:max(12px,min(1.1vw,1.85vh));letter-spacing:.06em;color:#ffd27a;opacity:0;transition:opacity .25s;width:0;min-width:100%}#ov .mn.on{opacity:1}
 #ov .ct small{display:block;margin-top:.4em;font:600 max(11px,.5em)/1.35 system-ui;letter-spacing:.03em;color:#3d4955;white-space:normal;word-break:keep-all;text-wrap:balance}#ov .ct small span{display:inline-block}/* 이어하기 아랫줄: 이어 할 스토리 (조각 = ctl()) */
 #ov .sp>.df{display:flex;align-items:center;gap:.45em;font:600 max(12px,.62em) system-ui;letter-spacing:.2em;color:#9fb1c4}#ov .df>span{flex:1 1 auto;white-space:nowrap}#ov .df b{min-width:4.4em;text-align:center;font-weight:700;letter-spacing:.1em;color:#fff;white-space:nowrap}
-#ov .sp .df button{padding:.2em .7em;font:600 1.3em/1.15 system-ui;letter-spacing:0;color:#dfe8f2;background:#0006;border:1px solid #fff5;box-shadow:none}#ov .sp .df button:hover{color:#fff;border-color:#fff}#ov.vc .sp>.df{visibility:hidden}/* 싱글 칸 맨 위 난이도 줄 (엔딩을 본 사람만): 뒤로 버튼처럼 작은 테두리 · 확인이 뜨면 숨김 */
+#ov .sp .df button{padding:.2em .7em;font:600 1.3em/1.15 system-ui;letter-spacing:0;color:#dfe8f2;background:#0006;border:1px solid #fff5;box-shadow:none}#ov .sp .df button:hover{color:#fff;border-color:#fff}#ov.vc .sp>.df{visibility:hidden}/* 캠페인 칸 맨 위 난이도 줄 (엔딩을 본 사람만): 뒤로 버튼처럼 작은 테두리 · 확인이 뜨면 숨김 */
 #ov .sp .bk,#ov .cf .cn{justify-self:start;padding:.45em 1.5em;font:600 max(12px,.62em) system-ui;letter-spacing:.2em;color:#dfe8f2;background:#0006;border:1px solid #fff5;box-shadow:none}#ov .sp .bk:hover,#ov .cf .cn:hover{color:#fff;border-color:#fff}
 #ov .cf p{margin:0 0 .8em;font-size:max(13px,.62em);line-height:1.5;color:#ffd27a;word-break:keep-all}#ov .cf>div{display:flex;flex-wrap:wrap;gap:.7em}#ov .cf .cy{padding:.45em 1.8em;font-size:max(14px,.75em)}
 html[lang=en] #ov .hm button,html[lang=en] #ov .sp button{letter-spacing:.12em}
 #ov .lg{position:absolute;top:calc(64px + 2.3*max(11px,.85vw));right:12px;width:min(150px,16vw);height:auto;pointer-events:none;filter:drop-shadow(0 1px 6px #000c);-webkit-user-select:none;user-select:none}/* 개발사 로고 (보내 준 그림 그대로 · mod_logo): 오른쪽 위 언어 버튼 아래 — 아래 오른쪽은 버전 · 업데이트 알림 자리 */
-#ov .dkb{display:flex;flex-wrap:wrap;gap:.7em;margin:.2em 0 0}#ov .dkb button{margin:.5em 0 0;padding:.35em 1.5em;font:600 max(11px,1.05vw) system-ui;letter-spacing:.22em;color:#dfe8f2;background:#0006;border:1px solid #fff5;border-radius:6px;box-shadow:none}#ov .dkb button:hover{color:#fff;border-color:#fff}#ov .dkb:empty{display:none}/* 싱글 · 멀티 아래 작은 버튼 줄: PC판 · 앱의 설정 · 게임 종료 (mod_desktop 이 채움) · 좁은 화면에서는 두 줄로 */
+#ov .dkb{display:flex;flex-wrap:wrap;gap:.7em;margin:.2em 0 0}#ov .dkb button{margin:.5em 0 0;padding:.35em 1.5em;font:600 max(11px,1.05vw) system-ui;letter-spacing:.22em;color:#dfe8f2;background:#0006;border:1px solid #fff5;border-radius:6px;box-shadow:none}#ov .dkb button:hover{color:#fff;border-color:#fff}#ov .dkb:empty{display:none}/* 캠페인 · 온라인 아래 작은 버튼 줄: PC판 · 앱의 설정 · 게임 종료 (mod_desktop 이 채움) · 좁은 화면에서는 두 줄로 */
 @media(max-height:620px){#ov .k{margin-top:.8em;line-height:1.5}#ov .hm,#ov .sp{margin-top:.8em}}
 #dl{left:50%;bottom:6vh;transform:translateX(-50%);width:min(820px,88vw);padding:.7em 1.4em .8em;background:#0a0e14d8;border-radius:8px;font:500 max(14px,2.4vh)/1.45 system-ui;color:#f2f4f7;text-align:center;opacity:0;transition:opacity .35s}
 #dl b{display:block;font-size:.66em;letter-spacing:.12em;margin-bottom:.2em}
@@ -641,7 +641,7 @@ html:not(.touch) #dl{max-width:max(240px,calc(92vw - 356px - 2.8em))}/* 좁은 �
       ui.vl=G.el('div',{id:'vl'});ui.bk=G.el('div',{id:'bk'});
       const lg=G.logo&&G.logo.clkky;// 개발사 로고 (mod_logo — 없으면 빼고)
       ui.ov=G.el('div',{id:'ov',innerHTML:`<h1>SECOND<i>KOREAN WARS</i></h1>`
-        + `<div class=hm><button class=sg data-f>싱글</button><button class=mt data-f>멀티<small>준비 중</small></button>${G.credits?'<button class=cd data-f style=display:none>크레딧</button>':''}<p class=mn role=status>멀티플레이는 준비 중입니다</p></div>`
+        + `<div class=hm><button class=sg data-f>캠페인</button><button class=mt data-f>온라인<small>준비 중</small></button>${G.credits?'<button class=cd data-f style=display:none>크레딧</button>':''}<p class=mn role=status>온라인은 준비 중입니다</p></div>`
         + `<div class=sp><div class=df data-f style=display:none><span>난이도</span><button class=dd data-d=-1 aria-label="난이도 낮추기">◂</button><b></b><button class=du data-d=1 aria-label="난이도 올리기">▸</button></div><button class=ct data-f>이어하기<small data-i18n-skip></small></button><button class=nw data-f>처음부터</button><div class=cf><p></p><div><button class=cy data-f>시작</button><button class=cn data-f>취소</button></div></div><button class=bk data-f>◂ 뒤로</button></div>`
         + `<div class=dkb></div><div class=k><b>컷신</b> 마우스: 둘러보기 · Space: 건너뛰기 (누르고 있으면 빨리 감기)<br><b>전투</b> WASD 이동 · 마우스 조준 · 왼쪽 클릭 사격 · 오른쪽 클릭 정조준 · R 재장전 · E 줍기 · Shift 달리기 · Space 점프 · C 앉기<br><b>F2</b> 그래픽 설정 · <b>↑ ↓ Enter</b> 선택 · <b>Esc</b> 뒤로</div>`
         + (lg?`<img class=lg src="${lg.src}" alt="${lg.alt||'CLKKY STUDIO'}" width=${lg.w||800} height=${lg.h||612} draggable=false>`:'')});
@@ -653,7 +653,7 @@ html:not(.touch) #dl{max-width:max(240px,calc(92vw - 356px - 2.8em))}/* 좁은 �
       if(nh) for(const k of ['dl','cap','ttl','sk','cpt']) ui[k].style.visibility='hidden';
       // 홈 버튼 (마우스 · 손가락) — 버튼은 포커스를 잡지 않음 (Enter 가 버튼 기본 동작과 겹쳐 두 번 눌리지 않게) · 마우스를 올리면 그 버튼이 고른 것
       ui.sg.onclick=()=>home('single');
-      ui.mt.onclick=()=>{H.mn=2.5;ui.mn.classList.add('on');};// 멀티: 준비 중 안내 2.5초 (화면은 그대로)
+      ui.mt.onclick=()=>{H.mn=2.5;ui.mn.classList.add('on');};// 온라인: 준비 중 안내 2.5초 (화면은 그대로)
       ui.ct.onclick=()=>{const n=saved();n?play(n,cpGet(n)||undefined):home('single');};// 이어하기: 그 스토리 (체크포인트가 있으면 그 자리부터 — 스토리의 start(o))
       ui.nw.onclick=()=>saved()>=2||cpGet(saved())?ask(1):(cpClear(),play(1));// 처음부터: 스토리 2 이상 저장 · 체크포인트가 있으면 확인
       ui.cy.onclick=()=>{cpClear();play(1);};ui.cn.onclick=()=>ask(0);ui.back.onclick=()=>home('home');
@@ -672,7 +672,7 @@ html:not(.touch) #dl{max-width:max(240px,calc(92vw - 356px - 2.8em))}/* 좁은 �
         const c=e.code,ent=c==='Enter'||c==='NumpadEnter';
         if(TR.n){if((c==='Space'||ent)&&!G.paused){e.preventDefault();e.repeat||trSkip();}return;}// 장 넘김 카드: 새로 누른 Space · Enter = 건너뛰기
         if(S.on||actN()||ui.ov.style.display==='none'||ui.ov.style.visibility==='hidden'||G.paused) return;
-        if(ent){// 고른 버튼 (홈 = 싱글 · 싱글 칸 = 이어하기, 없으면 처음부터) — 누르고 있는 Enter(자동 반복 — 예: 크레딧을 Enter 로 건너뛰고 손을 안 뗌)로는 아무 일 없음
+        if(ent){// 고른 버튼 (홈 = 캠페인 · 캠페인 칸 = 이어하기, 없으면 처음부터) — 누르고 있는 Enter(자동 반복 — 예: 크레딧을 Enter 로 건너뛰고 손을 안 뗌)로는 아무 일 없음
           e.preventDefault();if(e.repeat) return;
           const a=document.activeElement;a&&a!==document.body&&ui.ov.contains(a)&&a.blur&&a.blur();
           const b=items()[H.f];b&&b.click();

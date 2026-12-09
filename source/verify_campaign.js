@@ -1,5 +1,5 @@
 // 캠페인 통째 플레이 검증 (건너뛰기 없음) — node verify_campaign.js [--from-build <html>] [--label 1.01] [--verbose]
-//   홈 → 싱글 → 처음부터 → 스토리 1 → 2 → (새로고침 · 이어하기) → 3 → 4 → 5 → 엔딩 크레딧 → 끝 카드 → 처음 화면.
+//   홈 → 캠페인 → 처음부터 → 스토리 1 → 2 → (새로고침 · 이어하기) → 3 → 4 → 5 → 엔딩 크레딧 → 끝 카드 → 처음 화면.
 //   한 번 부르면 캠페인 전체를 두 번 (기본 --choice both): 스토리 2 처형(execute) · 그래픽 HIGH(가장 촘촘한 전투 — 적 · 시신 상한이 가장 큼) → 거절(refuse) · LOW. 둘 다 통과해야 종료 코드 0.
 //   입력은 플레이어와 같은 길로만: 실제 마우스 클릭(홈 버튼 · 포인터 고정 · 전사 카드 · 끝 카드) · Enter(홈 · 새로고침 뒤 이어하기) ·
 //   게임 중에는 KeyboardEvent(WASD · Shift · C · E · R · F · 숫자) · MouseEvent(mousedown/up · 포인터 고정 상태의 mousemove movementX/Y)를 캔버스에 보냄.
@@ -19,12 +19,12 @@
 //   스토리 5 전투 숫자 · pageerror · console.error · G.errors · GPU 장치 잃음 없음 · 플레이어가 열지 않은 일시정지 메뉴 없음 · 주석궁 실내의 적 · 던진 단검 · 바닥 총이 벽 · 기둥 안에 있지 않음 ·
 //   페이지에 들어온 건너뛰기 · 빨리 감기 입력(창 capture 에서 기록한 Space · Tab · Enter · Esc · Backspace 키, #cr · #sk · #end 누름)은 홈의 Enter 와 끝 카드의 '처음 화면'뿐 ·
 //   진행 없음(--stall) · 같은 전투 처음부터 다시 6번 이상(전사 반복) · 전체 시간(--wall) 이면 실패 + 스크린숏 · 게임 이름표(--label) · 플레이한 파일의 sha256 을 결과에
-//   엔딩을 본 사람(0.21): 엔딩 전 홈은 싱글 · 멀티뿐 (크레딧 버튼 없음 · 1.06: 싱글 칸 난이도 줄은 처음부터 · skw-ending 없음 — 처음 실행 · 새로고침 뒤 · 스토리마다 시작 때) → 스토리 5 가 크레딧으로
-//   넘어갈 때 켜짐 (그 전에 켜지면 실패) → 끝 카드 → 처음 화면: 홈에 크레딧 · 싱글 칸 맨 위 난이도 ◂ 보통 ▸ · 이어하기 기록 없음. 난이도는 캠페인 내내 보통 (G.diff.T.normal 배율, 매 프레임)
+//   엔딩을 본 사람(0.21): 엔딩 전 홈은 캠페인 · 온라인뿐 (크레딧 버튼 없음 · 1.06: 캠페인 칸 난이도 줄은 처음부터 · skw-ending 없음 — 처음 실행 · 새로고침 뒤 · 스토리마다 시작 때) → 스토리 5 가 크레딧으로
+//   넘어갈 때 켜짐 (그 전에 켜지면 실패) → 끝 카드 → 처음 화면: 홈에 크레딧 · 캠페인 칸 맨 위 난이도 ◂ 보통 ▸ · 이어하기 기록 없음. 난이도는 캠페인 내내 보통 (G.diff.T.normal 배율, 매 프레임)
 // 봇의 한계: 표적 · 길은 게임 상태에서 읽고(벽 너머의 적 자리도) 조준은 거의 정확함 — 이 시험은 '건너뛰기 없이 처음부터 끝까지 갈 수 있다'를 보이는 것이지 사람이 보통으로 깰 수 있다는 증거가 아님
 //   (난이도 균형은 verify_diff · 사람의 플레이로). 3번째 전투: 집무실 문 안에서 부하를 쏨 · 안 보이면 방 안으로 · 바닥 총은 가진 총이 모두 비었을 때만 경로점을 따라 (2번째 전투는 40발 아래면)
 // 1.06 (CONTRACT v9): 기본은 &ext=0 — 확장 구간(XBEATS)을 끈 1.05 의 장면 흐름 (BEATS 에서 XBEATS 를 뺌) · --ext 면 확장 구간까지 (새 구간 드라이버는 아직 없음 — 진행 없음으로 멈출 수 있음)
-//   난이도는 고정하지 않음 = 처음 실행의 보통 (G.diff.T.normal — 표는 게임에서 읽음) · 난이도 줄은 처음부터 싱글 칸 맨 위 (엔딩 전에는 쉬움 · 보통, 엔딩 뒤 ◂ ▸ 로 어려움까지)
+//   난이도는 고정하지 않음 = 처음 실행의 보통 (G.diff.T.normal — 표는 게임에서 읽음) · 난이도 줄은 처음부터 캠페인 칸 맨 위 (엔딩 전에는 쉬움 · 보통, 엔딩 뒤 ◂ ▸ 로 어려움까지)
 //   보통에는 기존 전투에도 적 수류탄 · RPG (G.hazard) — 드라이버는 G.hazard.list() 의 터지기 직전(2.5초 안) 폭발물이 6 m 안이면 사람처럼 반대쪽으로 걸음 (스토리 1 · 스토리 5 걸어서 싸울 때)
 //   전사 카드의 '다시 하기'는 'button:not(.t):not(.dn)' (1.06 '난이도 낮추기' 버튼 .dn 은 누르지 않음 — 난이도는 캠페인 내내 보통)
 // 옵션: --from-build <html>  이미 빌드한 스토리 게임 (기본: desktop/scripts/build-story.js 로 지금 소스를 빌드 = PC판 · 업데이트와 같은 파일)
@@ -63,7 +63,7 @@ function pageDriver(o) {
   const E = (k, x) => C.ev.push(Object.assign({ k, t: +C.gt.toFixed(2), wall: Date.now(), story: C.story, beat: C.beat }, x || {}));
   const need = x => { C.need = x; };
   // 페이지에 들어온 건너뛰기 · 빨리 감기 · 일시정지 입력을 창 capture 에서 모두 기록 (이 드라이버 것 · Node 의 실제 키 · 클릭 모두 — 게임이 전파를 막아도 먼저 봄)
-  //   어디서 눌렸는지: home(홈 · 싱글 칸) · card(장 넘김 카드) · credits · endcard(스토리 5 끝 카드) · menu(일시정지 메뉴) · game. 허용은 Node 쪽 판정에서 (홈의 Enter · 끝 카드의 '처음 화면')
+  //   어디서 눌렸는지: home(홈 · 캠페인 칸) · card(장 넘김 카드) · credits · endcard(스토리 5 끝 카드) · menu(일시정지 메뉴) · game. 허용은 Node 쪽 판정에서 (홈의 Enter · 끝 카드의 '처음 화면')
   // 게임이 스스로 포인터 고정을 푼 때(스토리 끝 · 선택지 · 사망 …)를 기록: 브라우저의 pointerlockchange 가 처리될 때까지 C.run 이 양보 (아래)
   if (!window.__cpPL) {
     window.__cpPL = 1; const ex = document.exitPointerLock, rq = Element.prototype.requestPointerLock;
@@ -601,7 +601,7 @@ const BEATS = { 1: beatsOf('mod_story.js'), 2: beatsOf('mod_story2.js'), 3: beat
 const storyMods = () => { const s = fs.readFileSync(path.join(SRC, 'build.js'), 'utf8'), L = n => s.match(new RegExp(`const ${n} = \\[([^\\]]*)\\]`))[1].match(/'([^']+)'/g).map(x => x.slice(1, -1)); const N = L('NAVAL'); return L('ALL').filter(m => !N.includes(m)); };
 // 시간 제한이 있는 관문 (게임초 — 이 시간이 지나면 게임이 스스로 끝냄: 그 전에 제 조건으로 끝나야 함). 소스의 GT 표와 같은 값
 const TIMEOUT = { 3: { toko: 25 }, 4: { landed: 25, arrived: 40 }, 5: { hover1: 25, roof: 30, landed: 25, atDoor: 45 } };
-// 건너뛰기 · 빨리 감기 입력 중 허용: 홈(싱글 칸)의 Enter · 끝 카드의 '처음 화면' 버튼 (· 예상 밖 일시정지 메뉴의 Enter — 그 자체가 실패)
+// 건너뛰기 · 빨리 감기 입력 중 허용: 홈(캠페인 칸)의 Enter · 끝 카드의 '처음 화면' 버튼 (· 예상 밖 일시정지 메뉴의 Enter — 그 자체가 실패)
 const inpOK = e => e.tr && (e.k === 'Enter' && (e.x === 'home' || e.x === 'menu') || /^press #end 처음 화면/.test(e.k) && e.x === 'endcard');
 
 function serve(root) {
@@ -650,24 +650,24 @@ async function campaign(browser, G0, CHOICE, Q, OUT) {
   };
   const home = () => p.evaluate(() => { const ov = document.getElementById('ov'), H = G.story.H, vis = e => e && e.style.display !== 'none' && getComputedStyle(e).visibility !== 'hidden';
     return { ov: getComputedStyle(ov).display, view: H.v, cf: H.cf, save: G.story.saved(), ls: localStorage.getItem('skw-campaign'), items: [...ov.querySelectorAll(H.cf ? 'div.cf [data-f]' : H.v === 'single' ? 'div.sp>[data-f]' : 'div.hm [data-f]')].filter(vis).map(b => b.classList[0] + (b.classList.contains('f') ? '*' : '')), ctl: ov.querySelector('.ct small').textContent, any: G.story.S.on || [2, 3, 4, 5].some(n => G['story' + n].on), end: document.getElementById('end').style.display, menu: G.desktop ? G.desktop.menu : '', music: G.sfx && G.sfx.mode ? G.sfx.mode() : '',
-      cd: !!ov.querySelector('.hm .cd') && vis(ov.querySelector('.hm .cd')), df: (e => !!e && e.style.display !== 'none')(ov.querySelector('.sp .df')), // 1.06: 줄의 display 만 (홈 화면에서는 싱글 칸 전체가 visibility:hidden 이라 vis() 로는 못 봄)
-       dfv: (ov.querySelector('.sp .df b') || {}).textContent || '', // 크레딧 버튼 (엔딩을 본 뒤에만) · 난이도 줄 (싱글 칸 — 처음부터)
+      cd: !!ov.querySelector('.hm .cd') && vis(ov.querySelector('.hm .cd')), df: (e => !!e && e.style.display !== 'none')(ov.querySelector('.sp .df')), // 1.06: 줄의 display 만 (홈 화면에서는 캠페인 칸 전체가 visibility:hidden 이라 vis() 로는 못 봄)
+       dfv: (ov.querySelector('.sp .df b') || {}).textContent || '', // 크레딧 버튼 (엔딩을 본 뒤에만) · 난이도 줄 (캠페인 칸 — 처음부터)
       seen: G.story.seen(), ending: localStorage.getItem('skw-ending'), dls: localStorage.getItem('skw-diff'), diff: G.diff ? [G.diff.lv, G.diff.dmg, G.diff.aim, G.diff.re, G.diff.on ? 1 : 0] : null }; });
   const NORMAL = () => JSON.stringify(['normal', TN ? TN.dmg : NaN, TN ? TN.aim : NaN, TN ? TN.re : NaN, 1]); // 보통 · G.diff.T.normal 의 배율 (1.06: G.diff.on 은 늘 켜짐 — 난이도 줄이 처음부터)
-  const locked0 = x => !x.cd && x.df && x.seen === 0 && x.ending === null && x.dls === null && JSON.stringify(x.diff) === NORMAL(); // 엔딩 전: 크레딧 없음 · 난이도 줄은 처음부터 (display — 싱글 칸 안) · 보통 · 고르지 않음
+  const locked0 = x => !x.cd && x.df && x.seen === 0 && x.ending === null && x.dls === null && JSON.stringify(x.diff) === NORMAL(); // 엔딩 전: 크레딧 없음 · 난이도 줄은 처음부터 (display — 캠페인 칸 안) · 보통 · 고르지 않음
   const realClick = async sel => { await p.click(sel, { timeout: 8000 }); R.clicks.push(sel); vlog(`  [click] ${sel}`); };
 
-  // 1) 부팅 → 홈 (저장 없음) → 싱글 → 처음부터
+  // 1) 부팅 → 홈 (저장 없음) → 캠페인 → 처음부터
   const info = await boot();
   const wantLabel = WANT_LABEL || G0.label;
   say(!info.dead && info.mode === 'story' && !info.has.length && (!wantLabel || info.label === wantLabel), `부팅: mode ${info.mode} · ${info.label} (내부 ${info.ver})${wantLabel ? ' · 이름표 기대 ' + wantLabel : ''} · 그래픽 ${info.Q} (단계 ${info.lv}) · 모듈 ${info.mods.length}개${info.has.length ? ' · 없음 ' + info.has : ''}`);
   if (G0.dev) { const want = storyMods(), got = await p.evaluate(() => [...document.scripts].map(s => (s.src.match(/mod_(\w+)\.js/) || [])[1]).filter(Boolean)); say(JSON.stringify(got) === JSON.stringify(want), `dev.html 모듈 = 스토리 빌드 모듈 (${got.length})`); }
   let h = await home();
-  say(h.ov === 'grid' && h.view === 'home' && h.save === 0 && h.ls === null && !h.any && JSON.stringify(h.items) === '["sg*","mt"]' && locked0(h), `홈: 처음 실행 (저장 없음) · 싱글 · 멀티만 (크레딧 없음) · 난이도 보통 (G.diff.T.normal) ${JSON.stringify(h)}`);
+  say(h.ov === 'grid' && h.view === 'home' && h.save === 0 && h.ls === null && !h.any && JSON.stringify(h.items) === '["sg*","mt"]' && locked0(h), `홈: 처음 실행 (저장 없음) · 캠페인 · 온라인만 (크레딧 없음) · 난이도 보통 (G.diff.T.normal) ${JSON.stringify(h)}`);
   await shoot('home_start');
   await realClick('#ov .sg'); await p.evaluate(() => __cp.ticks(2));
   h = await home();
-  say(h.view === 'single' && JSON.stringify(h.items) === JSON.stringify(['df', 'nw*', 'bk']) && h.dfv === '보통' && locked0(h), `싱글 칸: 난이도 ◂ ${h.dfv} ▸ (처음부터 있음) · 이어하기 없음 · 처음부터(고름) · 뒤로 ${JSON.stringify(h.items)}`);
+  say(h.view === 'single' && JSON.stringify(h.items) === JSON.stringify(['df', 'nw*', 'bk']) && h.dfv === '보통' && locked0(h), `캠페인 칸: 난이도 ◂ ${h.dfv} ▸ (처음부터 있음) · 이어하기 없음 · 처음부터(고름) · 뒤로 ${JSON.stringify(h.items)}`);
   await realClick('#ov .nw');
   if ((await home()).cf) { log('  처음부터 확인 → 시작'); await realClick('#ov .cy'); }
   const s1 = await p.evaluate(() => ({ on: G.story.S.on, beat: G.story.S.beat, save: G.story.saved(), ls: localStorage.getItem('skw-campaign'), ov: document.getElementById('ov').style.display }));
@@ -725,12 +725,12 @@ async function campaign(browser, G0, CHOICE, Q, OUT) {
       gtOff = pre.st.gt; seg = 1; R.preReload = pre;
       await boot();
       h = await home();
-      say(h.ov === 'grid' && h.view === 'home' && h.save === 3 && h.ls === '3' && !h.any && JSON.stringify(h.items) === '["sg*","mt"]' && locked0(h), `새로고침 → 홈 · 저장 3 (${h.ls}) · 싱글 · 멀티만 (크레딧 없음 · 난이도 보통) ${JSON.stringify(h.items)}`);
+      say(h.ov === 'grid' && h.view === 'home' && h.save === 3 && h.ls === '3' && !h.any && JSON.stringify(h.items) === '["sg*","mt"]' && locked0(h), `새로고침 → 홈 · 저장 3 (${h.ls}) · 캠페인 · 온라인만 (크레딧 없음 · 난이도 보통) ${JSON.stringify(h.items)}`);
       await shoot('home_after_reload');
       await p.keyboard.press('Enter'); await p.evaluate(() => __cp.ticks(2));
       h = await home();
       const ctl = await p.evaluate(() => { const t = G.story.CH[2][0], i = t.lastIndexOf(' · '); return i < 0 ? t : t.slice(0, i); });
-      say(h.view === 'single' && JSON.stringify(h.items) === JSON.stringify(['df', 'ct*', 'nw', 'bk']) && h.ctl.replace(/\s+/g, ' ') === ctl && locked0(h), `Enter → 싱글 칸: 난이도 · 이어하기(고름) '${h.ctl}' · 처음부터 · 뒤로`);
+      say(h.view === 'single' && JSON.stringify(h.items) === JSON.stringify(['df', 'ct*', 'nw', 'bk']) && h.ctl.replace(/\s+/g, ' ') === ctl && locked0(h), `Enter → 캠페인 칸: 난이도 · 이어하기(고름) '${h.ctl}' · 처음부터 · 뒤로`);
       await p.keyboard.press('Enter');
       const s3 = await p.evaluate(() => ({ on: G.story3.on, beat: G.story3.S.beat, save: G.story.saved(), ov: document.getElementById('ov').style.display, s1: G.story.S.on }));
       say(s3.on && s3.beat === 'meet' && s3.save === 3 && s3.ov === 'none' && !s3.s1, `Enter(이어하기) → 스토리 3 처음(${s3.beat}) · 저장 ${s3.save}`);
@@ -743,12 +743,12 @@ async function campaign(browser, G0, CHOICE, Q, OUT) {
       await realClick('#end button'); await p.evaluate(() => __cp.ticks(3));
       h = await home();
       say(h.ov === 'grid' && h.view === 'home' && !h.any && h.end === 'none' && h.save === 0 && h.ls === null, `처음 화면 → 홈 (저장 없음) ${JSON.stringify({ ov: h.ov, view: h.view, end: h.end, music: h.music })}`);
-      say(JSON.stringify(h.items) === '["sg*","mt","cd"]' && h.cd && h.seen === 1 && h.ending === '1' && JSON.stringify(h.diff) === NORMAL(), `엔딩 뒤 홈: 싱글 · 멀티 · 크레딧 (엔딩 본 표시 ${h.ending}) · 난이도 ${JSON.stringify(h.diff)} ${JSON.stringify(h.items)}`);
+      say(JSON.stringify(h.items) === '["sg*","mt","cd"]' && h.cd && h.seen === 1 && h.ending === '1' && JSON.stringify(h.diff) === NORMAL(), `엔딩 뒤 홈: 캠페인 · 온라인 · 크레딧 (엔딩 본 표시 ${h.ending}) · 난이도 ${JSON.stringify(h.diff)} ${JSON.stringify(h.items)}`);
       await shoot('home_final');
       await p.keyboard.press('Enter'); await p.evaluate(() => __cp.ticks(2));
       h = await home();
       say(h.view === 'single' && JSON.stringify(h.items) === JSON.stringify(['df', 'nw*', 'bk']) && h.df && h.dfv === '보통' && JSON.stringify(h.diff) === NORMAL() && h.dls === null && h.save === 0 && h.ls === null,
-        `엔딩 뒤 싱글 칸: 난이도 ◂ ${h.dfv} ▸ · 이어하기 없음 · 처음부터(고름) · 뒤로 · 저장 없음 · 보통 = G.diff.T.normal ${JSON.stringify({ items: h.items, diff: h.diff })}`);
+        `엔딩 뒤 캠페인 칸: 난이도 ◂ ${h.dfv} ▸ · 이어하기 없음 · 처음부터(고름) · 뒤로 · 저장 없음 · 보통 = G.diff.T.normal ${JSON.stringify({ items: h.items, diff: h.diff })}`);
       await shoot('single_final');
       // 엔딩 뒤에는 ◂ ▸ 가 어려움까지 (플레이어처럼 ↑ 로 난이도 줄 → → 어려움 → ← 보통으로 되돌림)
       //   (여기서부터 난이도를 일부러 바꿈 — 매 프레임 '보통' 확인은 끔)
