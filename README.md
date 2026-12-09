@@ -17,7 +17,7 @@ PC · Chrome/Edge 최신 버전 권장 (WebGPU 필요).
 - 브라우저판(▶ 바로 하기)은 받기가 아니라서 잠그지 않습니다. itch.io 페이지는 itch.io 대시보드에서 바꿉니다.
 
 ### 예고편 (`trailers/`)
-- 티저 19초 `SecondKoreanWars_teaser.mp4` · 트레일러 42초 `SecondKoreanWars_trailer.mp4` · 메인 예고편 1분 31초 `SecondKoreanWars_main_trailer.mp4` — 게임 화면 녹화.
+- 티저 19초 `SecondKoreanWars_teaser.mp4` · 트레일러 42초 `SecondKoreanWars_trailer.mp4` · 메인 예고편 1분 31초 `SecondKoreanWars_main_trailer.mp4` — 게임 화면 녹화. 1.07: 트레일러 · 메인 예고편에 온라인(친구와 함께) 장면, 메인 예고편 끝 VERSION 1.07.
 - TRIBE BLOG 글과 GAMETOPIA SKW 「🎬 예고편」 칸이 `https://korean568.github.io/SKW/trailers/` 의 이 세 파일을 **바로 틉니다**. 같은 이름으로 덮어쓰면 GitHub Pages 기억 시간(약 10분) 뒤 두 곳이 저절로 바뀝니다.
 - **파일 이름이나 폴더를 바꾸지 마세요** — 바꾸면 두 곳 다 영상이 안 나옵니다. 꼭 바꿔야 하면 블로그제작에게 먼저 알립니다. 길이가 바뀌면 블로그 글에 적힌 길이도 고쳐야 하니 그때도 알립니다.
 
