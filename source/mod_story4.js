@@ -341,14 +341,15 @@
   const dif=(k,d=1)=>G.diff&&G.diff[k]!=null?G.diff[k]:d;
   const lv=()=>G.Q?G.Q.level|0:1;
   const X4={// ── 조절 표 (착륙장 방어 · 한 곳) ──
-    waves:[{n:14,r:0},{n:14,r:2},{n:14,r:2,sn:1,mo:1},{n:17,r:3},{n:17,r:3,mo:1}],// 소총수 n · RPG r (× 난이도 rpg, 쉬움 .5) · 고가도로 저격수 sn · 박격포 mo — 계획 12/12+2/12+2/14+3 × 1.2 + 고가도로 대신 5번째
-    cap:[4,6,8],corp:[5,9,12],// 화질 단계(G.Q.level)마다 동시에 살아 있는 적 (+ 난이도 press, 단계 1 이상) · 남길 시신
+    waves:[{n:10,r:0},{n:12,r:1}],// 1.06 수정판 (주인: '겁나 어려움' · '2단계까지만 하자'): 공격 5번 → 2번 (저격수 · 박격포 없음) · 14/14/14/17/17 · RPG 0/2/2/3/3 에서 줄임 — 옛 체크포인트의 공격 번호는 2 안으로 (cl)
+    // 소총수 n · RPG r (× 난이도 rpg, 쉬움 .5) · 고가도로 저격수 sn · 박격포 mo — 계획 12/12+2/12+2/14+3 × 1.2 + 고가도로 대신 5번째
+    cap:[4,5,6],corp:[5,9,12],// 화질 단계(G.Q.level)마다 동시에 살아 있는 적 (+ 난이도 press, 단계 1 이상) · 남길 시신
     lull:12,lull0:5,lullR:4,// 공격 사이 쉼 · 처음 · 다시 하기 / 이어하기 뒤
     spawn:[1.2,1.2],hp:100,sp:3,// 나오는 간격 (1.2 + 1.2R) × (1 − .15 press) · 적 체력 (× 난이도 hp) · 달리기 m/s
-    burst:[3,5],gap:[1.1,1.8],dmg:[6,5],// 연사 발 수 · 연사 사이 (× rof) · 한 발 피해 6 + 5R (× dmg)
-    rpg:{tel:3,speed:55,heli:.7,hit:20,cd:[7,11],box:.8,first:[2,4],dev:2.2},// RPG: 무릎 겨눔 (× re) · 로켓 속도 · 헬기를 노릴 확률 · 헬기 피해 (× dmg · 봇 ×.3) · 다시 쏘기까지 · 헬기 상자 여유 · 자리에 서서 첫 겨눔까지 · 헬기를 노린 로켓의 조준 흔들림 (m)
-    sn:{p:[6,8.2,76.6],glint:2.4,dmg:45,cd:6},// 고가도로 위 저격수: 반짝 (× re) · 방탄판 피해 (× dmg) · 쉬는 시간
-    mo:{p:[-3,0,97],every:14,jit:3,off:[2,7],warn:2.6,R:6,near:2.5,P:35,first:[8,11]},// 박격포 진지 (고가도로 너머): 간격 ± · 떨어지는 곳 (플레이어에서 m, ÷ aim) · 경고 · 반경 · 즉사권 · 방탄판 피해
+    burst:[3,5],gap:[1.4,2],dmg:[5,4],// 연사 발 수 · 연사 사이 (× rof) · 한 발 피해 6 + 5R (× dmg)
+    rpg:{tel:3,speed:55,heli:.5,hit:13,cd:[9,13],box:.8,first:[2,4],dev:2.2},// RPG: 무릎 겨눔 (× re) · 로켓 속도 · 헬기를 노릴 확률 · 헬기 피해 (× dmg · 봇 ×.3) · 다시 쏘기까지 · 헬기 상자 여유 · 자리에 서서 첫 겨눔까지 · 헬기를 노린 로켓의 조준 흔들림 (m)
+    sn:{p:[6,8.2,76.6],glint:3.2,dmg:30,cd:9},// 고가도로 위 저격수: 반짝 (× re) · 방탄판 피해 (× dmg) · 쉬는 시간 — 1.06 수정판: 서서 쏨 (난간 위로 몸이 드러나 맞힐 수 있음 · 웅크리면 머리 10 cm 만 보여 총알이 난간에 막혔음)
+    mo:{p:[-3,0,97],every:18,jit:3,off:[4,9],warn:2.6,R:6,near:1.2,P:25,first:[8,11]},// 박격포 진지 (고가도로 너머): 간격 ± · 떨어지는 곳 (플레이어에서 m, ÷ aim) · 경고 · 반경 · 즉사권 · 방탄판 피해
     nade:{min:6,max:22,camp:5,lost:2,seen:8,wind:.6},// 수류탄 (난이도 nade > 0): 거리 · 한 자리 머문 초 · 안 보인 지 · 마지막 본 지 · 던지는 동작 (× re)
     ally:{share:.15,p:.12,range:45},// 아군 처치 상한 (공격마다 몫) · 세 번째 점사마다 처치 확률 · 사거리
     seek:9,stall:18,lzR:7,clamp:{x:19.5,z0:-6,z1:44},sun:[9,12,13],regroup:3.2,botRetry:1.6,hint:8,bnT:3,
@@ -533,7 +534,7 @@
       else{let r=R()*(X4.grp.n + X4.grp.e + X4.grp.w);g=(r-=X4.grp.n)<0?'n':(r-=X4.grp.e)<0?'e':'w';}
    }
     let P;
-    if(kind==='sn'){P=add('nk',{p:X4.sn.p.slice(),yaw:yawTo(X4.sn.p,me.p),gun:'k14',seed:900 + V.n*13 % 97,pose:'crouch'});}
+    if(kind==='sn'){P=add('nk',{p:X4.sn.p.slice(),yaw:yawTo(X4.sn.p,me.p),gun:'k14',seed:900 + V.n*13 % 97,pose:'stand'});}
     else{
       const L=X4.spawn0[g],ok=L.filter(q=>H(q[0] - me.p[0],q[1] - me.p[2])>=8&&!los([q[0],gnd(q[0],q[1]) + 1.5,q[1]],pe)),q=(ok.length?ok:L)[(R()*(ok.length||L.length))|0];
       P=add('nk',{p:col([q[0],0,q[1]],.3),yaw:yawTo([q[0],0,q[1]],me.p),gun:kind==='rpg'?'rpg7':'ak',seed:600 + (V.n*17 + S.w*31) % 997,pose:'run'});
@@ -585,7 +586,7 @@
     return 1;
  }
   function sniper(e,dt,pe){// 고가도로 위: 반짝 2.4초 (✦) → 보이면 한 발 (방탄판 피해 45 × dmg) → 6초 쉼
-    const P=e.P,ey=eyeP(P);P.pose='crouch';
+    const P=e.P;P.pose='stand';const ey=eyeP(P);// 1.06 수정판: 서 있음 (웅크리면 난간에 가려 맞힐 수 없었음)
     if((e.scan-=dt)<=0){e.scan=.4;e.v=!S.dead&&los(ey,pe);}
     if(e.v){P.aim=pe;P.yaw+=wrap(yawTo(P.p,pe) - P.yaw)*mn(1,dt*4);}
     if(e.gl>0){if(!e.v){e.gl=0;e.cd=2;return 0;}
@@ -858,7 +859,7 @@
 #s4o{position:absolute;left:5vw;top:13vh;font:600 max(13px,2.1vh) system-ui;letter-spacing:.06em;color:#f2e6c4;text-shadow:0 1px 5px #000}
 #s4n{position:absolute;left:50%;top:3vh;transform:translateX(-50%);font:600 max(13px,1.9vh) system-ui;letter-spacing:.08em;white-space:nowrap}#s4n span{color:#cdd6e0;font-weight:400}#s4n b{font-size:1.35em}
 #s4bn{position:absolute;left:50%;top:21vh;transform:translateX(-50%);font:800 max(22px,4.4vh) system-ui;letter-spacing:.3em;color:#fff;text-shadow:0 2px 10px #000;white-space:nowrap;opacity:0;transition:opacity .8s}
-#s4hp,#s4hl{position:absolute;bottom:6vh;width:150px;height:8px;background:#0008;border-radius:4px;box-shadow:0 0 0 1px #fff4}#s4hp{left:4vw}#s4hl{right:4vw}
+#s4hp,#s4hl{position:absolute;bottom:6vh;width:150px;height:8px;background:#0008;border-radius:4px;box-shadow:0 0 0 1px #fff4}#s4hp{left:4vw}#s4hl{right:4vw;bottom:auto;top:13vh}
 #s4hp i,#s4hl i{position:absolute;inset:0 auto 0 0;border-radius:4px}#s4hp i{background:linear-gradient(90deg,#aab3bb,#fff)}#s4hl i{background:linear-gradient(90deg,#8fd0ff,#e8f4ff)}
 #s4hl span{position:absolute;bottom:12px;right:0;font:600 15px system-ui;letter-spacing:.12em;white-space:nowrap}#s4hl.lo i{background:linear-gradient(90deg,#ff5a3a,#ffb46e)}#s4hl.lo span{color:#ff8a6a}
 #s4hl.f{animation:s4f .45s}@keyframes s4f{0%{box-shadow:0 0 0 3px #ff5a3a,0 0 18px #ff5a3a}}

@@ -51,7 +51,7 @@
     '▸ 리충성 동지를 집무실까지 경호하라':'▸ Escort Ri Chung-seong to his office','리충성 동지를 집무실까지 경호하라':'Escort Ri Chung-seong to his office',
     '▸ 리충성 동지를 지켜라':'▸ Protect Ri Chung-seong','리충성 동지를 지켜라':'Protect Ri Chung-seong',
     '▸ 리충성 동지를 집무실로 모셔라':'▸ Bring Ri Chung-seong into his office','리충성 동지를 집무실로 모셔라':'Bring Ri Chung-seong into his office',
-    '좌클릭 사격 · 우클릭 조준 · C 앉기 · Shift 달리기 · Space 점프':'Left click fire · Right click aim · C crouch · Shift run · Space jump',
+    '좌클릭 사격 · 우클릭 조준 · R 재장전 · C 앉기 · Shift 달리기 · Space 점프':'Left click fire · Right click aim · R reload · C crouch · Shift run · Space jump',
   });
   G.i18n.re([[/^공세 (\d+) \/ (\d+)$/,'Wave $1 / $2']]);// 1.06 버티기 공세 수 (#s3w)
   // 영어일 때만: 긴 영어 제목이 넘치지 않게 (한국어 화면은 그대로)

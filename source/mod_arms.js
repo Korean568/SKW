@@ -93,7 +93,7 @@
     inv.slot[s]=id;inv.mag[id]=w.mag;inv.mode[id]=0;inv.scope[id]=0;addPool(w.cal,full?CAP[w.cal]:w.pk[1]);
     inv.cur=s;inv.last[w.slot]=s;
   }
-  const KIT={1:[['k2c1',30,120],['k7',30,60]],2:[['akm',30,90]],3:[['bds',15,90]],4:[['k2c1',30,120]],5:[['k2c1',30,120],['k7',30,60]]}; // 스토리 시작 장비 [총, 장전, 예비] · 3 = 고혁명 백두산 권총만 (탄창 무한 — mod_story3)
+  const KIT={1:[['k2c1',30,120],['k7',30,60]],2:[['akm',30,90]],3:[['bds',15,90]],4:[['k2c1',30,120]],5:[['k2c1',30,120],['k7',30,60]]}; // 스토리 시작 장비 [총, 장전, 예비] · 3 = 고혁명 백두산 권총만 (예비 탄창 무한 — mod_story3)
   let kitN=0; // 마지막으로 받은 시작 장비의 스토리 (snap · topUp · restore 가 씀)
   function kit(story){ // 스토리 시작 장비 (스토리 사이 이월 없음)
     reset();kitN=KIT[story]?story:0;

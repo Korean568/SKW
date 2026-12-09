@@ -451,7 +451,7 @@
     const f=koFree();
     if(!f||S.bot){a.bot=true;if(!f) for(const q in a.inp) a.inp[q]=0;} else a.bot=false;
     a.step(dt);
-    const w=a.W.bds;if(w&&a.inv.slot.includes('bds')) a.inv.mag.bds=w.mag;// 주인 요청: 권총 탄창 무한 (쏜 만큼 바로 채움 → 재장전 없음)
+    const w=a.W.bds;if(w&&a.inv.slot.includes('bds')&&(a.inv.pool[w.cal]|0)<w.mag*6) a.inv.pool[w.cal]=w.mag*6;// 주인 요청: 권총 탄창 무한 = 예비 탄창이 떨어지지 않음 (15발을 다 쏘면 R 재장전 · 예비는 늘 90)
  }
   function koReset(){S.ko=0;koArms(0);me.cr=0;me.ehR=2;}// go · resume · stop: 리충성 시점으로 (인물은 stage 가 새로 만듦)
   function koOn(){// 조작을 고혁명으로: 플레이어 = 고혁명이 서 있던 자리 · 길 쪽을 봄 · 서서 보는 눈높이 · 리충성 = 플레이어가 서 있던 자리 · 짧은 암전
@@ -870,7 +870,7 @@
     ui.n.style.opacity=S.t<(S.hintT||0)?1:.35;
     xHud();
  }
-  const HINT='좌클릭 단검 · 우클릭/Q 투척단검 · E 줍기 · Shift 달리기 · Space 점프',HINTK='좌클릭 사격 · 우클릭 조준 · C 앉기 · Shift 달리기 · Space 점프';// 고혁명: 탄창 무한 → 재장전 없음
+  const HINT='좌클릭 단검 · 우클릭/Q 투척단검 · E 줍기 · Shift 달리기 · Space 점프',HINTK='좌클릭 사격 · 우클릭 조준 · R 재장전 · C 앉기 · Shift 달리기 · Space 점프';// 고혁명: 예비 탄창 무한
   function xHud(){// 1.06 버티기: 공세 n / m · 고혁명 체력 막대 (바뀔 때만 씀) · 고혁명 조작: 모든 단계에 리충성 체력 막대
     const w=ui.xw,c=X.cfg;if(!w) return;
     const kh=S.ko?!!X.ph:!!(c&&c.kh),wc=!!(c&&c.wc),on=(kh||wc)&&!S.dead,hp=on&&kh?Math.ceil(mx(0,S.khp)):-1,s=on?hp + '|' + (wc?mn(X.wv,c.W.length) + '/' + c.W.length:'') + '|' + S.ko:'';
