@@ -119,7 +119,7 @@
     const s=o.pos||C.w([0,0,2]);
     Object.assign(pl,{p:[s[0],s[1],s[2]],yaw:o.yaw??-PI/2,pit:-.04,vy:0,cr:0,ads:0,hurt:9,ex:0,dead:0,end:0,rp:0,iv:0,bn:0,bt:0,ended:0,bot:null,rt:0,lt:-9});
     pl.p[1]=floorAt(pl.p[0],pl.p[2],pl.p[1]+1)[0];kp.Space=1; // 컷신에서 누른 채 넘어온 Space 로는 뛰지 않음 (새로 눌러야 점프)
-    dir={t:0,n:0};occ={};E=[];fires=[];ui.fd.style.display='none';ui.fdK='';hud.msg=o.cp&&typeof o.cp!=='object'?['체크포인트 — 전투 시작부터 다시',3.5]:c&&c.kit?['체크포인트부터 다시',3.5]:null;
+    dir={t:0,n:0};occ={};E=[];fires=[];ui.fd.style.display='none';ui.fdK='';ui.fdB.style.display='';hud.msg=o.cp&&typeof o.cp!=='object'?['체크포인트 — 전투 시작부터 다시',3.5]:c&&c.kit?['체크포인트부터 다시',3.5]:null;
     // 아군: 앞 2명 · 뒤 2명 (플레이어가 밀면 비켜 줌)
     posts=POST0;
     A=(o.allies||[]).slice(0,4).map((P,i)=>{
@@ -510,7 +510,7 @@
     beginSeg(c.seg,c);ck=c;
     drops1();c.seg!=='fight'&&dropsT();
     for(const a of A){const q=a.post;a.P.p=[q[0],0,q[1]];a.P.yaw=q[3]||0;a.tg=null;a.P.pose=q[2]?'crouch':'stand';}
-    ui.fd.style.display='none';ui.fdK='';ui.fe.style.opacity=0;hud.feT=0;hud.msg=['체크포인트부터 다시',T+3];
+    ui.fd.style.display='none';ui.fdK='';ui.fdB.style.display='';ui.fe.style.opacity=0;hud.feT=0;hud.msg=['체크포인트부터 다시',T+3];
   }
   function dropsT(){ // 꼬리 구간: 뒤 통로 바닥 총 2 (수 · 중화기 상한은 dropC 공유)
     const c=[];for(let z=-7.6;z>=-12;z-=.55){const w=tw(.04,z);w[1]=floorAt(w[0],w[2],w[1]+.6)[0];c.push(w);}
@@ -584,7 +584,7 @@
     retry:()=>{if(F.on){pl.dead||(pl.dead=T,S.dead=1);retry();}}, // 방장: 모두 쓰러짐 → 체크포인트
     restore:()=>{if(!F.on||!ck)return false;pl.rt=0;restoreCk(ck);return true;}, // 손님: 방장과 같은 체크포인트 (자기 무기)
     mk:k=>{if(F.on)ck=mkCk(k);},respawn:off=>respawn(off),segUI:id=>segUI(id),
-    fin:()=>{if(!F.on||pl.end)return;if(pl.dead){pl.dead=0;S.dead=0;ui.fd.style.display='none';}pl.end=T+8;finFx();} // 손님: 방장이 이김 → 배너 (끝 카드는 방장의 end 가)
+    fin:()=>{if(!F.on||pl.end)return;if(pl.dead){pl.dead=0;S.dead=0;ui.fd.style.display='none';}pl.end=T+40;finFx();} // 손님: 방장이 이김 → 배너 (끝 카드는 방장의 'end' 가 — 숫자 같게 · 40초는 방장이 사라졌을 때만)
   };
 
   /* ── 플레이어 ── */

@@ -8,13 +8,16 @@
   const NETOK=()=>!!(G.net&&G.net.ok&&G.net.ok());
   const C=()=>G.coop,N=()=>G.net;
   const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
-  let ui={},scr='',sel=0,note='',note2='',waitTxt='',rjOK=0,rkey='',lostAt=0,hT=0,pk='',ver1='',conf=null;
+  let ui={},scr='',dscr='',sel=0,note='',note2='',waitTxt='',rjOK=0,rkey='',lostAt=0,hT=0,pk='',ver1='',conf=null;
   const ov=()=>document.getElementById('ov');
+  const keyOf=e=>e?[e.tagName,e.dataset.a||'',e.dataset.p||'',e.dataset.v||''].join('|'):'';
+  const selKey=()=>keyOf(items()[sel]);
+  const reSel=k=>{const L=items(),i=k?L.findIndex(e=>keyOf(e)===k):-1;sel=i>=0?i:Math.min(sel,Math.max(0,L.length - 1));hi();};// 같은 버튼이 없으면 그 자리 (끝을 넘지 않게)
 
   /* ── 화면 그리기 ── */
   function foot(){return `<div class=ft>${esc(`v${G.LABEL||'dev'} (${G.VERSION||'dev'}) · 프로토콜 ${N().PROTO}`)}</div>`;}
   function draw(){
-    const n=N(),c=C(),h=[];
+    const n=N(),c=C(),h=[],k0=dscr===scr?selKey():'';dscr=scr;// 같은 화면을 다시 그릴 때만 고른 버튼 유지
     if(scr==='menu'){
       const L=n.last(),rj=L&&L.role==='guest'&&L.code&&Date.now()-(L.at||0)<120000;rjOK=rj?L.code:'';
       h.push('<h2>온라인</h2><p>친구와 함께 캠페인 · 최대 10명 · 모두 같은 편</p>');
@@ -45,21 +48,21 @@
     ui.nl.querySelectorAll('button').forEach(b=>{b.tabIndex=-1;b.onclick=()=>act(b.dataset.a,b);});
     const inp=ui.nl.querySelector('input');
     if(inp){inp.oninput=()=>{const v=inp.value.toUpperCase().replace(/[^0-9A-Z]/g,'').slice(0,6);v!==inp.value&&(inp.value=v);};setTimeout(()=>{scr==='join'&&inp.focus();},30);}
-    roster();sel=Math.min(sel,Math.max(0,items().length - 1));hi();
+    roster();reSel(k0);
   }
   function roster(){
     const u=ui.nl.querySelector('.rs');if(!u) return;
     const n=N(),c=C(),R=n.room.roster||[],host=n.role==='host',kc=c&&c.kc||{},RP=c&&c.D.RP;
-    const k=JSON.stringify([R,kc,host,[...(RP?RP.values():[])].map(r=>r.pid + ':' + !!r.away)]);if(k===rkey) return;rkey=k;
+    const k=JSON.stringify([R,kc,host,[...(RP?RP.values():[])].map(r=>r.pid + ':' + !!r.away)]);if(k===rkey) return;rkey=k;const k0=conf?'':selKey();
     u.innerHTML=R.map(r=>{
       const me=r.pid===n.pid,aw=RP&&RP.get(r.pid)&&RP.get(r.pid).away,s=r.st==='conn'?'연결 중…':r.st==='lost'?'연결 끊김':aw?'자리 비움':'';
       return `<li><b>${esc(r.cs)}</b>${r.pid===0?'<em>방장</em>':''}${me?'<em>나</em>':''}${s?`<s>${esc(s)}</s>`:''}${r.pid&&r.rtt?`<s data-i18n-skip>${r.rtt|0} ms</s>`:''}${kc[r.pid]?`<s>${esc('사살 ' + kc[r.pid])}</s>`:''}${host&&r.pid?`<button data-a=kick data-p=${r.pid}>내보내기</button>`:''}</li>`;
     }).join('');
     u.querySelectorAll('button').forEach(b=>{b.tabIndex=-1;b.onclick=()=>act('kick',b);});
     const st=ui.nl.querySelector('[data-a=start]');st&&(st.disabled=R.filter(r=>r.st==='ok').length<2&&!G.params.has('step'));
-    sel=Math.min(sel,Math.max(0,items().length - 1));hi();
+    conf||reSel(k0);
   }
-  function show(s){scr=s;ui.nl.classList.toggle('on',!!s);if(s){const o=ov();o&&(o.style.display='none');document.pointerLockElement&&document.exitPointerLock();draw();}}
+  function show(s){s!==scr&&(sel=0);scr=s;ui.nl.classList.toggle('on',!!s);if(s){const o=ov();o&&(o.style.display='none');document.pointerLockElement&&document.exitPointerLock();draw();}}
 
   /* ── 버튼 ── */
   function act(a,b){
@@ -70,7 +73,7 @@
     if(a==='rejoin'){go(rjOK);return;}
     if(a==='go'){const i=ui.nl.querySelector('input');go(i?i.value:'');return;}
     if(a==='back'){back();return;}
-    if(a==='leave'){n.state!=='off'?n.leave('leave'):show('menu');return;}
+    if(a==='leave'){if(n.state==='off'){show('menu');return;}n.role==='host'&&scr==='room'&&(n.room.roster||[]).length>1?confirm(true,()=>n.leave('leave')):n.leave('leave');return;}
     if(a==='copy'){copy(n.code);return;}
     if(a==='lv'){C()&&C().setLv(b.dataset.v);draw();return;}
     if(a==='start'){if(b.disabled) return;C()&&C().start();return;}
@@ -84,7 +87,7 @@
   function fail(e){
     const w=e&&e.why;
     if(w==='leave'||w==='re') return;
-    const T={nf:'방을 찾을 수 없습니다',code:'방을 찾을 수 없습니다',full:'방이 가득 찼습니다 (최대 10명)',kicked:'내보내졌습니다',kick:'내보내졌습니다',declined:'방장이 참가를 거절했습니다',nodev:'이 기기에서는 온라인을 쓸 수 없습니다',ver:'버전이 달라 참가할 수 없습니다'};
+    const T={nf:'방을 찾을 수 없습니다',code:'방을 찾을 수 없습니다',full:'방이 가득 찼습니다 (최대 10명)',kicked:'내보내졌습니다',kick:'내보내졌습니다',declined:'방장이 참가를 거절했습니다',nodev:'이 기기에서는 온라인을 쓸 수 없습니다',ver:'버전이 달라 참가할 수 없습니다',closed:'방장이 방을 닫았습니다'};
     note=T[w]||'연결하지 못했습니다';
     note2=w==='ver'?`방장 ${e.hv||'?'} · 내 게임 ${e.v||N().ver()} · 둘 다 최신 버전으로 업데이트한 뒤 다시 참가하세요`:T[w]?'':'네트워크가 막혀 있거나 신호 서버에 닿지 않습니다';
     show(w==='nf'||w==='code'?'join':'menu');
@@ -100,33 +103,39 @@
     const d=G.el('div',{},ui.t);
     const sp=G.el('span',{textContent:s},d);
     for(const x of btns||[]){const b=G.el('button',{textContent:x.t},d);b.onclick=()=>{d.remove();try {x.f();} catch (e){G.err('[lobby] ' + e);}};}
-    while (ui.t.children.length>4) ui.t.firstChild.remove();
-    setTimeout(()=>d.remove(),ms||(btns&&btns.length?30000:4000));
+    const keep=!!(btns&&btns.length);keep&&(d.dataset.k=1);// 버튼 있는 알림 (참가 요청): 답할 때까지
+    for(const x of [...ui.t.children]) if(ui.t.children.length>4&&!x.dataset.k&&x!==d) x.remove();
+    keep||setTimeout(()=>d.remove(),ms||4000);
     return d;
   }
   function confirm(isHost,yes){
     document.pointerLockElement&&document.exitPointerLock();
     ui.c.innerHTML=`<b>${esc(isHost?'방을 닫을까요? 모두 처음 화면으로 돌아갑니다':'방을 나갈까요?')}</b><div class=bt><button class=p data-a=y>나가기</button><button data-a=n>돌아가기</button></div>`;
     const [y,n]=ui.c.querySelectorAll('button');
-    y.onclick=()=>{conf=null;ui.c.classList.remove('on');try {yes();} catch (e){G.err('[lobby] ' + e);}};
-    n.onclick=()=>{conf=null;ui.c.classList.remove('on');};
-    y.tabIndex=n.tabIndex=-1;conf=1;sel=1;ui.c.classList.add('on');hi();
+    y.onclick=()=>{unconf();try {yes();} catch (e){G.err('[lobby] ' + e);}};
+    n.onclick=()=>unconf();
+    y.tabIndex=n.tabIndex=-1;conf={s:conf?conf.s:sel};sel=1;ui.c.classList.add('on');hi();
   }
+
+  function unconf(){if(!conf) return;const s=conf.s;conf=null;ui.c.classList.remove('on');sel=s;scr&&hi();}// 확인 창 닫기 → 방 화면의 원래 버튼
 
   /* ── mod_coop 이 부름 ── */
   function game(){waitTxt='';note='';show('');}
   function room(nt){waitTxt='';note='';show('room');nt&&toast(nt,null,6000);}
   function waitJoin(){waitTxt='다음 전투에서 합류합니다';if(scr==='room'||scr==='busy') show('room');}
   function closed(why,was,wasPlay){
-    ui.h.classList.remove('on');conf&&(conf=null,ui.c.classList.remove('on'));lostAt=0;waitTxt='';
+    ui.h.classList.remove('on');unconf();lostAt=0;waitTxt='';lateClear();
     if(why==='fail'||why==='re') return;// 참가 실패 (join 의 거절이 알림)
     if(why==='leave'&&wasPlay){show('');return;}// 스스로 나감 (게임 중) → 처음 화면 (mod_coop 이 이미 돌려 보냄)
     note=why==='close'?'방장이 방을 닫았습니다':why==='kick'?'내보내졌습니다':why==='lost'?'방장과 연결이 끊겼습니다':'';note2='';
     if(scr||wasPlay||note) show('menu');
   }
+  const LT=new Map();// 참가 요청 알림 (임시 값 → 알림)
+  function lateClear(){for(const d of LT.values()) d.remove();LT.clear();}
+  function lateSync(){if(!LT.size) return;const L=new Set((N().late?N().late():[]).map(q=>q.tok));for(const [k,d] of LT) if(!L.has(k)){d.remove();LT.delete(k);}}// 요청이 사라짐 (손님이 나감 · 방으로 돌아와 들여보냄)
   function refresh(){scr==='room'&&draw();}
   function back(){
-    if(conf){conf=null;ui.c.classList.remove('on');return true;}
+    if(conf){unconf();return true;}
     if(!scr) return false;
     if(scr==='join'){note=note2='';show('menu');return true;}
     if(scr==='menu'){show('');const o=ov();o&&(o.style.display='grid');return true;}
@@ -140,7 +149,7 @@
   }
 
   /* ── 키보드 ── */
-  const items=()=>{const r=conf?ui.c:ui.nl;return [...r.querySelectorAll('button,input')].filter(e=>e.offsetParent&&!e.disabled);};
+  const items=()=>{const r=conf?ui.c:ui.nl;return [...r.querySelectorAll('button,input')].filter(e=>e.offsetParent);};// 누를 수 없는(disabled) 버튼도 자리를 지킴 — Enter 는 아무 일 없음
   function hi(){const L=items(),c=L[sel];(conf?ui.c:ui.nl).querySelectorAll('.f').forEach(e=>e!==c&&e.classList.remove('f'));c&&c.classList.add('f');}
   addEventListener('keydown',e=>{
     if(!conf&&!scr) return;
@@ -160,21 +169,21 @@
       if(k!==pk){pk=k;ui.p.innerHTML=R.map(r=>{const aw=r.st==='ok'&&(r.pid===n.pid?c.away:RP.get(r.pid)&&RP.get(r.pid).away);return `<div><i class="${r.st==='lost'?'l':aw||r.st==='conn'?'a':''}"></i>${esc(r.cs)}</div>`;}).join('');}
       ui.p.style.display='flex';
     }else if(ui.p.style.display!=='none'){ui.p.style.display='none';pk='';}
-    scr==='room'&&roster();
-    const g=c.on&&!c.host,lost=g&&c.hostLost,hp=g&&play&&c.hostPaused;
-    if(lost){if(!lostAt) lostAt=performance.now();const s=Math.max(0,120 - (performance.now() - lostAt)/1000|0);
+    scr==='room'&&roster();lateSync();
+    const g=c.on&&!c.host,lost=g&&c.hostLost,hp=g&&play&&c.hostPaused&&!(G.desktop&&G.desktop.menu);// 내 메뉴가 열려 있으면 숨김 (메뉴로 나갈 수 있게)
+    if(lost){if(!lostAt) lostAt=performance.now();const s=n.lostLeft?n.lostLeft():Math.max(0,30 - (performance.now() - lostAt)/1000|0);// mod_net 이 끊는 때까지 남은 초
       const t=`<b>방장과 연결이 끊겼습니다</b><small>${esc(`다시 연결하는 중… ${s}초`)}</small><div class=bt><button>나가기</button></div>`;
-      if(ui.h.dataset.k!=='l'){ui.h.dataset.k='l';ui.h.innerHTML=t;ui.h.querySelector('button').onclick=()=>n.leave('leave');}
+      if(ui.h.dataset.k!=='l'){ui.h.dataset.k='l';ui.h.classList.remove('p');ui.h.innerHTML=t;ui.h.querySelector('button').onclick=()=>n.leave('leave');}
       else ui.h.querySelector('small').textContent=`다시 연결하는 중… ${s}초`;
-      ui.h.classList.add('on');if(s<=0) n.leave('lost');}
-    else if(hp){lostAt=0;if(ui.h.dataset.k!=='p'){ui.h.dataset.k='p';ui.h.innerHTML='<b>방장이 일시정지했습니다</b><small>방장을 기다리는 중</small>';}ui.h.classList.add('on');}
-    else{lostAt=0;ui.h.classList.remove('on');ui.h.dataset.k='';}
+      ui.h.classList.add('on');if(s<=0&&performance.now() - lostAt>35000) n.leave('lost');}// 보통은 mod_net 이 먼저 끊음
+    else if(hp){lostAt=0;if(ui.h.dataset.k!=='p'){ui.h.dataset.k='p';ui.h.innerHTML='<b>방장이 일시정지했습니다</b><small>방장을 기다리는 중</small>';}ui.h.classList.add('on','p');}
+    else{lostAt=0;ui.h.classList.remove('on','p');ui.h.dataset.k='';}
   }
 
-  G.lobby={open,back,game,room,closed,toast,confirm,waitJoin,refresh,get on(){return !!scr;},get scr(){return scr;}};
+  G.lobby={open,back,game,room,closed,toast,confirm,waitJoin,refresh,get on(){return !!scr;},get scr(){return scr;},get modal(){return !!(conf||scr);}};
   G.register('lobby',{
     init(){
-      G.css(`#nl{position:absolute;inset:0;z-index:12;display:none;align-content:center;justify-items:start;padding:0 7vw;overflow-y:auto;background:radial-gradient(min(520px,50vw) min(420px,62vh) at 100% 0,#000a,#0009 35%,#0006 58%,#0003 80%,#0000),linear-gradient(90deg,#000e,#0009 50%,#0003 85%);pointer-events:auto;color:#dfe8f2;font-family:system-ui,'Malgun Gothic',sans-serif}
+      G.css(`#nl{position:absolute;inset:0;z-index:12;display:none;align-content:safe center;justify-items:start;padding:max(12px,var(--st,0px)) 7vw max(12px,var(--sb,0px));box-sizing:border-box;overflow-y:auto;background:radial-gradient(min(520px,50vw) min(420px,62vh) at 100% 0,#000a,#0009 35%,#0006 58%,#0003 80%,#0000),linear-gradient(90deg,#000e,#0009 50%,#0003 85%);pointer-events:auto;color:#dfe8f2;font-family:system-ui,'Malgun Gothic',sans-serif}
 #nl.on{display:grid}#nl h2{margin:0 0 .25em;font:800 min(5vw,8.5vh)/1 system-ui;letter-spacing:.05em;color:#fff}
 #nl p{margin:.25em 0;color:#9fb1c4;font-size:clamp(13px,1.3vw,17px);letter-spacing:.04em}#nl p.er{color:#ffb4a0;min-height:1.2em;margin-top:.6em}#nl p.er2{color:#cbd6e2;font-size:clamp(12px,1.1vw,15px)}#nl p.dv b{color:#fff}
 #nl .bt{display:flex;flex-wrap:wrap;align-items:center;gap:.6em;margin:.8em 0 .3em}#nl .df span{color:#9fb1c4;margin-right:.3em;font-size:clamp(13px,1.3vw,17px)}
@@ -193,7 +202,7 @@ html.touch #nlp{left:calc(66px + var(--sl,0px));top:calc(8px + var(--st,0px))}#n
 #nlt div{display:flex;align-items:center;gap:.7em;padding:.45em 1.1em;background:#0b1017e6;border:1px solid #fff5;border-radius:8px;color:#fff;font:600 clamp(13px,1.3vw,16px) system-ui;pointer-events:auto;white-space:nowrap}
 #nlt button{min-height:38px;padding:.2em .9em;font-size:13px}#nlt button:first-of-type{background:#fff;color:#111}
 #nlh,#nlc{position:absolute;inset:0;display:none;place-content:center;justify-items:center;text-align:center;background:radial-gradient(#0007,#000d);color:#fff;font-family:system-ui,sans-serif;pointer-events:auto}
-#nlh{z-index:22}#nlc{z-index:30}#nlh.on,#nlc.on{display:grid}#nlh b,#nlc b{font-size:clamp(22px,3vw,38px);letter-spacing:.08em;max-width:86vw}#nlh small{margin-top:.7em;color:#bbb;font-size:15px}#nlh .bt,#nlc .bt{display:flex;gap:.8em;margin-top:1.4em}`);
+#nlh{z-index:22}#nlh.p{pointer-events:none}#nlc{z-index:30}#nlh.on,#nlc.on{display:grid}#nlh b,#nlc b{font-size:clamp(22px,3vw,38px);letter-spacing:.08em;max-width:86vw}#nlh small{margin-top:.7em;color:#bbb;font-size:15px}#nlh .bt,#nlc .bt{display:flex;gap:.8em;margin-top:1.4em}`);
       ui.nl=G.el('div',{id:'nl'});ui.p=G.el('div',{id:'nlp'});ui.t=G.el('div',{id:'nlt'});ui.h=G.el('div',{id:'nlh'});ui.c=G.el('div',{id:'nlc'});
       ui.nl.addEventListener('mouseover',e=>{const b=e.target.closest&&e.target.closest('button'),i=b?items().indexOf(b):-1;if(i>=0&&i!==sel){sel=i;hi();}});
       ui.nl.addEventListener('mousedown',e=>{e.target.closest&&e.target.closest('button')&&e.preventDefault();});
@@ -203,7 +212,7 @@ html.touch #nlp{left:calc(66px + var(--sl,0px));top:calc(8px + var(--st,0px))}#n
       n.on('room',()=>{scr==='room'&&roster();});
       n.on('wait',()=>{waitTxt='이미 시작한 방입니다 · 방장이 들여보내 주면 들어갑니다';scr==='busy'&&draw();});
       n.on('admit',()=>{waitTxt='연결 중…';scr==='busy'&&draw();});
-      n.on('late',q=>{toast(q.cs + ' 참가 요청',[{t:'들어오게 하기',f:()=>n.admit(q.tok,true)},{t:'거절하기',f:()=>n.admit(q.tok,false)}]);});
+      n.on('late',q=>{LT.get(q.tok)&&LT.get(q.tok).remove();LT.set(q.tok,toast(q.cs + ' 참가 요청',[{t:'들어오게 하기',f:()=>{LT.delete(q.tok);n.admit(q.tok,true);}},{t:'거절하기',f:()=>{LT.delete(q.tok);n.admit(q.tok,false);}}]));});
       n.on('deny',q=>{q&&q.why==='ver'?toast('버전이 달라 참가할 수 없습니다'):q&&q.why==='full'&&toast('방이 가득 찼습니다 (최대 10명)');});
     },
     prepare(){if((hT=(hT||0) + 1)%12) return;try {tick();} catch (e){G.err('[lobby] ' + (e.stack||e));}}

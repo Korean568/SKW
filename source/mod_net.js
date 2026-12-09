@@ -15,10 +15,10 @@
   const MAX=Math.max(2,Math.min(10,+tp('netmax')||10));
   const SIG=()=>tp('netsig')||'wss://0.peerjs.com:443/peerjs';
   const ICE=()=>tp('netice')==='none'?[]:[{urls:'stun:stun.l.google.com:19302'},{urls:['turn:eu-0.turn.peerjs.com:3478','turn:us-0.turn.peerjs.com:3478'],username:'peerjs',credential:'peerjsp'}];
-  const SKEY='skw-net',now=()=>performance.now();
+  const SKEY='skw-net',now=()=>performance.now(),LQ=30000;// LQ: 아무것도 오지 않으면 끊긴 것으로 보는 시간 (방장 · 손님 같음)
   const rnd=(n,a=AL)=>{const b=new Uint8Array(n);crypto.getRandomValues(b);let s='';for(const x of b) s+=a[x % a.length];return s;};
   const D={tx:0,rx:0,txB:0,rxB:0,maxMsg:0,maxB:0,deny:[],errs:[],pc:0,ws:0};
-  const L={};// 이벤트 듣는 함수들
+  const L=Object.create(null);// 이벤트 듣는 함수들 (constructor 같은 이름이 끼지 않게)
   const emit=(t,a,b)=>{for(const f of (L[t]||[]).slice()) try {f(a,b);} catch (e){G.err('[net] ' + t + ' ' + (e.stack||e));}};
   const err=m=>{D.errs.push(String(m).slice(0,200));D.errs.length>20&&D.errs.shift();};
   const ss={get(){try {const o=JSON.parse(sessionStorage.getItem(SKEY)||'null');return o&&o.v===1?o:null;} catch (e){return null;}},
@@ -34,10 +34,12 @@
       try {ws=new WebSocket(SIG() + '?key=peerjs&id=' + encodeURIComponent(id) + '&token=' + encodeURIComponent(tk) + '&version=1.5.5');D.ws++;}
       catch (e){err('ws ' + e);rej&&rej({why:'net'});return;}
       const me=ws,to=setTimeout(()=>{fin(rej,{why:'net'});try {me.close();} catch (e){}},12000);
+      const hbOn=()=>{clearInterval(hb);hb=setInterval(()=>{me.readyState===1&&me.send('{"type":"HEARTBEAT"}');},5000);};
+      if(!res) me.onopen=()=>{up=1;tries=0;fin(null);hbOn();};// 다시 연결: PeerJS 서버는 같은 번호 · 임시 값이면 OPEN 없이 소켓만 바꿈
       me.onmessage=e=>{
         let m=null;try {m=JSON.parse(e.data);} catch (x){return;}
         if(!m||typeof m!=='object') return;
-        if(m.type==='OPEN'){up=1;tries=0;fin(res);clearInterval(hb);hb=setInterval(()=>{me.readyState===1&&me.send('{"type":"HEARTBEAT"}');},5000);return;}
+        if(m.type==='OPEN'){up=1;tries=0;fin(res);hbOn();return;}
         if(m.type==='ID-TAKEN'){fin(rej,{why:'taken'});return;}
         if(m.type==='INVALID-KEY'||m.type==='ERROR'){err('sig ' + JSON.stringify(m).slice(0,120));fin(rej,{why:'net'});return;}
         onm(m);
@@ -63,8 +65,10 @@
   const R={st:'lobby',roster:[]};// 방 (참가자 · 'lobby' | 'play')
   const P=new Map();// 방장: pid → 손님 {pid,cs,tok,pc,ctl,snap,st,last,rtt,src,cid,cq,open}  · 손님: 0 → 방장
   const toks=new Map(),kicked=new Set(),late=new Map(),admitted=new Set();// 방장: 임시 값 → pid (다시 참가) · 내보낸 사람 · 참가 요청 · 들여보낼 사람
+  let gen=0;// 판 번호: reset 마다 +1 (await 뒤에 바뀌었으면 그만)
   let snapper=null,inputer=null,onB=[],hostT=0,lostT=0,pg=0,png=[],off=0,rtt0=0,quick=0,wjoin=null,gpc=null,cand=new Map();
   const set=s=>{if(st!==s){st=s;emit('state',s);}};
+  const RES=new Set(['room','state','late','deny','closed','hostlost','hostback','join','leave','lost','wait','admit','sigdown']);// 내부 이벤트 — 상대가 보낸 ctl 로는 못 부름
   const ver=()=>tp('netver')||G.VERSION||'dev';
   const csOf=i=>CS[i]||String(i);
   const freeSlot=()=>{for(let i=1;i<MAX;i++) if(![...P.values()].some(p=>p.pid===i)) return i;return -1;};
@@ -78,7 +82,7 @@
       peer.last=now();D.rx++;
       const s=typeof e.data==='string'?e.data:'';D.rxB+=s.length;
       let m=null;try {m=JSON.parse(s);} catch (x){return;}
-      if(m&&typeof m.t==='string') rx(m,peer);
+      if(m&&typeof m.t==='string'&&!RES.has(m.t)&&!peer.dead) rx(m,peer);
    };
     snap.onmessage=e=>{peer.last=now();D.rxB+=e.data.byteLength||0;for(const f of onB) try {f(e.data,peer.pid);} catch (x){G.err('[net] snap ' + (x.stack||x));}};
     ctl.onopen=()=>{peer.open=1;role==='guest'&&tx(peer,{t:'hello',v:ver(),p:PROTO,tok,lang:G.lang||'ko'});};
@@ -107,10 +111,13 @@
     if(!ok()) throw {why:'nodev'};
     role='host';pid=0;tok=tok0();set('sig');Object.assign(D,{tx:0,rx:0,txB:0,rxB:0,maxMsg:0,maxB:0,pc:0,ws:0});R.st='lobby';P.clear();toks.clear();kicked.clear();late.clear();admitted.clear();
     sig=sigs[kind]();sig.onmsg(hostSig);
-    let e0=null;
+    let e0=null;const my=gen;
     for(let i=0;i<5;i++){
-      code=rnd(6);
-      try {await sig.open('skw2-' + code,tok);e0=null;break;} catch (e){e0=e;sig.close();sig=sigs[kind]();sig.onmsg(hostSig);if(!e||e.why!=='taken') break;}// 이미 쓰는 코드 → 다른 코드로 (5번까지)
+      code=rnd(6);const s0=sig;
+      try {await s0.open('skw2-' + code,tok);e0=null;} catch (e){e0=e;s0.close();}
+      if(my!==gen){s0.close();throw {why:'re'};}// 기다리는 사이에 나감 · 다른 방
+      if(!e0||e0.why!=='taken') break;
+      sig=sigs[kind]();sig.onmsg(hostSig);// 이미 쓰는 코드 → 다른 코드로 (5번까지)
     }
     if(e0){const [o,os]=reset();os&&os.close();set('off');throw e0;}
     sig.ondown(()=>emit('sigdown'));
@@ -148,9 +155,10 @@
     const peer={pid:id,cs:csOf(id),tok:tk,src,cid,st:'conn',last:now(),rtt:0,open:0,rd:0,at:now(),lang:h.lang};
     P.set(id,peer);chans(pc,peer);
     pc.onicecandidate=e=>{e.candidate&&sig&&sig.send(src,'CANDIDATE',{candidate:cj(e.candidate),connectionId:cid});};
-    await pc.setRemoteDescription(p.sdp);peer.rd=1;
+    const my=gen;await pc.setRemoteDescription(p.sdp);if(my!==gen||peer.dead) return;peer.rd=1;
     const k=src + '|' + cid;for(const c of cand.get(k)||[]) addC(pc,c);cand.delete(k);
     const a=await pc.createAnswer();await pc.setLocalDescription(a);
+    if(my!==gen||peer.dead||!sig) return;
     sig.send(src,'ANSWER',{sdp:sdp(pc.localDescription),connectionId:cid,slot:id});
     roster();
   }
@@ -166,7 +174,7 @@
     kicked.add(peer.tok);toks.delete(peer.tok);tx(peer,{t:'bye',why:'kick'});
     setTimeout(()=>gone(peer,'kick'),150);return true;
   }
-  function setRoom(s){if(role!=='host') return;R.st=s==='play'?'play':'lobby';roster();ss.set({role:'host',code,tok});}
+  function setRoom(s){if(role!=='host') return;R.st=s==='play'?'play':'lobby';roster();ss.set({role:'host',code,tok});if(R.st==='lobby') for(const tk of [...late.keys()]) admit(tk,true);}// 방으로 돌아옴: 기다리던 사람은 바로 들어옴
   function roster(){
     if(role!=='host') return;
     R.roster=[{pid:0,cs:csOf(0),st:'ok',rtt:0},...[...P.values()].sort((a,b)=>a.pid - b.pid).map(p=>({pid:p.pid,cs:p.cs,st:p.st,rtt:Math.round(p.rtt)}))];
@@ -194,7 +202,8 @@
     return new Promise((res,rej)=>{
       wjoin={res,rej,t:setTimeout(()=>fail({why:'net'}),25000)};
       sig=sigs[kind]();sig.onmsg(guestSig);
-      sig.open('skw2g-' + rnd(12),tok).then(()=>{sig&&offer2();},e=>fail(e&&e.why==='taken'?{why:'net'}:e||{why:'net'}));
+      const my=gen,s0=sig;
+      s0.open('skw2g-' + rnd(12),tok).then(()=>{if(my===gen&&sig===s0) offer2().catch(()=>my===gen&&fail({why:'net'}));else s0.close();},e=>{my===gen&&sig===s0?fail(e&&e.why==='taken'?{why:'net'}:e||{why:'net'}):s0.close();});
    });
   }
   function fail(e){const w=wjoin;wjoin=null;w&&clearTimeout(w.t);leave('fail',1);w&&w.rej(e);}
@@ -204,7 +213,8 @@
     const peer=gpc={pid:0,cs:csOf(0),src:'skw2-' + code,cid,st:'conn',last:now(),rtt:0,open:0,rd:0,cq:[]};
     P.clear();P.set(0,peer);chans(pc,peer);
     pc.onicecandidate=e=>{e.candidate&&sig&&sig.send(peer.src,'CANDIDATE',{candidate:cj(e.candidate),connectionId:cid});};
-    const o=await pc.createOffer();await pc.setLocalDescription(o);
+    const my=gen;const o=await pc.createOffer();await pc.setLocalDescription(o);
+    if(my!==gen||peer.dead) return;
     sig&&sig.send(peer.src,'OFFER',{sdp:sdp(pc.localDescription),type:'data',connectionId:cid,hello:{v:ver(),p:PROTO,tok,lang:G.lang||'ko'}});
   }
   function guestSig(m){
@@ -256,14 +266,14 @@
     if(timer) return;
     timer=setInterval(()=>{try {tick();} catch (e){G.err('[net] pump ' + (e.stack||e));}},50);
   }
-  let pt=0,rt=0;
+  let pt=0,rt=0,pgT=0;
   function tick(){
     const t=now();pt++;
     if(role==='host'){
       for(const p of P.values()){
         if(p.st==='conn'){if(t - p.at>25000) gone(p,'timeout');continue;}
         const q=t - p.last;
-        if(q>15000){gone(p,'lost');continue;}
+        if(q>LQ){gone(p,'lost');continue;}
         if(q>4000&&p.st==='ok'){p.st='lost';roster();emit('lost',p.pid);}
         if(snapper&&p.open) {let bs=null;try {bs=snapper(p.pid);} catch (e){G.err('[net] snapper ' + (e.stack||e));}if(bs) for(const b of bs) txB(p,b);}
      }
@@ -273,16 +283,16 @@
     if(role==='guest'&&st==='room'){
       const h=P.get(0);if(!h) return;
       if(inputer&&h.open){let b=null;try {b=inputer();} catch (e){G.err('[net] inputer ' + (e.stack||e));}b&&txB(h,b);}
-      if(quick>0||pt % 20===0){quick>0&&quick--;tx(h,{t:'png',a:now(),r:Math.round(rtt0)});}
+      if(quick>0||t - pgT>=1000){pgT=t;quick>0&&quick--;tx(h,{t:'png',a:now(),r:Math.round(rtt0)});}// 1초마다 (뒤 탭은 펌프가 느려도)
       const q=t - h.last;
       if(q>4000&&!lostT){lostT=t;emit('hostlost','quiet');}
       else if(q<1000&&lostT){lostT=0;emit('hostback');}
-      if(q>30000) leave('lost');
+      if(q>LQ) leave('lost');
    }
   }
   function reset(){// 연결 · 신호 · 타이머를 모두 닫음 (같은 자리에서 바로 새 방을 만들어도 됨)
     const old=[...P.values()],os=sig;
-    pump(0);sig=null;P.clear();gpc=null;cand.clear();late.clear();admitted.clear();
+    gen++;pump(0);sig=null;P.clear();gpc=null;cand.clear();late.clear();admitted.clear();
     for(const p of old) p.dead=1;
     role=null;code='';pid=-1;R.st='lobby';R.roster=[];R.wait=0;png=[];off=0;rtt0=0;lostT=0;quick=0;
     return [old,os];
@@ -292,9 +302,10 @@
     const was=role,w=wjoin,g=gpc;wjoin=null;
     if(!quiet) for(const p of P.values()) tx(p,{t:'bye',why:was==='host'?'close':'leave'});
     if(was==='guest'&&sig&&g&&!g.open) sig.send(g.src,'LEAVE',{});
+    if(was==='host'&&sig) for(const q of late.values()) sig.send(q.src,'ANSWER',{connectionId:q.cid,deny:'closed'});// 기다리던 참가 요청에게 방이 닫혔다고
     const [old,os]=reset();
     setTimeout(()=>{for(const p of old) close1(p);os&&os.close();},quiet?0:80);// bye 가 나갈 틈
-    const o=ss.get();why==='lost'&&was==='guest'?0:ss.set({tok:o&&o.tok||tok});// 끊긴 손님만 '다시 참가' 기록을 남김 (일부러 나감 · 내보내짐 · 방이 닫힘 = 지움, 임시 값은 그대로)
+    const o=ss.get();why==='lost'&&was==='guest'?o&&ss.set({role:o.role,code:o.code,tok:o.tok,pid:o.pid}):ss.set({tok:o&&o.tok||tok});// 끊긴 손님만 '다시 참가' 기록을 남기고 시각 = 끊긴 때 (2분) · 일부러 나감 · 내보내짐 · 방이 닫힘 = 지움 (임시 값은 그대로)
     set('off');
     if(w){clearTimeout(w.t);w.rej({why:why==='kick'?'kicked':why});}
     emit('closed',why,was);
@@ -309,7 +320,7 @@
     sendB(id,b){return txB(P.get(id),b);},
     on(t,f){(L[t]||(L[t]=[])).push(f);return f;},off(t,f){const a=L[t];if(a){const i=a.indexOf(f);i>=0&&a.splice(i,1);}},
     onSnap(f){onB.push(f);},setSnapper(f){snapper=f;},setInputer(f){inputer=f;},
-    now:()=>now() + (role==='guest'?off:0),rtt:id=>{const p=P.get(id);return p?p.rtt:0;},
+    now:()=>now() + (role==='guest'?off:0),lostLeft:()=>{const h=role==='guest'&&P.get(0);return h?Math.max(0,Math.ceil((LQ - (now() - h.last))/1000)):0;},rtt:id=>{const p=P.get(id);return p?p.rtt:0;},
     peers:()=>[...P.values()].map(p=>({pid:p.pid,cs:p.cs,st:p.st,rtt:p.rtt,open:p.open})),
     late:()=>[...late.entries()].map(([k,v])=>({tok:k,cs:v.cs}))};
   G.register('net',{init(){}},'story');

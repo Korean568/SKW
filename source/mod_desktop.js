@@ -216,6 +216,7 @@
 
     /* ── 입력 ── */
     addEventListener('keydown', e => {
+      if (G.lobby && G.lobby.modal) return; // 1.07 온라인: 방 화면 · 방 나가기 확인 창이 키를 받음 (mod_lobby)
       if (e.code === 'F11' && !web && !ios) { e.preventDefault(); e.stopPropagation(); if (!e.repeat) fsGet().then(v => { cfg.fs = !v; save(); fsSet(cfg.fs); }); return; }
       if (e.code === 'Escape' && !menu && G.credits && G.credits.on) return; // 엔딩 크레딧: Esc = 건너뛰기 (mod_credits 가 받음 — 일시정지 메뉴를 열지 않음)
       if (e.code === 'Escape' && e.repeat) { if (menu || story()) { e.preventDefault(); e.stopPropagation(); } return; } // 누르고 있는 Esc(자동 반복)는 무시: 메뉴가 열렸다 닫혔다 하지 않음 · 크레딧을 Esc 로 건너뛴 뒤 끝 카드 위에 일시정지 메뉴가 열리지 않음
@@ -230,7 +231,7 @@
       e.stopPropagation(); // 메뉴가 열려 있는 동안 게임 · 타이틀 키 입력 차단
       const it = items();
       if (e.code === 'ArrowDown' || e.code === 'ArrowUp') { e.preventDefault(); sel = (sel + (e.code === 'ArrowDown' ? 1 : it.length - 1)) % it.length; hi(); }
-      else if ((e.code === 'Enter' || e.code === 'Space') && it[sel]) { e.preventDefault(); it[sel].click(); }
+      else if ((e.code === 'Enter' || e.code === 'Space') && it[sel]) { e.preventDefault(); it[sel].click(); G.lobby && G.lobby.modal && e.stopImmediatePropagation(); } // 누른 항목이 확인 창을 열었으면 같은 키가 그 창에 가지 않게
       else if (e.code === 'Tab') e.preventDefault();
     }, true);
     for (const t of ['mousedown', 'mousemove', 'wheel']) addEventListener(t, e => { if (menu) e.stopPropagation(); }, { capture: true, passive: true });

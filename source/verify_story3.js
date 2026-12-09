@@ -137,7 +137,7 @@ const LIB = `const S3=G.story3,S=S3.S,X=S3.X,SC=S3.SC,me=S3.me,kn=S3.kn,E=S3.E;
       say(c.al[0] === 0 && c.al[1] === 0 && c.al[2] === 0, `resume plays no line (S.line spoken ${c.al[0]}, #dl ${c.al[1]}, voice ${c.al[2]})`);
       say(c.junk.every(j => j === 'meet/null'), `junk / wrong-segment checkpoints start from the beginning: ${c.junk.join(' ')}`);
       say(c.d[0] === 1 && c.d[1] === 'grid' && c.d[2] === '전사' && c.r[0] === 0 && c.r[1] === 'none' && c.r[2] === 'c2' && c.r[3] === 'escort2' && c.r[4] === 37 && c.r[6] === 100 && c.r[7] === 100 && c.r[8] === 0 && c.r[9] === 0 && c.r[10] === 0, `death in c2 → 다시 하기 → c2 again: ${JSON.stringify(c.d)} → ${JSON.stringify(c.r)}`);
-      say(c.m0[0] === 8 && c.rp.ko === 1 && c.rp.cur === 'bds' && c.rp.mag === 15 && c.rp.kind === 'nk', `retry refills the 백두산: mag ${c.m0.join('+')} before death → ${c.rp.mag}+${c.rp.pool} after (POV ko ${c.rp.ko}, sleeves ${c.rp.kind})`);
+      say(c.m0[0] === 10 && c.rp.ko === 1 && c.rp.cur === 'bds' && c.rp.mag === 15 && c.rp.kind === 'nk', `retry refills the 백두산: mag ${c.m0.join('+')} before death → ${c.rp.mag}+${c.rp.pool} after (POV ko ${c.rp.ko}, sleeves ${c.rp.kind})`);
       say(c.p1[0] === 3 && c.p1[1] === 'esc1' && c.p1[2] && c.p1[2].v === 1 && c.p1[2].n === 3 && c.p1[2].beat === 'escort' && c.p1[2].d.ph === 'esc1' && !c.p1[3] && c.p2[0] === 'hall' && c.p2[1].d.ph === 'hall' && c.p2[2] && c.p2[3] === '{"beat":"escort","d":{"ph":"hall"}}' && c.p3[0] === 0, `campaign run writes skw-cp (resume esc1: no toast ${!c.p1[3]}) → hall: ${JSON.stringify(c.p2[1])} toast ${c.p2[2]} · title() ends camp ${c.p3[0]}`);
     }
     if (want('ko')) {
@@ -174,7 +174,7 @@ const LIB = `const S3=G.story3,S=S3.S,X=S3.X,SC=S3.SC,me=S3.me,kn=S3.kn,E=S3.E;
     const ko = s => /[가-힣ㄱ-ㆎ]/.test(s);
     say(!ko(e.obj) && /Protect Ri Chung-seong/.test(e.obj) && !ko(e.w) && /Wave \d+ \/ 7/.test(e.w) && /Ri Chung-seong/.test(e.w) && !ko(e.card.join(' ')) && e.card[0] === 'Failed' && e.card[1] === 'Ri Chung-seong has fallen' && !ko(e.card2.join(' ')) && /Ko Hyeok-myeong has fallen/.test(e.card2[1]) && !ko(e.obj2) && /Secure the stair landing/.test(e.obj2) && !e.miss.length,
       `EN: objective "${e.obj}" · HUD "${e.w}" · cards ${JSON.stringify(e.card)} ${JSON.stringify(e.card2)} · stairs "${e.obj2}" · new i18n misses ${JSON.stringify(e.miss)}`);
-    say(/Type 68 Pistol/.test(e.wh) && !ko(e.wh) && !ko(e.n) && /Left click fire/.test(e.n) && /Escort Ri Chung-seong to his office/.test(e.obj3) && !ko(e.obj3) && /Bring Ri Chung-seong into his office/.test(e.obj4) && !ko(e.obj4),
+    say(/Baekdusan Pistol/.test(e.wh) && !ko(e.wh) && !ko(e.n) && /Left click fire/.test(e.n) && /Escort Ri Chung-seong to his office/.test(e.obj3) && !ko(e.obj3) && /Bring Ri Chung-seong into his office/.test(e.obj4) && !ko(e.obj4),
       `EN 고혁명 mode: weapon HUD "${e.wh.replace(/\s+/g, ' ')}" · hint "${e.n}" · esc1 "${e.obj3}" · office "${e.obj4}"`);
     await errs(p, logs, 'en page');
   }
