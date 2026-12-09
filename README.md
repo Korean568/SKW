@@ -16,6 +16,11 @@ PC · Chrome/Edge 최신 버전 권장 (WebGPU 필요).
 - **게임 안 업데이트**: 열림 — `desktop/package.json` 의 `"skwLock": false`. 이 한 줄을 `true` 로 바꾸고 배포하면 게임 안 **업데이트 확인** 버튼이 회색 **곧 열려요** 가 되고(빌드 때 `G.LOCKED`), 그 뒤 `npm run publish-update` 는 `update/latest.json` · `game.gz` 를 그대로 둡니다(잠그는 첫 배포만 `"lock": true` 로 냄). `false` 로 되돌리면 lock 없는 새 `latest.json` 이 나가고 앱 껍데기가 켜질 때 · 30분마다 스스로 받아 갑니다.
 - 브라우저판(▶ 바로 하기)은 받기가 아니라서 잠그지 않습니다. itch.io 페이지는 itch.io 대시보드에서 바꿉니다.
 
+### 예고편 (`trailers/`)
+- 티저 19초 `SecondKoreanWars_teaser.mp4` · 트레일러 42초 `SecondKoreanWars_trailer.mp4` · 메인 예고편 1분 31초 `SecondKoreanWars_main_trailer.mp4` — 게임 화면 녹화.
+- TRIBE BLOG 글과 GAMETOPIA SKW 「🎬 예고편」 칸이 `https://korean568.github.io/SKW/trailers/` 의 이 세 파일을 **바로 틉니다**. 같은 이름으로 덮어쓰면 GitHub Pages 기억 시간(약 10분) 뒤 두 곳이 저절로 바뀝니다.
+- **파일 이름이나 폴더를 바꾸지 마세요** — 바꾸면 두 곳 다 영상이 안 나옵니다. 꼭 바꿔야 하면 블로그제작에게 먼저 알립니다. 길이가 바뀌면 블로그 글에 적힌 길이도 고쳐야 하니 그때도 알립니다.
+
 스토리 게임의 판: **PC 앱**(Windows · macOS · Linux, `desktop/`) · **Android 앱**(`android/`) · **브라우저판**(`web/`) · **iPhone · iPad 앱**(`ios/`, iOS 26 이상 — 빌드와 Simulator 시험까지 됨. 서명 없는 IPA `SecondKoreanWars.ipa` 를 GitHub Releases · itch.io(`ios` 채널)에서 받아 AltStore · SideStore · Sideloadly 로 사이드로딩: `ios/README-ios.md` 3-1. App Store · TestFlight 는 Apple 개발자 계정이 생긴 뒤). 세 앱(PC · Android · iPhone/iPad)은 같은 게임 내용 자동 업데이트(`desktop/update/`)를 씁니다.
 
 ## 해상대전 조작법
