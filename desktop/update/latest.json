@@ -1,9 +1,9 @@
 {
-  "version": "2.6.4",
+  "version": "2.6.5",
   "label": "1.06",
   "file": "game.gz",
-  "sha256": "0fd81df47681cfbcd279ac764d9ed7677d11c3f8ec004edf0995bdd70cb27c7a",
-  "size": 2473636,
+  "sha256": "4b7899a3e2a9096a74b1d024acf29374fdaee4ba6fe5b783bee0b37ca2536440",
+  "size": 2473652,
   "minShell": "1.2.0",
-  "date": "2026-12-08T10:33:04.652Z"
+  "date": "2026-12-09T09:07:26.684Z"
 }
