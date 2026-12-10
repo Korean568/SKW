@@ -891,13 +891,15 @@
     if(a) act(a);
  }
   const idx=b=>SC.findIndex(l=>l[0]==='@'&&l[1]===b);
+  const NG=()=>!!(G.coop&&G.coop.play&&G.coop.sn===3),NGG=()=>NG()&&!G.coop.host,NGH=()=>NG()&&G.coop.host;// 온라인 스토리 3 (mod_coop): 손님은 방장이 지난 줄 · 관문까지만 — 혼자 할 때는 false → 원래 식 그대로
   function run(dt){
     S.t+=dt;
     for(let i=wait.length - 1;i>=0;i--) if(S.t>=wait[i][0]){const f=wait[i][1];wait.splice(i,1);f();}
     for(let guard=0;S.on&&S.i<SC.length&&guard<50;guard++){
       const l=SC[S.i];
-      if(l[0]==='?'){if(S.g!==l[1]) gate(l[1]);if(!GT[l[1]]()) break;gate(null);S.i++;continue;}
+      if(l[0]==='?'){if(S.g!==l[1]) gate(l[1]);if(!(NGG()?G.coop.gate(3,S.i):GT[l[1]]())) break;gate(null);S.i++;continue;}// 온라인 손님: 방장이 지난 관문
       if(S.t<S.nx) break;
+      if(NGG()&&!G.coop.gate(3,S.i)) break;// 온라인 손님: 방장이 이미 지난 줄까지만
       S.i++;S.line=S.i - 1;
       if(l[0]==='@'){S.beat=l[1];continue;}
       if(l[0]==='!'){if(l[2]>.5||l[1]==='run'||l[1].startsWith('fight')) showDl(0),S.spk=null;act(l[1]);if(S.beat!=='end') S.nx=S.t + l[2];continue;}
@@ -942,7 +944,7 @@
   function update(dt){
     if(!S.on) return;
     try {
-      const sd=dt*((G.keys.Space||G.keys.Tab)&&!S.walk?4:1);// Space: 컷신 빨리 감기
+      const s0=(G.keys.Space||G.keys.Tab)&&!S.walk?4:1,sd=dt*(NG()?G.coop.sk(s0,3):s0);// Space: 컷신 빨리 감기 · 온라인 손님 = 방장 시계에 맞춤
       run(sd);npc(sd);
       if(S.fight||S.g==='toko'||S.beat==='call'){foes(dt);koAI(dt);}
       if(S.ko){vipStep(dt);koLead();}// 1.06 고혁명 조작: 따라오는 리충성 · 호위 경로점
@@ -955,10 +957,11 @@
       S.ml=S.mr=0;knives(dt);S.eq=0;drawKnives();X.ph&&xCorpse();
       for(const e of E) if(e.P.dead&&!e.hid&&dxz(e.P.p,me.p)>30){e.P.vis=false;e.hid=1;}// 멀리 남은 시신은 숨김 (인원 예산)
       camera(dt);marker();dress(dt);hud(dt);
-      ui.sk&&(ui.sk.style.display=S.beat!=='end'&&!S.walk&&S.g!=='choice'?'block':'none');
+      ui.sk&&(ui.sk.style.display=S.beat!=='end'&&!S.walk&&S.g!=='choice'&&!NGG()?'block':'none');// 온라인: 건너뛰기는 방장만
    } catch (e){G.err('[story3] ' + (e.stack||e));}
  }
-  const api=G.story3={S,go,start,stop,me,kn,E,W,stab,toss,act,SC,get on(){return !!S.on;},get bot(){return !!S.bot;},set bot(v){S.bot=!!v;}};
+  const api=G.story3={S,go,start,stop,me,kn,E,W,stab,toss,act,SC,get on(){return !!S.on;},get bot(){return !!S.bot;},set bot(v){S.bot=!!v;},
+    net:{body:()=>({p:me.p,yaw:me.yaw,pit:me.pit,jy:me.j&&me.j.y||0,mv:S.walk&&G.keys.KeyW?1:0,run:G.keys.ShiftLeft?1:0,cr:me.cr||0,dead:!!S.dead})}};// 온라인 스토리 3 (mod_coop): 내 몸
   api.dif={hurt:d=>hurt(d),pHit:()=>pHit(),react:()=>react()};// 테스트 훅 (verify_diff): 게임이 쓰는 바로 그 함수
   // 1.06 확장 시험 훅 (verify_story3): X 단계 상태 · XT 조절 표 · PH3 · XBEATS · RESUME · resume(ph) · koHurt(d) · xwin() 지금 단계를 끝냄 (적 · 대기열 정리 → 다음 단계 / 관문 — 대본으로 돌아가는지 확인용)
   Object.defineProperty(api,'ph',{get:()=>X.ph,enumerable:true});
@@ -1016,7 +1019,7 @@
         const a=S.ko?AR():null,k=(S.lock?.0012:.0022)*(a&&a.bound?a.view.sens:1);me.yaw-=e.movementX*k;me.pit=cl(me.pit - e.movementY*k,-1.3,1.3);S.mv=2.5;// 고혁명 조작: 조준 중 감도 (G.arms)
         me.sw[0]=cl(me.sw[0] - e.movementX*.002,-.3,.3);me.sw[1]=cl(me.sw[1] + e.movementY*.002,-.3,.3);
      });
-      const sk=$('sk');sk&&sk.addEventListener('click',()=>{if(S.on&&!S.walk){S.nx=mn(S.nx,S.t);S.lineEnd=S.t;}});
+      const sk=$('sk');sk&&sk.addEventListener('click',()=>{if(S.on&&!S.walk&&!NGG()){S.nx=mn(S.nx,S.t);S.lineEnd=S.t;NGH()&&G.coop.skip(3,S.line);}});// 온라인: 방장만 · 손님도 같은 줄에서 건너뜀
    },
     update
  },'story');

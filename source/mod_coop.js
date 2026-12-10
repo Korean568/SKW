@@ -27,12 +27,14 @@
   const SEG={fight:1,tail:2,defend:3},SEGN=['','fight','tail','defend'],PH={ret:0,brk:1,wave:2},PHN=['ret','brk','wave'];
   const K={on:false,play:false,host:false,pid:-1,N:1,NS:1,QL:0,ep:0,scope:0,by:-1,hs:0,lv:'normal',kc:{},H:null,row:-1,lastRow:-1,skq:[],away:0,hp:0,wipeT:0,wt:0,wait:0,ing:new Set(),lost:0,wjoin:0,
     sn:1,st0:1,sk2:1,x2j:'',x2t:0};// sn = 지금 같이 하는 스토리 · st0 = 방에서 고른 시작 스토리 · sk2 = 방장 스토리 2 빨리 감기 · x2j/x2t = 마지막으로 보낸 모으기 상태
-  const MAXS=2;// 온라인으로 함께할 수 있는 마지막 스토리 (1.08: 1 · 2)
+  const MAXS=3;// 온라인으로 함께할 수 있는 마지막 스토리 (1.08: 1 · 2 · 스토리 3 가지: 3)
   const RP=new Map(),AV=new Map(),G2=new Map(),RM=new Map(),PX=new Map(),GONE=new Set(),KQ=new Map(),R2=new Map();// 다른 사람 상태 · 모습 · 방장: 손님 정보 · 손님: 받은 인물 기록 · 적 대리 · 지운 번호 · 대리 전 처치 · 스토리 2 인물 기록
   let pxE=null,nidSeq=0,prevN=new Set(),seq=0,iseq=0,lastSeq=-1,cache=null,cacheT=-1,shots=0,shotT=-9;
   const NETOK=()=>!!G.net;
   const S1=()=>G.story&&G.story.S,FP=()=>G.fps&&typeof G.fps.start==='function'?G.fps:null,FN=()=>{const F=FP();return F&&F.net;};
-  const S2=()=>G.story2&&G.story2.on&&G.story2.net?G.story2:null,CS=()=>{const s=K.sn===2&&S2();return s?s.S:S1();};// 지금 대본 (줄 · 시계)
+  const S2=()=>G.story2&&G.story2.on&&G.story2.net?G.story2:null,CS=()=>{const s=K.sn===2&&S2()||K.sn===3&&S3();return s?s.S:S1();};
+  const S3=()=>G.story3&&G.story3.on&&G.story3.net?G.story3:null,XS=()=>K.sn===2?S2():K.sn===3?S3():null;// 스토리 3 (주석궁): 대본 줄 막기 · 시계 · 친구 모습 (XS = 스토리 2 · 3 모듈)
+  function body3(){const b=S3().net.body();return {p:[b.p[0],b.p[1] + b.jy,b.p[2]],yaw:b.yaw,pit:b.pit,cr:b.cr||0,ins:0,mv:b.mv,dead:!!b.dead,ads:G.arms&&G.arms.inp&&G.arms.inp.ads?1:0,run:b.run};}// 스토리 3 내 몸 (리충성 · 고혁명)// 지금 대본 (줄 · 시계)
   function body2(){const b=S2().net.body();return {p:[b.p[0],b.p[1] + b.jy,b.p[2]],yaw:b.yaw,pit:b.pit,cr:0,ins:0,mv:b.mv,dead:false,ads:G.arms&&G.arms.inp&&G.arms.inp.ads?1:0,run:b.run};}// 스토리 2 내 병사 (점프 높이 포함)
   const now=()=>performance.now();
   const bc=m=>G.net&&G.net.bcast(m),sd=(pid,m)=>G.net&&G.net.send(pid,m);
@@ -167,21 +169,21 @@
     try {return ray0.apply(PP,arguments);} finally {let i=0;for(const P of AV.values()) P.vis=s[i++];}
   };
   function avSync(){
-    const want=new Set(),kd=K.sn===2?'nk':'rok';// 스토리 2 = 북한군 모습 (AKM)
+    const want=new Set(),kd=K.sn===2?'nk':K.sn===3?'suit':'rok';// 스토리 2 = 북한군 모습 (AKM)
     if(K.play) for(const r of ros()) if(r.pid!==K.pid&&K.ing.has(r.pid)) want.add(r.pid);
     for(const [pid,P] of AV) if(!want.has(pid)||P._k!==kd){PP.remove(P);AV.delete(pid);want.has(pid)||tags.del(pid);}
-    for(const pid of want) if(!AV.has(pid)){const P=PP.add(kd,{p:[0,0,0],yaw:0,pose:kd==='nk'?'stand':'sit',gun:kd==='nk'?'akm':'k2c1',seed:AV0 + 13*pid});P.vis=false;P._av=pid;P._k=kd;AV.set(pid,P);}
+    for(const pid of want) if(!AV.has(pid)){const P=PP.add(kd,{p:[0,0,0],yaw:0,pose:kd==='nk'?'stand':'sit',gun:kd==='nk'?'akm':kd==='suit'?'pistol':'k2c1',seed:AV0 + 13*pid});P.vis=false;P._av=pid;P._k=kd;AV.set(pid,P);}
   }
   const wrp=a=>atan2(sin(a),cos(a));
   function avPose(dt){
     const S=S1(),F=FP(),C=G.cabin;if(!S) return;
-    if(K.sn===2){// 스토리 2: 그 사람이 보낸 자리 그대로 (컷신 자리도 각자 — 방장 뒤 줄)
-      const on=!!S2();
+    if(K.sn===2||K.sn===3){// 스토리 2 · 3: 그 사람이 보낸 자리 그대로 (컷신 자리도 각자 — 방장 뒤 줄)
+      const on=!!XS();
       for(const [pid,P] of AV){
         const r=RP.get(pid);if(!on||!r||!r.fps||!fresh(r)){P.vis=false;continue;}
         if(P.M){P.M=null;}sm(P.p,r.p,dt,12);P.yaw=P._fy=P._fy==null?r.yaw:P._fy + wrp(r.yaw-P._fy)*min(1,dt*14);
         const f=[sin(r.yaw)*cos(r.pit),sin(r.pit),cos(r.yaw)*cos(r.pit)],e=[r.p[0],r.p[1]+1.55,r.p[2]];
-        P.gun=r.gun||'akm';P.vis=true;P.dead=false;P.pose=r.run?'run':(r.mv||0)>.6?'walk':r.ads?'aim':'stand';
+        P.gun=r.gun||(K.sn===3?'pistol':'akm');P.vis=true;P.dead=false;P.pose=r.run?'run':(r.mv||0)>.6?'walk':r.ads?'aim':'stand';
         P.aim=r.ads?[e[0]+f[0]*20,e[1]+f[1]*20,e[2]+f[2]*20]:null;P.look=[e[0]+f[0]*5,e[1]+f[1]*5,e[2]+f[2]*5];
       }
       return;
@@ -219,7 +221,7 @@
     del(pid){const t=this.m.get(pid);t&&t.remove();this.m.delete(pid);},
     hide(){for(const t of this.m.values()) t.style.transform='translate(-999px,0)';}};
   function tagDraw(){
-    const S=S1(),F=FP(),s2=K.sn===2&&S2(),show=K.play&&(s2?s2.S.cm==='fp'&&s2.S.bk<.5:S&&(F&&F.on||S.cm==='stand'));
+    const S=S1(),F=FP(),s2=K.sn===2&&S2()||K.sn===3&&S3(),show=K.play&&(s2?s2.S.cm==='fp'&&s2.S.bk<.5:S&&(F&&F.on||S.cm==='stand'));
     if(!show){tags.hide();return;}
     for(const [pid,P] of AV){
       const t=tags.get(pid);let s=null;
@@ -244,7 +246,7 @@
       v.setUint16(14,m,true);v.setUint8(16,vs.office?1:0);v.setUint8(17,s2.S.choice==='execute'?1:s2.S.choice==='refuse'?2:0);v.setUint8(18,0);
     } else {v.setUint16(14,fo?F.S.kills:0,true);v.setUint16(16,fo?F.S.total:0,true);v.setUint8(18,sg?sg.wave|0:0);}
     v.setFloat32(20,sg&&sg.bt||0,true);v.setFloat32(24,o[0],true);v.setFloat32(28,o[1],true);v.setFloat32(32,o[2],true);
-    v.setUint8(38,s2?2:1);// 스토리 번호
+    v.setUint8(38,s2?2:K.sn===3&&S3()?3:1);// 스토리 번호
   }
   function build(){// 이번 틱의 공통 기록 (손님마다 다시 만들지 않음)
     const s2=K.sn===2&&S2();
@@ -254,6 +256,12 @@
       for(const r of RP.values()) if(r.fps&&fresh(r)&&K.ing.has(r.pid)) P.push({pid:r.pid,f:(r.away?2:0)|(r.ads?8:0)|(r.run?16:0)|32,p:r.p,yaw:r.yaw,pit:r.pit,gun:r.gun,cr:0,ins:0});
       for(const [nid,Q] of s2.net.ids()) L.push({nid,P:Q});
       return {o:[0,0,0],P,L,sgm:[]};
+    }
+    if(K.sn===3&&S3()){// 스토리 3: 사람 = 나 + 손님 (인물 · 적은 각자 대본)
+      const P=[],b=body3();
+      P.push({pid:K.pid,f:(K.away?2:0)|(b.ads?8:0)|(b.run?16:0)|32,p:b.p,yaw:b.yaw,pit:b.pit,gun:G.arms&&G.arms.cur||'pistol',cr:b.cr,ins:0});
+      for(const r of RP.values()) if(r.fps&&fresh(r)&&K.ing.has(r.pid)) P.push({pid:r.pid,f:(r.away?2:0)|(r.ads?8:0)|(r.run?16:0)|32,p:r.p,yaw:r.yaw,pit:r.pit,gun:r.gun,cr:r.cr||0,ins:0});
+      return {o:[0,0,0],P,L:[],sgm:[]};
     }
     const F=FP(),fo=!!(F&&F.on),o=G.cabin?G.cabin.w([0,0,0]).map(x=>round(x)):[0,0,0],L=[],P=[];
     if(fo){
@@ -301,7 +309,7 @@
     lastSeq=sq;
     const fl=v.getUint8(5),sgb=v.getUint8(13),o=[v.getFloat32(24,true),v.getFloat32(28,true),v.getFloat32(32,true)];
     const H=K.H||(K.H={});
-    const sn=v.getUint8(38)===2?2:1;
+    const sn=v.getUint8(38)===2?2:v.getUint8(38)===3?3:1;
     Object.assign(H,{paused:!!(fl&1),fps:!!(fl&2),on:!!(fl&4),fin:!!(fl&8),row:v.getUint16(6,true),st:v.getFloat32(8,true),sk:v.getUint8(12)||1,seg:SEGN[sgb&15]||'',ph:PHN[sgb>>4]||'ret',
       kills:v.getUint16(14,true),total:v.getUint16(16,true),wave:v.getUint8(18),bt:v.getFloat32(20,true),rx:now(),sn,
       doors:sn===2?v.getUint16(14,true):0,office:sn===2?v.getUint8(16)&1:0,ch:sn===2?v.getUint8(17):0});
@@ -326,7 +334,7 @@
     }
   }
   function inputer(){// 손님 → 방장 (20번/초)
-    const b=new ArrayBuffer(26),v=new DataView(b),F=FP(),s2=K.play&&K.sn===2&&S2(),fo=!!(s2||F&&F.on&&K.play),pl=s2?body2():fo?F.pl:null;// 스토리 2 = 마을의 내 병사
+    const b=new ArrayBuffer(26),v=new DataView(b),F=FP(),s2=K.play&&K.sn===2&&S2(),s3=K.play&&K.sn===3&&S3(),fo=!!(s2||s3||F&&F.on&&K.play),pl=s2?body2():s3?body3():fo?F.pl:null;// 스토리 2 = 마을의 내 병사
     iseq=(iseq + 1)&65535;v.setUint8(0,0x49);v.setUint8(1,K.ep);v.setUint16(2,iseq,true);
     if(pl){
       v.setFloat32(4,pl.p[0],true);v.setFloat32(8,pl.p[1],true);v.setFloat32(12,pl.p[2],true);
@@ -390,7 +398,7 @@
   function nidOf(e){return e.nid||(e.nid=(nidSeq=nidSeq % 60000 + 1));}
   function hostTick(dt){
     const F=FP(),S=CS(),s2=K.sn===2&&S2();
-    K.skL=s2?K.sk2||1:S&&S.on&&(G.keys.Space||G.keys.Tab)&&S.cm!=='fps'?4:1;
+    K.skL=s2||K.sn===3&&S3()?K.sk2||1:S&&S.on&&(G.keys.Space||G.keys.Tab)&&S.cm!=='fps'?4:1;
     if(S&&S.i!==K.lastRow){K.lastRow=S.i;bc({t:'row',ep:K.ep,i:S.i});}
     if(s2){// 스토리 2: 모으기 상태 (바뀔 때 · 2초마다) · 늦게 온 사람은 지금 장면으로 바로 (끝 카드 · 실패 카드 중에는 기다림)
       const st=s2.net.state(),j=JSON.stringify(st),t=now();
@@ -437,13 +445,13 @@
     let ql=G.Q?G.Q.level|0:0;for(const r of L) if(r.pid) {const g=G2.get(r.pid);g&&g.ql!=null&&(ql=min(ql,g.ql));}
     K.QL=ql;K.NS=min(10,L.length);K.ep=(K.ep + 1)&255;K.ing=new Set(L.map(r=>r.pid));K.kc={};
     for(const g of G2.values()){g.late=0;g.told=0;}
-    K.sn=K.st0===2?2:1;
+    K.sn=K.st0===2?2:K.st0===3?3:1;
     G.net.setRoom('play');bc(goMsg({}));ingSend();
     begin1(undefined,K.sn);
     return true;
   }
-  function begin1(o,n){// n = 스토리 (1 · 2)
-    K.sn=n===2?2:1;K.play=true;K.scope=K.sn;K.lastRow=-1;K.row=-1;K.H=null;K.skq=[];K.wait=0;K.fin=0;K.wipeT=0;K.awayM=0;K.sk2=1;K.x2j='';K.x2t=0;lastSeq=-1;GONE.clear();clearPx();R2.clear();
+  function begin1(o,n){// n = 스토리 (1 · 2 · 3)
+    K.sn=n===2?2:n===3?3:1;K.play=true;K.scope=K.sn;K.lastRow=-1;K.row=-1;K.H=null;K.skq=[];K.wait=0;K.fin=0;K.wipeT=0;K.awayM=0;K.sk2=1;K.x2j='';K.x2t=0;lastSeq=-1;GONE.clear();clearPx();R2.clear();
     G.diff&&G.diff.pin&&G.diff.pin(K.lv);
     G.lobby&&G.lobby.game();
     avSync();
@@ -464,7 +472,7 @@
   const D0=.1;
   function hostSt(){const H=K.H;if(!H) return null;if(H.paused) return H.st;return H.st + (G.params.has('step')?0:H.sk*(now()-H.rx)/1000) - D0;}
   function sk(local,n){// mod_story · mod_story2 (n 2): 이번 프레임 시계 배율 (방장 = 자기 Space · 손님 = 방장 배율 × 맞춤)
-    if(K.host){n===2&&(K.sk2=local);return local;}
+    if(K.host){(n===2||n===3)&&(K.sk2=local);return local;}
     const H=K.H,S=CS();if(!H||!S) return 1;
     const t=hostSt(),err=t - S.t;
     return H.sk*cl(1 + err/2,.8,1.25);
@@ -535,13 +543,14 @@
     // ── 손님이 받음 ──
     go(m){
       if(K.host) return;
-      const sn=(m.s|0)===2?2:1;
+      const sn=(m.s|0)===2?2:(m.s|0)===3?3:1;
       K.ep=m.ep&255;K.QL=max(0,min(2,m.QL|0));K.NS=m.N|0||1;K.lv=m.diff||'normal';lastSeq=-1;GONE.clear();RM.clear();R2.clear();clearPx();K.wait=0;K.fin=0;
       if(m.k0&&K.play){K.row=-1;K.H=null;K.skq=[];G.story.go('fight');G.story.S.cp=1;return;}
       if(m.jump&&K.play){K.row=-1;K.H=null;K.skq=[];
         if(sn===2){const s2=S2();if(!s2||K.sn!==2) return;// 스토리 2 다시 하기: 같은 체크포인트 · 데려온 주민 (장비는 내 체크포인트 것)
           const b=String(m.jump),X=s2.X,c=m.o&&m.o.cp,d={kept:c&&Array.isArray(c.kept)?c.kept.filter(Number.isInteger):[]};X.ck===b&&X.cpd&&X.cpd.kit&&(d.kit=X.cpd.kit);
           try {s2.go(b,{cp:d});} catch (e){G.err('[coop] go2 ' + e);}return;}
+        if(sn===3){const s3=S3();if(!s3||K.sn!==3) return;try {s3.go(String(m.jump),m.o||undefined);} catch (e){G.err('[coop] go3 ' + e);}return;}// 스토리 3 다시 하기: 같은 장면
         G.story.go(m.jump,m.o);return;}
       m.late||m.keep||(K.kc={});// 새 판 (늦게 들어온 사람 · 다음 이야기는 방장의 표를 이어 받음 — kc)
       m.late&&m.kc&&typeof m.kc==='object'&&(K.kc=kcSafe(m.kc));
@@ -551,6 +560,7 @@
         if(m.late){const s2=S2();if(s2) try {const c=m.cp;s2.go(typeof m.beat==='string'?m.beat:'square',{cp:{kept:c&&Array.isArray(c.kept)?c.kept.filter(Number.isInteger):[]}});(m.ch==='execute'||m.ch==='refuse')&&(s2.S.choice=m.ch);typeof m.st==='number'&&s2.net.clock(m.st);} catch (e){G.err('[coop] late2 ' + e);}}
         return;
       }
+      if(sn===3){begin1(undefined,3);return;}// 스토리 3: 처음부터 (늦게 온 사람은 다음 장까지 기다림 — lwait)
       begin1(m.beat?{beat:m.beat,d:m.cp}:undefined,1);
     },
     x2(m){if(!K.host&&m.ep===K.ep&&K.sn===2){const s2=S2();s2&&s2.net.apply(m);}},// 스토리 2 모으기 상태
@@ -566,7 +576,7 @@
     end(m){if(!K.host&&m.ep===K.ep&&K.play){const rn=m.rn&&typeof m.rn==='object'?{k:max(0,m.rn.k|0),n:max(0,m.rn.n|0)}:null;try {G.story.end(!!m.win,{k:max(0,m.k|0),rn});} catch (e){G.err('[coop] end ' + e);}}},// 숫자만 (끝 카드는 innerHTML)
     fin(m){if(!K.host&&m.ep===K.ep){const F=FN();F&&F.fin();}},
     lobbyret(m){if(!K.host&&(!K.play||m.ep==null||m.ep===K.ep)){G.story.title(1);room();}},// 기다리던 사람(아직 안 들어옴)은 ep 와 상관없이
-    lobby(m){if(!K.host){K.lv=m.diff||K.lv;K.st0=(m.st|0)===2?2:1;G.lobby&&G.lobby.refresh();}},
+    lobby(m){if(!K.host){K.lv=m.diff||K.lv;K.st0=(m.st|0)>=2&&(m.st|0)<=MAXS?m.st|0:1;G.lobby&&G.lobby.refresh();}},
     pause(m){if(!K.host){K.hp=m.on?1:0;K.hpWhy=m.why;}},
     seg(m){if(!K.host&&m.ep===K.ep){const F=FN();F&&F.segUI(m.id);}},
     ckp(m){if(!K.host&&m.ep===K.ep){const F=FP();if(F&&F.on){F.S.kills=m.kills|0;F.net.sg.wave=m.wave|0;F.net.mk(m.k|0);}}},
@@ -703,7 +713,7 @@
     allDown,any,extra,rate,capAdd,tot,wait1,card,onPause,ask,
     D:{RP,AV,RM,PX,G2,K},
     test:tst?{
-      jump(b,o){if(!K.host) return;if(K.sn===2&&S2()){G.coop.jump2(b,o||{});S2().go(b,o||{});return;}K.ep=(K.ep + 1)&255;bc(goMsg({jump:b,o}));K.lastRow=-1;G.story.go(b,o);},
+      jump(b,o){if(!K.host) return;if(K.sn===3&&S3()){K.ep=(K.ep + 1)&255;bc(goMsg({jump:b,o,s:3}));K.lastRow=-1;S3().go(b,o);return;}if(K.sn===2&&S2()){G.coop.jump2(b,o||{});S2().go(b,o||{});return;}K.ep=(K.ep + 1)&255;bc(goMsg({jump:b,o}));K.lastRow=-1;G.story.go(b,o);},
       shoot(pid,dm){if(!K.host) return;const F=FP();const r=RP.get(pid);if(!r||!F.on) return 0;sd(pid,{t:'dmg',ep:K.ep,k:'b',dm,from:[r.p[0]+3,r.p[1]+1.5,r.p[2]]});return 1;},
       down(){const F=FP();F&&F.on&&F.die();},
       tp(p){const F=FP();if(F&&F.on){F.pl.p=p.slice();}}
