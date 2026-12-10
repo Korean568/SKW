@@ -33,7 +33,9 @@
       '모두 쓰러졌다 · 체크포인트부터 다시': 'Everyone is down · restarting from the checkpoint',
       '집결지에서 다시 · 3초간 무적': 'Back at the rally point · invincible for 3 s',
       '다른 사람을 기다리는 중': 'Waiting for the others',
-      '다음 이야기는 다음 업데이트에서 함께할 수 있습니다': 'The next story can be played together in a future update'
+      '다음 이야기는 다음 업데이트에서 함께할 수 있습니다': 'The next story can be played together in a future update',
+      /* ── 1.08: 스토리 2 ── */
+      '시작할 이야기': 'Start at', '시작할 이야기 ·': 'Start at ·', '방장이 고르는 중': 'The host is choosing'
     });
     G.i18n.re([
       [/^(.+) 참가 요청$/, (m, a) => cs(a) + ' wants to join'],

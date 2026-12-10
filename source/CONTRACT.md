@@ -1,3 +1,12 @@
+# ★★★★★★★★★ CONTRACT v10 — online (friends together · 1.07 Story 1 · 1.08 Story 2; overrides v9 and below where they conflict)
+- Modules: `mod_net.js` (PeerJS signaling + WebRTC data channels `ctl` JSON / `snap` binary, `G.net`, `PROTO` must match exactly — 1.08 = 2), `mod_coop.js` (game glue `G.coop`), `mod_lobby.js` (room UI `G.lobby`), `mod_ennet.js` (English strings). Up to 10 players, always the same side (no friendly fire).
+- Solo is untouched: every co-op branch is behind `G.coop.play` (`K.on=false` → no connection, no timers). `verify_nodlg.js` must still pass — co-op adds no dialogue, only UI words (all with English).
+- Host (pid 0) is authoritative: script rows, NPCs, enemies, judgments, choice, fail/retry. Guests run the same script gated by the host row (`G.coop.gate(n,i)`) with clock sync (`G.coop.sk(x,n)`); skip / fast-forward are host-only.
+- Snapshot (host → guests, ≤ 1100 B, 20/s): header byte 38 = story number. Story 2 adds doors mask u16 @14, office @16, choice @17; NPC ids are stable from `G.story2.net.ids()`.
+- Story 2 hooks (`G.story2.net`): `act(pid,m)` (guest [E] requests `a2`: door · office · take · catch · qok · srch — host re-validates), `state()` / `apply(m)` (gather state `x2`), `fail(why)` (`s2f`), `ids()`, `body()`. Choice is host-only (`c2`); retry = host `G.coop.jump2` → everyone to the same checkpoint.
+- Chapter cards: Story 1 → Story 2 together (`advance` keep:1); the last online story (`MAXS`, 1.08 = 2) → back to the room. Host picks the starting story in the room (`setSt`).
+- Test: `SKW_SIG=<folder> node verify_online.js [solo|p3|s2]`.
+
 # ★★★★★★★★ CONTRACT v9 — campaign expansion 1.06 (overrides v8 and below where they conflict)
 
 - **No new dialogue** (owner rule): `G.STORY` (`mod_story.js`, 66 rows) and every `const SC=[` (`mod_story2–5`, 48/56/36/88 rows) stay byte-identical — not even a `'@'`/`'!'`/`'?'` control row; `mod_voice.js` is not edited; no new `say()` / `G.voice.say()` / writes to `#dl` `#cap` `#ttl` (`ui.dl` `ui.cap` `ui.ttl`). NPCs make no vocal sounds (sound effects only). Allowed new text, each with EN in the package's `mod_enN.js` (`mod_enui.js` for shell text): objective lines (`▸ …`), counters, `[E]` prompts, banners in existing banner nodes (`#fe`, S5 `banner()`, a story's own named node — never `#ttl`), the checkpoint toast, death/fail-card reason lines, one stat line on the Story 1 chapter card. Strings with numbers go through `G.i18n.re`.

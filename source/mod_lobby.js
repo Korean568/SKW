@@ -41,6 +41,9 @@
       const dl=G.diff?G.diff.L:[],lv=c&&c.lv||'normal';
       if(host) h.push('<div class="bt df"><span>난이도</span>' + dl.filter(l=>l!=='hard'||G.story&&G.story.seen&&G.story.seen()===1).map(l=>`<button data-a=lv data-v=${l} class="${l===lv?'on':''}">${esc(G.diff.N[l])}</button>`).join('') + '</div>');
       else h.push(`<p class=dv>난이도 · <b>${esc(G.diff?G.diff.N[lv]||lv:lv)}</b></p>`);
+      const s0=c&&c.st0||1,sm=c&&c.MAXS||1;// 시작할 이야기 (1.08: 스토리 1 · 2 — 스토리 1 을 마치면 함께 스토리 2 로)
+      if(host) h.push('<div class="bt df"><span>시작할 이야기</span>' + Array.from({length:sm},(_,i)=>i + 1).map(n=>`<button data-a=st data-v=${n} class="${n===s0?'on':''}">${esc('스토리 ' + n)}</button>`).join('') + '</div>');
+      else h.push(`<p class=dv>시작할 이야기 · <b>${esc('스토리 ' + s0)}</b></p>`);
       h.push('<div class=bt>' + (host?'<button class=p data-a=start>시작</button>':'') + '<button data-a=leave>나가기</button></div>');
       h.push(`<p class=er>${esc(note)}</p>`);
     }
@@ -76,6 +79,7 @@
     if(a==='leave'){if(n.state==='off'){show('menu');return;}n.role==='host'&&scr==='room'&&(n.room.roster||[]).length>1?confirm(true,()=>n.leave('leave')):n.leave('leave');return;}
     if(a==='copy'){copy(n.code);return;}
     if(a==='lv'){C()&&C().setLv(b.dataset.v);draw();return;}
+    if(a==='st'){C()&&C().setSt(+b.dataset.v);draw();return;}
     if(a==='start'){if(b.disabled) return;C()&&C().start();return;}
     if(a==='kick'){n.kick(+b.dataset.p);return;}
   }

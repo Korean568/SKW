@@ -1,11 +1,14 @@
-// 온라인 (1.07 · 1단계 = 로비 + 스토리 1 같이) 검증 — 방장 H + 손님 G1 · G2 (각자 다른 브라우저 문맥) · 로컬 PeerJS 신호 서버
-//   SKW_SIG=<peer 를 설치한 폴더 (저장소 밖)> NODE_PATH=<playwright> node verify_online.js [solo | p3] (인자 없으면 전부)
+// 온라인 (1.07 · 1단계 = 로비 + 스토리 1 같이 · 1.08 · 2단계 = 스토리 2) 검증 — 방장 H + 손님 G1 · G2 (각자 다른 브라우저 문맥) · 로컬 PeerJS 신호 서버
+//   SKW_SIG=<peer 를 설치한 폴더 (저장소 밖)> NODE_PATH=<playwright> node verify_online.js [solo | p3 | s2] (인자 없으면 전부)
 //   신호 서버 준비 (한 번): mkdir -p /tmp/skw-sig && cd /tmp/skw-sig && npm init -y && npm i peer@1.0.2 express
 // solo: 혼자 하는 캠페인은 연결을 하나도 만들지 않음 (WebSocket · RTCPeerConnection 0 · G.net 'off' · #nl 숨김 · G.coop.on false)
 // p3:   방 만들기 · 참가 · 버전 다른 손님 거절 · 시작(보통 · 같은 그래픽 등급) · 대사 줄 막기(손님 ≤ 방장) · 건너뛰기는 방장만 ·
 //       전투: 적 번호가 같음 · 손님 봇이 맞힌 적은 방장이 처리(처치 수 = 사람별 합) · 방장이 보낸 총탄 피해 · 예비 없이 쓰러짐 → 10초 뒤 집결지 ·
 //       모두 쓰러짐 → 모두 다시 · 방장 일시정지 → 손님도 멈춤 · 손님 일시정지 → 자리 비움 (방장은 그대로) · 구간 (배너 같음) · 끝 카드 (같은 숫자) ·
-//       장 넘김 → 모두 방으로 · 저장소(localStorage) 그대로 · 오류 없음 · 메시지 ≤ 1100 B · 영어 손님 화면에 한글 없음
+//       장 넘김 → 모두 함께 스토리 2 → 스토리 2 끝 카드 → 모두 방으로 · 저장소(localStorage) 그대로 · 오류 없음 · 메시지 ≤ 1100 B · 영어 손님 화면에 한글 없음
+// s2:   시작할 이야기 = 스토리 2 · 대사 줄 막기 · 북한군 모습 · 인물 · 문 맞춤 · 손님이 주민을 데려감 (방장이 판정) · 자리 비움 → 놓아줌 ·
+//       손님 가까이에서 달아남 → 손님이 붙잡음 · 꽉 붙잡기 (손님 [E]) · 늦게 참가 (지금 장면) · 문 부수기 · 수색 (손님) · 실패 카드 · 다시 하기 ·
+//       선택은 방장만 (손님 알림 · 같은 갈래) · 빨리 감기 맞춤 · 끝 카드 → 모두 방으로 · 메시지 ≤ 1100 B · 오류 없음
 const { chromium } = require('playwright');
 const SIG = process.env.SKW_SIG;
 if (!SIG) { console.log('SKW_SIG 가 없습니다 (peer · express 를 설치한 폴더 — 저장소 밖)'); process.exit(2); }
@@ -33,6 +36,8 @@ const SPY = seed => `(()=>{let s=${seed};const nx=()=>{s=s+0x6D2B79F5|0;let t=Ma
     await p.goto(`http://localhost:${PORT}/source/dev.html?step&desktop&q=LOW&mods=all${/lang=/.test(q) ? '' : '&lang=ko'}${sig ? `&netsig=ws://127.0.0.1:${SP}/peerjs&netice=none` : ''}${q}`);
     await p.waitForFunction(() => window.G && (G.ready || G.dead), null, { timeout: 180000 });
     await p.evaluate('window.__st=()=>' + STEP);
+    process.env.SKW_DBG && await p.evaluate(() => { const bad = v => typeof v === 'number' ? !Number.isFinite(v) : v && typeof v === 'object' ? Object.values(v).some(bad) : false;
+      for (const k in G.sfx) { const f = G.sfx[k]; if (typeof f === 'function') G.sfx[k] = (...a) => { if (a.some(bad)) (G.errors || (G.errors = [])).push('DBG sfx.' + k + ' ' + JSON.stringify(a).slice(0, 200) + ' ' + new Error().stack.split('\n').slice(2, 7).join(' <- ')); return f(...a); }; } });
     pages.push(p); return p;
   };
   const ev = (p, f, a) => p.evaluate(f, a);
@@ -170,7 +175,13 @@ const SPY = seed => `(()=>{let s=${seed};const nx=()=>{s=s+0x6D2B79F5|0;let t=Ma
     await ev(H, () => G.fps.segWin());
     const card = await until(async () => { const r = await all(() => { const e = document.getElementById('end'); return e && e.style.display === 'grid' ? e.innerText.replace(/\s+/g, ' ') : ''; }); return r.every(Boolean) && r; }, 30000);
     say(!!card && card[1] === card[0], '끝 카드: 같은 숫자 ' + JSON.stringify(card && card.map(s => s.slice(0, 80))));
-    // 장 넘김 → 모두 방으로 (방장이 카드를 넘김)
+    // 장 넘김 → 모두 함께 스토리 2 (1.08) → 스토리 2 끝으로 (시험 훅) → 끝 카드 → 모두 방으로
+    await round(10); await ev(H, () => document.getElementById('end').click());
+    const s2on = await until(async () => { const r = await all(() => [G.story2.on, G.coop.sn, G.coop.play, G.lobby.scr]); return r.every(x => x[0] && x[1] === 2 && x[2] && x[3] === '') && r; }, 15000);
+    say(!!s2on, '장 넘김 → 모두 함께 스토리 2 ' + JSON.stringify(s2on));
+    await round(6); await ev(H, () => G.coop.test.jump('end'));
+    const c2 = await until(async () => { const r = await all(() => { const e = document.getElementById('end'); return e && e.style.display === 'grid' ? e.innerText.replace(/\s+/g, ' ') : ''; }); return r.every(Boolean) && r; }, 20000);
+    say(!!c2 && /스토리 2/.test(c2[0]), '스토리 2 끝 카드: 모두 ' + JSON.stringify(c2 && c2.map(x => x.slice(0, 40))));
     await round(10); await ev(H, () => document.getElementById('end').click());
     const back = await until(async () => { const r = await all(() => [G.lobby.scr, G.coop.play, G.coop.scope]); return r.every(x => x[0] === 'room' && !x[1] && x[2] === 0) && r; }, 15000);
     say(!!back, '장 넘김 → 모두 방 화면 ' + JSON.stringify(back));
@@ -189,6 +200,138 @@ const SPY = seed => `(()=>{let s=${seed};const nx=()=>{s=s+0x6D2B79F5|0;let t=Ma
     say(!!cl && /방장이 방을 닫았습니다/.test(cl[0]), '방장이 닫음 → 손님 안내 ' + JSON.stringify(cl && cl.map(s => s.replace(/\n+/g, ' / ').slice(0, 80))));
     for (const p of P3) { const e = await errs(p); say(!e.length, '오류 없음 ' + e.slice(0, 4).join(' | ')); }
     console.log('INFO 방장 일시정지 안내 (영어): ' + hpT.replace(/\n+/g, ' / '));
+  }
+  if (want('s2')) {
+    const H = await open('', 61), A = await open('', 62), B = await open('&lang=en', 63);
+    const P3 = [H, A, B];
+    const round = async (n = 4, L = P3) => { for (const p of L) await step(p, n); await sleep(4); };
+    const until = async (f, ms, n = 4, L = P3) => { const e = Date.now() + ms; for (;;) { const v = await f(); if (v) return v; if (Date.now() > e) return null; await round(n, L); } };
+    const all = (f, a, L = P3) => Promise.all(L.map(p => ev(p, f, a)));
+    const HOUSE = () => { const k = G.village.K, n = k.houses.length, a = (k.A | 0) % n, b0 = (k.B | 0) % n, B = b0 === a ? (b0 + 1) % n : b0; return { A: a, B, hA: k.houses[a], hB: k.houses[B] }; };
+    await H.click('#ov .mt'); await H.click('#nl [data-a=create]');
+    const code = await until(() => ev(H, () => G.net.state === 'room' && G.lobby.scr === 'room' && G.net.code), 8000);
+    for (const p of [A, B]) { await p.click('#ov .mt'); await p.click('#nl [data-a=join]'); await p.fill('#nl input', code); await p.click('#nl [data-a=go]'); }
+    await until(async () => (await all(() => (G.net.room.roster || []).filter(x => x.st === 'ok').length)).every(n => n === 3), 15000);
+    // 시작할 이야기: 스토리 2
+    await H.click('#nl [data-a=st][data-v="2"]'); await round(2);
+    const gs = await until(async () => { const r = await Promise.all([A, B].map(p => ev(p, () => document.getElementById('nl').innerText))); return /시작할 이야기 · 스토리 2/.test(r[0]) && /Start at · Story 2/.test(r[1]) && r; }, 6000);
+    say(!!gs, 's2 방: 시작할 이야기 = 스토리 2 (손님 화면 · 영어) ' + JSON.stringify(gs && gs.map(x => x.replace(/\n+/g, ' / ').slice(0, 120))));
+    await H.click('#nl [data-a=start]');
+    const st = await until(async () => { const r = await all(() => ({ on: G.story2.on, sn: G.coop.sn, sc: G.coop.scope, nl: G.lobby.scr, s1: G.story.S.on })); return r.every(x => x.on && x.sn === 2 && x.sc === 2 && x.nl === '' && !x.s1) && r; }, 10000);
+    say(!!st, 's2 시작: 모두 스토리 2 ' + JSON.stringify(st));
+    // 대사 줄: 손님 ≤ 방장 · 빨리 감기 (방장 Space) 는 손님도
+    let gate = 1, mx = 0;
+    await ev(H, () => { G.keys.Space = true; });
+    for (let r = 0; r < 60; r++) { await round(4); const i = await all(() => G.story2.S.i); mx = Math.max(mx, i[0]); if (i[1] > i[0] || i[2] > i[0]) gate = 0; }
+    await ev(H, () => { G.keys.Space = false; });
+    const ti = await all(() => [G.story2.S.i, +G.story2.S.t.toFixed(1)]);
+    say(gate && mx >= 5 && ti.every(x => Math.abs(x[1] - ti[0][1]) < 3), 's2 대사 줄 막기 · 빨리 감기 맞춤: 손님 ≤ 방장 (줄 · 시계) ' + JSON.stringify(ti));
+    const av = await all(() => [...G.coop.D.AV.values()].map(P => P._k + ':' + (P.vis ? 1 : 0)).join());
+    say(av.every(x => x === 'nk:1,nk:1'), 's2 친구 모습: 북한군 · 보임 ' + JSON.stringify(av));
+    const sk = await all(() => { const e = document.getElementById('sk'); return e ? e.style.display : 'x'; });
+    say(sk[1] === 'none' && sk[2] === 'none', 's2 건너뛰기: 손님은 숨김 ' + JSON.stringify(sk));
+    // 모으기로 (시험 훅)
+    await ev(H, () => G.coop.test.jump('gather'));
+    const gt = await until(async () => { const r = await all(() => G.story2.S.g + '|' + G.story2.S.walk); return r.every(x => x === 'gather|1') && r; }, 15000);
+    say(!!gt, 's2 모으기: 모두 gather · 걷기 ' + JSON.stringify(gt));
+    await round(8); await sleep(250); await round(12, [A, B]);// 방장은 멈춘 채 (사진만 감) → 손님이 따라잡은 뒤 비교 (걷는 인물의 시간 차 빼기)
+    const pp = await all(() => { const W = G.story2.W; return [W.ok, W.ko, W.guards[5], W.crowd[3]].map(P => P.p.map(v => +v.toFixed(2))); });
+    const dd = (a, b) => Math.max(...a.map((p, i) => Math.hypot(p[0] - b[i][0], p[2] - b[i][2])));
+    say(dd(pp[1], pp[0]) < .6 && dd(pp[2], pp[0]) < .6, 's2 인물 자리 맞춤 (최대 ' + dd(pp[1], pp[0]).toFixed(2) + ' · ' + dd(pp[2], pp[0]).toFixed(2) + ' m)');
+    const meP = await all(() => G.story2.me.p.map(v => +v.toFixed(1)));
+    say(JSON.stringify(meP[0]) !== JSON.stringify(meP[1]) && JSON.stringify(meP[1]) !== JSON.stringify(meP[2]), 's2 시작 자리: 서로 다름 ' + JSON.stringify(meP));
+    // 손님 A 가 우물가 주민(칸 3)을 데려감 → 방장이 판정 · 주민이 A 를 따라 걸음
+    await ev(A, () => { const S2 = G.story2, T = S2.X.T.find(t => t.d.slot === 3), P = T.P; S2.me.p = [P.p[0] + 1.2, P.p[1], P.p[2] + .4]; S2.me.yaw = Math.atan2(P.p[0] - S2.me.p[0], P.p[2] - S2.me.p[2]); });
+    await round(2); await sleep(200); await round(1);
+    const pr = await ev(A, () => { const it = document.getElementById('s2p'); return it.style.display + '|' + it.textContent; });
+    await ev(A, () => { G.story2.S.eq = 1; }); await round(1); await sleep(200); await round(2);
+    const tk = await ev(H, () => { const T = G.story2.X.T.find(t => t.d.slot === 3); return [T.st, T.own]; });
+    const tkA = await until(async () => { const r = await ev(A, () => { const T = G.story2.X.T.find(t => t.d.slot === 3); return [T.st, T.own]; }); return r[0] === 'esc' && r; }, 4000);
+    say(/광장으로 데려가기/.test(pr) && tk[0] === 'esc' && tk[1] === 1 && !!tkA && tkA[1] === 1, 's2 손님이 데려감: 안내 ' + pr + ' · 방장 ' + JSON.stringify(tk) + ' · 손님 거울 ' + JSON.stringify(tkA));
+    const v0 = await ev(H, () => G.story2.W.crowd[3].p.slice());
+    for (let i = 0; i < 6; i++) { await ev(A, () => { const S2 = G.story2, P = S2.W.crowd[3]; S2.me.yaw = Math.atan2(P.p[0] - S2.me.p[0], P.p[2] - S2.me.p[2]); }); await round(4); }
+    const v1 = await ev(H, () => [G.story2.W.crowd[3].p.slice(), G.story2.W.crowd[3].pose, G.story2.X.T.find(t => t.d.slot === 3).st]);
+    say(Math.hypot(v1[0][0] - v0[0], v1[0][2] - v0[2]) > .5 && v1[2] === 'esc', 's2 주민이 손님을 따라 걸음 ' + JSON.stringify(v1.slice(1)) + ' ' + Math.hypot(v1[0][0] - v0[0], v1[0][2] - v0[2]).toFixed(2) + ' m');
+    // 손님 A 자리 비움 → 방장이 놓아줌 (그 자리에서 기다림)
+    await ev(A, () => G.desktop.pause()); await sleep(300); await round(2); await sleep(300); await round(2);
+    const rl = await until(() => ev(H, () => { const T = G.story2.X.T.find(t => t.d.slot === 3); return T.st === 'home' && T.own === 0 && T.known && [T.st, T.own]; }), 6000, 2);
+    say(!!rl, 's2 손님 자리 비움 → 주민을 놓아줌 ' + JSON.stringify(rl));
+    await ev(A, () => G.desktop.resume(1)); await sleep(200); await round(2);
+    // 늦게 참가 (모으기 중): 들어오게 하기 → 지금 장면 (gather) · 스토리 2
+    const C = await open('', 64);
+    await C.click('#ov .mt'); await C.click('#nl [data-a=join]'); await C.fill('#nl input', code); await C.click('#nl [data-a=go]');
+    const lb = await until(() => ev(H, () => !![...document.querySelectorAll('#nlt button')].find(b => b.textContent === '들어오게 하기')), 15000);
+    lb && await ev(H, () => [...document.querySelectorAll('#nlt button')].find(b => b.textContent === '들어오게 하기').click());
+    const P4 = [H, A, B, C];
+    const lj = await until(() => ev(C, () => G.story2.on && G.coop.sn === 2 && G.story2.S.beat === 'gather' && G.story2.S.g === 'gather' && G.lobby.scr === '' && [G.story2.S.beat, G.story2.S.i]), 20000, 4, P4);
+    await round(6, P4);
+    const cav = await ev(H, () => [...G.coop.D.AV.values()].length);
+    say(!!lj && cav === 3, 's2 늦게 참가: 지금 장면 (모으기) ' + JSON.stringify(lj) + ' · 방장이 보는 친구 ' + cav);
+    await ev(C, () => G.net.leave('leave')); await sleep(300); await round(2);
+    await C.context().close(); pages.splice(pages.indexOf(C), 1);
+    // 손님 B 가 다가가면 망보는 주민(칸 6)이 달아남 → B 가 붙잡음 → 경비병을 기다리는 동안 꽉 붙잡기 (B 의 [E])
+    await ev(B, () => { const S2 = G.story2; S2.me.p = [14, 0, 30]; });
+    const rn = await until(() => ev(H, () => { const R0 = G.story2.X.run; return R0 && R0.T && R0.T.d.slot === 6 && 'run'; }), 6000, 2);
+    const rnB = await until(() => ev(B, () => !!G.story2.X.rn && G.story2.X.rn.P === G.story2.W.crowd[6] && document.getElementById('s2o').textContent), 4000, 2);
+    say(!!rn && /Catch the runner|도망자/.test(rnB || ''), 's2 손님 가까이에서 달아남 · 손님 목표 줄 ' + JSON.stringify(rnB));
+    await round(16, [H]);
+    for (let i = 0; i < 3; i++) { await ev(B, () => { const S2 = G.story2, P = S2.W.crowd[6]; S2.me.p = [P.p[0] + .6, P.p[1], P.p[2]]; }); await round(1, [B]); await sleep(120); }
+    await ev(B, () => { const S2 = G.story2, P = S2.W.crowd[6]; S2.me.p = [P.p[0] + .6, P.p[1], P.p[2]]; S2.S.eq = 1; }); await round(1, [B]); await sleep(250);
+    const ct = await ev(H, () => { const T = G.story2.X.T.find(t => t.d.slot === 6); return [T.st, T.own, !G.story2.X.run]; });
+    say(ct[0] === 'hold' && ct[1] === 2 && ct[2], 's2 손님이 붙잡음 (방장 판정) ' + JSON.stringify(ct));
+    const qB = await until(() => ev(B, () => !!G.story2.X.qte && document.getElementById('s2p').textContent), 15000, 4);
+    await ev(B, () => { G.story2.S.eq = 1; }); await round(1, [B]); await sleep(250); await round(1);
+    const qH = await ev(H, () => [G.story2.X.qte ? 'qte' : 'none', G.story2.X.T.find(t => t.d.slot === 6).st, G.story2.XD.qte]);
+    say(!!qB && /Hold on|꽉 붙잡기/.test(qB) && qH[0] === 'none' && qH[1] === 'hold' && qH[2] >= 1, 's2 꽉 붙잡기 (손님 [E]) ' + JSON.stringify([qB, qH]));
+    const led = await until(() => ev(H, () => { const T = G.story2.X.T.find(t => t.d.slot === 6); return (T.st === 'led' || T.st === 'done') && T.st; }), 60000, 6);
+    say(!!led, 's2 경비병이 데려감 → ' + led);
+    // 집으로 (시험 훅): 손님 A 가 집 A 문을 부숨 → 모두 같은 문 · 다음 관문
+    await ev(H, () => G.coop.test.jump('house'));
+    await until(async () => (await all(() => G.story2.S.g)).every(x => x === 'door'), 20000);
+    const hA = await ev(A, HOUSE);
+    await ev(A, h => { const S2 = G.story2, d = h.hA.door, y = h.hA.yaw; S2.me.p = [d[0] + Math.sin(y) * .9, d[1], d[2] + Math.cos(y) * .9]; }, hA);
+    await round(1, [A]); await sleep(200); await round(1, [A]);
+    const dp = await ev(A, () => document.getElementById('s2p').textContent);
+    await ev(A, () => { G.story2.S.eq = 1; }); await round(1, [A]); await sleep(250); await round(3);
+    const dr = await until(async () => { const r = await all(i => G.village.S.doors[i], hA.A); return r.every(x => x === 1) && r; }, 6000);
+    const sg = await until(async () => { const r = await all(() => G.story2.S.g); return r.every(x => x === 'search') && r; }, 20000);
+    say(/문 부수기/.test(dp) && !!dr && !!sg, 's2 손님이 문을 부숨 → 모두 같은 문 · 수색 관문 ' + JSON.stringify([dp, dr, sg]));
+    // 손님 B 가 집 A 의 한 곳을 수색 → 방장이 셈 (수색한 곳 목록 · 목표 줄 수)
+    const sp = hA.hA.spots[0];
+    await ev(B, q => { const S2 = G.story2; S2.me.p = q.p.slice(); }, sp); await round(1, [B]); await sleep(150); await round(1, [B]);
+    await ev(B, () => { G.story2.S.eq = 1; }); await round(26, [B]); await sleep(250); await round(2);
+    const sh = await ev(H, () => [...(G.story2.X.sA || [])]);
+    const so = await until(() => ev(A, k => { const t = document.getElementById('s2o').textContent; return G.story2.X.sA && G.story2.X.sA.has(k) && /\(1\/6\)/.test(t) && t; }, sp.k), 4000);// 목표 줄은 받은 다음 프레임에 바뀜
+    say(sh.includes(sp.k) && /\(1\/6\)/.test(so || ''), 's2 손님 수색: 방장이 셈 ' + JSON.stringify([sh, so]));
+    // 실패 카드 (방장) → 손님도 (다시 하기 없음 · 방장을 기다림) → 방장 다시 하기 → 모두 체크포인트
+    await ev(H, () => G.story2.fail('시간이 다 됐다'));
+    const fc = await until(async () => { const r = await all(() => { const d = document.getElementById('s2d'); return d.style.display === 'grid' && [d.classList.contains('ng'), d.innerText.replace(/\s+/g, ' ')]; }); return r.every(Boolean) && r; }, 5000, 2);
+    say(!!fc && !fc[0][0] && fc[1][0] && fc[2][0] && /방장을 기다리는 중/.test(fc[1][1]) && !/다시 하기/.test(fc[1][1]) && /Waiting for the host/.test(fc[2][1]), 's2 실패 카드: 모두 · 손님은 방장을 기다림 ' + JSON.stringify(fc));
+    await ev(H, () => G.story2.retry());
+    const rt = await until(async () => { const r = await all(() => [document.getElementById('s2d').style.display, G.story2.S.dead, G.story2.S.beat]); return r.every(x => x[0] === 'none' && !x[1]) && r; }, 8000, 2);
+    say(!!rt && rt.every(x => x[2] === rt[0][2]), 's2 다시 하기: 모두 같은 체크포인트 ' + JSON.stringify(rt));
+    // 선택: 방장만 (손님 버튼 없음 · 알림) → 거절 → 모두 같은 갈래 → 불타는 마을 → 끝 카드
+    await ev(H, () => G.coop.test.jump('choice'));
+    const ch = await until(async () => { const r = await all(() => G.story2.S.g === 'choice' && document.getElementById('s2c').style.display); return r.every(Boolean) && r; }, 30000);
+    const nt = await Promise.all([A, B].map(p => ev(p, () => document.getElementById('nlt').innerText)));
+    await ev(A, () => { G.story2.choose('execute'); });
+    say(!!ch && ch[0] === 'flex' && ch[1] === 'none' && ch[2] === 'none' && /방장이 고르는 중/.test(nt[0]) && /The host is choosing/.test(nt[1]) && (await ev(A, () => G.story2.S.choice)) === null, 's2 선택: 방장만 · 손님 알림 ' + JSON.stringify([ch, nt]));
+    await ev(H, () => G.story2.choose('refuse'));
+    const cg = await until(async () => { const r = await all(() => [G.story2.S.choice, G.story2.S.beat]); return r.every(x => x[0] === 'refuse' && (x[1] === 'refuse' || x[1] === 'burn' || x[1] === 'end')) && r; }, 20000);
+    say(!!cg, 's2 선택: 모두 같은 갈래 (거절) ' + JSON.stringify(cg));
+    await ev(H, () => { G.keys.Space = true; });
+    const ec = await until(async () => { const r = await all(() => { const e = document.getElementById('end'); return e && e.style.display === 'grid' ? e.innerText.replace(/\s+/g, ' ') : ''; }); return r.every(Boolean) && r; }, 90000, 6);
+    await ev(H, () => { G.keys.Space = false; });
+    say(!!ec, 's2 끝 카드: 모두 ' + JSON.stringify(ec && ec.map(x => x.slice(0, 50))));
+    await round(10); await ev(H, () => document.getElementById('end').click());
+    const back = await until(async () => { const r = await all(() => [G.lobby.scr, G.coop.play, G.story2.on]); return r.every(x => x[0] === 'room' && !x[1] && !x[2]) && r; }, 15000);
+    const rn2 = await ev(A, () => document.getElementById('nlt').innerText);
+    say(!!back && /다음 이야기는 다음 업데이트에서/.test(rn2), 's2 장 넘김 → 모두 방 (스토리 3 은 다음 업데이트) ' + JSON.stringify(back));
+    const nn = await all(() => __n); say(nn.every(x => x.big === 0), 's2 메시지 ≤ 1100 B (최대 ' + nn.map(x => x.dc) + ')');
+    const en = await ev(B, () => [document.getElementById('nl').innerText, [...G.i18n.miss].filter(k => /시작할|고르는|기다리는|이야기/.test(k))]);
+    say(!/[가-힣]/.test(en[0]) && !en[1].length, 's2 영어: 한글 없음 ' + JSON.stringify(en).slice(0, 200));
+    for (const p of P3) { const e = await errs(p); say(!e.length, 's2 오류 없음 ' + e.slice(0, 4).join(' | ')); }
+    for (const p of P3) await p.context().close(); pages.length = 0;
   }
   await b.close(); hs.close();
   console.log(`${bad ? 'FAIL' : 'all PASS'} (${((Date.now() - t0) / 1000) | 0}s)`);
