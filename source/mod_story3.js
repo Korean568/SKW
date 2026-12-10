@@ -198,8 +198,8 @@
   function dnStep(dt){// 손님 쓰러짐: 10초 → 리충성(없으면 방장) 곁에서 다시 · 체력 100 · 3초 무적
     if(!S.dn||S.dead) return;
     S.dnT+=dt;const n=mx(1,Math.ceil(10 - S.dnT)),s=ui.fd&&ui.fd.querySelectorAll('small')[1];if(n!==S.dnN&&s){S.dnN=n;s.textContent=n + '초 뒤 집결지에서 다시';}
-    if(S.dnT<10) return;
-    S.dn=0;dnUI(0);ui.fd&&(ui.fd.style.display='none');me.hp=100;me.ht=-9;me.ehT=1.62;S.iv=S.t + 3;
+    if(S.dnT<10&&S.arm) return;// 전투가 끝나 장면으로 넘어가면 그 자리에서 바로
+    S.dn=0;dnUI(0);ui.fd&&(ui.fd.style.display='none');me.hp=100;me.ht=-9;me.ehT=1.62;S.iv=S.t + 3;if(!S.arm) return;
     const h=S.ko&&W.me&&W.me.vis?W.me.p:G.coop.at3(0);if(h){const a=R()*2*PI;me.p=col([h[0] + sin(a)*1.4,me.p[1],h[2] + cos(a)*1.4],.3);}
     G.lobby&&G.lobby.toast('집결지에서 다시 · 3초간 무적');
  }
@@ -494,10 +494,11 @@
     const q=at(W.ko.p),o=at(me.p),P=K().path,j=near(q);
     Object.assign(W.me,{p:o,yaw:yawTo(o,q),pose:'stand',vis:true,dead:false,wp:null,look:null,aim:null,gun:0,talk:0});
     W.ko.vis=false;W.ko.wp=null;W.ko.aim=null;
-    me.p=q;me.yaw=me.y0=yawTo(q,P[mn(j + 1,P.length - 1)]);me.pit=-.04;me.eh=me.ehT=1.62;me.ehR=8;me.j={};me.jo=0;me.hp=100;me.ht=-9;me.cr=0;
+    me.p=q;me.yaw=me.y0=yawTo(q,P[mn(j + 1,P.length - 1)]);NG()&&G.coop.pid>0&&koSlot();me.pit=-.04;me.eh=me.ehT=1.62;me.ehR=8;me.j={};me.jo=0;me.hp=100;me.ht=-9;me.cr=0;
     Object.assign(S,{ko:1,vkT:1.5,vth:0,khp:XT.ko.hp,tr:[],vsT:0,vsp:null,vg:null,vgT:0,vmv:0,win:0,fix:null,v:0,run:0,bk:1,bkT:0,bkR:XT.vip.fade});
     koArms(1);
  }
+  function koSlot(){const k=G.coop.pid,a=me.yaw + PI/2,s=(k % 2?1:-1)*(.8 + .45*((k - 1)>>1));me.p=col([me.p[0] + sin(a)*s,me.p[1],me.p[2] + cos(a)*s],.3);}// 온라인 손님: 고혁명 자리 옆 (번호마다 좌우로 — 겹치지 않게)
   function koOff(fade){// 다시 리충성: 고혁명(W.ko) = 플레이어의 마지막 자리 · 방향 (문턱을 넘었으면 1.05 의 문 옆 자리) · 리충성 모델은 숨김
     if(!S.ko) return;koReset();
     const k=K(),P=W.ko,Lr=W.me,o=k.office.door,u=oIn(),inO=room(me.p)==='office'||(me.p[0] - o[0])*u[0] + (me.p[2] - o[2])*u[2]>-.3;

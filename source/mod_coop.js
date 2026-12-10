@@ -191,7 +191,8 @@
         if(P.M){P.M=null;}sm(P.p,r.p,dt,12);P.yaw=P._fy=P._fy==null?r.yaw:P._fy + wrp(r.yaw-P._fy)*min(1,dt*14);
         const f=[sin(r.yaw)*cos(r.pit),sin(r.pit),cos(r.yaw)*cos(r.pit)],e=[r.p[0],r.p[1]+1.55,r.p[2]];
         P.gun=r.gun||(K.sn===2?'akm':K.sn===3?'pistol':'k2c1');P.vis=true;P.dead=false;P.pose=K.sn===3&&r.dead?'dead':r.run?'run':(r.mv||0)>.6?'walk':r.ads?'aim':'stand';
-        P.aim=r.ads?[e[0]+f[0]*20,e[1]+f[1]*20,e[2]+f[2]*20]:null;P.look=[e[0]+f[0]*5,e[1]+f[1]*5,e[2]+f[2]*5];
+        P.aim=r.ads||K.sn===3&&r.fire?[e[0]+f[0]*20,e[1]+f[1]*20,e[2]+f[2]*20]:null;P.look=[e[0]+f[0]*5,e[1]+f[1]*5,e[2]+f[2]*5];
+        K.sn===3&&r.fire&&!r.dead&&fireFx(P,P._fx||(P._fx={t:0}),dt,'pistol');// 스토리 3: 친구가 쏘는 모습 (보기만)
       }
       return;
     }
@@ -266,9 +267,10 @@
     }
     if(K.sn===3&&S3()){// 스토리 3: 사람 = 나 + 손님 · 1.10 적 · 리충성 · 고혁명 = 방장 것 (L)
       const P=[],b=body3();
-      P.push({pid:K.pid,f:(b.dead?1:0)|(K.away?2:0)|(b.ads?8:0)|(b.run?16:0)|32,p:b.p,yaw:b.yaw,pit:b.pit,gun:G.arms&&G.arms.cur||'pistol',cr:b.cr,ins:0});
-      for(const r of RP.values()) if(r.fps&&fresh(r)&&K.ing.has(r.pid)) P.push({pid:r.pid,f:(r.dead?1:0)|(r.away?2:0)|(r.ads?8:0)|(r.run?16:0)|32,p:r.p,yaw:r.yaw,pit:r.pit,gun:r.gun,cr:r.cr||0,ins:0});
-      return {o:[0,0,0],P,L:L3(),sgm:[]};
+      P.push({pid:K.pid,f:(b.dead?1:0)|(K.away?2:0)|(shotT>now()-150?4:0)|(b.ads?8:0)|(b.run?16:0)|32,p:b.p,yaw:b.yaw,pit:b.pit,gun:G.arms&&G.arms.cur||'pistol',cr:b.cr,ins:0});
+      for(const r of RP.values()) if(r.fps&&fresh(r)&&K.ing.has(r.pid)) P.push({pid:r.pid,f:(r.dead?1:0)|(r.away?2:0)|(r.fire?4:0)|(r.ads?8:0)|(r.run?16:0)|32,p:r.p,yaw:r.yaw,pit:r.pit,gun:r.gun,cr:r.cr||0,ins:0});
+      const sgm=[],st=G.story&&G.story.SG;if(st&&st.f>=G.frame-2) for(const p of st.L||[]) sgm.length<3&&p&&sgm.push(p);// 남은 적 ▼ 표지 (방장의 몰이)
+      return {o:[0,0,0],P,L:L3(),sgm};
     }
     if(X5()){const P=[],b=body5();// 스토리 5: 원점 0 · 사람 = 나 + 손님 (적 · 인물은 각자 대본)
       P.push({pid:K.pid,f:(K.away?2:0)|(b.ads?8:0)|(b.run?16:0)|32,p:b.p,yaw:b.yaw,pit:b.pit,gun:G.arms&&G.arms.cur||'k2c1',cr:b.cr,ins:0});
@@ -643,6 +645,7 @@
   function g3(dt){// 손님: 방장의 적 · 리충성 · 고혁명 → 내 화면 (자리 · 방향 · 자세 · 쓰러짐 · 사격 불꽃) · 1.5초 넘게 안 오면 지움
     const s3=S3();if(!s3||!s3.S.on||!s3.net.px) return;const N=s3.net,t=now();
     K.x3&&K.x3.ep===K.ep&&N.apply(K.x3);
+    const H=K.H;H&&H.sn===3&&H.sgm&&H.sgm.length&&t-H.rx<500&&G.story.sgShow&&G.story.sgShow(H.sgm);// 방장의 남은 적 ▼ 표지
     for(const [nid,r] of R2){
       if(t-r.ts>1500){R2.delete(nid);continue;}
       const P=N.px(nid,r);if(!P) continue;const q=P._g3||(P._g3={fx:{t:0}});
@@ -733,7 +736,7 @@
   function update(dt){
     if(!K.on||!K.play) return;
     try {
-      const F=FP();if(F&&F.on&&G.arms&&G.arms.D.shots!==shots){shots=G.arms.D.shots;shotT=now();}
+      const F=FP();if((F&&F.on||K.sn===3&&S3())&&G.arms&&G.arms.D.shots!==shots){shots=G.arms.D.shots;shotT=now();}// 스토리 3: 권총 쏨 → 친구 화면 총구 불꽃
       K.away=K.host?0:(K.awayM||document.hidden?1:0);
       K.N=K.host?nPresent():ros().length;
       if(K.host) hostTick(dt);else guestTick(dt);
