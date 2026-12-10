@@ -539,6 +539,11 @@ const SPY = seed => `(()=>{let s=${seed};const nx=()=>{s=s+0x6D2B79F5|0;let t=Ma
     say(!!lj && cav === 3, 's5 늦게 참가: 지금 장면 (b2) ' + JSON.stringify(lj) + ' · 방장이 보는 친구 ' + cav);
     await ev(C, () => G.net.leave('leave')); await sleep(300); await round(2);
     await C.context().close(); pages.splice(pages.indexOf(C), 1);
+    // 1.09 결말: 방장의 K7 결과 (e5) → 손님도 같은 결말 · 손님 혼자는 결정 못 함
+    const gk = await ev(A, () => { G.story5.endPick('bad'); return G.story5.S.endK; });
+    await ev(H, () => G.coop.e5('good')); await round(2); await sleep(200); await round(2);
+    const ek = await until(async () => { const r = await all(() => G.story5.S.endK, undefined, [A, B]); return r.every(x => x === 'good') && r; }, 6000);
+    say(gk === null && !!ek, 's5 결말: 방장 결과 → 손님 같은 결말 (손님 혼자 결정 없음) ' + JSON.stringify([gk, ek]));
     // 끝 → 모두 방으로 (스토리 5 = 마지막 온라인 이야기)
     await ev(H, () => G.coop.test.jump('end'));
     const eb = await until(async () => { const r = await all(() => G.story5.S.beat); return r.every(x => x === 'end') && r; }, 15000);

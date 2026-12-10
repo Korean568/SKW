@@ -589,6 +589,7 @@
     x2(m){if(!K.host&&m.ep===K.ep&&K.sn===2){const s2=S2();s2&&s2.net.apply(m);}},// 스토리 2 모으기 상태
     c2(m){if(!K.host&&m.ep===K.ep&&K.sn===2){const s2=S2();s2&&(m.c==='execute'||m.c==='refuse')&&!s2.S.choice&&(s2.S.choice=m.c);}},// 방장이 고름
     s3f(m){if(!K.host&&m.ep===K.ep&&K.sn===3){const s3=S3();s3&&s3.net.fail(m.k|0);}},// 스토리 3 실패 카드 (방장)
+    e5(m){if(!K.host&&m.ep===K.ep&&K.sn===5){const s5=S5();s5&&s5.endPick&&s5.endPick(m.k==='good'?'good':'bad',1);}},// 스토리 5 결말 (방장의 K7 결과 → 같은 결말)
     s4f(m){if(!K.host&&m.ep===K.ep&&K.sn===4){const s4=S4();s4&&s4.net.fail(m.h?1:0);}},// 스토리 4 실패 카드 (방장)
     s2f(m){if(!K.host&&m.ep===K.ep&&K.sn===2){const s2=S2();s2&&s2.net.fail(String(m.why||''));}},// 실패 카드
     a2(m,from){// 방장: 손님의 [E] 부탁 (스토리 2) — 판정은 mod_story2 가 다시 확인
@@ -732,6 +733,7 @@
     f4(h){K.on&&K.host&&K.play&&K.sn===4&&bc({t:'s4f',ep:K.ep,h});},jump4(b,o){if(!K.on||!K.host||!K.play) return;K.ep=(K.ep + 1)&255;bc(goMsg({jump:b,o,s:4}));K.lastRow=-1;},// 스토리 4 블록: 실패 카드 · 다시 하기
     f2(why){K.on&&K.host&&K.play&&bc({t:'s2f',ep:K.ep,why});},
     f3(k){K.on&&K.host&&K.play&&K.sn===3&&bc({t:'s3f',ep:K.ep,k:k?1:0});},jump3(b,o){if(!K.on||!K.host||!K.play||K.sn!==3) return;K.ep=(K.ep + 1)&255;bc(goMsg({jump:b,o,s:3}));K.lastRow=-1;},// 스토리 3: 실패 카드 · 다시 하기 (방장 → 모두)
+    e5(k){K.on&&K.host&&K.play&&K.sn===5&&bc({t:'e5',ep:K.ep,k});},// 스토리 5 결말 결과 (방장 → 모두)
     jump5(b,o){if(!K.on||!K.host||!K.play||K.sn!==5) return;K.ep=(K.ep + 1)&255;bc(goMsg({jump:b,o,s:5}));K.lastRow=-1;},// 스토리 5 방장 다시 하기 → 손님도 같은 체크포인트
     jump2(b,o){if(!K.on||!K.host||!K.play) return;K.ep=(K.ep + 1)&255;bc(goMsg({jump:b,o,s:2}));K.lastRow=-1;K.x2j='';},
     who(pid){const r=RP.get(pid);return here2(r)?{pid,p:r.p,yaw:r.yaw}:null;},
