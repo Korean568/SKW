@@ -41,7 +41,7 @@
   function body3(){return body2();}
   /* ── 스토리 5 (주석궁 외부 · 온라인): 방장이 대본 · 손님은 같은 대본 (방장이 지난 줄까지) · 내 병사 = 아바타 (국군 모습) · 결말은 방장의 결과를 같은 대본으로 봄 · 끝나면 모두 방으로 ── */
   const S5=()=>G.story5&&G.story5.on&&G.story5.net?G.story5:null,X5=()=>K.sn===5&&S5();// 지금 함께 하는 스토리 5
-  function body5(){const b=S5().net.body();return {p:[b.p[0],b.p[1],b.p[2]],yaw:b.yaw,pit:b.pit,cr:b.cr||0,ins:0,mv:b.mv,dead:false,ads:G.arms&&G.arms.inp&&G.arms.inp.ads?1:0,run:b.run,fp:b.fp};}// 스토리 5 내 병사 (발 자리)
+  function body5(){const b=S5().net.body();return {p:[b.p[0],b.p[1],b.p[2]],yaw:b.yaw,pit:b.pit,cr:b.cr||0,ins:0,mv:b.mv,dead:!!b.dead,ads:G.arms&&G.arms.inp&&G.arms.inp.ads?1:0,run:b.run,fp:b.fp};}// 스토리 5 내 병사 (발 자리)
   function lateGo5(pid){const s5=S5(),S=s5.S;sd(pid,goMsg({late:1,s:5,beat:S.beat||'intro',kc:K.kc,st:S.t}));K.ing.add(pid);ingSend();}// 스토리 5 에 늦게 들어옴: 방장의 지금 장면부터
   const now=()=>performance.now();
   const bc=m=>G.net&&G.net.bcast(m),sd=(pid,m)=>G.net&&G.net.send(pid,m);
@@ -270,10 +270,10 @@
       for(const r of RP.values()) if(r.fps&&fresh(r)&&K.ing.has(r.pid)) P.push({pid:r.pid,f:(r.away?2:0)|(r.ads?8:0)|(r.run?16:0)|32,p:r.p,yaw:r.yaw,pit:r.pit,gun:r.gun,cr:r.cr||0,ins:0});
       return {o:[0,0,0],P,L:[],sgm:[]};
     }
-    if(X5()){const P=[],b=body5();// 스토리 5: 원점 0 · 사람 = 나 + 손님 (적 · 인물은 각자 대본)
-      P.push({pid:K.pid,f:(K.away?2:0)|(b.ads?8:0)|(b.run?16:0)|32,p:b.p,yaw:b.yaw,pit:b.pit,gun:G.arms&&G.arms.cur||'k2c1',cr:b.cr,ins:0});
-      for(const r of RP.values()) if(r.fps&&fresh(r)&&K.ing.has(r.pid)) P.push({pid:r.pid,f:(r.away?2:0)|(r.ads?8:0)|(r.run?16:0)|32,p:r.p,yaw:r.yaw,pit:r.pit,gun:r.gun,cr:r.cr||0,ins:0});
-      return {o:[0,0,0],P,L:[],sgm:[]};
+    if(X5()){const P=[],b=body5();// 스토리 5: 원점 0 · 사람 = 나 + 손님 · 적 = 방장 (1.10 — 인물은 각자 대본)
+      P.push({pid:K.pid,f:(b.dead?1:0)|(K.away?2:0)|(b.ads?8:0)|(b.run?16:0)|32,p:b.p,yaw:b.yaw,pit:b.pit,gun:G.arms&&G.arms.cur||'k2c1',cr:b.cr,ins:0});
+      for(const r of RP.values()) if(r.fps&&fresh(r)&&K.ing.has(r.pid)) P.push({pid:r.pid,f:(r.dead?1:0)|(r.away?2:0)|(r.ads?8:0)|(r.run?16:0)|32,p:r.p,yaw:r.yaw,pit:r.pit,gun:r.gun,cr:r.cr||0,ins:0});
+      return {o:[0,0,0],P,L:s5L(),sgm:[]};
     }
     const F=FP(),fo=!!(F&&F.on),o=G.cabin?G.cabin.w([0,0,0]).map(x=>round(x)):[0,0,0],L=[],P=[];
     if(fo){
@@ -703,6 +703,7 @@
       K.away=K.host?0:(K.awayM||document.hidden?1:0);
       K.N=K.host?nPresent():ros().length;
       if(K.host) hostTick(dt);else guestTick(dt);
+      X5()&&s5Tick(dt);// 스토리 5 전투 (1.10)
       waitTick(dt);
       avSync();avPose(dt);
     } catch (e){G.err('[coop] ' + (e.stack||e));}
@@ -748,6 +749,34 @@
       down(){const F=FP();F&&F.on&&F.die();},
       tp(p){const F=FP();if(F&&F.on){F.pl.p=p.slice();}}
     }:null};
+
+  /* ── 스토리 5 전투 ── (1.10) 방장이 적 (나오기 · AI · 사격 · 처치 · 관문) · 손님은 방장 사진(L)의 적 모습 · 명중은 방장에게
+     'h5' 손님 → 방장: 모은 명중 {L:[[번호, 피해]], S:[[구조물, 피해]]} (G.coop.by = 그 손님 → 처치 · K.kc 는 그 손님)
+     'k5' 처치 {nid, by, f} · 'c5' 숫자 (바뀔 때 · 2초마다) · 'd5' 손님 피해 (그 손님에게만) · 'v5' 보이기만 (대공포 · 로켓 · 수류탄)
+     적 번호 · 피해 규칙 · 쓰러짐(10초 뒤 방장 곁)은 mod_story5 의 '온라인 전투' 절 */
+  const s5L=()=>{const s=S5();return s&&s.net.L&&K.host?s.net.L():[];};
+  let m5f=-1,m5L=[];
+  function mates5(){// 방장: 적이 노릴 수 있는 손님 (들어와 있고 · 살아 있고 · 자리 비움 아님) — 프레임마다 한 번
+    if(!K.host||!K.play) return [];if(m5f===G.frame) return m5L;m5f=G.frame;m5L=[];
+    for(const r of RP.values()) if(present(r)&&!r.dead&&r.p) m5L.push({pid:r.pid,p:r.p,eh:r.eh||1.55,cr:r.cr||0,mv:r.mv||0});
+    return m5L;
+  }
+  function x5(t,m,pid){// mod_story5 → 보냄 (손님은 'h5' 만 · 방장은 모두에게 또는 한 사람에게)
+    if(!K.on||!K.play||!X5()) return;const q=Object.assign({},m,{t,ep:K.ep});
+    if(!K.host){t==='h5'&&sd(0,q);return;}
+    if(t==='k5'&&q.by>=0) K.kc[q.by]=(K.kc[q.by]||0) + 1;
+    pid!=null?sd(pid,q):bc(q);
+  }
+  function s5Tick(dt){
+    const s=S5();if(!s||!s.net.on) return;
+    if(K.host){const j=JSON.stringify(s.net.cnt()),t=now();if(j!==K.c5j||t - (K.c5t||0)>2000){K.c5j=j;K.c5t=t;bc(Object.assign({t:'c5',ep:K.ep},JSON.parse(j)));}return;}
+    s.net.px(R2,dt);
+  }
+  const g5=(m,from)=>!K.host&&from===0&&m&&m.ep===K.ep&&!!X5();// 손님: 지금 판의 방장 메시지
+  H_.h5=(m,from)=>{if(!K.host||from==null||!m||m.ep!==K.ep||!X5()||!okRate(from)) return;K.by=from;try {S5().net.on('h5',m);} finally {K.by=-1;}};
+  H_.k5=(m,from)=>{if(!g5(m,from)) return;m.by>=0&&(K.kc[m.by]=(K.kc[m.by]||0) + 1);S5().net.on('k5',m);};
+  for(const t of ['c5','d5','v5']) H_[t]=(m,from)=>{g5(m,from)&&S5().net.on(t,m);};
+  Object.assign(G.coop,{x5,mates5,up5:anyUp});
   G.register('coop',{
     init(){wrapTitle();if(NETOK()) wire();},
     update,prepare
