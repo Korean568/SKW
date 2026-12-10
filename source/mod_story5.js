@@ -639,13 +639,22 @@
     if(a==='give'){const C=W.col;if(!C) return;C.tgt=null;C.aim=null;walk(C,[[17.9,0,61.75]],1.4,P=>{P.pose='point';P.gun='k7';P.yaw=yawTo(P.p,me.p);P.look=[me.p[0],me.p[1] + 1.1,me.p[2]];});C.gun='k7';S.fix=C;S.fixF=S.t + 1.6;}
     if(a==='colHit'){const C=W.col,O=W.ok;const a2=AR();a2&&a2.present('k7');if(C){C.gun=0;C.pose='stand';}if(O&&C){O.tgt=C;O.pose='aim';burst(O,C,3);later(.3,()=>{C.pose='hit';fx('hit',chest(C),{size:.15});});}}
     if(a==='colDie'){const C=W.col;if(C){C.dead=true;C.pose='dead';}W.ok&&(W.ok.tgt='me');}
-    if(a==='meHit'){const O=W.ok;S.fix=O;S.fixF=S.t + 1.8;
-      later(.05,()=>O&&burst(O,'me',2));
-      later(.2,()=>{S.red=.85;S.jolt={t:S.t,p:.1,r:-.08};sfx('hit',{gain:1,rate:.5});S.hp=18;});
+    if(a==='meHit'){// 리옥선이 김민철의 심장을 노려 쏨 → 김민철이 옆으로 피함 (탄은 있던 자리로 · 시선은 그대로라 조준이 리옥선 옆으로 벗어남) → AKM 이 빔 (딸깍) → 총을 내리고 장전 시작
+      const O=W.ok,e=eyeMe(),d=O?nrm([O.p[0] - me.p[0],0,O.p[2] - me.p[2]]):[0,0,1],sd=[-d[2],0,d[0]];
+      S.fix=()=>{const Q=W.ok;return Q?V3.add(chest(Q),[sd[0]*.6,0,sd[2]*.6]):[me.p[0] + d[0]*3,1.3,me.p[2] + d[2]*3];};S.fixF=S.t + 1.8;
+      S.dg={t:S.t,a:me.p.slice(),b:pcol([me.p[0] + sd[0]*.6,0,me.p[2] + sd[2]*.6],.3)};S.dip={t:S.t};S.jolt={t:S.t,p:-.04,r:.04};
+      later(.05,()=>O&&burst(O,[e[0],e[1] - .25,e[2]],3));
+      later(.6,()=>{O&&!O.dead&&sfx('dry',{pos:muz(O)[0],gain:1});});
+      later(.8,()=>{if(!O||O.dead||S.endK) return;O.tgt=null;O.aim=null;O.pose='stand';O.look=[O.p[0] + sin(O.yaw)*.45,O.p[1] + .95,O.p[2] + cos(O.yaw)*.45];});// 장전: 총을 내려 내려다봄
    }
-    if(a==='k7'){S.mode='k7';S.kshot={t:S.t};showP(1);}
+    if(a==='k7'){S.mode='k7';S.kshot={t:S.t};S.rlEnd=S.t + RL;if(S.endK) return;showP(1);// 리옥선이 장전을 마칠 때까지(RL 초) K7 을 쏠 수 있음 (결과가 먼저 왔으면 안내 없음)
+      ui.k.textContent=K7H;ui.k.style.opacity=1;S.hintT=S.t + RL;
+      const O=W.ok;O&&!O.dead&&(S.rlV=sfx('reload',{pos:chest(O),span:(RL - .35)/.7,rate:.6,gain:1.3}));// 탄창 빼고 · 끼우고 · 장전 (마지막 소리가 끝나기 .35초 전)
+   }
     if(a==='okDie'){showP(0);}
-    if(a==='clutch'){// 리옥선이 쓰러진 뒤: 김민철이 K7 을 내려 떨어뜨리고 왼손으로 총에 맞은 심장을 부여잡음 (3초 · 실제 시간) — 가슴을 내려다봄 · 비틀거림 · 심장 소리 · 시야가 어두워짐
+    if(a==='clutch'&&S.endK==='good'){S.mode='';S.fix=W.ok;S.fixF=S.t + 6;S.tkA={a:S.tk,b:1,t:S.t,d:1.6};S.slowV=0;return;}// 해피엔딩: 맞지 않았다 → 부여잡기 없음 · 슬로 모션이 풀리며 쓰러진 리옥선을 내려다봄
+    if(a==='meDie'&&S.endK==='good'){later(.7,()=>{S.bkT=1;S.bkR=1.4;});return;}// 해피엔딩: 쓰러지지 않음 → 암전만 (3인칭 결말로)
+    if(a==='clutch'){// 배드엔딩: 장전을 마친 리옥선에게 심장을 맞은 뒤 — 김민철이 K7 을 내려 떨어뜨리고 왼손으로 총에 맞은 심장을 부여잡음 (3초 · 실제 시간) — 가슴을 내려다봄 · 비틀거림 · 심장 소리 · 시야가 어두워짐
       S.mode='';S.cl=S.t;S.clP=me.pit;S.clY=me.yaw;S.fix=null;S.k7d=0;
       D.clutch={okDead:S.okT==null?null:+S.okT.toFixed(2),t0:+S.t.toFixed(2),tk:+S.tk.toFixed(3),tkMax:S.tk};
       for(const b of BEAT) later(b,()=>{S.cl!=null&&S.die==null&&(sfx('heart',{gain:1}),S.red=mx(S.red,.3));});
@@ -658,12 +667,12 @@
       later(1.3,()=>sfx('door',{gain:.5,rate:.45}));// 바닥에 쓰러지는 소리
       later(1.55,()=>{S.bkT=1;S.bkR=2.4;});
    }
-    if(a==='after') after3();
+    if(a==='after') S.endK==='bad'?badEnd():after3();// 배드엔딩: 북한 승리 카드 (3인칭 결말 · 크레딧 없음)
     if(a==='credits') credits();
     if(a==='end') end();
  }
   function burst(P,T,n){// 슬로 모션 사격: 예광탄 70 m/s · 낮은 총성
-    for(let i=0;i<n;i++) later(i*.14,()=>{if(P.dead) return;const[o]=muz(P),tp=T==='me'?[me.p[0] + (R() - .5)*.4,me.p[1] + me.eh - .25,me.p[2] + (R() - .5)*.4]:chest(T);P.pose='fire';
+    for(let i=0;i<n;i++) later(i*.14,()=>{if(P.dead) return;const[o]=muz(P),tp=T==='me'?[me.p[0] + (R() - .5)*.4,me.p[1] + me.eh - .25,me.p[2] + (R() - .5)*.4]:Array.isArray(T)?T:chest(T);P.pose='fire';// T: 'me' · 사람 · 점 (피한 김민철이 있던 자리)
       slowTr(o,nrm(sub(tp,o)));G.addLight(o,[1,.7,.35],1.4,3,.03);sfx('r762',{pos:o,rate:.5,gain:.9});later(.12,()=>{P.dead||(P.pose='aim');});});
  }
   function stageHall(){// 천장 구멍 밑 (홀)
@@ -686,6 +695,8 @@
     const Sh=W.shin;if(Sh) Object.assign(Sh,{p:[20.5,0,56.7],dead:true,pose:'dead'});
     const a=AR(),c=a&&a.cur,w=c&&a.W&&a.W[c];a&&a.bound&&a.present(c&&c!=='k7'&&w&&(w.cls==='rifle'||w.cls==='bullpup')?c:'k2c1');// 빈 소총 → 대령의 K7 (마지막에 든 총이 K7 · RPG-7 · M134 면 K2C1)
  }
+  const RL=3.5;// 결말: 리옥선의 AKM 장전 시간 (실제 초 · 슬로 모션이어도) = K7 을 쏠 수 있는 시간
+  const K7H='리옥선이 장전을 마치기 전에 머리나 몸통을 쏴라';// 결말 K7 안내 (영어는 mod_en5)
   const BEAT=[.12,1.02,1.95,2.82];// 심장 박동 (부여잡은 뒤 초)
   const pulse=u=>{let v=0;for(const b of BEAT) if(u>=b) v=mx(v,exp(-(u - b)*7) + (u>=b + .19?.6*exp(-(u - b - .19)*7):0));return mn(1,v);};
   function fpOff(){const F=PP.fp;if(F){F.cl=F.dn=F.body=F.pulse=F.lower=0;F.curl=null;}}
@@ -708,12 +719,11 @@
     const e=ui.e;if(e){e.style.opacity=(S.die==null?mn(1,.2 + .6*ss(.2,2.9,u) + .2*pu):1).toFixed(3);}
     if(D.clutch) D.clutch.tkMax=mx(D.clutch.tkMax,S.tk);
  }
-  function after3(){// 3인칭 결말 (화면이 검을 때 배치): 슬로 모션 끝 · 1인칭을 끄고 김민철의 시신(국군 · 엎드림)을 쓰러진 자리에 → 밝아지며 김민철 바로 위에서 시작해 천천히 올라가며 리옥선까지 (cam3)
+  function after3(){// 3인칭 결말 (해피엔딩 · 화면이 검을 때 배치): 슬로 모션 끝 · 1인칭을 끄고 살아남은 김민철(국군 · K7 을 든 채 서서 쓰러진 리옥선을 내려다봄)을 그 자리에 → 밝아지며 김민철 바로 위에서 시작해 천천히 올라가며 리옥선까지 (cam3)
     S.tkA=null;S.tk=1;G.timeK=1;S.slowV=0;S.red=0;PP.fp.on=0;fpOff();ui.e&&(ui.e.style.opacity=0);
-    if(!W.k7p) k7drop();
-    const P=W.me3||(W.me3=add('rok',{seed:3,gun:0}));
-    Object.assign(P,{p:pcol([me.p[0],0,me.p[2]],.3),yaw:me.yaw,pose:'dead',dead:true,lay:1,fall:1,vis:true,wp:null,dp:null,tgt:null,aim:null,look:null,lk:null});
-    const O=W.ok,A=P.p.slice(),B=O?O.p.slice():V3.add(A,[1.5,0,3]);
+    const O=W.ok,P=W.me3||(W.me3=add('rok',{seed:3,gun:0}));
+    Object.assign(P,{p:pcol([me.p[0],0,me.p[2]],.3),yaw:O?yawTo(me.p,O.p):me.yaw,pose:'stand',gun:'k7',dead:false,lay:0,fall:0,vis:true,wp:null,dp:null,tgt:null,aim:null,look:null,lk:O||null});// 심장에 맞지 않음 → 쓰러지지 않음 (K7 은 손에)
+    const A=P.p.slice(),B=O?O.p.slice():V3.add(A,[1.5,0,3]);
     S.e3={t:S.t,A,B,ok:0,pts:[],ph:.17,R:1.6,h:4.5};frame3();S.cm='end3';S.fix=null;S.bkT=0;S.bkR=1.1;G.sfx.music('calm');
     later(7.5,()=>{S.bkT=1;S.bkR=1.4;});// 끝 카드 앞에서 어두워짐
     D.end3={t0:+S.t.toFixed(2),me:P.p.map(v=>+v.toFixed(2)),ok:O?O.p.map(v=>+v.toFixed(2)):null};
@@ -765,6 +775,27 @@
     S.jmp||G.story&&G.story.done&&G.story.done();// 캠페인 끝: 이어하기 기록 지움 (홈의 캠페인 칸은 처음부터만) · 주소 장면 점프로 온 판은 아님
     const e=ui.end;if(!e) return;
     e.innerHTML='<h2>스토리 5 — 끝</h2><p class=c>주석궁 외부, 폐허가 된 서강시 : 복수 · 대한민국편</p><div><button>처음 화면</button></div>';// 마지막 카드: 처음 화면만 (캠페인 — 다시 하기 · 장 고르기 없음)
+    e.querySelector('button').onclick=()=>{e.style.display='none';G.story&&G.story.title?G.story.title():(stop(),location.reload());};
+    e.style.display='grid';
+ }
+  // 결말 판정 (하나뿐): 'good' = 리옥선의 장전이 끝나기 전에(RL 초) 머리 · 몸통 명중 → 리옥선 사망 → 해피엔딩 · 크레딧
+  //   'bad' = 늦음 · 팔다리 · 빗나감 → 장전을 마친 리옥선이 김민철의 심장을 쏨 → 부여잡기 · 쓰러짐 → 북한 승리 카드 → 처음 화면
+  //   결과는 S.endK — 온라인 손님은 방장의 결과로 endPick(k) 만 부르면 같은 결말 (api.endPick)
+  function endPick(k){
+    if(S.endK||k!=='good'&&k!=='bad') return;S.endK=k;D.endK=k;showP(0);ui.k.style.opacity=0;S.hintT=0;
+    const O=W.ok;
+    if(k==='good'){S.rlV&&G.sfx.stop&&G.sfx.stop(S.rlV);S.fix=O;S.fixF=0;if(!O||O.dead) return;// 장전 소리를 끊음 · 쓰러지는 리옥선을 봄
+      O.tgt=null;O.aim=null;O.look=null;O.pose='hit';later(.33,()=>{O.dead=true;O.pose='dead';S.okW=S.wt;S.okT=S.t;});return;}
+    later(mx(0,(S.rlEnd!=null?S.rlEnd:S.t) - S.t),()=>{// 장전 끝 → 총을 들어 심장을 쏨 (예전 meHit 의 피격 그대로)
+      if(O&&!O.dead){O.pose='aim';O.tgt='me';O.look=eyeMe();}
+      later(.25,()=>O&&burst(O,'me',2));
+      later(.42,()=>{S.red=.85;S.jolt={t:S.t,p:.1,r:-.08};sfx('hit',{gain:1,rate:.5});S.hp=18;S.hitMe=1;});
+   });
+ }
+  function badEnd(){// 배드엔딩 끝 카드 (검은 화면 위): 북한 승리 → 처음 화면 — 크레딧 · 엔딩을 본 표시 없음 · 캠페인 저장(이어하기 = 3번째 전투)은 그대로
+    S.beat='end';S.nx=1e9;S.mode='';S.tk=1;S.tkA=null;G.timeK=1;S.slowV=0;showDl(0);showP(0);document.pointerLockElement&&document.exitPointerLock();G.hazard&&G.hazard.clear();
+    const e=ui.end;if(!e) return;
+    e.innerHTML='<h2>북한 승리</h2><p class=c>김민철 하사가 쓰러졌다</p><div><button>처음 화면</button></div>';
     e.querySelector('button').onclick=()=>{e.style.display='none';G.story&&G.story.title?G.story.title():(stop(),location.reload());};
     e.style.display='grid';
  }
@@ -1552,6 +1583,7 @@
       c.pos=e;c.target=V3.add(e,f);c.up=up;c.near=.08;c.fov=1.15;G.shadowFocus=[19,12.5,30];G.shadowRange=30;return;
    }
     // 1인칭 (도보)
+    if(S.dg){const u=ss(0,.45,S.t - S.dg.t);me.p=mix(S.dg.a,S.dg.b,u);if(u>=1) S.dg=null;}// 결말: 리옥선의 탄을 옆으로 피함 (.45초 · 실제 시간)
     const[dh,dp,dr,dz]=kdOff(),ctl=S.mode==='foot'&&S.walk;
     let tg=null;
     if(S.mode==='k7'&&W.ok&&!W.ok.dead) tg=chest(W.ok);
@@ -1559,8 +1591,8 @@
     const ey=[me.p[0] - cos(me.yaw)*sin(me.bob)*.022*me.bA + sin(me.yaw)*dz,me.p[1] + me.eh + (me.jd||0) + dh + (ab(cos(me.bob)) - .7)*.04*me.bA,me.p[2] + sin(me.yaw)*sin(me.bob)*.022*me.bA + cos(me.yaw)*dz];
     if(S.cl!=null) clutchCam();
     else if(tg&&!S.die){
-      const free=!ctl&&(S.bot||S.mv<0)||S.t<S.fixF&&S.mv<0&&!ctl,k7=S.mode==='k7'&&(S.mv<0||S.bot||S.kf);
-      if(free||k7){const[ty,tp]=yp(ey,tg),r=S.kf&&S.mode==='k7'?20:k7?1.6:S.t<S.fixF?2.2:1.4;me.yaw+=wrap(ty - me.yaw)*mn(1,dt*r);me.pit+=(cl(tp,-1.2,1.2) - me.pit)*mn(1,dt*r);}
+      const k7m=S.mode==='k7',free=!k7m&&(!ctl&&(S.bot||S.mv<0)||S.t<S.fixF&&S.mv<0&&!ctl),k7=k7m&&(S.bot||S.endK==='good'&&S.mv<0);// 결말 K7: 조준은 플레이어가 (따라가지 않음) — 봇 · 맞힌 뒤(가만히 있으면)만 리옥선을 따라감
+      if(free||k7){const[ty,tp]=yp(ey,tg),r=k7?(S.bot?6:2.5):S.t<S.fixF?2.2:1.4;me.yaw+=wrap(ty - me.yaw)*mn(1,dt*r);me.pit+=(cl(tp,-1.2,1.2) - me.pit)*mn(1,dt*r);}
    }
     const yw=me.yaw,pt=cl(me.pit + dp + (V?V.kick:0) + shk,-1.5,1.5),f=dirOf(yw,pt);
     T[0]=ey[0] + f[0];T[1]=ey[1] + f[1];T[2]=ey[2] + f[2];
@@ -1651,7 +1683,7 @@
       if(ui.pa._t!==pa){ui.pa._t=pa;ui.pa.textContent=pa;ui.pa.style.display=pa?'block':'none';ui.pa.className=S.pw>0?'r':S.spare?'':'n';}
       const g=S.mode==='gun';ui.ht.style.display=g?'block':'none';
       if(g){ui.hti.style.width=(S.heat*100).toFixed(1) + '%';const l=S.oh?'과열!':'총열 온도';if(ui.htl._t!==l){ui.htl._t=l;ui.htl.textContent=l;ui.ht.className=S.oh?'oh':'';}}
-      const a=AR();ui.x.className=g?'g':'';ui.x.style.display=S.mode==='k7'||S.ho||a&&a.view.ads>.5?'none':'block';// 손을 뗀 문 사수: 조준점 없음
+      const a=AR();ui.x.className=g?'g':'';ui.x.style.display=S.mode==='k7'&&(S.kf||S.endK)||S.ho||a&&a.view.ads>.5?'none':'block';// 손을 뗀 문 사수: 조준점 없음 · 결말 K7 은 쏘기 전까지 조준점
       S.hm=mx(0,S.hm - raw*3);ui.hm.style.opacity=S.hm;
    }
     // 구조물 표지 (병사 85 이상 또는 150초 뒤)
@@ -1664,6 +1696,7 @@
       if(q&&q[2]>0){gm.style.display='block';gm.style.left=q[0] + 'px';gm.style.top=q[1] + 'px';const s=Math.round(dxz(me.p,mp)) + ' m';if(gm.lastChild.textContent!==s) gm.lastChild.textContent=s;} else gm.style.display='none';}
     // 시한폭탄 숫자
     const cd=ui.c;if(cd){if(S.cd>=0&&S.bk<.5){const q=G.project([CHG[0],CHG[1] + .55,CHG[2]]);if(q&&q[2]>0){cd.style.display='block';cd.style.left=q[0] + 'px';cd.style.top=q[1] + 'px';const s=String(Math.ceil(S.cd));if(cd.lastChild.textContent!==s) cd.lastChild.textContent=s;} else cd.style.display='none';} else cd.style.display='none';}
+    ui.pt&&S.g==='kshot'&&(ui.pt.style.transform='scaleX(' + cl(1 - (S.t - S.gt)/RL,0,1).toFixed(3) + ')');// 결말 K7: 리옥선의 장전이 끝날 때까지 남은 시간 (쏴라! 아래 막대)
     ui.sk&&(ui.sk.style.display=S.on&&!S.dead&&S.beat!=='end'&&S.beat!=='credits'&&!S.mode&&!S.walk&&S.g!=='kshot'&&S.cl==null?'block':'none');// 부여잡기 · 쓰러짐 · 3인칭 결말 · 엔딩 크레딧(제 건너뛰기 버튼이 있음): 글자 없는 장면 → 건너뛰기 안내 숨김 (쓰러진 뒤 Space 는 그대로 빨리 감기)
  }
 
@@ -1692,22 +1725,26 @@
    },
     b3:()=>S.b3.kills>=2,
     credits:()=>!!S.crDone,
-    okDown:()=>{const O=W.ok;return !O||S.t - S.gt>6||!!O.dead&&S.okW!=null&&S.wt - S.okW>=.72;},
-    kshot:()=>{
-      if(!S.kf){const u=S.t - S.gt;if(S.bot&&u>1) fireK7(0);else if(u>6) fireK7(1);}
-      return S.kf>0;
+    okDown:()=>{const O=W.ok;return S.endK==='bad'||!O||S.t - S.gt>6||!!O.dead&&S.okW!=null&&S.wt - S.okW>=.72;},
+    kshot:()=>{// 장전이 끝나기 전(RL 초)에 쏘면 fireK7 이 판정 · 못 쏘면 'bad' — 'bad' 는 리옥선이 심장을 쏠 때까지 기다림
+      if(!S.kf&&!S.endK){const u=S.t - S.gt;if(S.bot&&u>1) fireK7(0);else if(u>=RL) endPick('bad');}
+      return S.endK==='good'||S.endK==='bad'&&!!S.hitMe;
    },
  };
-  function fireK7(auto){// (하지만 김민철이 K7을 쏘고 리옥선이 사망한다)
-    if(S.kf||S.g!=='kshot') return;S.kf=1;D.kshot={auto:auto?1:0,t:+(S.t - S.gt).toFixed(2)};showP(0);
-    const O=W.ok;
+  function fireK7(auto){// 김민철이 조준한 곳(화면 가운데)으로 K7 4발: 리옥선의 머리 · 몸통 = 'good' · 팔다리 · 빗나감 = 'bad' (mod_people ray 의 부위 · endPick)
+    if(S.kf||S.g!=='kshot'||S.endK) return;S.kf=1;showP(0);
+    const O=W.ok,c=G.cam,o=c.pos.slice(),dd=nrm(sub(c.target,c.pos)),t=sray(o,dd,40);
+    let h=rayFriendly(o,dd,t);if(h&&h.P!==O) h=null;
+    if(h&&h.part==='limb'){const o2=V3.add(o,V3.mul(dd,h.t + .2)),h2=rayFriendly(o2,dd,.6);h2&&h2.P===O&&h2.part!=='limb'&&(h={P:O,t:h.t + .2 + h2.t,part:h2.part});}// 팔을 뚫고 몸통 · 머리로 들어간 탄 = 몸통 · 머리
+    const part=h?h.part:'miss',k=part==='head'||part==='body'?'good':'bad',hp=V3.add(o,V3.mul(dd,h?h.t:t));
+    D.kshot={auto:auto?1:0,t:+(S.t - S.gt).toFixed(2),part};
     for(let i=0;i<4;i++) later(.15 + i*.09,()=>{
-      let o,d;try {const m=PP.muzzle(PP.fp);o=[m[0],m[1],m[2]];} catch (e){o=V3.add(eyeMe(),V3.mul(lookMe(),.5));}
-      const tp=O?chest(O):V3.add(eyeMe(),lookMe());d=nrm(sub(tp,o));
-      sfx('smg9s',{gain:.6,rate:.6});strip(()=>fx('muzzle',o,{size:.02,dir:d}));slowTr(o,d);G.addLight(o,[1,.78,.45],.8,3,.06);S.jolt={t:S.t,p:.015,r:0};
-      if(O&&i===0) O.pose='hit';
-      if(O&&i===2){O.tgt=null;O.aim=null;later(.15,()=>{O.dead=true;O.pose='dead';S.okW=S.wt;S.okT=S.t;});}
+      let m;try {const q=PP.muzzle(PP.fp);m=[q[0],q[1],q[2]];} catch (e){m=V3.add(eyeMe(),V3.mul(lookMe(),.5));}
+      const d=nrm(sub(hp,m));
+      sfx('smg9s',{gain:.6,rate:.6});strip(()=>fx('muzzle',m,{size:.02,dir:d}));slowTr(m,d);G.addLight(m,[1,.78,.45],.8,3,.06);S.jolt={t:S.t,p:.015,r:0};
+      if(i===0){strip(()=>fx('hit',hp,{size:h?.15:.12}));h||strip(()=>fx('smoke',hp,{size:.05}));O&&h&&!O.dead&&(O.pose='hit');}// 팔다리: 움찔하고 장전을 계속함
    });
+    later(.15,()=>endPick(k));
  }
   function run(dt){
     S.t+=dt;
@@ -1757,6 +1794,7 @@
     S.on=1;S.t=0;S.wt=0;S.lineEnd=0;S.spk=null;S.line='';S.mv=0;S.bkR=2;S.g=null;S.gt=0;S.gunT=3;S.shake=0;S.hm=0;S.hintT=0;S.dip=null;S.holeL=0;S.btg=null;S.bhold=0;S.bwi=0;S.bwT=0;
     wait.length=0;showDl(0);S.tk=1;G.timeK=1;S.cd=-1;
     S.cl=null;S.e3=null;S.okW=S.okT=null;S.k7d=0;W.me3=W.k7p=null;fpOff();ui.e&&(ui.e.style.opacity=0);
+    S.rlV&&G.sfx.stop&&G.sfx.stop(S.rlV);S.endK=null;S.hitMe=0;S.rlEnd=null;S.rlV=null;S.dg=null;// 결말 판정 (endPick) · 리옥선 장전 끝 시각 · 장전 소리 · 피하기
     if(G.hazard) try {G.hazard.clear();G.hazard.owner('s5');} catch (e){}// 적 폭발물: 장면이 바뀌면 남은 탄 없음 · 이 이야기가 소유자
     S.crDone=0;S.crT0=null;G.credits&&G.credits.on&&G.credits.stop();// 엔딩 크레딧 (다시 하기 · 장면 점프 · 전사 뒤 다시 하기)
     kitOff();propOff();W.gun=null;
@@ -1804,6 +1842,7 @@
   const api=G.story5={S,go,start,stop,me,W,D,SC,E,E2,H:Hh,get on(){return !!S.on;},get bot(){return !!S.bot;},set bot(v){S.bot=!!v;},retry,fire:()=>fireK7(0),hurt,
     XS,EX,AX,XQ,XT,xwin};// 1.06 확장 시험 훅: xwin() = 지금 구간을 끝냄 (남은 적 처치 · 관문 통과 → 대본이 이어지는지)
   api.dif={hurt:(d,b,s)=>hurt(d,b,s),p1:d=>p1(d),pAA:()=>pAA(),p2:(b,d)=>p2(b,d),react:lo=>react(lo)};// 테스트 훅 (verify_diff): 게임이 쓰는 바로 그 함수
+  api.endPick=endPick;// 결말 판정 endPick('good'|'bad') · 결과 S.endK (온라인: 손님은 방장의 결과로)
   G.register('story5',{
     init(){
       G.css(`#s5t,#s5k,#s5h,#s5p,#s5c,#s5d,#s5v,#s5m,#s5b,#s5g,#s5e{position:absolute}
@@ -1842,7 +1881,8 @@
       ui.mk=[0,1,2,3].map(()=>G.el('div',{className:'s5mk'}));
       ui.g=G.el('div',{id:'s5g',innerHTML:'<i></i><span></span>'});
       ui.c=G.el('div',{id:'s5c',innerHTML:'<small>시한폭탄</small><b>10</b>'});
-      ui.p=G.el('div',{id:'s5p',innerHTML:'<span>쏴라!</span><small>[클릭]</small>'});ui.p.dataset.k='Enter';
+      ui.p=G.el('div',{id:'s5p',innerHTML:'<span>쏴라!</span><small>[클릭]</small><i></i>'});ui.p.dataset.k='Enter';ui.pt=ui.p.querySelector('i');
+      G.css('#s5p i{position:absolute;left:0;right:0;bottom:0;height:3px;background:#ff6a4a;transform-origin:0 50%}');// 결말 K7: 남은 시간 막대
       ui.p.addEventListener('click',e=>{e.stopPropagation();fireK7(0);});
       ui.d=G.el('div',{id:'s5d',innerHTML:'<b>전사</b><small>김민철 하사가 쓰러졌다</small><button>다시 하기</button><small>Enter</small><button class=t>처음 화면</button>'});
       ui.d.querySelector('button').onclick=()=>{retry();G.canvas.requestPointerLock&&G.canvas.requestPointerLock();};
