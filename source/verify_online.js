@@ -183,6 +183,9 @@ const SPY = seed => `(()=>{let s=${seed};const nx=()=>{s=s+0x6D2B79F5|0;let t=Ma
     const c2 = await until(async () => { const r = await all(() => { const e = document.getElementById('end'); return e && e.style.display === 'grid' ? e.innerText.replace(/\s+/g, ' ') : ''; }); return r.every(Boolean) && r; }, 20000);
     say(!!c2 && /스토리 2/.test(c2[0]), '스토리 2 끝 카드: 모두 ' + JSON.stringify(c2 && c2.map(x => x.slice(0, 40))));
     await round(10); await ev(H, () => document.getElementById('end').click());
+    const s3on = await until(async () => { const r = await all(() => [!!G.story3.on, G.coop.sn, G.coop.play]); return r.every(x => x[0] && x[1] === 3 && x[2]) && r; }, 15000);
+    say(!!s3on, '장 넘김 → 모두 함께 스토리 3 (1.09) ' + JSON.stringify(s3on));
+    await round(6); await ev(H, () => G.coop.advance(6));// 마지막 스토리 뒤처럼: 모두 방으로
     const back = await until(async () => { const r = await all(() => [G.lobby.scr, G.coop.play, G.coop.scope]); return r.every(x => x[0] === 'room' && !x[1] && x[2] === 0) && r; }, 15000);
     say(!!back, '장 넘김 → 모두 방 화면 ' + JSON.stringify(back));
     const kt = await ev(H, () => document.getElementById('nl').innerText); say(/사살/.test(kt), '방 화면: 사람별 사살 ' + kt.replace(/\n+/g, ' / ').slice(0, 200));
