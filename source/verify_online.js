@@ -594,6 +594,22 @@ const SPY = seed => `(()=>{let s=${seed};const nx=()=>{s=s+0x6D2B79F5|0;let t=Ma
     const gb = await all(([n, p]) => { const e = G.story5.net.PXM.get(n); return { dead: !!(e && e.P.dead), kc: G.coop.kc[p] | 0, k: G.story5.S.b1.kills }; }, [t1 && t1[0], pa], G2L);
     const hk = await ev(H, () => G.story5.S.b1.kills);
     say(!!t1 && t1[1] === 1 && !!kb && gb.every((g, i) => g.dead && g.kc === kb0[i + 1][0] + 1 && g.k === hk), 's5 1번째 전투: 손님 명중 → 방장 처치 (그 손님 몫 · 숫자 같음) ' + JSON.stringify({ t1, kb, gb, hk }));
+    // 확장 구간 (sweep · EX): 같은 적 · 손님 명중 → 방장 처치 · 구간 처치 수 같음
+    await ev(H, () => G.coop.test.jump('sweep'));
+    const jx = await until(async () => { const r = await all(() => G.story5.S.beat); return r.every(x => x === 'sweep') && r; }, 15000);
+    await all(() => { G.story5.S.inv = 1e9; });
+    const xl = await until(() => ev(H, () => G.story5.EX.filter(e => !e.P.dead && e.nid).length >= 2), 40000);
+    await sleep(150); for (let i = 0; i < 8; i++) { await round(4, G2L); await sleep(60); }
+    const hx = await ev(H, () => G.story5.EX.filter(e => !e.P.dead).map(e => [e.nid, e.P.p[0], e.P.p[2]]));
+    const gx = await all(() => [...G.story5.net.PXM].filter(([, e]) => !e.P.dead && !e.kd && G.story5.EX.includes(e)).map(([n, e]) => [n, e.P.p[0], e.P.p[2]]), undefined, G2L);
+    const sx = gx.map(L => { let ok = 0; for (const h of hx) { const g = L.find(x => x[0] === h[0]); g && Math.hypot(g[1] - h[1], g[2] - h[2]) < 1 && ok++; } return [L.length, ok]; });
+    const ox = await all(() => G.story5.EX.filter(e => !e.px).length, undefined, G2L);
+    const kx0 = await ev(H, p => G.coop.kc[p] | 0, pa);
+    const tx = await ev(A, () => { const e = [...G.story5.net.PXM.values()].find(e => !e.P.dead && !e.kd && G.story5.EX.includes(e)); return e ? [e.nid, G.story5.net.ad('foot').onHit(e.P, 'head', 40)] : null; });
+    const kx = tx && await until(async () => { const h = await ev(H, ([n, p]) => { const e = G.story5.EX.find(x => x.nid === n); return { dead: !e || e.P.dead, kc: G.coop.kc[p] | 0, xk: G.story5.XS.k }; }, [tx[0], pa]); return h.dead && h.kc > kx0 && h; }, 6000);
+    await round(6); await sleep(100); await round(6);
+    const hxk = await ev(H, () => G.story5.XS.k), gxk = await all(() => G.story5.XS.k, undefined, G2L);
+    say(!!jx && !!xl && sx.every(x => x[0] === hx.length && x[1] === hx.length) && ox.every(n => n === 0) && !!kx && gxk.every(k => k === hxk), 's5 확장 구간 (sweep): 같은 적 · 손님 처치 → 방장 · 처치 수 같음 ' + JSON.stringify({ n: hx.length, sx, ox, tx, kx, hxk, gxk }));
     // 1.09 결말: 방장의 K7 결과 (e5) → 손님도 같은 결말 · 손님 혼자는 결정 못 함
     const gk = await ev(A, () => { G.story5.endPick('bad'); return G.story5.S.endK; });
     await ev(H, () => G.coop.e5('good')); await round(2); await sleep(200); await round(2);

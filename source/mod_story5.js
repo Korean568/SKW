@@ -1124,11 +1124,12 @@
     if((e.scan-=dt)<=0){e.scan=.3;const v=!S.dead&&los(eye(P),pe),t0=e.tg;if(v&&!e.tg) e.re=react(.5);e.tg=v?{pl:1,p:pe}:null;
       if(!v&&N5H()){const o=[];addM(o,eye(P));if(o.length){t0||(e.re=react(.5));e.tg=o[0];}}}// 온라인: 내가 안 보이면 가장 가까운 보이는 손님
     if(!e.tg) return 0;const tp=e.tg.pl===2?tgM(e.tg):pe;e.tg.p=tp;P.aim=tp;P.look=tp;P.yaw+=wrap(yawTo(P.p,tp) - P.yaw)*mn(1,dt*6);
-    if(S.t<S.blast + 4.4) return 1;
+    const sn=e.tg.pl===2?0:1;// 온라인: 손님을 노리면 내 노출(seen)에는 안 셈
+    if(S.t<S.blast + 4.4) return sn;
     e.re-=dt;e.bt-=dt;
     if(e.re<=0&&e.bt<=0&&P.gun!=='rpg7'){if(e.nb<=0) e.nb=3 + (R()*3|0);shot2(e,e.tg,.06,8,4);e.nb--;e.bt=e.nb>0?.1:1 + R()*.8;}
     P.pose=e.bt>0&&e.nb>0?'fire':P===W.hb?'crouch':'aim';
-    return 1;
+    return sn;
  }
   const ammo=a=>{let n=0;const c={};for(const q of a.inv.slot) if(q){n+=a.inv.mag[q]|0;const k=a.W[q].cal;if(!c[k]){c[k]=1;n+=a.inv.pool[k]|0;}}return n;};
   function botDrop(){const a=AR();if(!a||!a.drops||ammo(a)>=40) return null;return a.drops.list.slice().sort((x,y)=>dxz(x.p,me.p) - dxz(y.p,me.p)).find(it=>wok(me.p,it.p))||null;}// 곧장 걸어갈 수 있는 가장 가까운 바닥 총 (봇은 길 찾기가 없음 — 벽 너머 총으로 가다 집무실 복도 벽기둥에 끼어 3번째 전투를 못 끝낸 적 있음)
@@ -1503,7 +1504,7 @@
     const P=e.P,C=XT.b1b;if(e.rc==null) e.rc=2 + R()*3;e.rc-=dt;
     if(e.rk>0){P.pose='kneel';
       if((e.rk-=dt)<=0){const[o]=muz(P),tf=V3.dist(o,dp)/C.speed,to=V3.add(dp,V3.mul(Hh.v,tf*C.lead)),er=C.err;
-        const tg=[to[0] + (R() - .5)*er,to[1] + (R() - .5)*er,to[2] + (R() - .5)*er];G.hazard&&G.hazard.rocket(o,tg,HZD,{speed:C.speed})&&N5H()&&N5X('v5',{r:[o,tg,C.speed]});e.rc=C.rcd[0] + R()*C.rcd[1];}// 온라인: 손님 화면에 같은 로켓 (보이기만 — 피해는 HZD.hit)
+        if(G.hazard){const tg=[to[0] + (R() - .5)*er,to[1] + (R() - .5)*er,to[2] + (R() - .5)*er];G.hazard.rocket(o,tg,HZD,{speed:C.speed})&&N5H()&&N5X('v5',{r:[o,tg,C.speed]});}e.rc=C.rcd[0] + R()*C.rcd[1];}// 온라인: 손님 화면에 같은 로켓 (보이기만 — 피해는 HZD.hit)
       return;}
     P.pose=e.cover?'crouch':'aim';
     if(e.los) e.nl=0;else if((e.nl=(e.nl||0) + dt)>C.relo){e.nl=0;const q=e.xs?xFrontPost(P.p,e.post):freePost(e.zone,P.p);if(q&&q!==e.post){e.post=q;e.cover=q[4]===1;e.st='go';e.t=0;e.stk=0;return;}}// 헬기 문이 안 보이는 자리면 옮김
