@@ -416,6 +416,16 @@ const SPY = seed => `(()=>{let s=${seed};const nx=()=>{s=s+0x6D2B79F5|0;let t=Ma
     say(!!lj && cav === 3, 's4 늦게 참가: 지금 장면 (talk) ' + JSON.stringify(lj) + ' · 방장이 보는 친구 ' + cav);
     await ev(C, () => G.net.leave('leave')); await sleep(300); await round(2);
     await C.context().close(); pages.splice(pages.indexOf(C), 1);
+    // 착륙장 (적은 아직 각자): 방장 실패 카드 → 손님도 · 손님 다시 하기는 안 됨 → 방장 다시 하기 → 모두 같은 체크포인트
+    await ev(H, () => G.coop.test.jump('lz'));
+    const lz = await until(async () => { const r = await all(() => G.story4.S.beat + '|' + G.story4.S.mode); return r.every(x => x === 'lz|foot') && r; }, 15000);
+    await ev(H, () => G.story4.net.fail(0)); await round(6); await sleep(200); await round(70);
+    const fc = await until(async () => { const r = await all(() => [document.getElementById('s4d').style.display, G.story4.S.dead]); return r.every(x => x[0] === 'grid' && x[1]) && r; }, 8000, 6);
+    await ev(A, () => G.story4.retry()); await round(4);
+    const ga = await ev(A, () => G.story4.S.dead);
+    await ev(H, () => G.story4.retry());
+    const rt = await until(async () => { const r = await all(() => [document.getElementById('s4d').style.display, G.story4.S.dead, G.story4.S.beat, G.story4.S.mode]); return r.every(x => x[0] === 'none' && !x[1] && x[2] === 'lz' && x[3] === 'foot') && r; }, 10000);
+    say(!!lz && !!fc && !!ga && !!rt, 's4 착륙장 실패 카드: 모두 · 손님은 다시 하기 못함 · 방장 다시 하기 → 모두 착륙장 ' + JSON.stringify([lz, fc, ga, rt]));
     // 끝 → 장 넘김 카드 (모두) → 방장 넘김 → 모두 방 (스토리 5 는 다음 업데이트)
     await ev(H, () => G.coop.test.jump('end'));
     const ec = await until(async () => { const r = await all(() => { const e = document.getElementById('end'); return e && e.style.display === 'grid' ? e.innerText.replace(/\s+/g, ' ') : ''; }); return r.every(Boolean) && r; }, 30000, 6);

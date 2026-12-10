@@ -564,6 +564,7 @@
     },
     x2(m){if(!K.host&&m.ep===K.ep&&K.sn===2){const s2=S2();s2&&s2.net.apply(m);}},// 스토리 2 모으기 상태
     c2(m){if(!K.host&&m.ep===K.ep&&K.sn===2){const s2=S2();s2&&(m.c==='execute'||m.c==='refuse')&&!s2.S.choice&&(s2.S.choice=m.c);}},// 방장이 고름
+    s4f(m){if(!K.host&&m.ep===K.ep&&K.sn===4){const s4=S4();s4&&s4.net.fail(m.h?1:0);}},// 스토리 4 블록: 방장 실패 카드
     s2f(m){if(!K.host&&m.ep===K.ep&&K.sn===2){const s2=S2();s2&&s2.net.fail(String(m.why||''));}},// 실패 카드
     a2(m,from){// 방장: 손님의 [E] 부탁 (스토리 2) — 판정은 mod_story2 가 다시 확인
       if(!K.host||m.ep!==K.ep||!K.play||K.sn!==2||!okRate(from)) return;const s2=S2();s2&&s2.net.act(from,m);
@@ -703,6 +704,7 @@
     // 스토리 2 (1.08)
     a2(m){if(K.on&&K.play&&!K.host&&K.sn===2&&m&&typeof m==='object') sd(0,Object.assign({},m,{t:'a2',ep:K.ep}));},
     c2(c){K.on&&K.host&&K.play&&bc({t:'c2',ep:K.ep,c});},
+    f4(h){K.on&&K.host&&K.play&&K.sn===4&&bc({t:'s4f',ep:K.ep,h});},jump4(b,o){if(!K.on||!K.host||!K.play) return;K.ep=(K.ep + 1)&255;bc(goMsg({jump:b,o,s:4}));K.lastRow=-1;},// 스토리 4 블록: 실패 카드 · 다시 하기
     f2(why){K.on&&K.host&&K.play&&bc({t:'s2f',ep:K.ep,why});},
     jump2(b,o){if(!K.on||!K.host||!K.play) return;K.ep=(K.ep + 1)&255;bc(goMsg({jump:b,o,s:2}));K.lastRow=-1;K.x2j='';},
     who(pid){const r=RP.get(pid);return here2(r)?{pid,p:r.p,yaw:r.yaw}:null;},
@@ -712,7 +714,7 @@
     allDown,any,extra,rate,capAdd,tot,wait1,card,onPause,ask,
     D:{RP,AV,RM,PX,G2,K},
     test:tst?{
-      jump(b,o){if(!K.host) return;if(K.sn===4&&S4()){K.ep=(K.ep + 1)&255;bc(goMsg({jump:b,o,s:4}));K.lastRow=-1;S4().go(b,o||{});return;}if(K.sn===2&&S2()){G.coop.jump2(b,o||{});S2().go(b,o||{});return;}K.ep=(K.ep + 1)&255;bc(goMsg({jump:b,o}));K.lastRow=-1;G.story.go(b,o);},
+      jump(b,o){if(!K.host) return;if(K.sn===4&&S4()){G.coop.jump4(b,o||{});S4().go(b,o||{});return;}if(K.sn===2&&S2()){G.coop.jump2(b,o||{});S2().go(b,o||{});return;}K.ep=(K.ep + 1)&255;bc(goMsg({jump:b,o}));K.lastRow=-1;G.story.go(b,o);},
       shoot(pid,dm){if(!K.host) return;const F=FP();const r=RP.get(pid);if(!r||!F.on) return 0;sd(pid,{t:'dmg',ep:K.ep,k:'b',dm,from:[r.p[0]+3,r.p[1]+1.5,r.p[2]]});return 1;},
       down(){const F=FP();F&&F.on&&F.die();},
       tp(p){const F=FP();if(F&&F.on){F.pl.p=p.slice();}}
