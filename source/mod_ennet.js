@@ -14,7 +14,7 @@
       '코드를 친구에게 알려 주세요': 'Share this code with your friends',
       '참가자': 'Players', '방장': 'Host', '나': 'You', '나가기': 'Leave', '내보내기': 'Kick',
       '참가할 방 코드': 'Room code to join', '참가': 'Join',
-      '방장이 시작하기를 기다리는 중': 'Waiting for the host to start', '다음 전투에서 합류합니다': 'You will join at the next fight',
+      '방장이 시작하기를 기다리는 중': 'Waiting for the host to start', '다음 전투에서 합류합니다': 'You will join at the next fight', '곧 합류합니다': 'Joining soon',
       '들어오게 하기': 'Let in', '거절하기': 'Decline', '난이도 ·': 'Difficulty ·',
       /* ── 로비: 안 될 때 ── */
       '방을 찾을 수 없습니다': 'Room not found', '방이 가득 찼습니다 (최대 10명)': 'The room is full (max 10)',
@@ -35,7 +35,7 @@
       '다른 사람을 기다리는 중': 'Waiting for the others',
       '다음 이야기는 다음 업데이트에서 함께할 수 있습니다': 'The next story can be played together in a future update',
       /* ── 1.08: 스토리 2 ── */
-      '시작할 이야기': 'Start at', '시작할 이야기 ·': 'Start at ·', '방장이 고르는 중': 'The host is choosing'
+      '시작할 이야기': 'Start at', '시작할 이야기 ·': 'Start at ·', '방장이 고르는 중': 'The host is choosing', '데려온 사람이 고르는 중': 'The one who brought them is choosing'
     });
     G.i18n.re([
       [/^(.+) 참가 요청$/, (m, a) => cs(a) + ' wants to join'],

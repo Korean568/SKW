@@ -126,7 +126,7 @@
   /* ── mod_coop 이 부름 ── */
   function game(){waitTxt='';note='';show('');}
   function room(nt){waitTxt='';note='';show('room');nt&&toast(nt,null,6000);}
-  function waitJoin(){waitTxt='다음 전투에서 합류합니다';if(scr==='room'||scr==='busy') show('room');}
+  function waitJoin(s2){waitTxt=s2?'곧 합류합니다':'다음 전투에서 합류합니다';if(scr==='room'||scr==='busy') show('room');}// s2 = 스토리 2 (전투 없음 — 방장이 다시 하면 바로)
   function closed(why,was,wasPlay){
     ui.h.classList.remove('on');unconf();lostAt=0;waitTxt='';lateClear();
     if(why==='fail'||why==='re') return;// 참가 실패 (join 의 거절이 알림)

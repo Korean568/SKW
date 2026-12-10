@@ -3,7 +3,7 @@
 - Solo is untouched: every co-op branch is behind `G.coop.play` (`K.on=false` → no connection, no timers). `verify_nodlg.js` must still pass — co-op adds no dialogue, only UI words (all with English).
 - Host (pid 0) is authoritative: script rows, NPCs, enemies, judgments, choice, fail/retry. Guests run the same script gated by the host row (`G.coop.gate(n,i)`) with clock sync (`G.coop.sk(x,n)`); skip / fast-forward are host-only.
 - Snapshot (host → guests, ≤ 1100 B, 20/s): header byte 38 = story number. Story 2 adds doors mask u16 @14, office @16, choice @17; NPC ids are stable from `G.story2.net.ids()`.
-- Story 2 hooks (`G.story2.net`): `act(pid,m)` (guest [E] requests `a2`: door · office · take · catch · qok · srch — host re-validates), `state()` / `apply(m)` (gather state `x2`), `fail(why)` (`s2f`), `ids()`, `body()`. Choice is host-only (`c2`); retry = host `G.coop.jump2` → everyone to the same checkpoint.
+- Story 2 hooks (`G.story2.net`): `act(pid,m)` (guest [E] requests `a2`: door · office · take · catch · qok · srch — host re-validates), `state()` / `apply(m)` (gather state `x2`), `fail(why)` (`s2f`), `ids()`, `body()`. Anyone may drag the hidden villager (`a2` grab → host `X.dw` = dragger pid, −1 none, 0 host/solo); the person who dragged them to the wall chooses execute/refuse (guest → `a2` ch → host broadcasts `c2`; nobody / dragger gone → host). Retry = host `G.coop.jump2` → everyone to the same checkpoint. Late joiners get the host story clock (`net.clock`).
 - Chapter cards: Story 1 → Story 2 together (`advance` keep:1); the last online story (`MAXS`, 1.08 = 2) → back to the room. Host picks the starting story in the room (`setSt`).
 - Test: `SKW_SIG=<folder> node verify_online.js [solo|p3|s2]`.
 

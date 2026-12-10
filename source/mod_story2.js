@@ -75,6 +75,14 @@
   const NG=()=>!!(G.coop&&G.coop.play),NGG=()=>NG()&&!G.coop.host,NGH=()=>NG()&&G.coop.host;
   const myId=()=>NGG()?G.coop.pid|0:0;
   const a2=m=>{try {G.coop.a2(m);} catch (e){G.err('[story2] a2 ' + e);}};
+  // 1.08 온라인: 숨어 있던 사람을 끄는 사람 X.dw (-1 없음 · 0 방장/혼자 · k 손님) — 처형장까지 데려온 사람이 처형/거절을 고름 (혼자 = 언제나 0 → 1.06 그대로)
+  const DW=()=>X.dw==null?-1:X.dw|0,drg=()=>!!S.drag||DW()>0;
+  function dPos(){const w=DW();if(w>0){const o=NG()&&G.coop.who(w);return o?o.p:null;}return me.p;}// 끄는 사람 자리 (손님 = 방장이 받은 자리)
+  const chooser=()=>NG()&&DW()>0?DW():0;
+  function cUI(){if(S.g==='choice'&&ui.c){const m=chooser()===myId()&&!S.choice&&!X.chs;ui.c.style.display=m?'flex':'none';}}
+  function dragStart(by){by|=0;const V=W.vic;if(!V) return;X.dw=by;V.pose='drag';V.look=null;// by = 끄는 사람 (0 = 나 · 온라인 손님은 방장이 받은 부탁)
+    if(!by){S.drag=1;S.pr=1;S.fix=null;G.sfx.play('hit',{gain:.15,rate:.4});}
+    XON()&&(S.g==='grab'||!X.dg)&&xgrab0();}
   function mine(q,y){// 손님 자리: 방장 자리 뒤로 3명씩 줄지어 (1.3 m · 옆 1.1 m) — 방장 · 혼자는 그대로
     const k=myId();if(!k) return q;
     const row=1 + ((k - 1)/3|0),c=(k - 1) % 3 - 1,f=fw(y),r=[f[2],0,-f[0]],b=1.3*row,s=1.1*c;
@@ -160,7 +168,7 @@
     // 플레이어
     const nr=rooms(hb).slice().sort((a,b)=>dxz(a,hd) - dxz(b,hd))[0];
     const st=n<1?k.start:n<2?k.start:n<3?[...out(hs(A),-1.1),hs(A).yaw + PI]:n<5?[...nr,yawTo(nr,hd)]:[...Lx.l.slice(0,3),Lx.y];
-    const sy=n===1?yawTo(st,hs(A).door):st[3]||0;me.p=at(mine(st,sy));me.yaw=sy;me.pit=-.04;me.aim=me.aimT=0;me.kick=0;S.drag=0;me.j={};me.jo=0;// 온라인 손님: 방장 자리 뒤
+    const sy=n===1?yawTo(st,hs(A).door):st[3]||0;me.p=at(mine(st,sy));me.yaw=sy;me.pit=-.04;me.aim=me.aimT=0;me.kick=0;S.drag=0;me.j={};me.jo=0;X.dw=-1;X.chs=0;X.sgT=-9;// 온라인 손님: 방장 자리 뒤
     S.walk=n>=1&&n<=4?1:0;S.lock=0;S.fix=null;S.f={};S.vA={};S.inA=S.inB=0;
     G.people.fp.on=n>=1&&n<8?1:0;
  }
@@ -206,8 +214,8 @@
     if(a==='atwall'){S.bkT=1;S.bkR=5;later(.35,()=>{atwall(0);S.bkT=0;S.bkR=1.2;S.fix=at(x.w,.8);S.fixF=S.t + 3;});}
     if(a==='choose'){// 선택: 음악을 끄고 바람 소리만 · 천천히
       gate('choice');S.lock=1;S.fix=at(x.w,.75);G.sfx.music('off');G.sfx.loop('sea',1,{gain:.12,rate:.4});
-      ui.c.style.display=NGG()?'none':'flex';ui.v.style.opacity=1;showDl(0);document.pointerLockElement&&document.exitPointerLock();// 온라인: 고르는 것은 방장만 (손님은 알림)
-      NGG()&&!S.choice&&G.coop.note('choice');
+      X.chs=0;ui.c.style.display=chooser()===myId()&&!S.choice?'flex':'none';ui.v.style.opacity=1;showDl(0);document.pointerLockElement&&document.exitPointerLock();// 온라인: 고르는 것은 방장만 (손님은 알림)
+      NG()&&chooser()!==myId()&&!S.choice&&G.coop.note('choice',chooser()===0);// 다른 사람이 고르는 중 (방장 · 데려온 사람)
    }
     if(a==='lower'){me.aimT=0;S.fix=W.ok;S.fixF=1e9;}
     if(a==='draw'){const P=W.ok;P.gun='pistol';P.pose='aim';P.aim=G.cam.pos.slice();G.sfx.play('click',{gain:.6,rate:.7});}
@@ -248,8 +256,8 @@
     door:()=>S.f.door,
     search:()=>{if(XON()) return !!X.sA&&X.sA.size>=XT.need;const r=rooms(hs(iA()));return Object.keys(S.vA).length>=mn(2,r.length)||S.inA>15;},// 1.06: 8곳 가운데 6곳을 [E] 로 수색
     withko:()=>{const h=hs(iB()),hd=h.hide||h.inside;return inside(me.p)===iB()&&(XON()?!!S.f.found||S.inB>XT.koFall:dxz(me.p,hd)<2.4||S.inB>14);},// 1.06: 숨은 곳(자루)을 수색해야 · 대체 120초
-    grab:()=>S.drag,
-    wall:()=>{const x=line();return (dxz(me.p,x.l)<2.8||dxz(me.p,x.w)<3.6)&&(!XON()||!!S.drag&&!!W.vic&&dxz(W.vic.p,me.p)<1.5&&!X.run);},// 1.06: 붙잡고 끌고 와야
+    grab:()=>drg(),// 1.08: 온라인 손님이 끌어도
+    wall:()=>{const x=line(),p=dPos();return !!p&&(dxz(p,x.l)<2.8||dxz(p,x.w)<3.6)&&(!XON()||drg()&&!!W.vic&&dxz(W.vic.p,p)<1.5&&!X.run);},// 1.06: 붙잡고 끌고 와야 · 1.08: 끄는 사람 자리 (온라인 손님일 수 있음)
     gather:()=>!!X.win||!!X.T&&nDel()>=X.T.length&&!X.run&&!!W.ko&&dxz(me.p,W.ko.p)<XT.near,// 1.06: 다 데려오고 고혁명 곁으로
     choice:()=>!!S.choice,
  };
@@ -264,7 +272,7 @@
  }
   function mark(){// 목표 표지 (문 · 사람 · 처형장)
     const g=S.g,A=hs(iA()),B=hs(iB());
-    let q=g==='door'?A.door:g==='withko'&&inside(me.p)!==iB()?B.door:g==='grab'&&W.vic&&!S.drag?W.vic.p:g==='wall'?line().w:null;
+    let q=g==='door'?A.door:g==='withko'&&inside(me.p)!==iB()?B.door:g==='grab'&&W.vic&&!drg()?W.vic.p:g==='wall'?(NG()&&!drg()&&W.vic&&!X.run&&!X.rn?W.vic.p:line().w):null;
     if(XON()&&(g==='gather'||X.run||X.rn)) q=X.mq||null;// 온라인 손님: X.rn = 방장의 도주자// 1.06: 가까운 주민 · 도주자 · 고혁명
     const m=ui.m;if(!m) return;
     if(!q||S.bk>.5){m.style.display='none';return;}
@@ -276,10 +284,15 @@
     if(!S.walk) return null;
     if(XON()){const x=xact();if(x!==undefined) return x;}// 1.06: 몸부림 · 붙잡기 · 데려가기 · 수색
     if(S.g==='door'&&!X.sd&&dxz(me.p,out(hs(iA()),.9))<1.8) return ['[E] 문 부수기',()=>{me.kick=1;G.sfx.play('door');if(NGG()){X.sd=1;a2({a:'door'});return;}door(iA(),1);S.f.door=1;}];// 온라인 손님: 방장이 부숨 (문은 사진으로)
-    if(S.g==='grab'&&!NGG()&&W.vic&&W.vic.vis&&dxz(me.p,W.vic.p)<2.4) return ['[E] 끌고 가기',()=>{S.drag=1;S.pr=1;W.vic.pose='drag';W.vic.look=null;S.fix=null;G.sfx.play('hit',{gain:.15,rate:.4});XON()&&xgrab0();}];
+    if((S.g==='grab'||NG()&&S.g==='wall'&&!X.run&&!X.rn)&&!drg()&&W.vic&&W.vic.vis&&dxz(me.p,W.vic.p)<2.4){// 1.08 온라인: 누구나 끌 수 있음 (손님 = 방장에게 부탁) · 끄던 사람이 나가면 처형장 가는 길에서 다시 붙잡음
+      if(NGG()) return S.t - X.sgT<1.5?null:['[E] 끌고 가기',()=>{X.sgT=S.t;me.kick=.3;a2({a:'grab'});}];
+      return ['[E] 끌고 가기',()=>dragStart(0)];
+   }
     return null;
  }
-  function choose(c){if(S.g!=='choice'||S.choice||NGG()) return;S.choice=c;ui.c.style.display='none';G.sfx.play('click',{gain:.4,rate:.5});NGH()&&G.coop.c2(c);}// 온라인: 방장만 고름 → 손님에게 (c2)
+  function choose(c){if(S.g!=='choice'||S.choice||chooser()!==myId()) return;// 온라인 (1.08): 데려온 사람만 고름 — 손님은 방장에게 부탁 ('ch') → 방장이 모두에게 (c2)
+    if(NGG()){if(X.chs) return;X.chs=1;X.chsT=S.t;ui.c.style.display='none';G.sfx.play('click',{gain:.4,rate:.5});a2({a:'ch',c});return;}
+    S.choice=c;ui.c.style.display='none';G.sfx.play('click',{gain:.4,rate:.5});NGH()&&G.coop.c2(c);}// 온라인: 방장만 고름 → 손님에게 (c2)
 
   /* ── 1인칭 보행 ── */
   function bot(dt){// 자동 진행(테스트): 경로점을 따라 걷는다
@@ -459,7 +472,8 @@
     try {
       const s0=(G.keys.Space||G.keys.Tab)&&!S.walk&&S.g!=='choice'?4:1,sd=dt*(NG()?G.coop.sk(s0,2):s0);// Space: 컷신 빨리 감기 · 온라인 손님 = 방장 시계에 맞춤 (자기 Space 는 무시)
       run(sd);npc(sd);
-      XON()&&(NGG()?xstepG(dt):xstep(dt));// 1.06 확장: 실제 dt (빨리 감기와 무관) · 온라인 손님은 판정 없이 보이기만
+      XON()&&(NGG()?xstepG(dt):xstep(dt));NGH()&&xdragNet(dt);
+      NG()&&(S.choice&&ui.c&&ui.c.style.display!=='none'&&(ui.c.style.display='none'),NGG()&&S.g==='choice'&&X.chs&&!S.choice&&S.t - X.chsT>2.5&&(X.chs=0,cUI()));// 1.08: 고른 뒤 단추 숨김 · 손님의 고름이 안 닿으면 다시// 1.06 확장: 실제 dt (빨리 감기와 무관) · 온라인 손님은 판정 없이 보이기만
       if(S.walk&&S.cm==='fp'&&!S.dead&&!(X.frz>0)) stepMe(dt);
       // 점프 (Space): 자유 보행에서만 (끌기 · 선택 · 붙잡은 뒤 · 봇 아님) — 집 안은 지붕(충돌 상자)에서 반자 · 서까래만큼 뺀 높이까지 낮게
       me.jo=PP.hop(me.j,dt,free()&&!S.bot,()=>{const t=vc('ray',[me.p[0],me.p[1] + 1.62,me.p[2]],[0,1,0],1.2);return (Number.isFinite(t)?t:1.2) - .52;},()=>G.sfx.play('click',{gain:.75,rate:.15 + R()*.03}));
@@ -692,9 +706,9 @@
     if(S.bot) xchase();
  }
   function xcatch(by){// [E] 붙잡기: 달아난 길을 거꾸로 (지나온 점은 걸어 본 길 — 벽을 지나지 않음) · by = 붙잡은 온라인 손님 (끌려가던 사람은 방장만)
-    const R0=X.run;if(!R0||by&&R0.drag) return;X.run=null;X.mq=null;XD.catch++;
+    const R0=X.run;if(!R0) return;X.run=null;X.mq=null;XD.catch++;
     const P=R0.P,back=R0.F.slice(0,R0.j).reverse().map(cp3);by||(me.kick=.5,G.sfx.play('hit',{gain:.18,rate:.5}));
-    if(R0.drag){S.drag=1;P.pose='drag';P.look=null;const x=line();X.dg.d0=dxz(me.p,x.l);X.dg.back=back.concat([x.l.slice()]);if(S.bot) S.path=X.dg.back.map(cp3);return;}
+    if(R0.drag){X.dw=by|0;by||(S.drag=1);P.pose='drag';P.look=null;const x=line(),q=dPos()||me.p;X.dg.d0=dxz(q,x.l);X.dg.back=back.concat([x.l.slice()]);if(S.bot) S.path=X.dg.back.map(cp3);return;}// 1.08: 붙잡은 사람이 다시 끄는 사람
     const T=R0.T;T.own=by|0;
     if(T.d.guard){T.st='hold';T.ht=0;T.q=0;T.qAt=XT.qteAt[0] + R()*(XT.qteAt[1] - XT.qteAt[0]);T.Fr=R0.r.map(cp3);T.back=back.concat(T.back||[]);P.pose='handsup';xguard(T);}
     else{T.st='esc';T.r=back.concat(T.rest||[]);T.rest=null;T.pz=.8;T.lk=0;T.tr=[P.p.slice()];P.pose='handsup';}
@@ -738,7 +752,7 @@
         const o=xown(T);if(!o){xfree(T);continue;}
         T.ht+=dt;P.yaw+=wrap(yawTo(P.p,o.p) - P.yaw)*mn(1,dt*3);
         const again=()=>{if(T.st!=='hold') return;xbolt(T,[P.p.slice(),...T.Fr]);const g=X.gN;if(g){g.wp=null;g.pose='stand';}};
-        if(dxz(o.p,P.p)>XT.hold3) again();
+        if(dxz(o.p,P.p)>XT.hold3 + (T.own?1:0)) again();// 온라인 손님이 붙잡음: 받은 자리가 늦으니 1 m 여유 (혼자 = 그대로)
         else if(!T.q&&T.ht>=T.qAt){T.q=1;xqte(again,T.own,T);}
      }
    }
@@ -757,7 +771,7 @@
     if(S.dead||X.frz>0) return null;
     const gu=NGG();// 온라인 손님: 판정은 방장에게 부탁 (a2) — 보이는 것은 방장 상태(X.rn · X.T · X.qte)
     if(X.qte&&(X.qte.own|0)===myId()) return ['[E] 꽉 붙잡기',gu?()=>{X.qte=null;me.kick=.4;a2({a:'qok'});}:xqok];
-    if(gu){const r=X.rn;if(r&&r.ok&&!r.drag&&r.P&&dxz(me.p,r.P.p)<XT.grab) return ['[E] 붙잡기',()=>{me.kick=.5;a2({a:'catch'});}];}
+    if(gu){const r=X.rn;if(r&&r.ok&&r.P&&dxz(me.p,r.P.p)<XT.grab) return ['[E] 붙잡기',()=>{me.kick=.5;a2({a:'catch'});}];}
     else if(X.run&&X.run.t>=(X.run.gr||0)&&dxz(me.p,X.run.P.p)<XT.grab) return ['[E] 붙잡기',()=>xcatch()];
     const g=S.g;
     if(g==='gather'){
@@ -780,20 +794,20 @@
   /* ── drag: 몸부림 · 뿌리침 · 제한 시간 ── */
   function xgrab0(){X.dg={t:0,lim:XT.lim*re(),q1:0,brk:0,q2:0,d0:0,back:null};}
   function xbreak(){// 뿌리치고 달아남 (집 B 안이면 문으로 나가서) — AKM 은 그대로 든 채 (CONTRACT v4)
-    const V=W.vic,D=X.dg;if(!V||!D||X.run) return;D.brk=1;S.drag=0;
+    const V=W.vic,D=X.dg;if(!V||!D||X.run) return;D.brk=1;S.drag=0;const w=DW();X.dw=-1;
     const B=hs(iB()),pre=inside(V.p)===iB()?[out(B,-.3),out(B,.6),out(B,2)]:[];
     let k=0;if(!pre.length){let bd=1e9;DRF.forEach((q,i)=>{const e=H(q[0] - V.p[0],q[1] - V.p[2]);if(e<bd){bd=e;k=i;}});}
     const F=[V.p.slice(),...pre,...DRF.slice(k).map(w3)];
     X.run={P:V,F,r:F.slice(1).map(cp3),j:1,t:0,lim:XT.flee*re(),drag:1,gr:XT.slip};XD.bolt++;
-    V.pose='run';V.look=null;me.kick=.8;G.sfx.play('hit',{gain:.3,rate:.7});
+    V.pose='run';V.look=null;w>0||(me.kick=.8,G.sfx.play('hit',{gain:.3,rate:.7}));
  }
   function xdrag(dt){
     const D=X.dg;if(!W.vic) return;
     if(!X.run){D.t+=dt;if(D.t>=D.lim) return fail('시간이 다 됐다');}
-    if(!S.drag||X.qte) return;
-    if(!D.q1&&D.t>=XT.q1){D.q1=1;xqte(()=>{XD.qmiss++;xbreak();});}
-    else if(!D.brk&&inside(me.p)!==iB()&&dxz(me.p,hs(iB()).door)>=XT.brk) xbreak();
-    else if(D.brk&&D.d0>0&&!D.q2&&dxz(me.p,line().l)<=D.d0/2){D.q2=1;xqte(()=>{XD.qmiss++;xbreak();});}
+    const p=dPos(),w=DW()>0?DW():0;if(!drg()||X.qte||!p) return;// 1.08: 끄는 사람 (온라인 손님이면 그 사람 자리 · 꽉 붙잡기도 그 사람)
+    if(!D.q1&&D.t>=XT.q1){D.q1=1;xqte(()=>{XD.qmiss++;xbreak();},w);}
+    else if(!D.brk&&inside(p)!==iB()&&dxz(p,hs(iB()).door)>=XT.brk) xbreak();
+    else if(D.brk&&D.d0>0&&!D.q2&&dxz(p,line().l)<=D.d0/2){D.q2=1;xqte(()=>{XD.qmiss++;xbreak();},w);}
  }
 
   /* ── 매 프레임 (실제 dt) ── */
@@ -840,10 +854,12 @@
     if(!S.on||S.dead||!m||typeof m.a!=='string') return;
     const o=NGH()&&G.coop.who(pid);if(!o) return;const p=o.p,vs=VL().S||{};
     if(m.a==='door'){if(S.g==='door'&&!S.f.door&&dxz(p,out(hs(iA()),.9))<3.3){door(iA(),1);S.f.door=1;}return;}
+    if(m.a==='grab'){if((S.g==='grab'||S.g==='wall'&&!X.run)&&!drg()&&W.vic&&W.vic.vis&&dxz(p,W.vic.p)<2.4 + 1.5) dragStart(pid);return;}// 1.08: 손님이 끌고 감
+    if(m.a==='ch'){if(S.g==='choice'&&!S.choice&&pid===chooser()&&(m.c==='execute'||m.c==='refuse')){S.choice=m.c;ui.c.style.display='none';G.coop.c2(m.c);}return;}// 1.08: 데려온 손님이 고름
     if(!XON()) return;
     if(m.a==='take'){const T=X.T&&X.T.find(t=>t.d.slot===m.s);
       if(S.g==='gather'&&X.on&&T&&T.st==='home'&&T.known&&!T.d.bolt&&!X.run&&!X.T.some(t=>(t.st==='esc'||t.st==='hold')&&(t.own|0)===pid)&&dxz(p,T.P.p)<XT.take + 1.5) xescort(T,pid);return;}
-    if(m.a==='catch'){const R0=X.run;if(R0&&!R0.drag&&R0.t>=(R0.gr||0)&&dxz(p,R0.P.p)<XT.grab + 2) xcatch(pid);return;}
+    if(m.a==='catch'){const R0=X.run;if(R0&&R0.t>=(R0.gr||0)&&dxz(p,R0.P.p)<XT.grab + 1) xcatch(pid);return;}// 붙잡은 뒤 3 m 안 (hold3) · 끌려가던 사람도 (그 손님이 다시 끔)
     if(m.a==='qok'){if(X.qte&&X.qte.own===pid) xqok(pid);return;}
     if(m.a==='office'){const O=OFC(),t5=X.T&&X.T.find(t=>t.d.office);if(S.g==='gather'&&X.on&&O&&t5&&t5.st==='home'&&!t5.known&&!vs.office&&dxz(p,out(O,.9))<3.3) vc('breakOffice');return;}
     if(m.a==='srch'){
@@ -853,11 +869,23 @@
       else if(m.h==='O'&&S.g==='gather'&&X.on&&vs.office){(X.sO=X.sO||new Set()).add(s.k);s.k==='sacks'&&xfound5(pid);}
    }
  }
+  function xdragNet(dt){// 1.08 온라인 방장: 손님이 끄는 사람 = 그 사람 0.8 m 앞 (받은 자리 · 방향) · 그 사람이 나가거나 자리를 비우면 2초 뒤 놓아줌 · 고르는 사람이 없어지면 3초 뒤 방장이 고름
+    const w=DW();if(w<=0){X.dwL=0;return;}
+    if((S.g==='grab'||S.g==='wall')&&W.vic&&!X.run){
+      const o=G.coop.who(w);if(!o){if((X.dwL=(X.dwL||0) + dt)>2){X.dw=-1;X.dwL=0;W.vic.pose='cower';}return;}
+      X.dwL=0;const V=W.vic;V.p=col([o.p[0] + sin(o.yaw)*.8,me.p[1],o.p[2] + cos(o.yaw)*.8],.25);V.yaw+=wrap(o.yaw - V.yaw)*mn(1,dt*8);return;
+   }
+    if(S.g==='choice'&&!S.choice){if(G.coop.who(w)) X.dwL=0;else if((X.dwL=(X.dwL||0) + dt)>3){X.dw=-1;X.dwL=0;cUI();}}
+ }
+  function netClock(t){// 늦게 온 손님: 방장의 대본 시계로 (줄 · 기다림 · 시선 시각을 함께 옮김 — 그래야 줄이 잘리지 않음)
+    const d=+t - S.t;if(!(d>0&&d<1e5)) return;
+    S.t+=d;S.nx<1e8&&(S.nx+=d);S.lineEnd+=d;S.gt+=d;S.fixF<1e8&&(S.fixF+=d);for(const w of wait) w[0]+=d;
+ }
   function netState(){// 방장 → 손님 (바뀔 때 · 2초마다): 주민 [칸, 상태, 보임, 주인] · 도주자 [칸(-1 = 끌려가던 사람), 끌기, 붙잡을 수 있음] · QTE 주인 · 수색한 곳 · 문/발견
     const R0=X.run;
     return {T:X.T?X.T.map(T=>[T.d.slot,Math.max(0,STN.indexOf(T.st)),T.known?1:0,T.own|0]):[],
       rn:R0?[R0.T?R0.T.d.slot:-1,R0.drag?1:0,R0.t>=(R0.gr||0)?1:0]:null,q:X.qte?X.qte.own|0:-1,
-      sA:X.sA?[...X.sA]:[],sB:X.sB?[...X.sB]:[],sO:X.sO?[...X.sO]:[],f:(S.f.door?1:0)|(S.f.found?2:0)};
+      sA:X.sA?[...X.sA]:[],sB:X.sB?[...X.sB]:[],sO:X.sO?[...X.sO]:[],f:(S.f.door?1:0)|(S.f.found?2:0),dw:DW()};
  }
   function netApply(m){// 손님: 방장 상태를 내 거울에 (숫자 · 짧은 이름만 — 이상한 값은 버림)
     if(!S.on||!m) return;
@@ -868,6 +896,9 @@
     if(k>0&&q===k){if(!X.qte){X.qte={t:0,w:9,own:k};G.sfx.play('click',{gain:.5,rate:1.4});}} else X.qte=null;
     for(const [n,h] of [['sA','A'],['sB','B'],['sO','O']]) if(Array.isArray(m[n])){const st=X[n]||(X[n]=new Set());for(const v of m[n]) typeof v==='string'&&v.length<24&&st.add(v);}
     const f=m.f|0;f&1&&(S.f.door=1);f&2&&(S.f.found=1);
+    if(m.dw!=null){const d=m.dw|0,was=DW();X.dw=d;// 끄는 사람 (내가 끌면 느리게 걷고 앞에 끌려옴 — 처형장 뒤에는 고르는 사람)
+      if(S.g==='grab'||S.g==='wall'){const mi=d>0&&d===myId();if(mi&&!S.drag){S.drag=1;S.pr=1;S.fix=null;W.vic&&(W.vic.pose='drag',W.vic.look=null);G.sfx.play('hit',{gain:.15,rate:.4});} else if(!mi&&S.drag) S.drag=0;}
+      d!==was&&cUI();}
  }
   function netFail(why){// 손님: 방장의 실패 카드 (같은 이유 · 다시 하기는 방장만 — '방장을 기다리는 중')
     if(!S.on||S.dead) return;S.dead=1;X.qte=null;X.frz=0;X.fz=null;S.fix=null;
@@ -895,7 +926,7 @@
   // 1.06 시험 훅: retry() 실패 카드의 다시 하기 · xwin() gather 를 바로 끝냄 (대본으로 넘어가는지 확인 — critique #7) · X 확장 상태 · XV 주민 표 · XT 조절 표 · XD 횟수 · W 인물 · routes() 고정 경로들
   const api=G.story2={S,go,start,stop,choose,SC,botChoice:'execute',get on(){return !!S.on;},get bot(){return !!S.bot;},set bot(v){S.bot=!!v;},me,
     retry,xwin,X,XV,XT,XD,W,BEATS,XBEATS,RESUME,routes:xroutes,fail,
-    net:{act:netAct,state:netState,apply:netApply,fail:netFail,ids:netIds,body:()=>({p:me.p,yaw:me.yaw,pit:me.pit,jy:me.j.y||0,mv:S.v||0,run:S.run||0})}};// 1.08 온라인 (mod_coop)
+    net:{act:netAct,state:netState,apply:netApply,fail:netFail,ids:netIds,clock:netClock,body:()=>({p:me.p,yaw:me.yaw,pit:me.pit,jy:me.j.y||0,mv:S.v||0,run:S.run||0})}};// 1.08 온라인 (mod_coop)
   G.register('story2',{
     init(){
       G.css(`#s2o,#s2h,#s2p,#s2m,#s2c,#s2t,#s2v{position:absolute}
@@ -923,7 +954,7 @@ html[lang=en] #s2c button{letter-spacing:.18em;text-indent:.18em}html[lang=en] #
       // 1.06: 실패 카드 (#s3d 와 같은 꼴 — 이유 · 다시 하기 · 처음 화면) · 알림 줄 (비었음 · 작전 구역)
       ui.fd=G.el('div',{id:'s2d',innerHTML:'<b>실패</b><small></small><i class=w>방장을 기다리는 중</i><button>다시 하기</button><small>Enter</small><button class=t>처음 화면</button>'});ui.fr=ui.fd.querySelector('small');
       ui.fd.querySelector('button').onclick=()=>{retry();G.canvas.requestPointerLock&&G.canvas.requestPointerLock();};
-      ui.fd.querySelector('.t').onclick=()=>{ui.fd.style.display='none';G.story&&G.story.title?G.story.title():stop();};
+      ui.fd.querySelector('.t').onclick=()=>{if(NG()&&G.story&&G.story.title){G.story.title();return;}ui.fd.style.display='none';G.story&&G.story.title?G.story.title():stop();};// 온라인: 방 나가기를 묻는 동안 카드 그대로 (취소하면 다시 하기 · 기다림이 남음 · 나가면 stop 이 숨김)
       ui.q=G.el('div',{id:'s2q'});
       if(G.params.has('nohud')) for(const k of ['o','h','p','m']) ui[k].style.visibility='hidden';
       addEventListener('keydown',e=>{

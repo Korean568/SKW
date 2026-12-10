@@ -667,7 +667,7 @@ html:not(.touch) #dl{max-width:max(240px,calc(92vw - 356px - 2.8em))}/* 좁은 �
       ui.ov.addEventListener('mouseover',e=>{const b=e.target.closest&&e.target.closest('[data-f]'),i=b?items().indexOf(b):-1;if(i>=0&&i!==H.f){H.f=i;focus();}});
       ui.end.addEventListener('click',()=>{TR.n&&trSkip();});// 장 넘김 카드: 클릭 · 탭 = 건너뛰기
       home('home');G.i18n&&G.i18n.onChange&&G.i18n.onChange(()=>ctl(H.n));// 언어를 바꾸면 이어하기 줄을 다시 씀
-      ui.sk.onclick=()=>{if(NGG()) return;S.nx=Math.min(S.nx,S.t);S.lineEnd=S.t;NG()&&G.coop.skip(1,S.line);};// 온라인: 방장만 · 손님도 같은 줄에서 건너뜀
+      ui.sk.onclick=()=>{if(NGG()) return;S.nx=Math.min(S.nx,S.t);S.lineEnd=S.t;NG()&&G.coop.sn===1&&G.coop.skip(1,S.line);};// 온라인: 방장만 · 손님도 같은 줄에서 건너뜀
       // Space 한 번 = 건너뛰기 버튼 (스토리 1~5 공용 #sk, 보일 때만 · 일시정지 중 제외) · 누르고 있으면 빨리 감기
       //   걸어서 조작 중(G.foot)에는 Space = 점프 → 건너뛰기는 Tab (#sk 가 그때도 보이는 것은 스토리 4 의 1인칭뿐 · 터치 #sk 도 그때는 Tab 을 보냄)
       addEventListener('keydown',e=>{if(e.code!==(G.foot?'Tab':'Space')||e.repeat||G.paused)return;const b=document.getElementById('sk');if(b&&b.style.display==='block'&&b.style.visibility!=='hidden')b.click();});

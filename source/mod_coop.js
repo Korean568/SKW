@@ -395,7 +395,7 @@
     if(s2){// 스토리 2: 모으기 상태 (바뀔 때 · 2초마다) · 늦게 온 사람은 지금 장면으로 바로 (끝 카드 · 실패 카드 중에는 기다림)
       const st=s2.net.state(),j=JSON.stringify(st),t=now();
       if(j!==K.x2j||t-K.x2t>2000){K.x2j=j;K.x2t=t;bc(Object.assign({t:'x2',ep:K.ep},st));}
-      for(const [pid,g] of G2) if(g.late&&g.ok){if(s2.S.beat!=='end'&&!s2.S.dead){g.late=0;lateGo2(pid);} else if(!g.told){g.told=1;sd(pid,{t:'lwait'});}}
+      for(const [pid,g] of G2) if(g.late&&g.ok){if(s2.S.beat!=='end'&&!s2.S.dead){g.late=0;lateGo2(pid);} else if(!g.told){g.told=1;sd(pid,{t:'lwait',s:2});}}
     } else if(F&&F.on){
       const E=F.E(),cur=new Set();for(const e of E) cur.add(nidOf(e));
       const rm=[];for(const n of prevN) if(!cur.has(n)) rm.push(n);prevN=cur;
@@ -427,7 +427,7 @@
   }
   function lateGo2(pid){// 스토리 2 에 늦게 들어옴: 방장의 지금 장면부터 (데려온 주민 · 선택 포함) — 그다음은 사진 · 'x2' 가 맞춤
     const s2=S2(),S=s2.S,X=s2.X,kept=X.T?X.T.filter(T=>T.st==='led'||T.st==='done').map(T=>T.d.slot):[];
-    sd(pid,goMsg({late:1,s:2,beat:S.beat||'square',kc:K.kc,cp:{kept},ch:S.choice||''}));
+    sd(pid,goMsg({late:1,s:2,beat:S.beat||'square',kc:K.kc,cp:{kept},ch:S.choice||'',st:S.t}));// st = 방장 대본 시계 (손님 시계를 맞춤)
     K.ing.add(pid);ingSend();K.x2j='';
   }
   const ingSend=()=>bc({t:'ing',L:[...K.ing]});
@@ -477,7 +477,7 @@
     if(err>6&&S.t<(S.lineEnd||0)){S.nx=min(S.nx,S.t);S.lineEnd=S.t;}// 많이 늦음: 건너뛰기 버튼과 같은 것
     for(let j=K.skq.length - 1;j>=0;j--){const r=K.skq[j];if(S.line===r){S.nx=min(S.nx,S.t);S.lineEnd=S.t;K.skq.splice(j,1);} else if(S.line>r) K.skq.splice(j,1);}
   }
-  function skip(n,row){K.host&&bc({t:'skip',ep:K.ep,row});}
+  function skip(n,row){K.host&&((n|0)||1)===K.sn&&bc({t:'skip',ep:K.ep,row});}// 지금 같이 하는 스토리의 줄만
   const SEGO=['fight','tail','defend'];
   function s2Apply(dt){// 손님 (스토리 2): 방장의 문 · 관리위원회 문 · 선택 · 대본 인물 자리/자세/보임 (내 대본이 움직인 뒤 덮어씀 — 시선 · 말하기는 내 대본)
     const s2=S2(),H=K.H,t=now();if(!s2||!s2.S.on) return;
@@ -487,7 +487,7 @@
       if(H.ch&&!s2.S.choice) s2.S.choice=H.ch===2?'refuse':'execute';
     }
     for(const [nid,P] of s2.net.ids()){
-      const r=R2.get(nid);if(!r||t-r.ts>1500) continue;
+      const r=R2.get(nid);if(!r||t-r.ts>1500||s2.S.drag&&P===s2.W.vic) continue;// 내가 끄는 사람은 내 앞 (내 화면 그대로)
       const q=P._s2||(P._s2={p:r.p.slice(),y:r.yaw});
       sm(q.p,r.p,dt,10);q.y+=wrp(r.yaw-q.y)*min(1,dt*12);
       P.p=q.p.slice();P.yaw=q.y;P.pose=r.pose;P.vis=r.vis;P.gun=r.gun||0;
@@ -548,7 +548,7 @@
       K.ing=new Set(m.ing||[...K.ing,K.pid]);K.ing.add(K.pid);
       if(sn===2){
         begin1(undefined,2);
-        if(m.late){const s2=S2();if(s2) try {const c=m.cp;s2.go(typeof m.beat==='string'?m.beat:'square',{cp:{kept:c&&Array.isArray(c.kept)?c.kept.filter(Number.isInteger):[]}});(m.ch==='execute'||m.ch==='refuse')&&(s2.S.choice=m.ch);} catch (e){G.err('[coop] late2 ' + e);}}
+        if(m.late){const s2=S2();if(s2) try {const c=m.cp;s2.go(typeof m.beat==='string'?m.beat:'square',{cp:{kept:c&&Array.isArray(c.kept)?c.kept.filter(Number.isInteger):[]}});(m.ch==='execute'||m.ch==='refuse')&&(s2.S.choice=m.ch);typeof m.st==='number'&&s2.net.clock(m.st);} catch (e){G.err('[coop] late2 ' + e);}}
         return;
       }
       begin1(m.beat?{beat:m.beat,d:m.cp}:undefined,1);
@@ -562,10 +562,10 @@
     ing(m){if(!K.host){K.ing=new Set(m.L||[]);K.ing.add(K.pid);avSync();}},
     row(m){if(!K.host&&m.ep===K.ep&&m.i>K.row) K.row=m.i;},
     skip(m){if(!K.host&&m.ep===K.ep) K.skq.push(m.row|0);},
-    lwait(){if(!K.host) G.lobby&&G.lobby.waitJoin();},
+    lwait(m){if(!K.host) G.lobby&&G.lobby.waitJoin(!!m&&m.s===2);},
     end(m){if(!K.host&&m.ep===K.ep&&K.play){const rn=m.rn&&typeof m.rn==='object'?{k:max(0,m.rn.k|0),n:max(0,m.rn.n|0)}:null;try {G.story.end(!!m.win,{k:max(0,m.k|0),rn});} catch (e){G.err('[coop] end ' + e);}}},// 숫자만 (끝 카드는 innerHTML)
     fin(m){if(!K.host&&m.ep===K.ep){const F=FN();F&&F.fin();}},
-    lobbyret(m){if(!K.host&&(m.ep==null||m.ep===K.ep)){G.story.title(1);room();}},
+    lobbyret(m){if(!K.host&&(!K.play||m.ep==null||m.ep===K.ep)){G.story.title(1);room();}},// 기다리던 사람(아직 안 들어옴)은 ep 와 상관없이
     lobby(m){if(!K.host){K.lv=m.diff||K.lv;K.st0=(m.st|0)===2?2:1;G.lobby&&G.lobby.refresh();}},
     pause(m){if(!K.host){K.hp=m.on?1:0;K.hpWhy=m.why;}},
     seg(m){if(!K.host&&m.ep===K.ep){const F=FN();F&&F.segUI(m.id);}},
@@ -698,7 +698,7 @@
     jump2(b,o){if(!K.on||!K.host||!K.play) return;K.ep=(K.ep + 1)&255;bc(goMsg({jump:b,o,s:2}));K.lastRow=-1;K.x2j='';},
     who(pid){const r=RP.get(pid);return here2(r)?{pid,p:r.p,yaw:r.yaw}:null;},
     others(){const L=[];for(const r of RP.values()) here2(r)&&L.push({pid:r.pid,p:r.p,yaw:r.yaw});return L;},
-    note(k){k==='choice'&&toast('방장이 고르는 중');},
+    note(k,h){k==='choice'&&toast(h===false?'데려온 사람이 고르는 중':'방장이 고르는 중');},// h = 방장이 고름 (1.08: 아니면 데려온 사람)
     at,seat,roff,gate,sk,skip,emit,advance,start,kill,fpsStart,claim,blast,shoot,pick,vis1,near,anyLos,camp,env,pp,chest:chestOf,
     allDown,any,extra,rate,capAdd,tot,wait1,card,onPause,ask,
     D:{RP,AV,RM,PX,G2,K},

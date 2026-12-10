@@ -310,6 +310,30 @@ const SPY = seed => `(()=>{let s=${seed};const nx=()=>{s=s+0x6D2B79F5|0;let t=Ma
     await ev(H, () => G.story2.retry());
     const rt = await until(async () => { const r = await all(() => [document.getElementById('s2d').style.display, G.story2.S.dead, G.story2.S.beat]); return r.every(x => x[0] === 'none' && !x[1]) && r; }, 8000, 2);
     say(!!rt && rt.every(x => x[2] === rt[0][2]), 's2 다시 하기: 모두 같은 체크포인트 ' + JSON.stringify(rt));
+    // 1.08: 손님 A 가 숨어 있던 사람을 끌고 처형장까지 → A 만 고름 (방장 · B 는 '데려온 사람이 고르는 중') → 처형 → 모두 같은 갈래
+    await ev(H, () => G.coop.test.jump('drag'));
+    const gg = await until(async () => { const r = await all(() => G.story2.S.g); return r.every(x => x === 'grab') && r; }, 20000);
+    const apid = await ev(A, () => G.coop.pid);
+    await ev(A, () => { const S2 = G.story2, v = S2.W.vic.p; S2.me.p = [v[0] + .9, v[1], v[2]]; }); await round(1, [A]); await sleep(200); await round(1, [A]);
+    const gp = await ev(A, () => document.getElementById('s2p').textContent);
+    await ev(A, () => { G.story2.S.eq = 1; }); await round(1, [A]); await sleep(250); await round(3);
+    const dw = await until(async () => { const h = await ev(H, () => [G.story2.X.dw, G.story2.S.drag]), a = await ev(A, () => [G.story2.X.dw, G.story2.S.drag]); return h[0] === apid && !h[1] && a[0] === apid && a[1] === 1 && [h, a]; }, 6000);
+    say(/끌고 가기/.test(gp) && !!gg && !!dw, 's2 손님이 끌고 감: 방장 X.dw = 손님 · 손님만 느리게 끎 ' + JSON.stringify([gp, dw]));
+    await ev(H, () => { const D = G.story2.X.dg; if (D) { D.q1 = 1; D.brk = 1; D.q2 = 1; } });// 시험: 몸부림 · 뿌리침 없이 (끌기 판정만)
+    // A 가 처형장 앞으로 (끌려오는 사람은 방장 화면에서도 A 앞 0.8 m)
+    await ev(A, () => { const S2 = G.story2, q = S2.S.path[S2.S.path.length - 1]; S2.me.p = [q[0] + .3, q[1] || 0, q[2]]; }); await round(2, [A]); await sleep(300); await round(4);
+    const fol = await ev(H, () => { const V = G.story2.W.vic, o = G.coop.who(G.story2.X.dw); return o ? +Math.hypot(V.p[0] - o.p[0], V.p[2] - o.p[2]).toFixed(2) : -1; });
+    await ev(H, () => { G.keys.Space = true; });
+    const ch2 = await until(async () => { const r = await all(() => G.story2.S.g === 'choice' && document.getElementById('s2c').style.display); return r.every(Boolean) && r; }, 40000, 6);
+    await ev(H, () => { G.keys.Space = false; });
+    const nt2 = await Promise.all([H, B].map(p => ev(p, () => document.getElementById('nlt').innerText)));
+    await ev(H, () => { G.story2.choose('refuse'); }); await ev(B, () => { G.story2.choose('refuse'); }); await round(2);
+    const ign = await all(() => G.story2.S.choice);
+    say(fol > 0 && fol < 1.5 && !!ch2 && ch2[0] === 'none' && ch2[1] === 'flex' && ch2[2] === 'none' && /데려온 사람이 고르는 중/.test(nt2[0]) && /The one who brought them is choosing/.test(nt2[1]) && ign.every(x => x === null),
+      's2 데려온 손님만 고름 (방장 · 다른 손님은 알림 · 그들의 고름은 무시) ' + JSON.stringify([fol, ch2, nt2, ign]));
+    await ev(A, () => document.querySelectorAll('#s2c button')[0].click());
+    const cx = await until(async () => { const r = await all(() => [G.story2.S.choice, document.getElementById('s2c').style.display]); return r.every(x => x[0] === 'execute' && x[1] === 'none') && r; }, 8000);
+    say(!!cx, 's2 데려온 손님이 처형 → 모두 같은 갈래 ' + JSON.stringify(cx));
     // 선택: 방장만 (손님 버튼 없음 · 알림) → 거절 → 모두 같은 갈래 → 불타는 마을 → 끝 카드
     await ev(H, () => G.coop.test.jump('choice'));
     const ch = await until(async () => { const r = await all(() => G.story2.S.g === 'choice' && document.getElementById('s2c').style.display); return r.every(Boolean) && r; }, 30000);
