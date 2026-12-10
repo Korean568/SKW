@@ -480,6 +480,35 @@ const SPY = seed => `(()=>{let s=${seed};const nx=()=>{s=s+0x6D2B79F5|0;let t=Ma
     await ev(H, () => G.story4.retry());
     const rt = await until(async () => { const r = await all(() => [document.getElementById('s4d').style.display, G.story4.S.dead, G.story4.S.beat, G.story4.S.mode]); return r.every(x => x[0] === 'none' && !x[1] && x[2] === 'lz' && x[3] === 'foot') && r; }, 10000);
     say(!!lz && !!fc && !!ga && !!rt, 's4 착륙장 실패 카드: 모두 · 손님은 다시 하기 못함 · 방장 다시 하기 → 모두 착륙장 ' + JSON.stringify([lz, fc, ga, rt]));
+    // 착륙장 전투 (1.10 · 방장이 적): 손님 = 방장 적의 모습 · 손님 명중 → 방장 처치 (손님 몫) · 적이 손님을 쏨 → 그 손님 방탄판 · 손님 쓰러짐 → 10초 뒤 집결지 (방장 그대로)
+    await ev(H, () => G.params.set('god', '')); await ev(B, () => G.params.set('god', ''));
+    const eq = await until(async () => {
+      const h = await ev(H, () => G.story4.E.filter(e => !e.P.dead && e.nid).map(e => [e.nid, e.P.p[0], e.P.p[2]]));
+      if (h.length < 3) return null;
+      const g = await Promise.all([A, B].map(p => ev(p, () => G.story4.E.filter(e => !e.P.dead).map(e => [e.nid, e.P.p[0], e.P.p[2], e.px ? 1 : 0]))));
+      const ok = g.every(L => L.length === h.length && L.every(x => x[3] && h.some(y => y[0] === x[0] && Math.hypot(y[1] - x[1], y[2] - x[2]) < 1)));
+      return ok && [h.length, h.map(x => x[0]).join(), g.map(L => L.length)];
+    }, 40000, 2);
+    say(!!eq, 's4 전투: 손님 = 방장 적 (수 · 번호 · 자리 1 m 안) ' + JSON.stringify(eq));
+    const ai = await Promise.all([A, B].map(p => ev(p, () => ({ loc: G.story4.E.filter(e => !e.px).length, q: G.story4.S.q.length, wv: !!G.story4.S.wv, k: G.story4.S.wv ? G.story4.S.wv.tot : 0 }))));
+    const hw = await ev(H, () => G.story4.S.wv && G.story4.S.wv.tot);
+    say(ai.every(x => x.loc === 0 && x.q === 0 && x.wv && x.k === hw), 's4 전투: 손님은 적을 만들지 않음 (모두 방장 모습 · 공격 수 = 방장) ' + JSON.stringify([ai, hw]));
+    const kc0 = await ev(H, () => G.coop.kc[1] || 0);
+    const tn = await ev(A, () => { const e = G.story4.E.find(x => x.px && !x.P.dead); return e ? (G.story4.net.onHit(e.P, 'head', 40), e.nid) : 0; });
+    const kd = await until(async () => { const r = await ev(H, n => { const e = G.story4.E.find(x => x.nid === n); return [G.coop.kc[1] || 0, !e || e.P.dead]; }, tn); const g = await ev(A, n => { const e = G.story4.E.find(x => x.nid === n); return !e || e.P.dead; }, tn); return tn && r[0] === kc0 + 1 && r[1] && g && [kc0, r, g]; }, 8000, 2);
+    const kb = await ev(B, () => G.coop.kc[1] || 0);
+    say(!!kd && kb === kc0 + 1, 's4 전투: 손님 명중 → 방장이 처치 · 손님 A 몫 (모두 같은 표) ' + JSON.stringify([tn, kd, kb]));
+    await ev(A, () => { const S = G.story4.S; S.plate = 100; S.spare = 3; const m = G.story4.me; m.p = [1, m.p[1], 38]; });
+    const sh = await until(async () => { const r = await ev(A, () => { const S = G.story4.S, m = G.story4.me; S.spare = 3; S.plate < 40 && (S.plate = 100); m.p[2] < 34 && (m.p = [1, m.p[1], 38]); return [G.story4.D.nh || 0, G.story4.D.src.rifle || 0, +S.plate.toFixed(1), S.dead]; }); return r[0] > 0 && r; }, 60000, 4);
+    const hs = await ev(H, () => [G.story4.S.dead, G.story4.S.plate]);
+    say(!!sh && sh[1] === 0 && !hs[0], 's4 전투: 적이 손님 A 를 쏨 → 방장이 보낸 피해 (손님 쪽 적 사격 없음) ' + JSON.stringify([sh, hs]));
+    await ev(A, () => { G.story4.hurt(0, 1); G.story4.hurt(0, 1); }); await round(2);
+    const dn = await ev(A, () => { const d = document.getElementById('s4d'); return [G.story4.S.dead, G.story4.S.dn, d.style.display, d.querySelector('button').style.display, d.querySelector('small').textContent]; });
+    const hd = await ev(H, () => [G.story4.S.dead, document.getElementById('s4d').style.display]);
+    const up = await until(async () => { const r = await ev(A, () => [G.story4.S.dead, G.story4.S.dn, G.story4.S.plate, document.getElementById('s4d').style.display]); return !r[0] && !r[1] && r[2] === 100 && r[3] === 'none' && r; }, 30000, 8);
+    const hu = await ev(H, () => [G.story4.S.dead, G.story4.S.mode, document.getElementById('s4d').style.display]);
+    say(dn[0] === 1 && dn[1] === 1 && dn[2] === 'grid' && dn[3] === 'none' && /초 뒤 집결지에서 다시/.test(dn[4]) && !hd[0] && hd[1] === 'none' && !!up && !hu[0] && hu[1] === 'foot', 's4 전투: 손님 쓰러짐 → 10초 뒤 집결지 (방장은 계속) ' + JSON.stringify([dn, hd, up, hu]));
+    await ev(H, () => G.params.delete('god')); await ev(B, () => G.params.delete('god'));
     // 끝 → 장 넘김 카드 (모두) → 방장 넘김 → 모두 함께 스토리 5 (1.09)
     await ev(H, () => G.coop.test.jump('end'));
     const ec = await until(async () => { const r = await all(() => { const e = document.getElementById('end'); return e && e.style.display === 'grid' ? e.innerText.replace(/\s+/g, ' ') : ''; }); return r.every(Boolean) && r; }, 30000, 6);

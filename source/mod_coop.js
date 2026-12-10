@@ -417,6 +417,7 @@
       if(j!==K.x2j||t-K.x2t>2000){K.x2j=j;K.x2t=t;bc(Object.assign({t:'x2',ep:K.ep},st));}
       for(const [pid,g] of G2) if(g.late&&g.ok){if(s2.S.beat!=='end'&&!s2.S.dead){g.late=0;lateGo2(pid);} else if(!g.told){g.told=1;sd(pid,{t:'lwait',s:2});}}
     } else if(s4){// 스토리 4 블록: 늦게 온 사람은 방장의 지금 장면으로 (끝 카드 중에는 기다림)
+      x4Send(s4);// 스토리 4 전투: 공격 상태
       for(const [pid,g] of G2) if(g.late&&g.ok){if(s4.S.beat!=='end'){g.late=0;sd(pid,goMsg({late:1,s:4,beat:s4.S.beat||'intro',kc:K.kc,st:s4.S.t}));K.ing.add(pid);ingSend();} else if(!g.told){g.told=1;sd(pid,{t:'lwait',s:4});}}
     } else if(X5()){const s5=X5();// 스토리 5: 늦게 온 사람은 지금 장면으로 · 끝 카드 뒤 모두 방으로 (마지막 온라인 스토리 — 크레딧은 각자 화면에서)
       for(const [pid,g] of G2) if(g.late&&g.ok){if(s5.S.beat!=='end'&&s5.S.beat!=='credits'&&!s5.S.dead){g.late=0;lateGo5(pid);} else if(!g.told){g.told=1;sd(pid,{t:'lwait',s:5});}}
@@ -522,6 +523,7 @@
     const F=FP(),H=K.H;
     steer();
     if(K.sn===2){s2Apply(dt);return;}
+    if(K.sn===4){s4Apply(dt);return;}// 스토리 4 전투: 방장 적 모습
     if(K.sn===4||K.sn===5) return;// 스토리 4 · 5: 대본 줄 · 시계 · 친구 모습만 (적은 아직 각자)
     if(F&&F.on&&H&&H.fps&&H.seg!==F.seg&&SEGO.indexOf(H.seg)>SEGO.indexOf(F.seg)&&now()-(H.rx||0)<500){const N1=FN();N1&&N1.segUI(H.seg);}// 놓친 구간 바뀜 (앞으로만)
     if(F&&F.on&&H&&H.fps&&H.seg===F.seg){// 같은 구간의 사진만 (구간 바꿈 ctl 보다 늦게 온 예전 사진은 무시)
@@ -748,6 +750,39 @@
       down(){const F=FP();F&&F.on&&F.die();},
       tp(p){const F=FP();if(F&&F.on){F.pl.p=p.slice();}}
     }:null};
+  /* ── 스토리 4 전투 (착륙장 · 방장이 적): 적 목록 = G.story4.net.ids() (사진 L · 손님 R2) → 손님 E4 의 모습 (px) · 손님 명중 'h4' · 로켓 폭발 'b4' → 방장이 피해 · 처치 'k4' (누가)
+       적이 손님을 맞힘 → 그 손님에게 'd4' (총탄 · 폭발) · 공격 상태 'x4' (공격 · 처치 수 · 쉼 · 수색 · 헬기) · 적 폭발물 거울 'z4' (보기만) ── */
+  const s4c=()=>K.on&&K.play&&K.sn===4;
+  function t4(){const L=[];if(!(s4c()&&K.host)) return L;for(const r of RP.values()) if(present(r)&&!r.dead) L.push({pid:r.pid,p:r.p.slice(),cr:r.cr||0,mv:r.mv||0});return L;}// 방장: 적이 노릴 수 있는 손님
+  function x4Send(s4){const st=s4.net.state&&s4.net.state();if(!st) return;const j=JSON.stringify(st),t=now();if(j!==K.x4j||t-(K.x4t||0)>2000){K.x4j=j;K.x4t=t;bc(Object.assign({t:'x4',ep:K.ep},st));}}
+  function s4Apply(dt){// 손님: 방장 적 → 내 E4 의 모습 (자리 · 몸 방향 · 자세 · 조준 · 총 · 쓰러짐 · 총구 불꽃) · 사진에서 빠진 적 (시신 정리 · 다시 하기) 은 지움
+    const s4=S4(),H=K.H;if(!s4||!s4.net.pup) return;
+    const ok=!!(H&&H.sn===4&&now()-H.rx<1500&&s4.S.beat==='lz'&&s4.S.mode);
+    for(const e of s4.E.slice()) if(e.px){const r=R2.get(e.nid);if(!ok||!r||H.rx-r.ts>400) s4.net.unpup(e.nid);}
+    if(!ok) return;
+    for(const [nid,r] of R2){if(H.rx-r.ts>400) continue;const e=s4.net.pup(nid,r);if(!e) continue;
+      const P=e.P;sm(P.p,r.p,dt,12);P.yaw+=wrp(r.yaw-P.yaw)*min(1,dt*14);P.vis=r.vis;r.gun&&(P.gun=r.gun);
+      if(e.kd||r.dead){P.dead=true;P.pose='dead';P.aim=null;P.look=null;} else {P.dead=false;P.pose=r.pose;P.aim=r.aim;P.look=r.aim;}
+      !P.dead&&r.pose==='fire'&&r.gun!=='rpg7'&&fireFx(P,e.fx||(e.fx={t:0}),dt,'r762');
+    }
+  }
+  Object.assign(G.coop,{t4,
+    d4(pid,m){s4c()&&K.host&&sd(pid,Object.assign({t:'d4',ep:K.ep},m));},// 방장 → 맞은 손님
+    h4(nid,dm,part){if(s4c()&&!K.host&&nid) sd(0,{t:'h4',ep:K.ep,nid,dm:+(+dm).toFixed(2),part});return 1;},// 손님 → 방장: 맞혔다 (표시는 맞힘 · 처치는 k4)
+    b4(p,r){s4c()&&!K.host&&sd(0,{t:'b4',ep:K.ep,p:[p[0],p[1],p[2]],r});},
+    k4(e,byMe){if(!(s4c()&&K.host)||!e.nid) return;const m={t:'k4',ep:K.ep,nid:e.nid,by:byMe?K.by>=0?K.by:K.pid:-1};H_.k4(m);bc(m);},// 누가 잡았는지 (방장 0 · 손님 pid · 아군/정리 −1)
+    z4(m){s4c()&&K.host&&bc(Object.assign({t:'z4',ep:K.ep},m));}});
+  Object.assign(H_,{
+    h4(m,from){if(!K.host||m.ep!==K.ep||!s4c()||!okRate(from)) return;const s4=S4();if(!s4||!s4.net.hit) return;const dm=+m.dm;if(!(dm>0&&dm<=500)) return;
+      const part=m.part==='head'||m.part==='limb'?m.part:'body';K.by=from;try {s4.net.hit(m.nid|0,dm,part);} finally {K.by=-1;}},
+    b4(m,from){if(!K.host||m.ep!==K.ep||!s4c()||!okRate(from)||!Array.isArray(m.p)||m.p.length!==3) return;const s4=S4(),p=m.p.map(Number),r=+m.r||7;if(!s4||!p.every(isFinite)||!(r>0)) return;
+      K.by=from;try {s4.net.blast(p,min(10,r));} finally {K.by=-1;}},
+    k4(m,from){if(m.ep!==K.ep||K.host&&from!=null) return;m.by>=0&&m.by<10&&(K.kc[m.by]=(K.kc[m.by]||0)+1);if(K.host) return;const s4=S4();s4&&s4.net.k4&&s4.net.k4(m.nid|0,m.by===K.pid);},
+    d4(m){if(K.host||m.ep!==K.ep||K.sn!==4) return;const s4=S4();s4&&s4.net.dmg&&s4.net.dmg(m);},
+    x4(m){if(K.host||m.ep!==K.ep||K.sn!==4) return;const s4=S4();s4&&s4.net.x4&&s4.net.x4(m);},
+    z4(m){if(K.host||m.ep!==K.ep||K.sn!==4) return;const s4=S4();s4&&s4.net.z4&&s4.net.z4(m);},
+  });
+
   G.register('coop',{
     init(){wrapTitle();if(NETOK()) wire();},
     update,prepare
