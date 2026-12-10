@@ -869,7 +869,7 @@
     later(1,()=>{if(S.dead&&ui.d){ui.d.style.display='grid';const st=G.story;st&&st.dhelp&&st.dhelp('5:' + S.beat + ':' + (XS.cp&&XS.cp.beat===S.beat?XS.cp.d.k|0:0),ui.d,()=>{retry();G.canvas.requestPointerLock&&G.canvas.requestPointerLock();});}});
     if(S.bot) later(1.6,retry);
  }
-  function retry(){if(!S.dead) return;ui.d&&(ui.d.style.display='none');const b=COMBAT.includes(S.beat)?S.beat:'b1',c=XS.cp&&XS.cp.beat===b?XS.cp.d:null;go(b,c?{cp:c}:undefined);}// 그 전투의 마지막 체크포인트부터 (1.05: 전투 처음 = k 0 체크포인트와 같음)
+  function retry(){if(!S.dead) return;ui.d&&(ui.d.style.display='none');const b=COMBAT.includes(S.beat)?S.beat:'b1',c=XS.cp&&XS.cp.beat===b?XS.cp.d:null;N5H()&&G.coop.jump5(b,c?{cp:c}:{});go(b,c?{cp:c}:undefined);}// 그 전투의 마지막 체크포인트부터 (1.05: 전투 처음 = k 0 체크포인트와 같음)
   function battle1(dt){
     const B=S.b1;if(!B.live) return;B.t+=dt;
     const ey=gunEye(),dp=doorPt(),alive=E.filter(e=>!e.P.dead).length,cap=CAPA[lv()]||16;
@@ -1664,7 +1664,7 @@
       if(q&&q[2]>0){gm.style.display='block';gm.style.left=q[0] + 'px';gm.style.top=q[1] + 'px';const s=Math.round(dxz(me.p,mp)) + ' m';if(gm.lastChild.textContent!==s) gm.lastChild.textContent=s;} else gm.style.display='none';}
     // 시한폭탄 숫자
     const cd=ui.c;if(cd){if(S.cd>=0&&S.bk<.5){const q=G.project([CHG[0],CHG[1] + .55,CHG[2]]);if(q&&q[2]>0){cd.style.display='block';cd.style.left=q[0] + 'px';cd.style.top=q[1] + 'px';const s=String(Math.ceil(S.cd));if(cd.lastChild.textContent!==s) cd.lastChild.textContent=s;} else cd.style.display='none';} else cd.style.display='none';}
-    ui.sk&&(ui.sk.style.display=S.on&&!S.dead&&S.beat!=='end'&&S.beat!=='credits'&&!S.mode&&!S.walk&&S.g!=='kshot'&&S.cl==null?'block':'none');// 부여잡기 · 쓰러짐 · 3인칭 결말 · 엔딩 크레딧(제 건너뛰기 버튼이 있음): 글자 없는 장면 → 건너뛰기 안내 숨김 (쓰러진 뒤 Space 는 그대로 빨리 감기)
+    ui.sk&&(ui.sk.style.display=S.on&&!N5G()&&!S.dead&&S.beat!=='end'&&S.beat!=='credits'&&!S.mode&&!S.walk&&S.g!=='kshot'&&S.cl==null?'block':'none');// 부여잡기 · 쓰러짐 · 3인칭 결말 · 엔딩 크레딧(제 건너뛰기 버튼이 있음): 글자 없는 장면 → 건너뛰기 안내 숨김 (쓰러진 뒤 Space 는 그대로 빨리 감기)
  }
 
   /* ── 대사 · 진행 ── */
@@ -1709,13 +1709,15 @@
       if(O&&i===2){O.tgt=null;O.aim=null;later(.15,()=>{O.dead=true;O.pose='dead';S.okW=S.wt;S.okT=S.t;});}
    });
  }
+  const N5=()=>!!(G.coop&&G.coop.play&&G.coop.sn===5),N5G=()=>N5()&&!G.coop.host,N5H=()=>N5()&&G.coop.host;// 온라인 (스토리 5): 함께 하는 중? 손님? 방장?
   function run(dt){
     S.t+=dt;
     for(let i=wait.length - 1;i>=0;i--) if(S.t>=wait[i][0]){const f=wait[i][1];wait.splice(i,1);f();}
     for(let guard=0;S.on&&S.i<SC.length&&guard<50;guard++){
-      if(xHold()) break;// 1.06 확장 구간: 대본은 이 자리에서 기다림
+      if(xHold()){N5G()&&XS.on&&G.coop.gate(5,S.i)&&xwin();break;}// 1.06 확장 구간: 대본은 이 자리에서 기다림 · 온라인 손님 = 방장이 이 구간을 지나면 내 구간도 끝냄
+      if(N5G()&&!G.coop.gate(5,S.i)) break;// 온라인 손님: 방장이 이미 지난 줄까지만
       const l=SC[S.i];
-      if(l[0]==='?'){if(S.g!==l[1]){S.g=l[1];S.gt=S.t;}if(!GT[l[1]]()){if(S.t>S.lineEnd + .3) showDl(0);break;}S.g=null;S.i++;continue;}
+      if(l[0]==='?'){if(S.g!==l[1]){S.g=l[1];S.gt=S.t;}if(!N5G()&&!GT[l[1]]()){if(S.t>S.lineEnd + .3) showDl(0);break;}S.g=null;S.i++;continue;}
       if(S.t<S.nx) break;
       S.i++;
       if(l[0]==='@'){S.beat=l[1];D.beats.push(l[1]);continue;}
@@ -1784,7 +1786,7 @@
     if(!S.on) return;
     try {
       const raw=G.rawF===G.frame&&G.rawDt!=null?G.rawDt:dt;
-      const ff=(G.keys.Space||G.keys.Tab||S.beat==='credits'&&G.credits&&G.credits.S.hold)&&!S.mode&&!S.walk&&S.g!=='kshot'&&S.beat!=='end'&&!(S.cl!=null&&S.die==null)?4:1,sd=raw*ff;
+      const ff=(G.keys.Space||G.keys.Tab||S.beat==='credits'&&G.credits&&G.credits.S.hold)&&!S.mode&&!S.walk&&S.g!=='kshot'&&S.beat!=='end'&&!(S.cl!=null&&S.die==null)?4:1,sd=raw*(N5()?G.coop.sk(ff,5):ff);// 온라인 손님 = 방장 시계에 맞춤
       if(S.tkA){const u=ss(0,1,(S.t - S.tkA.t)/S.tkA.d);S.tk=G.lerp(S.tkA.a,S.tkA.b,u);if(u>=1) S.tkA=null;}
       G.timeK=S.tk<1?S.tk:1;D.tkMin=mn(D.tkMin,S.tk);
       const wd=sd*S.tk;S.wt+=wd;
@@ -1803,6 +1805,7 @@
  }
   const api=G.story5={S,go,start,stop,me,W,D,SC,E,E2,H:Hh,get on(){return !!S.on;},get bot(){return !!S.bot;},set bot(v){S.bot=!!v;},retry,fire:()=>fireK7(0),hurt,
     XS,EX,AX,XQ,XT,xwin};// 1.06 확장 시험 훅: xwin() = 지금 구간을 끝냄 (남은 적 처치 · 관문 통과 → 대본이 이어지는지)
+  api.net={body:()=>({p:me.p,yaw:me.yaw,pit:me.pit,eh:me.eh,cr:me.cr,run:!!S.run,mv:S.mv||0,fp:S.cm==='fp'||S.cm==='gun'}),clock(t){typeof t==='number'&&isFinite(t)&&t>S.t&&(S.t=t);},beat:()=>S.beat};// 온라인 (mod_coop): 내 병사 · 늦게 온 사람 시계 · 지금 장면
   api.dif={hurt:(d,b,s)=>hurt(d,b,s),p1:d=>p1(d),pAA:()=>pAA(),p2:(b,d)=>p2(b,d),react:lo=>react(lo)};// 테스트 훅 (verify_diff): 게임이 쓰는 바로 그 함수
   G.register('story5',{
     init(){
@@ -1871,7 +1874,7 @@
         if(e.code==='Enter'&&S.g==='kshot') fireK7(0);
      });
       addEventListener('mousedown',e=>{if(S.on&&e.button===0&&S.g==='kshot') fireK7(0);});
-      const sk=$('sk');sk&&sk.addEventListener('click',()=>{if(S.on&&!S.mode&&!S.walk){S.nx=mx(S.nxM,mn(S.nx,S.t));S.lineEnd=mn(S.lineEnd,S.t);}});
+      const sk=$('sk');sk&&sk.addEventListener('click',()=>{if(S.on&&!S.mode&&!S.walk&&!N5G()){S.nx=mx(S.nxM,mn(S.nx,S.t));S.lineEnd=mn(S.lineEnd,S.t);N5H()&&G.coop.skip(5,S.line);}});// 온라인: 방장만
    },
     update
  },'story');

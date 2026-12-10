@@ -488,6 +488,67 @@ const SPY = seed => `(()=>{let s=${seed};const nx=()=>{s=s+0x6D2B79F5|0;let t=Ma
     for (const p of P3) { const e = await errs(p); say(!e.length, 's4 오류 없음 ' + e.slice(0, 4).join(' | ')); }
     for (const p of P3) await p.context().close(); pages.length = 0;
   }
+  if (want('s5')) {
+    const H = await open('', 71), A = await open('', 72), B = await open('&lang=en', 73);
+    const P3 = [H, A, B];
+    const round = async (n = 4, L = P3) => { for (const p of L) await step(p, n); await sleep(4); };
+    const until = async (f, ms, n = 4, L = P3) => { const e = Date.now() + ms; for (;;) { const v = await f(); if (v) return v; if (Date.now() > e) return null; await round(n, L); } };
+    const all = (f, a, L = P3) => Promise.all(L.map(p => ev(p, f, a)));
+    await H.click('#ov .mt'); await H.click('#nl [data-a=create]');
+    const code = await until(() => ev(H, () => G.net.state === 'room' && G.lobby.scr === 'room' && G.net.code), 8000);
+    for (const p of [A, B]) { await p.click('#ov .mt'); await p.click('#nl [data-a=join]'); await p.fill('#nl input', code); await p.click('#nl [data-a=go]'); }
+    await until(async () => (await all(() => (G.net.room.roster || []).filter(x => x.st === 'ok').length)).every(n => n === 3), 15000);
+    await H.click('#nl [data-a=st][data-v="5"]'); await round(2);
+    const gs = await until(async () => { const r = await Promise.all([A, B].map(p => ev(p, () => document.getElementById('nl').innerText))); return /시작할 이야기 · 스토리 5/.test(r[0]) && /Start at · Story 5/.test(r[1]) && r; }, 6000);
+    say(!!gs, 's5 방: 시작할 이야기 = 스토리 5 (손님 화면 · 영어) ' + JSON.stringify(gs && gs.map(x => x.replace(/\n+/g, ' / ').slice(0, 120))));
+    await H.click('#nl [data-a=start]');
+    const st = await until(async () => { const r = await all(() => ({ on: G.story5.on, sn: G.coop.sn, sc: G.coop.scope, nl: G.lobby.scr, s1: G.story.S.on })); return r.every(x => x.on && x.sn === 5 && x.sc === 5 && x.nl === '' && !x.s1) && r; }, 10000);
+    say(!!st, 's5 시작: 모두 스토리 5 ' + JSON.stringify(st));
+    let gate = 1, mx = 0;
+    await ev(H, () => { G.keys.Space = true; });
+    for (let r = 0; r < 60; r++) { await round(4); const i = await all(() => G.story5.S.i); mx = Math.max(mx, i[0]); if (i[1] > i[0] || i[2] > i[0]) gate = 0; }
+    await ev(H, () => { G.keys.Space = false; });
+    const ti = await all(() => [G.story5.S.i, +G.story5.S.t.toFixed(1), G.story5.S.beat]);
+    say(gate && mx >= 5 && ti.every(x => Math.abs(x[1] - ti[0][1]) < 3), 's5 대사 줄 막기 · 빨리 감기 맞춤: 손님 ≤ 방장 (줄 · 시계) ' + JSON.stringify(ti));
+    const av = await all(() => [...G.coop.D.AV.values()].map(P => P._k + ':' + (P.vis ? 1 : 0)).join());
+    say(av.every(x => x === 'rok:1,rok:1'), 's5 친구 모습: 국군 · 보임 ' + JSON.stringify(av));
+    const sk = await all(() => { const e = document.getElementById('sk'); return e ? e.style.display : 'x'; });
+    say(sk[1] === 'none' && sk[2] === 'none', 's5 건너뛰기: 손님은 숨김 ' + JSON.stringify(sk));
+    // 장면 점프 (방장 다시 하기와 같은 길) → 모두 같은 장면 · 손님 걷기 (도보)
+    await ev(H, () => G.coop.test.jump('b2'));
+    const jb = await until(async () => { const r = await all(() => G.story5.S.beat); return r.every(x => x === 'b2') && r; }, 15000);
+    say(!!jb, 's5 장면 점프: 모두 b2 ' + JSON.stringify(jb));
+    await round(20);
+    const meP = await all(() => G.story5.me.p.map(v => +v.toFixed(1)));
+    await ev(A, () => { const m = G.story5.me; m.p = [m.p[0] + 1.5, m.p[1], m.p[2] + .5]; }); await round(4); await sleep(150); await round(4);
+    const seen = await ev(H, () => { const P = [...G.coop.D.AV.values()].find(P => P._av === 1); return P ? P.p.map(v => +v.toFixed(1)) : null; });
+    const aP = await ev(A, () => G.story5.me.p.map(v => +v.toFixed(1)));
+    say(!!seen && Math.hypot(seen[0] - aP[0], seen[2] - aP[2]) < 1, 's5 방장이 보는 손님 A 자리 = A 의 자리 ' + JSON.stringify([seen, aP, meP]));
+    // 늦게 참가: 지금 장면 (b2)
+    const C = await open('', 74);
+    await C.click('#ov .mt'); await C.click('#nl [data-a=join]'); await C.fill('#nl input', code); await C.click('#nl [data-a=go]');
+    const lb = await until(() => ev(H, () => !![...document.querySelectorAll('#nlt button')].find(b => b.textContent === '들어오게 하기')), 15000);
+    lb && await ev(H, () => [...document.querySelectorAll('#nlt button')].find(b => b.textContent === '들어오게 하기').click());
+    const P4 = [H, A, B, C];
+    const lj = await until(() => ev(C, () => G.story5.on && G.coop.sn === 5 && G.story5.S.beat === 'b2' && G.lobby.scr === '' && [G.story5.S.beat, G.story5.S.i]), 20000, 4, P4);
+    await round(6, P4);
+    const cav = await ev(H, () => [...G.coop.D.AV.values()].length);
+    say(!!lj && cav === 3, 's5 늦게 참가: 지금 장면 (b2) ' + JSON.stringify(lj) + ' · 방장이 보는 친구 ' + cav);
+    await ev(C, () => G.net.leave('leave')); await sleep(300); await round(2);
+    await C.context().close(); pages.splice(pages.indexOf(C), 1);
+    // 끝 → 모두 방으로 (스토리 5 = 마지막 온라인 이야기)
+    await ev(H, () => G.coop.test.jump('end'));
+    const eb = await until(async () => { const r = await all(() => G.story5.S.beat); return r.every(x => x === 'end') && r; }, 15000);
+    say(!!eb, 's5 끝: 모두 end ' + JSON.stringify(eb));
+    const back = await until(async () => { const r = await all(() => [G.lobby.scr, G.coop.play, G.story5.on]); return r.every(x => x[0] === 'room' && !x[1] && !x[2]) && r; }, 30000, 8);
+    const rn5 = await ev(A, () => document.getElementById('nlt').innerText);
+    say(!!back && !/다음 이야기는 다음 업데이트에서/.test(rn5), 's5 끝 카드 → 모두 방 (마지막 이야기 · 다음 이야기 알림 없음) ' + JSON.stringify(back));
+    const nn = await all(() => __n); say(nn.every(x => x.big === 0), 's5 메시지 ≤ 1100 B (최대 ' + nn.map(x => x.dc) + ')');
+    const en = await ev(B, () => document.getElementById('nl').innerText);
+    say(!/[가-힣]/.test(en), 's5 영어: 한글 없음 ' + JSON.stringify(en).slice(0, 160));
+    for (const p of P3) { const e = await errs(p); say(!e.length, 's5 오류 없음 ' + e.slice(0, 4).join(' | ')); }
+    for (const p of P3) await p.context().close(); pages.length = 0;
+  }
   await b.close(); hs.close();
   console.log(`${bad ? 'FAIL' : 'all PASS'} (${((Date.now() - t0) / 1000) | 0}s)`);
   process.exit(bad ? 1 : 0);
