@@ -892,10 +892,11 @@
     S.t+=dt;
     for(let i=wait.length - 1;i>=0;i--) if(S.t>=wait[i][0]){const f=wait[i][1];wait.splice(i,1);f();}
     for(let guard=0;S.on&&S.i<SC.length&&guard<50;guard++){
-      if(S.i===XI&&EXT()&&S.xs!==2){if(!S.xs&&S.t>=S.nx) lzEnter(null,0);break;}// 1.06: '!quiet' 뒤 착륙장 방어 — 이기면 S.xs=2 로 놓아 줌
+      if(S.i===XI&&EXT()&&S.xs!==2){if(!S.xs&&S.t>=S.nx) lzEnter(null,0);NGG()&&S.xs===1&&S.mode==='foot'&&!S.dead&&G.coop.gate(4,S.i)&&lzWin();break;}// 온라인 손님: 방장이 착륙장을 끝내면 나도 끝 (적은 아직 각자)// 1.06: '!quiet' 뒤 착륙장 방어 — 이기면 S.xs=2 로 놓아 줌
       const l=SC[S.i];
-      if(l[0]==='?'){if(S.g!==l[1]){S.g=l[1];S.gt=S.t;}if(!GT[l[1]]()) break;S.g=null;S.i++;continue;}
+      if(l[0]==='?'){if(S.g!==l[1]){S.g=l[1];S.gt=S.t;}if(!(NGG()?G.coop.gate(4,S.i):GT[l[1]]())) break;S.g=null;S.i++;continue;}// 온라인 손님: 방장이 지난 관문
       if(S.t<S.nx) break;
+      if(NGG()&&!G.coop.gate(4,S.i)) break;// 온라인 손님: 방장이 이미 지난 줄까지만
       S.i++;
       if(l[0]==='@'){S.beat=l[1];continue;}
       if(l[0]==='!'){if(l[2]>.5) showDl(0),S.spk=null;act(l[1]);if(S.beat!=='end') S.nx=S.t + l[2];continue;}
@@ -942,15 +943,17 @@
     try {
       // 점프 (Space): 1인칭 자유 조작 중 (봇 · 집무실 컷 · 어두워짐 · 끝 아님) — 그동안 Space 는 빨리 감기 · 건너뛰기가 아님 (그때 건너뛰기 · 빨리 감기는 Tab)
       const ok=free()&&!S.bot&&!S.dead;me.jo=PP.hop(me.j,dt,ok,null,()=>G.sfx.play('click',{gain:.7,rate:.14 + R()*.03}));
-      const sd=dt*((G.keys.Space&&!ok||G.keys.Tab)&&S.beat!=='end'&&!S.mode?4:1);// Space · Tab: 빨리 감기 (착륙장 전투 · 모으기 중에는 없음)
+      const sl=(G.keys.Space&&!ok||G.keys.Tab)&&S.beat!=='end'&&!S.mode?4:1,sd=dt*(NG()?G.coop.sk(sl,4):sl);// 온라인 손님 = 방장 시계에 맞춤// Space · Tab: 빨리 감기 (착륙장 전투 · 모으기 중에는 없음)
       run(sd);npc(sd);
       if(S.cm==='fp'&&S.bk<.6) (S.mode?stepFoot:stepMe)(dt);else S.v=S.run=0;
       armsStep(dt);lzStep(dt);
       camera(dt);dress(sd);hud4(dt);
-      ui.sk&&(ui.sk.style.display=S.beat!=='end'&&!S.mode?'block':'none');
+      ui.sk&&(ui.sk.style.display=S.beat!=='end'&&!S.mode&&!NGG()?'block':'none');// 온라인: 건너뛰기는 방장만
    } catch (e){G.err('[story4] ' + (e.stack||e));}
  }
+  const NG=()=>!!(G.coop&&G.coop.play),NGG=()=>NG()&&!G.coop.host;// 온라인 (방 · 손님) — 혼자 할 때는 원래 길 그대로
   const api=G.story4={S,go,start,stop,me,SC,BEATS,XBEATS,RESUME,XI,X4,D,E:E4,AL:AL4,W,retry,xwin,swin,kill:()=>{if(S.mode!=='foot') return 0;S.q=[];let n=0;for(const e of E4) if(!e.P.dead) n+=dmgE(e,999,0);return n;},hurt:(d,b)=>hurt(d,b),heli:{box:heliBox,in:inHeli,hit:d=>heliHit(d)},get on(){return !!S.on;},get bot(){return !!S.bot;},set bot(v){S.bot=!!v;}};
+  api.net={ids:()=>new Map(),clock:t=>{S.t=+t||S.t;},body:()=>({p:me.p,yaw:me.yaw,pit:me.pit,jy:me.j.y||0,mv:S.v||0,run:S.run||0})};// 온라인 (mod_coop 스토리 4 블록): 내 병사 · 늦게 온 손님 시계 · 인물 (아직 각자)
   G.register('story4',{
     init(){
       G.css(`#s4t,#s4h{position:absolute}
