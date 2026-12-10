@@ -167,9 +167,10 @@
   function hurt(d,from){// 적 총탄 ('me' 적만 — shoot): 회복(5초 뒤)은 그대로
     if(S.dead||S.beat==='end') return;
     me.hp-=d*(S.bot?.35:1)*dif('dmg');me.ht=S.t;S.hu=1;S.sh=mx(S.sh,.25);
-    if(me.hp<=0){me.hp=0;S.dead=1;S.walk=0;xCard(0);ui.fd&&(ui.fd.style.display='grid');document.pointerLockElement&&document.exitPointerLock();sfx('gun',{gain:.6,rate:.6});if(S.bot) later(1.6,retry);}
+    if(me.hp<=0){me.hp=0;S.dead=1;S.walk=0;xCard(0);ui.fd&&(ui.fd.style.display='grid');NGH()&&G.coop.f3(0);document.pointerLockElement&&document.exitPointerLock();sfx('gun',{gain:.6,rate:.6});if(S.bot) later(1.6,retry);}
  }
-  function retry(){if(!S.dead) return;ui.fd&&(ui.fd.style.display='none');if(EXT()&&PH3.includes(S.cp)) resume(S.cp);else go(S.seg===2?'escort2':'escort');}// 1.06: 체크포인트 = 그 단계 시작 (대사 없이)
+  function retry(){if(!S.dead||NGG()&&S.hf) return;ui.fd&&(ui.fd.style.display='none');NGH()&&G.coop.jump3(S.seg===2?'escort2':'escort',EXT()&&PH3.includes(S.cp)?{cp:{ph:S.cp}}:undefined);// 온라인: 방장 실패 카드는 방장만 다시 하기 → 모두 같은 체크포인트
+    if(EXT()&&PH3.includes(S.cp)) resume(S.cp);else go(S.seg===2?'escort2':'escort');}// 1.06: 체크포인트 = 그 단계 시작 (대사 없이)
   const pHit=()=>(S.bot?.18:.3)*dif('aim');// 'me' 적 한 발의 명중 확률 × 난이도 aim
   const react=()=>(1.1 + R()*.6)*dif('re');// 'me' 적이 멈춰 서서 첫 발까지 (× 난이도 re) — 고혁명 몫('ko') · 위험('th')은 그대로
   function shoot(e,T,tk){// 적 사격: 'me' 만 명중 가능 · 1.06 고혁명 조작: 'ko' 몫도 — 리충성(tk, .22 × aim) 또는 플레이어 (pHit × XT.vip.pk)
@@ -400,7 +401,7 @@
     S.khp-=d;X.kht=X.t;
     if(S.khp>0) return;
     S.khp=0;S.dead=1;S.walk=0;X.down=1;const P=VIP();if(P){P.pose='dead';P.aim=null;P.look=null;P.wp=null;}
-    xCard(1);ui.fd&&(ui.fd.style.display='grid');document.pointerLockElement&&document.exitPointerLock();sfx('hit',{gain:.5,rate:.4});
+    xCard(1);ui.fd&&(ui.fd.style.display='grid');NGH()&&G.coop.f3(1);document.pointerLockElement&&document.exitPointerLock();sfx('hit',{gain:.5,rate:.4});
     if(S.bot) later(1.6,retry);
  }
   function xCard(k){// 전사 카드: k 0 = 리충성 전사 (1.05 글자) · 1 = 고혁명이 쓰러짐 ('실패' — 비평 #15) · 같은 체크포인트 3번째부터 '난이도 낮추기' (G.story.dhelp)
@@ -925,7 +926,7 @@
     for(const e of [ui.cap,ui.ttl]) e&&(e.style.opacity=0);
     ui.end&&(ui.end.style.display='none');ui.h&&(ui.h.style.opacity=0);ui.t&&(ui.t.style.opacity=0);ui.f&&(ui.f.style.display='none');ui.fd&&(ui.fd.style.display='none');
     G.cabin&&(G.cabin.on=false);G.palace&&(G.palace.on=true);
-    S.on=1;S.t=0;S.lineEnd=0;S.spk=null;S.mv=0;S.bkR=2;S.fixR=1.8;S.dmR=.6;S.dofR=.8;S.kills=0;S.seg=0;S.hu=S.hm=0;S.k0=null;S.lw=.6;wait.length=0;gate(null);showDl(0);
+    S.hf=0;S.on=1;S.t=0;S.lineEnd=0;S.spk=null;S.mv=0;S.bkR=2;S.fixR=1.8;S.dmR=.6;S.dofR=.8;S.kills=0;S.seg=0;S.hu=S.hm=0;S.k0=null;S.lw=.6;wait.length=0;gate(null);showDl(0);
     if(S.sea==null) S.sea=G.env.sea;
     G.setEnv({sunEl:-12,sunAz:210,cloud:.5,haze:.3,indoor:1,exposure:1.35,sea:0});
     G.sfx.init();G.sfx.loop('sea',0);G.sfx.loop('wind',1,{gain:.06,rate:.5});
@@ -961,7 +962,7 @@
    } catch (e){G.err('[story3] ' + (e.stack||e));}
  }
   const api=G.story3={S,go,start,stop,me,kn,E,W,stab,toss,act,SC,get on(){return !!S.on;},get bot(){return !!S.bot;},set bot(v){S.bot=!!v;},
-    net:{body:()=>({p:me.p,yaw:me.yaw,pit:me.pit,jy:me.j&&me.j.y||0,mv:S.walk&&G.keys.KeyW?1:0,run:G.keys.ShiftLeft?1:0,cr:me.cr||0,dead:!!S.dead})}};// 온라인 스토리 3 (mod_coop): 내 몸
+    net:{fail:k=>{if(!NGG()||S.hf) return;S.hf=1;S.dead=1;S.walk=0;xCard(k?1:0);ui.fd&&(ui.fd.style.display='grid');document.pointerLockElement&&document.exitPointerLock();},body:()=>({p:me.p,yaw:me.yaw,pit:me.pit,jy:me.j&&me.j.y||0,mv:S.walk&&G.keys.KeyW?1:0,run:G.keys.ShiftLeft?1:0,cr:me.cr||0,dead:!!S.dead})}};// 온라인 스토리 3 (mod_coop): 내 몸
   api.dif={hurt:d=>hurt(d),pHit:()=>pHit(),react:()=>react()};// 테스트 훅 (verify_diff): 게임이 쓰는 바로 그 함수
   // 1.06 확장 시험 훅 (verify_story3): X 단계 상태 · XT 조절 표 · PH3 · XBEATS · RESUME · resume(ph) · koHurt(d) · xwin() 지금 단계를 끝냄 (적 · 대기열 정리 → 다음 단계 / 관문 — 대본으로 돌아가는지 확인용)
   Object.defineProperty(api,'ph',{get:()=>X.ph,enumerable:true});

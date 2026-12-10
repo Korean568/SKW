@@ -403,6 +403,15 @@ const SPY = seed => `(()=>{let s=${seed};const nx=()=>{s=s+0x6D2B79F5|0;let t=Ma
     await round(4); await sleep(200); await round(6);
     const gq = await ev(A, () => G.story3.me.p.slice()), hv = await ev(H, () => { const P = [...G.coop.D.AV.values()].find(P => P._av === 1); return P && P.p.slice(); });
     say(!!hv && Math.hypot(hv[0] - gq[0], hv[2] - gq[2]) < 1, 's3 손님 자리 → 방장 화면 친구 모습 ' + JSON.stringify([gp, gq, hv]));
+    // 방장 전사 → 모두 실패 카드 · 손님 다시 하기는 무시 · 방장 다시 하기 → 모두 같은 체크포인트 (escort)
+    await ev(H, () => G.story3.dif.hurt(999)); await round(2); await sleep(200); await round(2);
+    const fc = await until(async () => { const r = await all(() => [G.story3.S.dead, document.getElementById('s3d').style.display]); return r.every(x => x[0] && x[1] === 'grid') && r; }, 6000);
+    await ev(A, () => document.querySelector('#s3d button').click()); await round(2);
+    const fa = await ev(A, () => [G.story3.S.dead, document.getElementById('s3d').style.display]);
+    say(!!fc && fa[0] && fa[1] === 'grid', 's3 실패 카드: 모두 · 손님 다시 하기 무시 ' + JSON.stringify([fc, fa]));
+    await ev(H, () => document.querySelector('#s3d button').click());
+    const rt = await until(async () => { const r = await all(() => [G.story3.S.dead, document.getElementById('s3d').style.display, G.story3.S.beat]); return r.every(x => !x[0] && x[1] === 'none' && x[2] === 'escort') && r; }, 8000);
+    say(!!rt, 's3 다시 하기 (방장): 모두 같은 체크포인트 ' + JSON.stringify(rt));
     const nn = await all(() => __n); say(nn.every(x => x.big === 0), 's3 메시지 ≤ 1100 B (최대 ' + nn.map(x => x.dc) + ')');
     for (const p of P3) { const e = await errs(p); say(!e.length, 's3 오류 없음 ' + e.slice(0, 4).join(' | ')); }
     for (const p of P3) await p.context().close(); pages.length = 0;

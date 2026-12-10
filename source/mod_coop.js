@@ -565,6 +565,7 @@
     },
     x2(m){if(!K.host&&m.ep===K.ep&&K.sn===2){const s2=S2();s2&&s2.net.apply(m);}},// 스토리 2 모으기 상태
     c2(m){if(!K.host&&m.ep===K.ep&&K.sn===2){const s2=S2();s2&&(m.c==='execute'||m.c==='refuse')&&!s2.S.choice&&(s2.S.choice=m.c);}},// 방장이 고름
+    s3f(m){if(!K.host&&m.ep===K.ep&&K.sn===3){const s3=S3();s3&&s3.net.fail(m.k|0);}},// 스토리 3 실패 카드 (방장)
     s2f(m){if(!K.host&&m.ep===K.ep&&K.sn===2){const s2=S2();s2&&s2.net.fail(String(m.why||''));}},// 실패 카드
     a2(m,from){// 방장: 손님의 [E] 부탁 (스토리 2) — 판정은 mod_story2 가 다시 확인
       if(!K.host||m.ep!==K.ep||!K.play||K.sn!==2||!okRate(from)) return;const s2=S2();s2&&s2.net.act(from,m);
@@ -705,6 +706,7 @@
     a2(m){if(K.on&&K.play&&!K.host&&K.sn===2&&m&&typeof m==='object') sd(0,Object.assign({},m,{t:'a2',ep:K.ep}));},
     c2(c){K.on&&K.host&&K.play&&bc({t:'c2',ep:K.ep,c});},
     f2(why){K.on&&K.host&&K.play&&bc({t:'s2f',ep:K.ep,why});},
+    f3(k){K.on&&K.host&&K.play&&K.sn===3&&bc({t:'s3f',ep:K.ep,k:k?1:0});},jump3(b,o){if(!K.on||!K.host||!K.play||K.sn!==3) return;K.ep=(K.ep + 1)&255;bc(goMsg({jump:b,o,s:3}));K.lastRow=-1;},// 스토리 3: 실패 카드 · 다시 하기 (방장 → 모두)
     jump2(b,o){if(!K.on||!K.host||!K.play) return;K.ep=(K.ep + 1)&255;bc(goMsg({jump:b,o,s:2}));K.lastRow=-1;K.x2j='';},
     who(pid){const r=RP.get(pid);return here2(r)?{pid,p:r.p,yaw:r.yaw}:null;},
     others(){const L=[];for(const r of RP.values()) here2(r)&&L.push({pid:r.pid,p:r.p,yaw:r.yaw});return L;},
