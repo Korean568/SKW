@@ -137,6 +137,7 @@ const SPY = seed => `(()=>{let s=${seed};const nx=()=>{s=s+0x6D2B79F5|0;let t=Ma
     await ev(H, () => G.desktop.resume(1)); await sleep(200); await round(4);
     const hr = await all(() => G.paused); say(hr.every(x => !x), '방장 다시: 모두 움직임 ' + hr);
     // 예비 없이 쓰러짐 → 10초 뒤 집결지
+    await Promise.all([H, B].map(p => ev(p, () => G.params.set && G.params.set('god', ''))));// 기다리는 동안 다른 사람은 적에게 안 쓰러짐 (시험 대상 = 손님 A 만)
     await ev(A, () => { G.fps.S.spare = 0; G.fps.die(); });
     await round(8);
     const cd = await ev(A, () => document.getElementById('fd').innerText);
@@ -144,6 +145,8 @@ const SPY = seed => `(()=>{let s=${seed};const nx=()=>{s=s+0x6D2B79F5|0;let t=Ma
     const rs = await until(() => ev(A, () => !G.fps.pl.dead && G.fps.S.spare === 0 && G.fps.S.plate === 100), 30000);
     const others = await Promise.all([H, B].map(p => ev(p, () => G.fps.pl.dead)));
     say(!!rs && others.every(x => !x), '10초 뒤 집결지에서 다시 (예비 0) · 다른 사람은 그대로');
+    await Promise.all([H, B].map(p => ev(p, () => G.params.delete && G.params.delete('god'))));
+    if (!rs) console.log('DIAG', JSON.stringify(await ev(A, () => { const K = G.coop.D.K, F = G.fps; return { dead: F.pl.dead, spare: F.S.spare, plate: F.S.plate, wait: K.wait, wt: K.wt, kills: F.S.kills, total: F.S.total, on: F.on, paused: G.paused, sn: K.sn, rp: [...G.coop.D.RP.values()].map(r => [r.pid, r.fps, r.dead, r.away, Math.round(performance.now() - r.ts)]) }; })), JSON.stringify(others));
     // 모두 쓰러짐 → 모두 다시
     const ep0 = await ev(H, () => G.coop.ep);
     for (const p of P3) await ev(p, () => { G.fps.S.spare = 0; G.fps.die(); });
@@ -158,7 +161,7 @@ const SPY = seed => `(()=>{let s=${seed};const nx=()=>{s=s+0x6D2B79F5|0;let t=Ma
     await ev(H, () => [...document.querySelectorAll('#nlt button')].find(b => b.textContent === '들어오게 하기').click());
     let lj = null; for (let i = 0; i < 300 && !lj; i++) { await round(4); await step(C, 4); await sleep(4); lj = await ev(C, () => G.fps.on && G.coop.play && G.story.S.on && { seg: G.fps.seg, said: G.voice && G.voice.D ? G.voice.D.said.length : -1, nl: G.lobby.scr, beat: G.story.S.beat }); }
     for (let i = 0; i < 20; i++) { await round(4); await step(C, 4); await sleep(4); }
-    const ci = await Promise.all([H, C].map(p => ev(p, () => G.fps.E().filter(e => !e.P.dead).map(e => e.nid).sort((a, b) => a - b).join())));
+    let ci = null; for (let i = 0; i < 40; i++) { ci = await Promise.all([H, C].map(p => ev(p, () => G.fps.E().filter(e => !e.P.dead).map(e => e.nid).sort((a, b) => a - b).join()))); if (ci[0] === ci[1]) break; await round(2); await step(C, 2); await sleep(30); }// 방금 나온 적은 다음 사진에서 같아짐
     const ing = await ev(H, () => [...G.coop.D.K.ing].sort().join());
     say(!!lj && lj.seg === 'fight' && lj.said === 0 && lj.nl === '' && ci[0] === ci[1] && ing === '0,1,2,3', '늦게 참가: 들어오게 하기 → 지금 전투 · 대사/목소리 0 · 같은 적 ' + JSON.stringify([lj, ci, ing]));
     const ce = await errs(C); say(!ce.length, '늦게 참가: 오류 없음 ' + ce.slice(0, 3).join(' | '));

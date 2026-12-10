@@ -783,7 +783,7 @@
   //   'bad' = 늦음 · 팔다리 · 빗나감 → 장전을 마친 리옥선이 김민철의 심장을 쏨 → 부여잡기 · 쓰러짐 → 북한 승리 카드 → 처음 화면
   //   결과는 S.endK — 온라인 손님은 방장의 결과로 endPick(k) 만 부르면 같은 결말 (api.endPick)
   function endPick(k,net){
-    if(S.endK||k!=='good'&&k!=='bad'||N5G()&&!net) return;S.endK=k;D.endK=k;N5H()&&G.coop.e5(k);// 온라인: 방장의 결과만 · 손님에게 보냄showP(0);ui.k.style.opacity=0;S.hintT=0;
+    if(S.endK||k!=='good'&&k!=='bad'||N5G()&&!net) return;S.endK=k;D.endK=k;N5H()&&G.coop.e5(k);showP(0);ui.k.style.opacity=0;S.hintT=0;// 온라인: 방장의 결과만 · 손님에게 보냄
     const O=W.ok;
     if(k==='good'){S.rlV&&G.sfx.stop&&G.sfx.stop(S.rlV);S.fix=O;S.fixF=0;if(!O||O.dead) return;// 장전 소리를 끊음 · 쓰러지는 리옥선을 봄
       O.tgt=null;O.aim=null;O.look=null;O.pose='hit';later(.33,()=>{O.dead=true;O.pose='dead';S.okW=S.wt;S.okT=S.t;});return;}
