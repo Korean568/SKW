@@ -1978,7 +1978,7 @@
   const api=G.story5={S,go,start,stop,me,W,D,SC,E,E2,H:Hh,get on(){return !!S.on;},get bot(){return !!S.bot;},set bot(v){S.bot=!!v;},retry,fire:()=>fireK7(0),hurt,
     XS,EX,AX,XQ,XT,xwin};// 1.06 확장 시험 훅: xwin() = 지금 구간을 끝냄 (남은 적 처치 · 관문 통과 → 대본이 이어지는지)
   api.net={body:()=>({p:me.p,yaw:me.yaw,pit:me.pit,eh:me.eh,cr:me.cr,run:!!S.run,mv:S.mv||0,fp:S.cm==='fp'||S.cm==='gun',dead:!!S.dead}),clock(t){typeof t==='number'&&isFinite(t)&&t>S.t&&(S.t=t);},beat:()=>S.beat,// 온라인 (mod_coop): 내 병사 · 늦게 온 사람 시계 · 지금 장면
-    L:L5,px:px5,on:on5,cnt:cnt5,PXM};// 1.10 전투: 사진의 적 (방장) · 적 모습 (손님) · 메시지 · 숫자
+    L:L5,px:px5,on:on5,cnt:cnt5,PXM,ad:k=>k==='b1'?adB1():adFoot()};// 1.10 전투: 사진의 적 (방장) · 적 모습 (손님) · 메시지 · 숫자 · ad = 시험 훅 (게임이 쓰는 그 명중 함수)
   api.dif={hurt:(d,b,s)=>hurt(d,b,s),p1:d=>p1(d),pAA:()=>pAA(),p2:(b,d)=>p2(b,d),react:lo=>react(lo)};// 테스트 훅 (verify_diff): 게임이 쓰는 바로 그 함수
   api.endPick=endPick;// 결말 판정 endPick('good'|'bad') · 결과 S.endK (온라인: 손님은 방장의 결과로)
   G.register('story5',{
