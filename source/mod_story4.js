@@ -424,7 +424,7 @@
   /* ── 방탄판 (스토리 5 와 같은 규칙): 재생 없음 · 0 이면 무방비 몸 2발 = 전사 (머리 15% · 앉으면 7%) ── */
   function fresh(){S.plate=100;S.spare=dif('spare',3);S.body=0;S.pw=0;S.dead=0;}
   function hurt(d,body,self){
-    if(G.params.has('god')||!live4()||S.sr&&S.sr.done||S.iv>S.t) return;// S.iv: 온라인 손님 집결지 부활 뒤 3초 무적// 수색을 마친 뒤 (모으기 전 doneT 초) 에는 다치지 않음
+    if(G.params.has('god')||!live4()||S.sr&&S.sr.done||S.iv>S.t) return;// S.iv: 온라인 손님 집결지 부활 뒤 3초 무적 · 수색을 마친 뒤 (모으기 전 doneT 초) 에는 다치지 않음
     d*=(S.bot?.3:1)*(self?1:dif('dmg'));D.dmg=+(D.dmg + mn(d,100)).toFixed(1);
     S.red=mx(S.red||0,.55);sfx('hit',{gain:.6});
     if(body){S.plate=0;bodyHit(0);} else if(S.plate>0) S.plate=mx(0,S.plate - d);else bodyHit(R()<(me.cr>.5?.07:.15));
@@ -962,7 +962,7 @@
     S.t+=dt;
     for(let i=wait.length - 1;i>=0;i--) if(S.t>=wait[i][0]){const f=wait[i][1];wait.splice(i,1);f();}
     for(let guard=0;S.on&&S.i<SC.length&&guard<50;guard++){
-      if(S.i===XI&&EXT()&&S.xs!==2){if(!S.xs&&S.t>=S.nx) lzEnter(null,0);NGG()&&S.xs===1&&S.mode==='foot'&&!S.dead&&G.coop.gate(4,S.i)&&lzWin();break;}// 온라인 손님: 방장이 착륙장을 끝내면 나도 끝 (적은 아직 각자)// 1.06: '!quiet' 뒤 착륙장 방어 — 이기면 S.xs=2 로 놓아 줌
+      if(S.i===XI&&EXT()&&S.xs!==2){if(!S.xs&&S.t>=S.nx) lzEnter(null,0);NGG()&&S.xs===1&&S.mode==='foot'&&!S.dead&&G.coop.gate(4,S.i)&&lzWin();break;}// 온라인 손님: 방장이 착륙장을 끝내면 나도 끝 (적은 방장 — 스토리 4 전투)// 1.06: '!quiet' 뒤 착륙장 방어 — 이기면 S.xs=2 로 놓아 줌
       const l=SC[S.i];
       if(l[0]==='?'){if(S.g!==l[1]){S.g=l[1];S.gt=S.t;}if(!(NGG()?G.coop.gate(4,S.i):GT[l[1]]())) break;S.g=null;S.i++;continue;}// 온라인 손님: 방장이 지난 관문
       if(S.t<S.nx) break;
@@ -1023,7 +1023,7 @@
  }
   const NG=()=>!!(G.coop&&G.coop.play),NGG=()=>NG()&&!G.coop.host,NGH=()=>NG()&&G.coop.host;// 온라인 (방 · 손님) — 혼자 할 때는 원래 길 그대로
   const api=G.story4={S,go,start,stop,me,SC,BEATS,XBEATS,RESUME,XI,X4,D,E:E4,AL:AL4,W,retry,xwin,swin,kill:()=>{if(S.mode!=='foot') return 0;S.q=[];let n=0;for(const e of E4) if(!e.P.dead) n+=dmgE(e,999,0);return n;},hurt:(d,b)=>hurt(d,b),heli:{box:heliBox,in:inHeli,hit:d=>heliHit(d)},get on(){return !!S.on;},get bot(){return !!S.bot;},set bot(v){S.bot=!!v;}};
-  api.net=Object.assign({},net4,{fail:h=>{if(S.mode!=='foot'||S.dead&&!S.dn) return;S.dn=0;S.dead=0;S.hf=1;die(h?1:0);},clock:t=>{S.t=+t||S.t;},body:()=>({p:me.p,yaw:me.yaw,pit:me.pit,jy:me.j.y||0,mv:S.v||0,run:S.run||0,cr:me.cr||0,dead:S.dead?1:0})});// 온라인 (mod_coop 스토리 4 블록): 내 병사 · 늦게 온 손님 시계 · 적 (net4)// 온라인 (mod_coop 스토리 4 블록): 내 병사 · 늦게 온 손님 시계 · 인물 (아직 각자)
+  api.net=Object.assign({},net4,{fail:h=>{if(S.mode!=='foot'||S.dead&&!S.dn) return;S.dn=0;S.dead=0;S.hf=1;die(h?1:0);},clock:t=>{S.t=+t||S.t;},body:()=>({p:me.p,yaw:me.yaw,pit:me.pit,jy:me.j.y||0,mv:S.v||0,run:S.run||0,cr:me.cr||0,dead:S.dead?1:0})});// 온라인 (mod_coop 스토리 4 블록): 내 병사 · 늦게 온 손님 시계 · 적 (net4)
   G.register('story4',{
     init(){
       G.css(`#s4t,#s4h{position:absolute}
