@@ -224,7 +224,8 @@
     b[1].onclick=()=>{e.style.display='none';start();};
     e.style.display='grid';
  }
-  function stageFp(){const k=K();me.p=me.o.slice();me.yaw=yawTo(k.start,k.lz) - .25;me.pit=-.02;S.fix=W.col;S.fixF=S.t + 1.6;}
+  function stageFp(){const k=K();me.p=me.o.slice();NG()&&netSpot();me.yaw=yawTo(k.start,k.lz) - .25;me.pit=-.02;S.fix=W.col;S.fixF=S.t + 1.6;}
+  function netSpot(){const n=G.coop.pid|0;if(!(n>0)) return;const u=U(),a=((n - 1)%3 - 1)*.9,b=(1 + ((n - 1)/3|0))*.8;me.p=col([me.o[0] + u[2]*a - u[0]*b,me.p[1],me.o[2] - u[0]*a - u[2]*b],.3);}// 온라인 손님: 방장 옆 · 뒤 자기 자리 (엄폐 구역 4.5 m 안)
 
   /* ── 1인칭 보행 (엄폐물 뒤 몇 m) ── */
   function stepMe(dt){

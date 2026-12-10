@@ -392,6 +392,8 @@ const SPY = seed => `(()=>{let s=${seed};const nx=()=>{s=s+0x6D2B79F5|0;let t=Ma
     await ev(H, () => G.coop.test.jump('approach'));
     const jp = await until(async () => { const r = await all(() => G.story4.S.beat + '|' + G.story4.S.cm); return r.every(x => x === 'approach|fp') && r; }, 15000);
     say(!!jp, 's4 장면 맞춤 (시험 훅 jump): 모두 approach ' + JSON.stringify(jp));
+    const sp4 = await all(() => G.story4.me.p.map(v => +v.toFixed(1)));
+    say(new Set(sp4.map(p => JSON.stringify(p))).size === 3, 's4 시작 자리: 서로 다름 ' + JSON.stringify(sp4));
     await ev(A, () => { const m = G.story4.me; m.p = [m.p[0] + 2, m.p[1], m.p[2] + 1]; }); await round(8); await sleep(200); await round(8);
     const av = await all(() => [...G.coop.D.AV.values()].map(P => P._k + ':' + (P.vis ? 1 : 0)).join());
     const ap = await Promise.all([H, B].map(p => ev(p, pid => { const P = G.coop.D.AV.get(pid); return P ? P.p.map(v => +v.toFixed(1)) : null; }, 1)));
