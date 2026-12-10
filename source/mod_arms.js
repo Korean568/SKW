@@ -310,7 +310,7 @@
       }
       // 방아쇠
       // 방아쇠: 조작 불가(!free: 컷신 · 전사 · 끝)는 소리 · 글자 없음 · 방탄판 교체(fire 0)는 그냥 안 나감 · 안전(스토리 2/4)은 딸깍 + 글자
-      const press=edge('fire',inp.fire),safe=A.hits!=='enemy',live=!safe&&al.free&&al.fire&&!pres;
+      const press=edge('fire',inp.fire),safe=A.hits!=='enemy'||!!al.safe,live=!safe&&al.free&&al.fire&&!pres;
       if(press&&al.free&&(safe||pres)){D.blocked++;D.dry++;snd('dry');note('지금은 쏠 수 없다');}
       const busy=st.rl>0||st.sw>0||st.cyc>0||me.run;
       let firing=0;

@@ -319,6 +319,16 @@ const SPY = seed => `(()=>{let s=${seed};const nx=()=>{s=s+0x6D2B79F5|0;let t=Ma
     await ev(A, () => { G.story2.S.eq = 1; }); await round(1, [A]); await sleep(250); await round(3);
     const dw = await until(async () => { const h = await ev(H, () => [G.story2.X.dw, G.story2.S.drag]), a = await ev(A, () => [G.story2.X.dw, G.story2.S.drag]); return h[0] === apid && !h[1] && a[0] === apid && a[1] === 1 && [h, a]; }, 6000);
     say(/끌고 가기/.test(gp) && !!gg && !!dw, 's2 손님이 끌고 감: 방장 X.dw = 손님 · 손님만 느리게 끎 ' + JSON.stringify([gp, dw]));
+    // 1.08: 끌려가던 사람이 뿌리치고 달아남 → 손님 B 가 쏨 (몸) → 방장: 넘어짐 · 손님 A 가 붙잡아 다시 끎
+    await ev(H, () => { const D = G.story2.X.dg; if (D) { D.q1 = 1; D.q2 = 1; } G.story2.t.brk(); });
+    const rn0 = await until(async () => { const r = await all(() => [!!(G.story2.X.run || G.story2.X.rn), G.story2.t.shoot()]); return r.every(x => x[0] && x[1]) && r; }, 6000);
+    await ev(B, () => G.story2.t.hit(G.story2.W.vic, 'body')); await round(2); await sleep(250); await round(2);
+    const dn = await until(async () => { const h = await ev(H, () => { const R = G.story2.X.run; return R && R.dn ? G.story2.W.vic.pose : null; }), b = await ev(B, () => !!(G.story2.X.rn && G.story2.X.rn.ok)); return h && b && [h, b]; }, 6000);
+    await ev(A, () => { const S2 = G.story2, v = S2.W.vic.p; S2.me.p = [v[0] + .9, v[1], v[2]]; }); await round(1, [A]); await sleep(200); await round(1, [A]);
+    const cp2 = await ev(A, () => document.getElementById('s2p').textContent);
+    await ev(A, () => { G.story2.S.eq = 1; }); await round(1, [A]); await sleep(250); await round(3);
+    const rc = await until(async () => { const h = await ev(H, () => [G.story2.X.dw, !!G.story2.X.run, G.story2.W.vic.pose]); return h[0] === apid && !h[1] && h[2] === 'drag' && h; }, 6000);
+    say(!!rn0 && !!dn && /붙잡기/.test(cp2) && !!rc, 's2 도망자 쏘기: 모두 쏠 수 있음 · 손님이 맞힘 → 넘어짐 → 손님이 붙잡아 다시 끎 ' + JSON.stringify([rn0, dn, cp2, rc]));
     await ev(H, () => { const D = G.story2.X.dg; if (D) { D.q1 = 1; D.brk = 1; D.q2 = 1; } });// 시험: 몸부림 · 뿌리침 없이 (끌기 판정만)
     // A 가 처형장 앞으로 (끌려오는 사람은 방장 화면에서도 A 앞 0.8 m)
     await ev(A, () => { const S2 = G.story2, q = S2.S.path[S2.S.path.length - 1]; S2.me.p = [q[0] + .3, q[1] || 0, q[2]]; }); await round(2, [A]); await sleep(300); await round(4);

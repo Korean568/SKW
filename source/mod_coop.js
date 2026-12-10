@@ -426,7 +426,7 @@
     K.ing.add(pid);ingSend();
   }
   function lateGo2(pid){// 스토리 2 에 늦게 들어옴: 방장의 지금 장면부터 (데려온 주민 · 선택 포함) — 그다음은 사진 · 'x2' 가 맞춤
-    const s2=S2(),S=s2.S,X=s2.X,kept=X.T?X.T.filter(T=>T.st==='led'||T.st==='done').map(T=>T.d.slot):[];
+    const s2=S2(),S=s2.S,X=s2.X,kept=X.T?X.T.filter(T=>T.st==='led'||T.st==='done'||T.st==='dead').map(T=>T.st==='dead'?-T.d.slot - 1:T.d.slot):[];
     sd(pid,goMsg({late:1,s:2,beat:S.beat||'square',kc:K.kc,cp:{kept},ch:S.choice||'',st:S.t}));// st = 방장 대본 시계 (손님 시계를 맞춤)
     K.ing.add(pid);ingSend();K.x2j='';
   }

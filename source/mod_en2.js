@@ -35,7 +35,7 @@
     '▸ 고혁명 동무에게 돌아가라':'▸ Report back to Comrade Ko Hyeok-myeong','고혁명 동무에게 돌아가라':'Report back to Comrade Ko Hyeok-myeong',
     '[E] 광장으로 데려가기':'[E] Take to the square','[E] 붙잡기':'[E] Grab','[E] 꽉 붙잡기':'[E] Hold on','[E] 수색하기':'[E] Search',
     '비었음':'Empty',
-    '실패':'Failed','도주자를 놓쳤다':'The runner got away','작전 구역을 벗어났다':'You left the operation area','시간이 다 됐다':'Time ran out',
+    '실패':'Failed','도주자를 놓쳤다':'The runner got away','작전 구역을 벗어났다':'You left the operation area','시간이 다 됐다':'Time ran out','끌고 갈 사람이 죽었다':'The person you had to bring is dead',
   });
   G.i18n.re([// 수가 들어간 글자 (1.06)
     [/^▸ 마을 주민을 광장에 모아라 \((\d+)\/(\d+)\)$/,'▸ Gather the villagers in the square ($1/$2)'],
