@@ -416,6 +416,78 @@ const SPY = seed => `(()=>{let s=${seed};const nx=()=>{s=s+0x6D2B79F5|0;let t=Ma
     for (const p of P3) { const e = await errs(p); say(!e.length, 's3 오류 없음 ' + e.slice(0, 4).join(' | ')); }
     for (const p of P3) await p.context().close(); pages.length = 0;
   }
+  if (want('s4')) {// 스토리 4 (폐허 서강): 방에서 스토리 4 로 시작 · 대사 줄 막기 · 친구 모습 · 장면 맞춤 · 스토리 3 → 4 장 넘김 · 늦게 참가 · 끝 → 방
+    const H = await open('', 71), A = await open('', 72), B = await open('&lang=en', 73);
+    const P3 = [H, A, B];
+    const round = async (n = 4, L = P3) => { for (const p of L) await step(p, n); await sleep(4); };
+    const until = async (f, ms, n = 4, L = P3) => { const e = Date.now() + ms; for (;;) { const v = await f(); if (v) return v; if (Date.now() > e) return null; await round(n, L); } };
+    const all = (f, a, L = P3) => Promise.all(L.map(p => ev(p, f, a)));
+    await H.click('#ov .mt'); await H.click('#nl [data-a=create]');
+    const code = await until(() => ev(H, () => G.net.state === 'room' && G.lobby.scr === 'room' && G.net.code), 8000);
+    for (const p of [A, B]) { await p.click('#ov .mt'); await p.click('#nl [data-a=join]'); await p.fill('#nl input', code); await p.click('#nl [data-a=go]'); }
+    await until(async () => (await all(() => (G.net.room.roster || []).filter(x => x.st === 'ok').length)).every(n => n === 3), 15000);
+    await H.click('#nl [data-a=st][data-v="4"]'); await round(2);
+    const gs = await until(async () => { const r = await Promise.all([A, B].map(p => ev(p, () => document.getElementById('nl').innerText))); return /시작할 이야기 · 스토리 4/.test(r[0]) && /Start at · Story 4/.test(r[1]) && r; }, 6000);
+    say(!!gs, 's4 방: 시작할 이야기 = 스토리 4 (손님 화면 · 영어) ' + JSON.stringify(gs && gs.map(x => x.replace(/\n+/g, ' / ').slice(0, 120))));
+    await H.click('#nl [data-a=start]');
+    const st = await until(async () => { const r = await all(() => ({ on: G.story4.on, sn: G.coop.sn, sc: G.coop.scope, nl: G.lobby.scr, s1: G.story.S.on, s2: G.story2.on })); return r.every(x => x.on && x.sn === 4 && x.sc === 4 && x.nl === '' && !x.s1 && !x.s2) && r; }, 10000);
+    say(!!st, 's4 시작: 모두 스토리 4 ' + JSON.stringify(st));
+    let gate = 1, mx = 0;
+    await ev(H, () => { G.keys.Tab = true; });
+    for (let r = 0; r < 60; r++) { await round(4); const i = await all(() => G.story4.S.i); mx = Math.max(mx, i[0]); if (i[1] > i[0] || i[2] > i[0]) gate = 0; }
+    await ev(H, () => { G.keys.Tab = false; });
+    const ti = await all(() => [G.story4.S.i, +G.story4.S.t.toFixed(1), G.story4.S.beat]);
+    say(gate && mx >= 5 && ti.every(x => Math.abs(x[1] - ti[0][1]) < 3), 's4 대사 줄 막기 · 빨리 감기 맞춤: 손님 ≤ 방장 (줄 · 시계) ' + JSON.stringify(ti));
+    await ev(H, () => G.coop.test.jump('approach'));
+    const jp = await until(async () => { const r = await all(() => G.story4.S.beat + '|' + G.story4.S.cm); return r.every(x => x === 'approach|fp') && r; }, 15000);
+    say(!!jp, 's4 장면 맞춤 (시험 훅 jump): 모두 approach ' + JSON.stringify(jp));
+    const sp4 = await all(() => G.story4.me.p.map(v => +v.toFixed(1)));
+    say(new Set(sp4.map(p => JSON.stringify(p))).size === 3, 's4 시작 자리: 서로 다름 ' + JSON.stringify(sp4));
+    await ev(A, () => { const m = G.story4.me; m.p = [m.p[0] + 2, m.p[1], m.p[2] + 1]; }); await round(8); await sleep(200); await round(8);
+    const av = await all(() => [...G.coop.D.AV.values()].map(P => P._k + ':' + (P.vis ? 1 : 0)).join());
+    const ap = await Promise.all([H, B].map(p => ev(p, pid => { const P = G.coop.D.AV.get(pid); return P ? P.p.map(v => +v.toFixed(1)) : null; }, 1)));
+    const am = await ev(A, () => G.story4.me.p.map(v => +v.toFixed(1)));
+    say(av.every(x => x === 'rok:1,rok:1') && ap.every(p => p && Math.hypot(p[0] - am[0], p[2] - am[2]) < .8), 's4 친구 모습: 국군 · 보임 · 손님 A 자리 ' + JSON.stringify([av, ap, am]));
+    const sk = await all(() => { const e = document.getElementById('sk'); return e ? e.style.display : 'x'; });
+    say(sk[1] === 'none' && sk[2] === 'none', 's4 건너뛰기: 손님은 숨김 ' + JSON.stringify(sk));
+    // 스토리 3 → 4 장 넘김 (방장 advance 4): 모두 함께 스토리 4 처음 (keep)
+    await ev(H, () => { G.story.title(1); G.coop.advance(4); });
+    const ad = await until(async () => { const r = await all(() => [G.story4.on, G.coop.sn, G.story4.S.beat, G.coop.play]); return r.every(x => x[0] && x[1] === 4 && x[2] === 'intro' && x[3]) && r; }, 10000);
+    say(!!ad, 's4 장 넘김 (스토리 3 → 4): 모두 함께 ' + JSON.stringify(ad));
+    await ev(H, () => G.coop.test.jump('talk')); await until(async () => (await all(() => G.story4.S.beat)).every(x => x === 'talk'), 15000);
+    // 늦게 참가: 지금 장면 (talk)
+    const C = await open('', 74);
+    await C.click('#ov .mt'); await C.click('#nl [data-a=join]'); await C.fill('#nl input', code); await C.click('#nl [data-a=go]');
+    const lb = await until(() => ev(H, () => !![...document.querySelectorAll('#nlt button')].find(b => b.textContent === '들어오게 하기')), 15000);
+    lb && await ev(H, () => [...document.querySelectorAll('#nlt button')].find(b => b.textContent === '들어오게 하기').click());
+    const P4 = [H, A, B, C];
+    const lj = await until(() => ev(C, () => G.story4.on && G.coop.sn === 4 && G.story4.S.beat === 'talk' && G.lobby.scr === '' && [G.story4.S.beat, G.story4.S.i]), 20000, 4, P4);
+    await round(6, P4);
+    const cav = await ev(H, () => [...G.coop.D.AV.values()].length);
+    say(!!lj && cav === 3, 's4 늦게 참가: 지금 장면 (talk) ' + JSON.stringify(lj) + ' · 방장이 보는 친구 ' + cav);
+    await ev(C, () => G.net.leave('leave')); await sleep(300); await round(2);
+    await C.context().close(); pages.splice(pages.indexOf(C), 1);
+    // 착륙장 (적은 아직 각자): 방장 실패 카드 → 손님도 · 손님 다시 하기는 안 됨 → 방장 다시 하기 → 모두 같은 체크포인트
+    await ev(H, () => G.coop.test.jump('lz'));
+    const lz = await until(async () => { const r = await all(() => G.story4.S.beat + '|' + G.story4.S.mode); return r.every(x => x === 'lz|foot') && r; }, 15000);
+    await ev(H, () => G.story4.net.fail(0)); await round(6); await sleep(200); await round(70);
+    const fc = await until(async () => { const r = await all(() => [document.getElementById('s4d').style.display, G.story4.S.dead]); return r.every(x => x[0] === 'grid' && x[1]) && r; }, 8000, 6);
+    await ev(A, () => G.story4.retry()); await round(4);
+    const ga = await ev(A, () => G.story4.S.dead);
+    await ev(H, () => G.story4.retry());
+    const rt = await until(async () => { const r = await all(() => [document.getElementById('s4d').style.display, G.story4.S.dead, G.story4.S.beat, G.story4.S.mode]); return r.every(x => x[0] === 'none' && !x[1] && x[2] === 'lz' && x[3] === 'foot') && r; }, 10000);
+    say(!!lz && !!fc && !!ga && !!rt, 's4 착륙장 실패 카드: 모두 · 손님은 다시 하기 못함 · 방장 다시 하기 → 모두 착륙장 ' + JSON.stringify([lz, fc, ga, rt]));
+    // 끝 → 장 넘김 카드 (모두) → 방장 넘김 → 모두 방 (스토리 5 는 다음 업데이트)
+    await ev(H, () => G.coop.test.jump('end'));
+    const ec = await until(async () => { const r = await all(() => { const e = document.getElementById('end'); return e && e.style.display === 'grid' ? e.innerText.replace(/\s+/g, ' ') : ''; }); return r.every(Boolean) && r; }, 30000, 6);
+    say(!!ec, 's4 끝 카드: 모두 ' + JSON.stringify(ec && ec.map(x => x.slice(0, 50))));
+    await round(10); await ev(H, () => document.getElementById('end').click());
+    const back = await until(async () => { const r = await all(() => [G.lobby.scr, G.coop.play, G.story4.on]); return r.every(x => x[0] === 'room' && !x[1] && !x[2]) && r; }, 15000);
+    say(!!back, 's4 장 넘김 → 모두 방 ' + JSON.stringify(back));
+    const nn = await all(() => __n); say(nn.every(x => x.big === 0), 's4 메시지 ≤ 1100 B (최대 ' + nn.map(x => x.dc) + ')');
+    for (const p of P3) { const e = await errs(p); say(!e.length, 's4 오류 없음 ' + e.slice(0, 4).join(' | ')); }
+    for (const p of P3) await p.context().close(); pages.length = 0;
+  }
   await b.close(); hs.close();
   console.log(`${bad ? 'FAIL' : 'all PASS'} (${((Date.now() - t0) / 1000) | 0}s)`);
   process.exit(bad ? 1 : 0);

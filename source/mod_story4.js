@@ -224,7 +224,8 @@
     b[1].onclick=()=>{e.style.display='none';start();};
     e.style.display='grid';
  }
-  function stageFp(){const k=K();me.p=me.o.slice();me.yaw=yawTo(k.start,k.lz) - .25;me.pit=-.02;S.fix=W.col;S.fixF=S.t + 1.6;}
+  function stageFp(){const k=K();me.p=me.o.slice();NG()&&netSpot();me.yaw=yawTo(k.start,k.lz) - .25;me.pit=-.02;S.fix=W.col;S.fixF=S.t + 1.6;}
+  function netSpot(){const n=G.coop.pid|0;if(!(n>0)) return;const u=U(),a=((n - 1)%3 - 1)*.9,b=(1 + ((n - 1)/3|0))*.8;me.p=col([me.o[0] + u[2]*a - u[0]*b,me.p[1],me.o[2] - u[0]*a - u[2]*b],.3);}// 온라인 손님: 방장 옆 · 뒤 자기 자리 (엄폐 구역 4.5 m 안)
 
   /* ── 1인칭 보행 (엄폐물 뒤 몇 m) ── */
   function stepMe(dt){
@@ -435,13 +436,13 @@
  }
   function die(heli){
     if(S.dead) return;
-    S.dead=heli?2:1;S.pw=0;if(!heli) S.plate=0;D.deaths++;heli&&D.dheli++;G.hazard&&G.hazard.clear();G.sfx.music('off');
+    S.dead=heli?2:1;NGH()&&G.coop.f4(heli?1:0);S.pw=0;if(!heli) S.plate=0;D.deaths++;heli&&D.dheli++;G.hazard&&G.hazard.clear();G.sfx.music('off');// 온라인 방장 (f4): 손님도 같은 실패 카드
     document.pointerLockElement&&document.exitPointerLock();// 전사 카드만 (구간이 바뀔 때는 잠금을 풀지 않음)
     const d=ui.d;if(d){d.querySelector('b').textContent=heli?'작전 실패':'전사';d.querySelector('small').textContent=heli?'헬기가 파괴되었다':'김민철 하사가 쓰러졌다';}
     later(1,()=>{if(!S.dead||!ui.d) return;ui.d.style.display='grid';G.story&&G.story.dhelp&&G.story.dhelp('4:lz:' + S.w,ui.d,retry);});
     if(S.bot) later(X4.botRetry,retry);
  }
-  function retry(){if(!S.dead||!S.on) return;ui.d&&(ui.d.style.display='none');go('lz',{cp:S.cpd});}
+  function retry(){if(!S.dead||!S.on||NGG()&&S.hf) return;ui.d&&(ui.d.style.display='none');NGH()&&G.coop.jump4('lz',{cp:S.cpd});go('lz',{cp:S.cpd});}// 온라인: 방장의 실패 = 방장만 다시 하기 → 모두 같은 체크포인트
 
   /* ── 착륙장: 들어가기 · 공격 · 쉼 · 체크포인트 · 끝 ── */
   function xReset(){// go · stop: 확장 상태 지움 (인물은 stage 의 PP.clear)
@@ -892,10 +893,11 @@
     S.t+=dt;
     for(let i=wait.length - 1;i>=0;i--) if(S.t>=wait[i][0]){const f=wait[i][1];wait.splice(i,1);f();}
     for(let guard=0;S.on&&S.i<SC.length&&guard<50;guard++){
-      if(S.i===XI&&EXT()&&S.xs!==2){if(!S.xs&&S.t>=S.nx) lzEnter(null,0);break;}// 1.06: '!quiet' 뒤 착륙장 방어 — 이기면 S.xs=2 로 놓아 줌
+      if(S.i===XI&&EXT()&&S.xs!==2){if(!S.xs&&S.t>=S.nx) lzEnter(null,0);NGG()&&S.xs===1&&S.mode==='foot'&&!S.dead&&G.coop.gate(4,S.i)&&lzWin();break;}// 온라인 손님: 방장이 착륙장을 끝내면 나도 끝 (적은 아직 각자)// 1.06: '!quiet' 뒤 착륙장 방어 — 이기면 S.xs=2 로 놓아 줌
       const l=SC[S.i];
-      if(l[0]==='?'){if(S.g!==l[1]){S.g=l[1];S.gt=S.t;}if(!GT[l[1]]()) break;S.g=null;S.i++;continue;}
+      if(l[0]==='?'){if(S.g!==l[1]){S.g=l[1];S.gt=S.t;}if(!(NGG()?G.coop.gate(4,S.i):GT[l[1]]())) break;S.g=null;S.i++;continue;}// 온라인 손님: 방장이 지난 관문
       if(S.t<S.nx) break;
+      if(NGG()&&!G.coop.gate(4,S.i)) break;// 온라인 손님: 방장이 이미 지난 줄까지만
       S.i++;
       if(l[0]==='@'){S.beat=l[1];continue;}
       if(l[0]==='!'){if(l[2]>.5) showDl(0),S.spk=null;act(l[1]);if(S.beat!=='end') S.nx=S.t + l[2];continue;}
@@ -905,7 +907,7 @@
   function go(b,o){// 테스트 훅 · 재시작 · 이어하기: 해당 장면 상태로 정확히 점프 (확장 장면 lz 는 붙잡는 자리 XI 로 — idx() 를 쓰지 않음 · ?ext=0 이면 처음)
     let n=BEATS.indexOf(b);if(n<0||XBEATS.includes(b)&&!EXT()) n=0,b='intro';
     init4();if(S.cut) cut(0);
-    xReset();G.hazard&&G.hazard.owner('s4');
+    xReset();S.hf=0;G.hazard&&G.hazard.owner('s4');
     if(b==='end'){stage(4);S.cm='fp';S.beat='end';S.xs=2;armsOn();end();return;}
     if(b==='lz'){stage(4);S.cm='fp';S.bk=S.bkT=0;S.ct=0;stageFp();S.fixF=0;lzEnter(o&&o.cp&&typeof o.cp==='object'&&!Array.isArray(o.cp)?o.cp:null,1);return;}// 대치가 끝난 상태: 분대 · 고혁명 · 승무원 · 착륙한 헬기
     stage(n);S.beat=b;S.i=idx(b);S.nx=0;S.cm=n?'fp':'est';S.bk=S.bkT=n?0:1;S.ct=0;
@@ -942,15 +944,17 @@
     try {
       // 점프 (Space): 1인칭 자유 조작 중 (봇 · 집무실 컷 · 어두워짐 · 끝 아님) — 그동안 Space 는 빨리 감기 · 건너뛰기가 아님 (그때 건너뛰기 · 빨리 감기는 Tab)
       const ok=free()&&!S.bot&&!S.dead;me.jo=PP.hop(me.j,dt,ok,null,()=>G.sfx.play('click',{gain:.7,rate:.14 + R()*.03}));
-      const sd=dt*((G.keys.Space&&!ok||G.keys.Tab)&&S.beat!=='end'&&!S.mode?4:1);// Space · Tab: 빨리 감기 (착륙장 전투 · 모으기 중에는 없음)
+      const sl=(G.keys.Space&&!ok||G.keys.Tab)&&S.beat!=='end'&&!S.mode?4:1,sd=dt*(NG()?G.coop.sk(sl,4):sl);// 온라인 손님 = 방장 시계에 맞춤// Space · Tab: 빨리 감기 (착륙장 전투 · 모으기 중에는 없음)
       run(sd);npc(sd);
       if(S.cm==='fp'&&S.bk<.6) (S.mode?stepFoot:stepMe)(dt);else S.v=S.run=0;
       armsStep(dt);lzStep(dt);
       camera(dt);dress(sd);hud4(dt);
-      ui.sk&&(ui.sk.style.display=S.beat!=='end'&&!S.mode?'block':'none');
+      ui.sk&&(ui.sk.style.display=S.beat!=='end'&&!S.mode&&!NGG()?'block':'none');// 온라인: 건너뛰기는 방장만
    } catch (e){G.err('[story4] ' + (e.stack||e));}
  }
+  const NG=()=>!!(G.coop&&G.coop.play),NGG=()=>NG()&&!G.coop.host,NGH=()=>NG()&&G.coop.host;// 온라인 (방 · 손님) — 혼자 할 때는 원래 길 그대로
   const api=G.story4={S,go,start,stop,me,SC,BEATS,XBEATS,RESUME,XI,X4,D,E:E4,AL:AL4,W,retry,xwin,swin,kill:()=>{if(S.mode!=='foot') return 0;S.q=[];let n=0;for(const e of E4) if(!e.P.dead) n+=dmgE(e,999,0);return n;},hurt:(d,b)=>hurt(d,b),heli:{box:heliBox,in:inHeli,hit:d=>heliHit(d)},get on(){return !!S.on;},get bot(){return !!S.bot;},set bot(v){S.bot=!!v;}};
+  api.net={fail:h=>{if(S.mode!=='foot'||S.dead) return;S.hf=1;die(h?1:0);},ids:()=>new Map(),clock:t=>{S.t=+t||S.t;},body:()=>({p:me.p,yaw:me.yaw,pit:me.pit,jy:me.j.y||0,mv:S.v||0,run:S.run||0})};// 온라인 (mod_coop 스토리 4 블록): 내 병사 · 늦게 온 손님 시계 · 인물 (아직 각자)
   G.register('story4',{
     init(){
       G.css(`#s4t,#s4h{position:absolute}
