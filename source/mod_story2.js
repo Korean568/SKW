@@ -76,7 +76,7 @@
   const myId=()=>NGG()?G.coop.pid|0:0;
   const a2=m=>{try {G.coop.a2(m);} catch (e){G.err('[story2] a2 ' + e);}};
   // 1.08 온라인: 숨어 있던 사람을 끄는 사람 X.dw (-1 없음 · 0 방장/혼자 · k 손님) — 처형장까지 데려온 사람이 처형/거절을 고름 (혼자 = 언제나 0 → 1.06 그대로)
-  const DW=()=>X.dw==null?-1:X.dw|0,drg=()=>!!S.drag||DW()>0;
+  const DW=()=>X.dw==null?-1:X.dw|0,drg=()=>!!S.drag||DW()>0||NGG()&&DW()===0;// 손님 화면: 방장(0)이 끌어도 끄는 중
   function dPos(){const w=DW();if(w>0){const o=NG()&&G.coop.who(w);return o?o.p:null;}return me.p;}// 끄는 사람 자리 (손님 = 방장이 받은 자리)
   const chooser=()=>NG()&&DW()>0?DW():0;
   function cUI(){if(S.g==='choice'&&ui.c){const m=chooser()===myId()&&!S.choice&&!X.chs;ui.c.style.display=m?'flex':'none';}}
