@@ -12,6 +12,7 @@
    2단계 (1.08) = 스토리 2 (마을): 방장이 대본 · 인물 · 모으기/수색/끌기 판정 · 선택 · 실패/다시 하기 · 손님은 자기 병사 (북한군 모습) + 같은 대본 (방장이 지난 줄까지)
      인물 · 문 · 관리위원회 문 · 선택은 방장 사진 (sn 2 · 인물 번호 = G.story2.net.ids) · 모으기 상태는 'x2' · 손님의 [E] (수색 · 데려가기 · 붙잡기 · 문 · 꽉 붙잡기) = 'a2' 부탁 → 방장이 다시 확인
      처형/거절은 방장만 고름 ('c2') · 실패 카드는 모두 ('s2f') · 다시 하기는 방장 → 모두 같은 체크포인트 (go jump s:2) · 스토리 1 장 넘김 → 함께 스토리 2 · 스토리 2 장 넘김 → 방으로
+   스토리 5 (주석궁 외부): 방장이 대본 · 손님은 같은 대본 (방장이 지난 줄까지 · 관문 · 확장 구간도 방장이 지나면) · 내 병사 = 국군 아바타 (sn 5) · 다시 하기 · 장면 점프 = 'go' jump s:5 · 늦게 참가 = 지금 장면 · 결말은 같은 대본 · 끝 카드 6초 뒤 모두 방으로 (마지막 온라인 이야기)
    혼자 할 때: K.on=false → 모든 갈림길이 원래 식 그대로 (연결 · 타이머 없음)
    G.coop = {on, play, host, pid, N, NS, QL, ep, scope, by, hs, kc, lv, at(k), seat(), gate(n,i), sk(x), skip(n,row), emit(t,m), advance(n), …} · 시험 훅 G.coop.test (?step · localhost) */
 {
@@ -27,12 +28,16 @@
   const SEG={fight:1,tail:2,defend:3},SEGN=['','fight','tail','defend'],PH={ret:0,brk:1,wave:2},PHN=['ret','brk','wave'];
   const K={on:false,play:false,host:false,pid:-1,N:1,NS:1,QL:0,ep:0,scope:0,by:-1,hs:0,lv:'normal',kc:{},H:null,row:-1,lastRow:-1,skq:[],away:0,hp:0,wipeT:0,wt:0,wait:0,ing:new Set(),lost:0,wjoin:0,
     sn:1,st0:1,sk2:1,x2j:'',x2t:0};// sn = 지금 같이 하는 스토리 · st0 = 방에서 고른 시작 스토리 · sk2 = 방장 스토리 2 빨리 감기 · x2j/x2t = 마지막으로 보낸 모으기 상태
-  const MAXS=2;// 온라인으로 함께할 수 있는 마지막 스토리 (1.08: 1 · 2)
+  const MAXS=5;// 온라인으로 함께할 수 있는 마지막 스토리 (스토리 5 = 마지막 · 끝나면 모두 방으로)
   const RP=new Map(),AV=new Map(),G2=new Map(),RM=new Map(),PX=new Map(),GONE=new Set(),KQ=new Map(),R2=new Map();// 다른 사람 상태 · 모습 · 방장: 손님 정보 · 손님: 받은 인물 기록 · 적 대리 · 지운 번호 · 대리 전 처치 · 스토리 2 인물 기록
   let pxE=null,nidSeq=0,prevN=new Set(),seq=0,iseq=0,lastSeq=-1,cache=null,cacheT=-1,shots=0,shotT=-9;
   const NETOK=()=>!!G.net;
   const S1=()=>G.story&&G.story.S,FP=()=>G.fps&&typeof G.fps.start==='function'?G.fps:null,FN=()=>{const F=FP();return F&&F.net;};
-  const S2=()=>G.story2&&G.story2.on&&G.story2.net?G.story2:null,CS=()=>{const s=K.sn===2&&S2();return s?s.S:S1();};// 지금 대본 (줄 · 시계)
+  const S2=()=>G.story2&&G.story2.on&&G.story2.net?G.story2:null,CS=()=>{const s=K.sn===2&&S2()||K.sn===5&&S5();return s?s.S:S1();};// 지금 대본 (줄 · 시계)
+  /* ── 스토리 5 (주석궁 외부 · 온라인): 방장이 대본 · 손님은 같은 대본 (방장이 지난 줄까지) · 내 병사 = 아바타 (국군 모습) · 결말은 방장의 결과를 같은 대본으로 봄 · 끝나면 모두 방으로 ── */
+  const S5=()=>G.story5&&G.story5.on&&G.story5.net?G.story5:null,X5=()=>K.sn===5&&S5();// 지금 함께 하는 스토리 5
+  function body5(){const b=S5().net.body();return {p:[b.p[0],b.p[1],b.p[2]],yaw:b.yaw,pit:b.pit,cr:b.cr||0,ins:0,mv:b.mv,dead:false,ads:G.arms&&G.arms.inp&&G.arms.inp.ads?1:0,run:b.run,fp:b.fp};}// 스토리 5 내 병사 (발 자리)
+  function lateGo5(pid){const s5=S5(),S=s5.S;sd(pid,goMsg({late:1,s:5,beat:S.beat||'intro',kc:K.kc,st:S.t}));K.ing.add(pid);ingSend();}// 스토리 5 에 늦게 들어옴: 방장의 지금 장면부터
   function body2(){const b=S2().net.body();return {p:[b.p[0],b.p[1] + b.jy,b.p[2]],yaw:b.yaw,pit:b.pit,cr:0,ins:0,mv:b.mv,dead:false,ads:G.arms&&G.arms.inp&&G.arms.inp.ads?1:0,run:b.run};}// 스토리 2 내 병사 (점프 높이 포함)
   const now=()=>performance.now();
   const bc=m=>G.net&&G.net.bcast(m),sd=(pid,m)=>G.net&&G.net.send(pid,m);
@@ -167,7 +172,7 @@
     try {return ray0.apply(PP,arguments);} finally {let i=0;for(const P of AV.values()) P.vis=s[i++];}
   };
   function avSync(){
-    const want=new Set(),kd=K.sn===2?'nk':'rok';// 스토리 2 = 북한군 모습 (AKM)
+    const want=new Set(),kd=K.sn===2?'nk':'rok';// 스토리 5 = 국군 (K2C1)// 스토리 2 = 북한군 모습 (AKM)
     if(K.play) for(const r of ros()) if(r.pid!==K.pid&&K.ing.has(r.pid)) want.add(r.pid);
     for(const [pid,P] of AV) if(!want.has(pid)||P._k!==kd){PP.remove(P);AV.delete(pid);want.has(pid)||tags.del(pid);}
     for(const pid of want) if(!AV.has(pid)){const P=PP.add(kd,{p:[0,0,0],yaw:0,pose:kd==='nk'?'stand':'sit',gun:kd==='nk'?'akm':'k2c1',seed:AV0 + 13*pid});P.vis=false;P._av=pid;P._k=kd;AV.set(pid,P);}
@@ -175,13 +180,13 @@
   const wrp=a=>atan2(sin(a),cos(a));
   function avPose(dt){
     const S=S1(),F=FP(),C=G.cabin;if(!S) return;
-    if(K.sn===2){// 스토리 2: 그 사람이 보낸 자리 그대로 (컷신 자리도 각자 — 방장 뒤 줄)
-      const on=!!S2();
+    if(K.sn===2||K.sn===5){// 스토리 2 · 5: 그 사람이 보낸 자리 그대로 (컷신 자리도 각자 — 방장 뒤 줄)
+      const on=!!(K.sn===2?S2():S5());
       for(const [pid,P] of AV){
         const r=RP.get(pid);if(!on||!r||!r.fps||!fresh(r)){P.vis=false;continue;}
         if(P.M){P.M=null;}sm(P.p,r.p,dt,12);P.yaw=P._fy=P._fy==null?r.yaw:P._fy + wrp(r.yaw-P._fy)*min(1,dt*14);
         const f=[sin(r.yaw)*cos(r.pit),sin(r.pit),cos(r.yaw)*cos(r.pit)],e=[r.p[0],r.p[1]+1.55,r.p[2]];
-        P.gun=r.gun||'akm';P.vis=true;P.dead=false;P.pose=r.run?'run':(r.mv||0)>.6?'walk':r.ads?'aim':'stand';
+        P.gun=r.gun||(K.sn===5?'k2c1':'akm');P.vis=true;P.dead=false;P.pose=r.run?'run':(r.mv||0)>.6?'walk':r.ads?'aim':'stand';
         P.aim=r.ads?[e[0]+f[0]*20,e[1]+f[1]*20,e[2]+f[2]*20]:null;P.look=[e[0]+f[0]*5,e[1]+f[1]*5,e[2]+f[2]*5];
       }
       return;
@@ -219,7 +224,7 @@
     del(pid){const t=this.m.get(pid);t&&t.remove();this.m.delete(pid);},
     hide(){for(const t of this.m.values()) t.style.transform='translate(-999px,0)';}};
   function tagDraw(){
-    const S=S1(),F=FP(),s2=K.sn===2&&S2(),show=K.play&&(s2?s2.S.cm==='fp'&&s2.S.bk<.5:S&&(F&&F.on||S.cm==='stand'));
+    const S=S1(),F=FP(),s2=K.sn===2&&S2(),s5=X5(),show=K.play&&(s5?s5.S.bk<.5:s2?s2.S.cm==='fp'&&s2.S.bk<.5:S&&(F&&F.on||S.cm==='stand'));
     if(!show){tags.hide();return;}
     for(const [pid,P] of AV){
       const t=tags.get(pid);let s=null;
@@ -234,7 +239,7 @@
   /* ── 바이너리: 상태 사진 (방장 → 손님) · 입력 (손님 → 방장) ── */
   const I16=v=>max(-32767,min(32767,round(v*QM))),YB=a=>((round(a/(2*PI)*256) % 256)+256) % 256,BY=b=>b/256*2*PI;
   function header(v,o,pc){
-    const S=CS(),F=FP(),s2=K.sn===2&&S2(),fo=!s2&&!!(F&&F.on),sg=fo&&F.net?F.net.sg:null;
+    const S=CS(),F=FP(),s2=K.sn===2&&S2(),s5=X5(),fo=!s2&&!s5&&!!(F&&F.on),sg=fo&&F.net?F.net.sg:null;
     v.setUint8(0,0x53);v.setUint8(1,K.ep);v.setUint16(2,seq,true);v.setUint8(4,pc);
     v.setUint8(5,(G.paused||document.hidden?1:0)|(fo?2:0)|(S&&S.on?4:0)|(fo&&F.pl.end?8:0));
     v.setUint16(6,S?min(65535,S.i):0,true);v.setFloat32(8,S?S.t:0,true);v.setUint8(12,K.skL||1);
@@ -244,7 +249,7 @@
       v.setUint16(14,m,true);v.setUint8(16,vs.office?1:0);v.setUint8(17,s2.S.choice==='execute'?1:s2.S.choice==='refuse'?2:0);v.setUint8(18,0);
     } else {v.setUint16(14,fo?F.S.kills:0,true);v.setUint16(16,fo?F.S.total:0,true);v.setUint8(18,sg?sg.wave|0:0);}
     v.setFloat32(20,sg&&sg.bt||0,true);v.setFloat32(24,o[0],true);v.setFloat32(28,o[1],true);v.setFloat32(32,o[2],true);
-    v.setUint8(38,s2?2:1);// 스토리 번호
+    v.setUint8(38,s2?2:s5?5:1);// 스토리 번호
   }
   function build(){// 이번 틱의 공통 기록 (손님마다 다시 만들지 않음)
     const s2=K.sn===2&&S2();
@@ -254,6 +259,11 @@
       for(const r of RP.values()) if(r.fps&&fresh(r)&&K.ing.has(r.pid)) P.push({pid:r.pid,f:(r.away?2:0)|(r.ads?8:0)|(r.run?16:0)|32,p:r.p,yaw:r.yaw,pit:r.pit,gun:r.gun,cr:0,ins:0});
       for(const [nid,Q] of s2.net.ids()) L.push({nid,P:Q});
       return {o:[0,0,0],P,L,sgm:[]};
+    }
+    if(X5()){const P=[],b=body5();// 스토리 5: 원점 0 · 사람 = 나 + 손님 (적 · 인물은 각자 대본)
+      P.push({pid:K.pid,f:(K.away?2:0)|(b.ads?8:0)|(b.run?16:0)|32,p:b.p,yaw:b.yaw,pit:b.pit,gun:G.arms&&G.arms.cur||'k2c1',cr:b.cr,ins:0});
+      for(const r of RP.values()) if(r.fps&&fresh(r)&&K.ing.has(r.pid)) P.push({pid:r.pid,f:(r.away?2:0)|(r.ads?8:0)|(r.run?16:0)|32,p:r.p,yaw:r.yaw,pit:r.pit,gun:r.gun,cr:r.cr||0,ins:0});
+      return {o:[0,0,0],P,L:[],sgm:[]};
     }
     const F=FP(),fo=!!(F&&F.on),o=G.cabin?G.cabin.w([0,0,0]).map(x=>round(x)):[0,0,0],L=[],P=[];
     if(fo){
@@ -301,7 +311,7 @@
     lastSeq=sq;
     const fl=v.getUint8(5),sgb=v.getUint8(13),o=[v.getFloat32(24,true),v.getFloat32(28,true),v.getFloat32(32,true)];
     const H=K.H||(K.H={});
-    const sn=v.getUint8(38)===2?2:1;
+    const sn=v.getUint8(38)===2?2:v.getUint8(38)===5?5:1;
     Object.assign(H,{paused:!!(fl&1),fps:!!(fl&2),on:!!(fl&4),fin:!!(fl&8),row:v.getUint16(6,true),st:v.getFloat32(8,true),sk:v.getUint8(12)||1,seg:SEGN[sgb&15]||'',ph:PHN[sgb>>4]||'ret',
       kills:v.getUint16(14,true),total:v.getUint16(16,true),wave:v.getUint8(18),bt:v.getFloat32(20,true),rx:now(),sn,
       doors:sn===2?v.getUint16(14,true):0,office:sn===2?v.getUint8(16)&1:0,ch:sn===2?v.getUint8(17):0});
@@ -326,7 +336,7 @@
     }
   }
   function inputer(){// 손님 → 방장 (20번/초)
-    const b=new ArrayBuffer(26),v=new DataView(b),F=FP(),s2=K.play&&K.sn===2&&S2(),fo=!!(s2||F&&F.on&&K.play),pl=s2?body2():fo?F.pl:null;// 스토리 2 = 마을의 내 병사
+    const b=new ArrayBuffer(26),v=new DataView(b),F=FP(),s2=K.play&&K.sn===2&&S2(),s5=K.play&&X5(),fo=!!(s2||s5||F&&F.on&&K.play),pl=s2?body2():s5?body5():fo?F.pl:null;// 스토리 2 = 마을의 내 병사
     iseq=(iseq + 1)&65535;v.setUint8(0,0x49);v.setUint8(1,K.ep);v.setUint16(2,iseq,true);
     if(pl){
       v.setFloat32(4,pl.p[0],true);v.setFloat32(8,pl.p[1],true);v.setFloat32(12,pl.p[2],true);
@@ -396,6 +406,9 @@
       const st=s2.net.state(),j=JSON.stringify(st),t=now();
       if(j!==K.x2j||t-K.x2t>2000){K.x2j=j;K.x2t=t;bc(Object.assign({t:'x2',ep:K.ep},st));}
       for(const [pid,g] of G2) if(g.late&&g.ok){if(s2.S.beat!=='end'&&!s2.S.dead){g.late=0;lateGo2(pid);} else if(!g.told){g.told=1;sd(pid,{t:'lwait',s:2});}}
+    } else if(X5()){const s5=X5();// 스토리 5: 늦게 온 사람은 지금 장면으로 · 끝 카드 뒤 모두 방으로 (마지막 온라인 스토리 — 크레딧은 각자 화면에서)
+      for(const [pid,g] of G2) if(g.late&&g.ok){if(s5.S.beat!=='end'&&s5.S.beat!=='credits'&&!s5.S.dead){g.late=0;lateGo5(pid);} else if(!g.told){g.told=1;sd(pid,{t:'lwait',s:5});}}
+      if(s5.S.beat==='end'){if((K.e5=(K.e5||0) + dt)>6){K.e5=0;G.story.title(1);advance(6);}} else K.e5=0;
     } else if(F&&F.on){
       const E=F.E(),cur=new Set();for(const e of E) cur.add(nidOf(e));
       const rm=[];for(const n of prevN) if(!cur.has(n)) rm.push(n);prevN=cur;
@@ -437,13 +450,13 @@
     let ql=G.Q?G.Q.level|0:0;for(const r of L) if(r.pid) {const g=G2.get(r.pid);g&&g.ql!=null&&(ql=min(ql,g.ql));}
     K.QL=ql;K.NS=min(10,L.length);K.ep=(K.ep + 1)&255;K.ing=new Set(L.map(r=>r.pid));K.kc={};
     for(const g of G2.values()){g.late=0;g.told=0;}
-    K.sn=K.st0===2?2:1;
+    K.sn=K.st0>=2&&K.st0<=MAXS?K.st0|0:1;
     G.net.setRoom('play');bc(goMsg({}));ingSend();
     begin1(undefined,K.sn);
     return true;
   }
   function begin1(o,n){// n = 스토리 (1 · 2)
-    K.sn=n===2?2:1;K.play=true;K.scope=K.sn;K.lastRow=-1;K.row=-1;K.H=null;K.skq=[];K.wait=0;K.fin=0;K.wipeT=0;K.awayM=0;K.sk2=1;K.x2j='';K.x2t=0;lastSeq=-1;GONE.clear();clearPx();R2.clear();
+    K.sn=n>=2&&n<=MAXS?n|0:1;K.e5=0;K.play=true;K.scope=K.sn;K.lastRow=-1;K.row=-1;K.H=null;K.skq=[];K.wait=0;K.fin=0;K.wipeT=0;K.awayM=0;K.sk2=1;K.x2j='';K.x2t=0;lastSeq=-1;GONE.clear();clearPx();R2.clear();
     G.diff&&G.diff.pin&&G.diff.pin(K.lv);
     G.lobby&&G.lobby.game();
     avSync();
@@ -452,7 +465,7 @@
   function advance(n){// 장 넘김 카드가 끝남 (방장): 다음 이야기도 온라인이면 모두 함께 (사살 수는 이어서) · 아니면 모두 방으로
     if(!K.host) return;
     if(K.play&&n>=2&&n<=MAXS){K.ep=(K.ep + 1)&255;K.sn=n;for(const g of G2.values()) g.told=0;bc(goMsg({s:n,keep:1}));begin1(undefined,n);return;}
-    bc({t:'lobbyret',ep:K.ep,n});room();
+    bc({t:'lobbyret',ep:K.ep,n});room(n>5?'':undefined);// 스토리 5 뒤 = 캠페인 끝 (다음 이야기 알림 없음)
   }
   function room(note){
     K.play=false;K.scope=0;K.wait=0;K.H=null;clearPx();R2.clear();avSync();tags.hide();G.paused=false;
@@ -497,6 +510,7 @@
     const F=FP(),H=K.H;
     steer();
     if(K.sn===2){s2Apply(dt);return;}
+    if(K.sn===5) return;// 스토리 5: 대본은 각자 (줄 막기 · 시계는 gate · sk)
     if(F&&F.on&&H&&H.fps&&H.seg!==F.seg&&SEGO.indexOf(H.seg)>SEGO.indexOf(F.seg)&&now()-(H.rx||0)<500){const N1=FN();N1&&N1.segUI(H.seg);}// 놓친 구간 바뀜 (앞으로만)
     if(F&&F.on&&H&&H.fps&&H.seg===F.seg){// 같은 구간의 사진만 (구간 바꿈 ctl 보다 늦게 온 예전 사진은 무시)
       F.S.kills=H.kills;H.total&&(F.S.total=H.total);
@@ -535,13 +549,14 @@
     // ── 손님이 받음 ──
     go(m){
       if(K.host) return;
-      const sn=(m.s|0)===2?2:1;
+      const sn=(m.s|0)>=2&&(m.s|0)<=MAXS?m.s|0:1;
       K.ep=m.ep&255;K.QL=max(0,min(2,m.QL|0));K.NS=m.N|0||1;K.lv=m.diff||'normal';lastSeq=-1;GONE.clear();RM.clear();R2.clear();clearPx();K.wait=0;K.fin=0;
       if(m.k0&&K.play){K.row=-1;K.H=null;K.skq=[];G.story.go('fight');G.story.S.cp=1;return;}
       if(m.jump&&K.play){K.row=-1;K.H=null;K.skq=[];
         if(sn===2){const s2=S2();if(!s2||K.sn!==2) return;// 스토리 2 다시 하기: 같은 체크포인트 · 데려온 주민 (장비는 내 체크포인트 것)
           const b=String(m.jump),X=s2.X,c=m.o&&m.o.cp,d={kept:c&&Array.isArray(c.kept)?c.kept.filter(Number.isInteger):[]};X.ck===b&&X.cpd&&X.cpd.kit&&(d.kit=X.cpd.kit);
           try {s2.go(b,{cp:d});} catch (e){G.err('[coop] go2 ' + e);}return;}
+        if(sn===5){const s5=S5();s5&&K.sn===5&&s5.go(String(m.jump),m.o||{});return;}// 스토리 5 다시 하기 · 장면 점프: 같은 장면
         G.story.go(m.jump,m.o);return;}
       m.late||m.keep||(K.kc={});// 새 판 (늦게 들어온 사람 · 다음 이야기는 방장의 표를 이어 받음 — kc)
       m.late&&m.kc&&typeof m.kc==='object'&&(K.kc=kcSafe(m.kc));
@@ -549,6 +564,10 @@
       if(sn===2){
         begin1(undefined,2);
         if(m.late){const s2=S2();if(s2) try {const c=m.cp;s2.go(typeof m.beat==='string'?m.beat:'square',{cp:{kept:c&&Array.isArray(c.kept)?c.kept.filter(Number.isInteger):[]}});(m.ch==='execute'||m.ch==='refuse')&&(s2.S.choice=m.ch);typeof m.st==='number'&&s2.net.clock(m.st);} catch (e){G.err('[coop] late2 ' + e);}}
+        return;
+      }
+      if(sn>=3){begin1(undefined,sn);// 스토리 3~5: 같은 대본 처음부터 · 늦게 옴 = 방장의 지금 장면 · 시계
+        if(m.late&&sn===5){const s5=S5();if(s5) try {typeof m.beat==='string'&&s5.go(m.beat);typeof m.st==='number'&&s5.net.clock(m.st);} catch (e){G.err('[coop] late5 ' + e);}}
         return;
       }
       begin1(m.beat?{beat:m.beat,d:m.cp}:undefined,1);
@@ -565,8 +584,8 @@
     lwait(m){if(!K.host) G.lobby&&G.lobby.waitJoin(!!m&&m.s===2);},
     end(m){if(!K.host&&m.ep===K.ep&&K.play){const rn=m.rn&&typeof m.rn==='object'?{k:max(0,m.rn.k|0),n:max(0,m.rn.n|0)}:null;try {G.story.end(!!m.win,{k:max(0,m.k|0),rn});} catch (e){G.err('[coop] end ' + e);}}},// 숫자만 (끝 카드는 innerHTML)
     fin(m){if(!K.host&&m.ep===K.ep){const F=FN();F&&F.fin();}},
-    lobbyret(m){if(!K.host&&(!K.play||m.ep==null||m.ep===K.ep)){G.story.title(1);room();}},// 기다리던 사람(아직 안 들어옴)은 ep 와 상관없이
-    lobby(m){if(!K.host){K.lv=m.diff||K.lv;K.st0=(m.st|0)===2?2:1;G.lobby&&G.lobby.refresh();}},
+    lobbyret(m){if(!K.host&&(!K.play||m.ep==null||m.ep===K.ep)){G.story.title(1);room((m.n|0)>5?'':undefined);}},// 기다리던 사람(아직 안 들어옴)은 ep 와 상관없이
+    lobby(m){if(!K.host){K.lv=m.diff||K.lv;K.st0=(m.st|0)>=1&&(m.st|0)<=MAXS?m.st|0:1;G.lobby&&G.lobby.refresh();}},
     pause(m){if(!K.host){K.hp=m.on?1:0;K.hpWhy=m.why;}},
     seg(m){if(!K.host&&m.ep===K.ep){const F=FN();F&&F.segUI(m.id);}},
     ckp(m){if(!K.host&&m.ep===K.ep){const F=FP();if(F&&F.on){F.S.kills=m.kills|0;F.net.sg.wave=m.wave|0;F.net.mk(m.k|0);}}},
@@ -695,6 +714,7 @@
     a2(m){if(K.on&&K.play&&!K.host&&K.sn===2&&m&&typeof m==='object') sd(0,Object.assign({},m,{t:'a2',ep:K.ep}));},
     c2(c){K.on&&K.host&&K.play&&bc({t:'c2',ep:K.ep,c});},
     f2(why){K.on&&K.host&&K.play&&bc({t:'s2f',ep:K.ep,why});},
+    jump5(b,o){if(!K.on||!K.host||!K.play||K.sn!==5) return;K.ep=(K.ep + 1)&255;bc(goMsg({jump:b,o,s:5}));K.lastRow=-1;},// 스토리 5 방장 다시 하기 → 손님도 같은 체크포인트
     jump2(b,o){if(!K.on||!K.host||!K.play) return;K.ep=(K.ep + 1)&255;bc(goMsg({jump:b,o,s:2}));K.lastRow=-1;K.x2j='';},
     who(pid){const r=RP.get(pid);return here2(r)?{pid,p:r.p,yaw:r.yaw}:null;},
     others(){const L=[];for(const r of RP.values()) here2(r)&&L.push({pid:r.pid,p:r.p,yaw:r.yaw});return L;},
@@ -703,7 +723,7 @@
     allDown,any,extra,rate,capAdd,tot,wait1,card,onPause,ask,
     D:{RP,AV,RM,PX,G2,K},
     test:tst?{
-      jump(b,o){if(!K.host) return;if(K.sn===2&&S2()){G.coop.jump2(b,o||{});S2().go(b,o||{});return;}K.ep=(K.ep + 1)&255;bc(goMsg({jump:b,o}));K.lastRow=-1;G.story.go(b,o);},
+      jump(b,o){if(!K.host) return;if(K.sn===2&&S2()){G.coop.jump2(b,o||{});S2().go(b,o||{});return;}if(X5()){K.ep=(K.ep + 1)&255;bc(goMsg({jump:b,o:o||{},s:5}));K.lastRow=-1;S5().go(b,o||{});return;}K.ep=(K.ep + 1)&255;bc(goMsg({jump:b,o}));K.lastRow=-1;G.story.go(b,o);},
       shoot(pid,dm){if(!K.host) return;const F=FP();const r=RP.get(pid);if(!r||!F.on) return 0;sd(pid,{t:'dmg',ep:K.ep,k:'b',dm,from:[r.p[0]+3,r.p[1]+1.5,r.p[2]]});return 1;},
       down(){const F=FP();F&&F.on&&F.die();},
       tp(p){const F=FP();if(F&&F.on){F.pl.p=p.slice();}}
