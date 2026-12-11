@@ -1,6 +1,6 @@
 'use strict';
 /* CREDITS — 엔딩 크레딧: 스토리 5 결말(3인칭 장면) 뒤 (캠페인의 끝) · 홈의 '크레딧' 버튼 (엔딩을 본 사람만 — mod_story)
-   G.credits.play({from:'s5'|'home', onEnd(skipped)}) → true (시작함) · stop() 조용히 치움(onEnd 없음 · 음악은 부른 쪽이) · skip() 건너뛰기(onEnd(true)) · on · S · D(시험용)
+   G.credits.play({from:'s5'|'home', end:'good'|'bad' (쓰러진 이들 · 기본 good), onEnd(skipped)}) → true (시작함) · stop() 조용히 치움(onEnd 없음 · 음악은 부른 쪽이) · skip() 건너뛰기(onEnd(true)) · on · S · D(시험용)
    내용은 대본(story1~5.txt)과 게임 코드에서 나온 사실만 — 새 사건 · 대사 · 설정을 만들지 않는다:
      제목 · 개발사(CLKKY STUDIO 로고 — 보내 준 그림 그대로: mod_logo 의 G.logo.clkky) · 만든 사람 · 이야기 5편(장 넘김 카드와 같은 글자: G.story.CH — 편 이름은 아랫줄로) · 등장인물(계급은 게임 표기 · 나오는 이야기 · 플레이어) · 쓰러진 이들(대본에 죽는다고 적힌 인물만)
      · 등장 무기(게임 표시 이름: G.arms.W[id].n) · 만든 방법 · 영감을 받은 작품(제작자가 정한 고지 문구 그대로 — 비상업 독립 창작물 · 원작 제작사와 무관 · 상표/저작권 고지) · 감사 인사
@@ -13,7 +13,7 @@
 {
   const SCROLL=95,DEC=6,HOLD=4.5,OUT=2.6,IN=2.2;// 초 (만든 사람들 칸이 늘어 75 → 95 — 글자가 지나가는 빠르기는 예전과 비슷): 스크롤(끝 DEC 초 동안 감속해 마지막 줄이 화면 가운데에 멈춤) · 멈춤 · 검게 · 처음 검은 막이 걷힘 → 모두 ≈ 102초
   // 스크롤 거리는 잰 높이(measure: 글자 기둥 맨 위 → .ty 가운데)라 섹션을 더해도 시간은 그대로 (조금 빨라질 뿐) · .ty 위 60vh 틈 덕분에 마지막 섹션(영감을 받은 작품)은 멈춤 전에 화면 위로 다 지나감
-  const S={on:0,from:'',t:0,ff:1,hold:0,dirty:1,y0:0,y1:0,out:0,ty:'',fo:'',onEnd:null};
+  const S={on:0,from:'',end:'good',t:0,ff:1,hold:0,dirty:1,y0:0,y1:0,out:0,ty:'',fo:'',onEnd:null};
   const D={plays:0,ends:[],maxFF:1,measures:0};// 시험용
   let el=null,col=null,fd=null,last=null,ui=null,sw='';// sw: 건너뛰기에 쓴 키 — 손을 뗄 때까지 그 키의 자동 반복을 뒤 화면(끝 카드 · 처음 화면)에 넘기지 않음
   const cl=G.clamp;
@@ -32,7 +32,7 @@
   ];
   // 쓰러진 이들: 대본에 죽음이 적힌 인물만, 대본 순 (스토리 1 김전부 '전사했습니다' · 김준호 뉴스 '살해했습니다' · 3 고위간부 전원 '사망' · 리충성 '사망'
   //   · 5 북측군인 '암살' · 신영호 '사망' · 이자용 '사살' · 고혁명 '사살당한다' · 마스크 대령 · 리옥선 · 김민철 '사망') — 2 마을 사람들 해설 '의심받는 시민들을 처형한다' · '처리'(전투) · 스토리 2 의 고를 수 있는 결말(동무)은 넣지 않음
-  const FALLEN=[['김전부 일병','1'],['김준호 국무위원장','1',0,'뉴스 속보로만 전해짐'],['마을 사람들','2'],['고위간부들','3'],['리충성 최고령도자','3'],['북측군인','5'],['신영호 상병','5'],['이자용 병장','5'],['고혁명','5'],['마스크 대령','5'],['리옥선','5'],['김민철 하사','5']];
+  const FALLEN=[['김전부 일병','1'],['김준호 국무위원장','1',0,'뉴스 속보로만 전해짐'],['마을 사람들','2'],['고위간부들','3'],['리충성 최고령도자','3'],['북측군인','5'],['신영호 상병','5'],['이자용 병장','5'],['고혁명','5'],['마스크 대령','5'],['리옥선','5',0,0,'g'],['김민철 하사','5',0,0,'b']];// 1.12 결말에 따라: 'g' 해피엔딩만 (김민철이 리옥선을 쏨 · 김민철은 살아남음) · 'b' 배드엔딩만 (리옥선이 김민철을 쏨)
   // 등장 무기: 무기 엔진의 표시 이름 (mod_arms 의 W[id].n — K5 권총은 인물이 드는 권총) + 스토리 3 의 칼
   const ARMS=[['k2c1','K2C1 소총'],['k2','K2 소총'],['k2a','K2A 소총'],['k2c','K2C 카빈'],['k7','K7 기관단총'],['k14','K14 저격소총'],['k5','K5 권총'],['m16','M16 소총'],['aug','AUG A1 소총'],
     ['akm','AKM 소총'],['rpg7','RPG-7'],['m134','M134 미니건']];
@@ -45,7 +45,7 @@
   // 제공 로고: 보내 준 그림 그대로 (mod_brand 의 PNG) · 그림이 없으면 이름 글자
   const give=([r,n,k])=>{const L=G.logo&&G.logo[k];return `<h4>${esc(r)}</h4>`+(L?`<img class="pv ${k}" src="${L.src}" alt="${esc(L.alt||n)}" width=${L.w} height=${L.h} draggable=false>`:`<p class=n>${esc(n)}</p>`);};
   const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#' + c.charCodeAt(0) + ';');
-  const who=([n,st,pl,note])=>`<div class=r><b>${esc(n)}</b><small>${pl?'<em>플레이어</em>':''}<span>스토리 ${st}</span>${note?`<i>${esc(note)}</i>`:''}</small></div>`;
+  const who=([n,st,pl,note,e])=>`<div class="r${e?' e'+e:''}"><b>${esc(n)}</b><small>${pl?'<em>플레이어</em>':''}<span>스토리 ${st}</span>${note?`<i>${esc(note)}</i>`:''}</small></div>`;
   const chap=c=>{const i=c.lastIndexOf(' · ');return i<0?`<p class=c>${esc(c)}</p>`:`<p class=c>${esc(c.slice(0,i))}<span><i> · </i>${esc(c.slice(i + 3))}</span></p>`;};// 편 이름(대한민국편 …)은 아랫줄 — 글자(textContent)는 장 넘김 카드 · 이어하기 줄과 같음 (G.story.CH)
   const role=L=>L.map(([r,n])=>`<h4>${esc(r)}</h4><p class=n>${esc(n)}</p>`).join('');// 역할(작은 글자) · 이름(큰 글자)
   const voice=([r,n])=>`<div class=v><small>${esc(r)}</small><b>${esc(n)}</b></div>`;
@@ -88,7 +88,7 @@
     o=o||{};if(!el) return false;
     stop();G.voice&&G.voice.stop('credits');// 대사 목소리가 남아 있으면 끊음 (mod_voice)
     Object.assign(S,{on:1,from:o.from==='home'?'home':'s5',t:0,ff:1,hold:0,dirty:1,out:0,ty:'',fo:'',onEnd:typeof o.onEnd==='function'?o.onEnd:null});
-    el.className='on' + (S.from==='home'?' h':'');document.documentElement.classList.add('cred');fd.style.opacity=1;S.fo='1';ui.style.opacity='';col.style.transform=`translate3d(0,${el.clientHeight||innerHeight}px,0)`;
+    S.end=o.end==='bad'?'bad':'good';el.className='on' + (S.from==='home'?' h':'') + (S.end==='bad'?' bad':'');document.documentElement.classList.add('cred');fd.style.opacity=1;S.fo='1';ui.style.opacity='';col.style.transform=`translate3d(0,${el.clientHeight||innerHeight}px,0)`;
     try {G.sfx.init();G.sfx.music('credits',1.2);} catch (e){G.err('[credits] ' + e);}
     document.pointerLockElement&&document.exitPointerLock&&document.exitPointerLock();
     D.plays++;D.maxFF=1;
@@ -116,7 +116,7 @@
 #cr h4{margin:2.4em 0 1.1em;font:600 max(11px,min(.92vw,1.6vh)) system-ui;letter-spacing:.3em;margin-right:-.3em;color:#7f93a8;text-transform:uppercase}#cr h3+h4{margin-top:0}html.cred #perf,html.cred #tcp{visibility:hidden}/* 크레딧 동안 그래픽 알약 · 터치 일시정지 버튼도 숨김 (건너뛰기 버튼이 있음 · Android 뒤로 가기는 그대로 일시정지) */
 #cr .n{margin:.15em 0;font:700 max(20px,min(2.7vw,4.6vh))/1.2 system-ui;letter-spacing:.05em;color:#fff}
 #cr .c{margin:.9em 0;font:500 max(14px,min(1.55vw,2.6vh))/1.4 system-ui;color:#eef3f8}#cr .c span{display:block;margin-top:.1em;font-size:.7em;font-weight:600;letter-spacing:.16em;color:#9fb1c4}#cr .c i{display:none}
-#cr .r{margin:0 0 1.05em}#cr .r b{display:block;font:700 max(16px,min(1.95vw,3.2vh))/1.25 system-ui;letter-spacing:.04em;color:#fff}
+#cr .r{margin:0 0 1.05em}#cr.bad .r.eg,#cr:not(.bad) .r.eb{display:none}#cr .r b{display:block;font:700 max(16px,min(1.95vw,3.2vh))/1.25 system-ui;letter-spacing:.04em;color:#fff}
 #cr .r small{display:block;margin-top:.3em;font:400 max(11px,min(1.02vw,1.75vh)) system-ui;letter-spacing:.1em;color:#9fb1c4}#cr .r small span+span:before{content:' · '}#cr .r small i{display:block;margin-top:.15em;font-style:normal;opacity:.85}
 #cr .r em{display:inline-block;margin-right:.7em;padding:0 .5em;font-style:normal;font-weight:700;letter-spacing:.08em;color:#0b0f14;background:#dfe8f2;border-radius:3px;text-shadow:none}
 #cr .w{display:flex;flex-wrap:wrap;justify-content:center;gap:.7em 1.8em;font:600 max(14px,min(1.45vw,2.4vh)) system-ui;letter-spacing:.05em;color:#eef3f8}
