@@ -158,7 +158,7 @@
     if(NGG()) return;// 온라인 손님: 적은 방장만 만듦
     const w=S.waves[i];if(!w) return;delete S.waves[i];
     const k=K(),P=k.path,ah=P[mn(i + 2,P.length - 1)],sp=(k.spawns&&k.spawns.length?k.spawns:FK.spawns),used=new Set();
-    const V=VIP().p,pick=(ref,dk,dp,far)=>{let b=null,bd=1e9;for(const q of sp){if(used.has(q)) continue;const d=dxz(q,ref);if(dxz(q,V)<dk||dxz(q,me.p)<dp||d>far) continue;if(d<bd){bd=d;b=q;}}b&&used.add(b);return b;};// V 고혁명 (고혁명 조작 중이면 리충성)
+    const V=VIP().p,pick=(ref,dk,dp,far)=>{let b=null,bd=1e9;for(const q of sp){if(used.has(q)) continue;const d=dxz(q,ref);if(dxz(q,V)<dk||anyP(p=>dxz(q,p)<dp)||d>far) continue;if(d<bd){bd=d;b=q;}}b&&used.add(b);return b;};// V 고혁명 (고혁명 조작 중이면 리충성) · 1.11 온라인: 누구 곁에도 바로 나오지 않음
     for(let j=0;j<w[0];j++){
       let q=pick(ah,5,6,30);if(!q){const a=P[mn(i + 3,P.length - 1)],u=dir2(P[i],a);q=[a[0] - u[2]*(j - .5)*1.6,0,a[2] + u[0]*(j - .5)*1.6,yawTo(a,P[i])];}
       const e=spawnE(q,'ko'),u=dir2(q,ah);e.to=col([q[0] + u[0]*1.3,0,q[2] + u[2]*1.3],.3);
@@ -189,6 +189,22 @@
     e.tp=c.pid;return c.e;
  }
   const pHurt=(e,d,o)=>NGH()&&e.tp>0?G.coop.d3(e.tp,d,o):hurt(d);// 적 총탄이 사람을 맞힘: 손님 → 그 손님에게 · 아니면 나 (혼자 = hurt 그대로)
+  /* ── 1.11 온라인 방장: 관문 · 호위 경로점 · 리충성 따라가기는 들어와 있고 쓰러지지 않은 사람 누구든 (손님이 앞서가도 열림 · 아무도 끌려오지 않음) — 혼자 = 나 그대로 ── */
+  const r2=v=>+(+v).toFixed(2);// 보낼 숫자 (소수 둘째 자리)
+  let pF=-1,pL=[];const ps=()=>{if(pF!==G.frame){pF=G.frame;pL=G.coop.ps3();}return pL;};// 프레임마다 한 번: 손님 목록 (G.coop.ps3)
+  const anyP=f=>f(me.p)||NGH()&&ps().some(r=>f(r.p));// 그 조건을 만족하는 사람이 있는가 (혼자 = f(me.p))
+  const V3C={n:0,g:0,h:0};// 1.11 시험: 손님이 받은 'v3' (단검 · 반짝 · 자국)
+  const VL={pid:0,c:-1,ct:0};// 온라인 방장: 리충성이 따라가는 사람 (0 = 방장) · 바꿀 후보 · 그 후보가 3 m 넘게 더 가까웠던 시간
+  function lead(Lr,dt){// 리충성이 따라갈 사람 {p, yaw}: 혼자 = 나 · 온라인 방장 = 쓰러지지 않은 가장 가까운 사람 (다른 사람이 3 m 넘게 더 가까운 채 1초 → 바꿈 · 떨지 않게)
+    if(!NGH()) return me;
+    const L=[];S.dead||L.push({pid:0,p:me.p,yaw:me.yaw});for(const r of ps()) L.push({pid:r.pid,p:r.p,yaw:r.yaw});
+    if(!L.length) return me;
+    const d=x=>dxz(x.p,Lr.p),n=L.reduce((a,b)=>d(b)<d(a)?b:a,L[0]),c=L.find(x=>x.pid===VL.pid),to=x=>{VL.pid=x.pid;VL.c=-1;VL.ct=0;S.tr=[];S.vg=null;return x;};
+    if(!c) return to(n);// 따라가던 사람이 쓰러짐 · 자리 비움 · 나감 → 지금 가장 가까운 사람
+    if(n===c||d(n)>d(c) - 3){VL.c=-1;VL.ct=0;return c;}
+    if(VL.c!==n.pid){VL.c=n.pid;VL.ct=0;}VL.ct+=dt;
+    return VL.ct>=1?to(n):c;
+ }
   function gDown(){// 온라인 손님이 쓰러짐: 카드 (다시 하기 대신 남은 초) · 몸은 쓰러짐 (방장 적이 노리지 않음) — 방장 게임 · 실패는 그대로
     me.hp=0;S.dn=1;S.dnT=0;S.dnN=-1;me.ehT=.45;sfx('gun',{gain:.6,rate:.6});
     const f=ui.fd;if(!f) return;const b=f.querySelector('b'),s=f.querySelector('small');b&&(b.textContent='전사');s&&(s.textContent=S.ko?'고혁명이 쓰러졌다':'리충성이 쓰러졌다');X.cf=1;
@@ -209,7 +225,7 @@
     let d=nrm([T[0] - o[0],T[1] - .2 - o[1],T[2] - o[2]]);
     if(!hit){const s=e.k==='ko'?.05:.09;d=nrm([d[0] + (R() - .5)*s,d[1] + (R() - .3)*s,d[2] + (R() - .5)*s]);}
     try {G.fx.tracer(o,d,320,0);G.fx.burst('muzzle',o,{size:.025,dir:d});
-      if(!hit){const t=wray(o,d,60);if(t<60) G.fx.burst('hit',[o[0] + d[0]*t,o[1] + d[1]*t,o[2] + d[2]*t],{size:.1});}
+      if(!hit){const t=wray(o,d,60);if(t<60){const q=[o[0] + d[0]*t,o[1] + d[1]*t,o[2] + d[2]*t];G.fx.burst('hit',q,{size:.1});NGH()&&G.coop.v3('h',q.map(r2));}}// 1.11 온라인 방장: 총탄 자국을 손님 화면에도 ('v3' 보기만)
    } catch (x){}
     L(o,[1,.7,.35],1.1,3.5);sfx('rifle',{pos:o,gain:.6});// 총구 섬광: 쏘는 사람을 가리지 않게
     if(hit) tk?koHurt(kDmg()):pHurt(e,9 + R()*5,o);
@@ -255,7 +271,7 @@
     P.aim=null;S.kf=mn(S.kf,.5) + .0;
     if(!S.fight){P.pose='stand';P.look=eyeMe();return;}
     if(X.cfg){koHold(P,dt);return;}// 1.06 버티기 · 소탕: 자리를 지킴
-    const path=K().path,busy=E.find(e=>!e.P.dead&&e.k==='me'),far=dxz(me.p,P.p)>7;
+    const path=K().path,busy=E.find(e=>!e.P.dead&&e.k==='me'),far=!anyP(p=>dxz(p,P.p)<=7);// far 1.11 온라인: 아무도 7 m 안에 없음 (혼자 = 나)
     if(S.ki>S.kend){P.pose='stand';P.look=eyeMe();if(!busy&&!E.some(e=>!e.P.dead)&&!far) segEnd();return;}
     if(busy||far){P.pose='stand';P.look=busy?eye(busy.P):eyeMe();if(busy) P.yaw+=wrap(yawTo(P.p,busy.P.p) - P.yaw)*mn(1,dt*3);return;}
     const w=path[S.ki],dx=w[0] - P.p[0],dz=w[2] - P.p[2],d=H(dx,dz);
@@ -321,8 +337,8 @@
     S.cp=ph;S.khp=XT.ko.hp;kn.n=mx(kn.n,XT.knives);// 단계 시작: 단검 최소 6 (비평 #2)
     if(S.ko&&S.ab) try {AR().topUp(3);} catch (e){}// 고혁명 조작: 권총 예비탄을 시작 장비만큼 (단계마다)
     if(ph==='esc1'||ph==='esc2'){
-      const a=escSetup(ph==='esc1'?1:2),P=K().path,kp=S.ko?me.p:W.ko&&W.ko.p;S.kst=0;
-      if(ph==='esc1'&&P[a + 1]&&kp&&dxz(kp,P[a + 1])<dxz(P[a],P[a + 1]) - .5){wave(a);S.ki=a + 1;}// 뒤쪽을 지킨 고혁명은 이미 경로점 a 를 지났음 → 그 웨이브부터
+      const a=escSetup(ph==='esc1'?1:2),P=K().path,pa=q=>!!q&&dxz(q,P[a + 1])<dxz(P[a],P[a + 1]) - .5;S.kst=0;// pa 경로점 a 를 지났는가
+      if(ph==='esc1'&&P[a + 1]&&(S.ko?anyP(pa):pa(W.ko&&W.ko.p))){wave(a);S.ki=a + 1;}// 뒤쪽을 지킨 고혁명은 이미 경로점 a 를 지났음 → 그 웨이브부터 (1.11 온라인 고혁명 조작: 누구든)
     }
     xObj();
     if(G.story&&G.story.cp&&G.story.cp(3,S.seg===2?'escort2':'escort',{ph})&&!res&&G.story.cpToast) G.story.cpToast();
@@ -413,16 +429,17 @@
       else if(!see||d>(e.rush?XT.rush + 3:Kd.keep)){e.st=0;e.gl=0;return;}
    }
     e.t-=dt;
-    if(e.ty==='sn'&&!e.gl&&e.t<=Kd.glint*dif('re')){e.gl=1;try {const m=PP.muzzle(P);G.fx.burst('flash',[m[0],m[1],m[2]],{size:.15});} catch (x){}}// 저격수: 쏘기 1초 × re 전 총구 반짝
+    if(e.ty==='sn'&&!e.gl&&e.t<=Kd.glint*dif('re')){e.gl=1;glint(e);}// 저격수: 쏘기 1초 × re 전 총구 반짝
     if(e.t<=0&&(see||!mine&&!S.ko)){shootX(e,T,tk);e.ft=.12;e.gl=0;if(++e.fb>=Kd.n){e.fb=0;e.t=(Kd.pause[0] + R()*Kd.pause[1])*dif('rof');}else e.t=.13;}
  }
+  function glint(e){try {const m=PP.muzzle(e.P);G.fx.burst('flash',[m[0],m[1],m[2]],{size:.15});} catch (x){}NGH()&&e.nid&&G.coop.v3('g',e.nid);}// 저격수 총구 반짝 (1.11 온라인 방장: 손님 화면에도 'v3' · 손님은 받은 번호의 대리에)
   function shootX(e,T,tk){// 1.06 적 사격: 플레이어 (pHit · 저격수 15 m 밖 ×.8) 또는 고혁명 (.22 × aim) — 고혁명 몫은 맞히지 않음 (1.05 처럼) · 고혁명 조작: 'ko' 몫은 리충성 (.22 × aim) · 플레이어 (pHit × pk)
     const Kd=XT.K[e.ty]||XT.K.r,mine=e.k!=='ko';let m;try {m=PP.muzzle(e.P);} catch (x){m=[...eye(e.P),0,0,1];}
     const o=[m[0],m[1],m[2]],ph=!mine&&!S.ko?0:tk?XT.ko.hit*dif('aim'):!mine?pHit()*XT.vip.pk:pHit()*(e.ty==='sn'&&dxz(o,T)>Kd.far?Kd.farK:1),hit=ph>0&&R()<ph;
     let d=nrm([T[0] - o[0],T[1] - .2 - o[1],T[2] - o[2]]);
     if(!hit){const s=mine?.09:.05;d=nrm([d[0] + (R() - .5)*s,d[1] + (R() - .3)*s,d[2] + (R() - .5)*s]);}
     try {G.fx.tracer(o,d,320,0);G.fx.burst('muzzle',o,{size:.025,dir:d});
-      if(!hit){const t=wray(o,d,60);if(t<60) G.fx.burst('hit',[o[0] + d[0]*t,o[1] + d[1]*t,o[2] + d[2]*t],{size:.1});}
+      if(!hit){const t=wray(o,d,60);if(t<60){const q=[o[0] + d[0]*t,o[1] + d[1]*t,o[2] + d[2]*t];G.fx.burst('hit',q,{size:.1});NGH()&&G.coop.v3('h',q.map(r2));}}// 1.11 온라인 방장: 총탄 자국을 손님 화면에도 ('v3' 보기만)
    } catch (x){}
     L(o,[1,.7,.35],1.1,3.5);sfx(Kd.snd,{pos:o,gain:e.ty==='sn'?.8:.6});
     if(!hit) return;
@@ -507,35 +524,36 @@
     me.pit=-.04;me.eh=me.ehT=1.62;me.hp=100;me.j={};me.jo=0;S.arm=0;S.v=S.run=0;PP.fp.on=0;
     if(fade){S.bk=1;S.bkT=0;S.bkR=XT.vip.fade;}
  }
-  function crumb(b){// 플레이어가 걸어온 길에서 b m 뒤 (끊긴 발자국 — 2 m 넘는 틈 — 에서 멈춤 · 없으면 플레이어 뒤 1.6 m)
+  function crumb(b,q=me){// 플레이어가 걸어온 길에서 b m 뒤 (끊긴 발자국 — 2 m 넘는 틈 — 에서 멈춤 · 없으면 플레이어 뒤 1.6 m) · q 1.11 따라가는 사람 (혼자 = 나)
     const tr=S.tr;let s=0;for(let i=tr.length - 1;i>0;i--){const g=dxz(tr[i],tr[i - 1]);if(g>2) break;s+=g;if(s>=b) return at(tr[i - 1]);}
-    return col([me.p[0] - sin(me.yaw)*1.6,me.p[1],me.p[2] - cos(me.yaw)*1.6],.3);
+    return col([q.p[0] - sin(q.yaw)*1.6,q.p[1],q.p[2] - cos(q.yaw)*1.6],.3);
  }
-  function vGoal(Lr){// 리충성의 걸음 목표: 보이면 플레이어 · 아니면 보이는 가장 최근 발자국 · 아니면 경로점
+  function vGoal(Lr,q=me){// 리충성의 걸음 목표: 보이면 플레이어 · 아니면 보이는 가장 최근 발자국 · 아니면 경로점 · q 1.11 따라가는 사람 (혼자 = 나)
     const y=p=>[p[0],p[1] + 1.1,p[2]],e=y(Lr.p);
-    if(los(e,y(me.p))) return me.p.slice();
+    if(los(e,y(q.p))) return q.p.slice();
     const tr=S.tr;for(let i=tr.length - 1,n=0;i>=0&&n<10;i-=2,n++) if(los(e,y(tr[i]))) return tr[i];
-    return nav2(Lr.p,me.p);
+    return nav2(Lr.p,q.p);
  }
   function vipStep(dt){// 리충성 (고혁명 조작 중): 회복 · 2~3 m 뒤를 따라옴 · 적이 있으면 웅크림 · 처지거나 막히면 옮김 · 집무실 문 앞이면 걸어 들어감
     const Lr=W.me,v=XT.vip;if(!S.ko||!Lr) return;
     if(X.ph&&S.fight&&!S.dead){if(!X.cfg) X.t+=dt;if(X.t - X.kht>XT.ko.wait) S.khp=mn(XT.ko.hp,S.khp + XT.ko.regen*dt);}// 호위 단계(cfg 없음)도 같은 시계
     if(S.dead||Lr.dead) return;
-    const tr=S.tr,lp=tr[tr.length - 1];if(!lp||dxz(lp,me.p)>.5){tr.push(me.p.slice());if(tr.length>80) tr.shift();}
+    const ld=lead(Lr,dt);// 1.11 따라갈 사람 (혼자 = 나 · 온라인 방장 = 가장 가까운 사람)
+    const tr=S.tr,lp=tr[tr.length - 1];if(!lp||dxz(lp,ld.p)>.5){tr.push(ld.p.slice());if(tr.length>80) tr.shift();}
     const o=K().office;
-    if(S.g==='office'&&!S.win&&dxz(me.p,o.door)<v.door){
-      S.win=S.t;const u=oIn();if(dxz(Lr.p,o.door)>6) Lr.p=crumb(1);
+    if(S.g==='office'&&!S.win&&anyP(p=>dxz(p,o.door)<v.door)){// 1.11 온라인: 누구든 문 앞에 오면
+      S.win=S.t;const u=oIn();if(dxz(Lr.p,o.door)>6) Lr.p=crumb(1,ld);
       walk(Lr,[offAt(o.door,u,-1),offAt(o.door,u,1.2),at(o.centre)],1.8,Q=>{Q.yaw=yawTo(Q.p,me.p);Q.look=eyeMe();});return;
    }
     if(Lr.wp) return;// 집무실로 걸어 들어가는 중 (npc)
     vipKnife(Lr,dt);// 주인 요청: 리충성도 투척단검
-    const d=dxz(Lr.p,me.p),foe=S.fight&&E.some(e=>!e.P.dead);
+    const d=dxz(Lr.p,ld.p),foe=S.fight&&E.some(e=>!e.P.dead);
     S.vmv=S.vmv?d>v.gap:d>v.go;
     if(S.vmv&&(!S.vsp||dxz(Lr.p,S.vsp)>.4)){S.vsp=Lr.p.slice();S.vsT=0;} else S.vsT=S.vmv?S.vsT + dt:0;
-    if(d>v.warp||S.vsT>v.stuck){const q=crumb(v.back);Lr.p=q;Lr.yaw=yawTo(q,me.p);S.vsT=0;S.vsp=q.slice();S.vg=null;return;}
-    if(d<v.near){const u=dir2(me.p,Lr.p),s=1.4*dt;Lr.p=col([Lr.p[0] + u[0]*s,Lr.p[1],Lr.p[2] + u[2]*s],.28);Lr.pose='walk';Lr.look=null;Lr.yaw+=wrap(yawTo(Lr.p,me.p) - Lr.yaw)*mn(1,dt*6);return;}// 너무 가까움: 물러섬
-    if(!S.vmv){Lr.pose=foe&&!(S.t<S.vth)?'cower':'stand';Lr.look=foe?null:eyeMe();Lr.yaw+=wrap(yawTo(Lr.p,me.p) - Lr.yaw)*mn(1,dt*4);return;}
-    S.vgT-=dt;if(!S.vg||S.vgT<=0){S.vgT=.3;S.vg=vGoal(Lr);}
+    if(d>v.warp||S.vsT>v.stuck){const q=crumb(v.back,ld);Lr.p=q;Lr.yaw=yawTo(q,ld.p);S.vsT=0;S.vsp=q.slice();S.vg=null;return;}
+    if(d<v.near){const u=dir2(ld.p,Lr.p),s=1.4*dt;Lr.p=col([Lr.p[0] + u[0]*s,Lr.p[1],Lr.p[2] + u[2]*s],.28);Lr.pose='walk';Lr.look=null;Lr.yaw+=wrap(yawTo(Lr.p,ld.p) - Lr.yaw)*mn(1,dt*6);return;}// 너무 가까움: 물러섬
+    if(!S.vmv){Lr.pose=foe&&!(S.t<S.vth)?'cower':'stand';Lr.look=foe?null:ld===me?eyeMe():[ld.p[0],ld.p[1] + 1.55,ld.p[2]];Lr.yaw+=wrap(yawTo(Lr.p,ld.p) - Lr.yaw)*mn(1,dt*4);return;}
+    S.vgT-=dt;if(!S.vg||S.vgT<=0){S.vgT=.3;S.vg=vGoal(Lr,ld);}
     const g=S.vg,dx=g[0] - Lr.p[0],dz=g[2] - Lr.p[2],l=H(dx,dz);if(l<.05){S.vg=null;return;}
     const r=d>v.runD,s=mn(l,(r?v.run:v.walk)*dt);Lr.p=col([Lr.p[0] + dx/l*s,Lr.p[1],Lr.p[2] + dz/l*s],.28);
     Lr.yaw+=wrap(atan2(dx,dz) - Lr.yaw)*mn(1,dt*8);Lr.pose=r?'run':'walk';Lr.look=null;
@@ -550,13 +568,14 @@
     const r=[-cos(yw),0,sin(yw)],o=[e0[0] + sin(yw)*.35 + r[0]*.15,e0[1],e0[2] + cos(yw)*.35 + r[2]*.15];
     const dx=q[0] - o[0],dy=q[1] - o[1],dz=q[2] - o[2],t=(H(dx,dy,dz)||1)/v.kv;
     kn.fly.push({p:o,v:[dx/t,dy/t + 3.5*t,dz/t],s:0,yaw:yw,t:0,npc:1});// 중력 7 m/s² 보정 → 겨눈 점에 닿음
+    NGH()&&G.coop.v3('n',[o.map(r2),kn.fly[kn.fly.length - 1].v.map(r2),r2(yw)]);// 1.11 온라인 방장: 날아가는 단검을 손님 화면에도 ('v3' 보기만 — 피해는 방장)
     sfx('click',{gain:.4,rate:.3,pos:o});
  }
   function koLead(){// 호위 단계 (고혁명 조작): 플레이어가 경로점에 이르면 그 웨이브 · 끝 경로점을 지나 적이 없고 리충성이 7 m 안이면 다음 단계
     if(!S.ko||!S.fight||X.cfg||!X.ph||S.dead) return;
     const P=K().path;
-    while (S.ki<=S.kend&&S.ki<P.length&&(dxz(me.p,P[S.ki])<XT.vip.wp||near(me.p)>S.ki)){wave(S.ki);S.ki++;}
-    if(S.ki>S.kend&&!E.some(e=>!e.P.dead)&&W.me&&dxz(me.p,W.me.p)<7) segEnd();
+    while (S.ki<=S.kend&&S.ki<P.length&&anyP(p=>dxz(p,P[S.ki])<XT.vip.wp||near(p)>S.ki)){wave(S.ki);S.ki++;}// 1.11 온라인: 누구든 경로점에 이르면 (손님이 앞서가도)
+    if(S.ki>S.kend&&!E.some(e=>!e.P.dead)&&W.me&&anyP(p=>dxz(p,W.me.p)<7)) segEnd();
  }
   function koIn(){// '?office' (고혁명 조작): 리충성이 집무실에 들어갔는가 (걸어 들어가기 시작 15초 뒤엔 옮김)
     const o=K().office,Lr=W.me;if(!Lr) return true;
@@ -594,7 +613,7 @@
       for(const [P,v] of al) P.vis=v;
       const tw=wray(k.p,d,l);
       if(h&&h.t<=tw){
-        const e=E.find(x=>x.P===h.P&&!x.P.dead);
+        const e=!k.mr&&E.find(x=>x.P===h.P&&!x.P.dead);// mr 1.11 온라인 손님: 방장이 보낸 리충성 단검 (보기만 — 맞아도 피해 없음)
         if(e){if(e.px) G.coop.h3(e.nid,'t',h.part==='limb'?60:100,'body');else h.P.hp-=h.part==='limb'?60:100;k.npc||mark();sfx('hit',{gain:.45,rate:.5});if(h.P.hp<=0) kill(e,k.npc?-1:0);else {h.P.pose='hit';if(e.st===0) e.t*=dif('re');e.st=1;}// 단검처럼: 다가오던 적이 멈추면 첫 발 타이머 × 난이도 반응 배율
           k.npc||drop([h.P.p[0] + d[0]*.4,0,h.P.p[2] + d[2]*.4],k.yaw);}
         else k.npc||drop([k.p[0] + d[0]*(h.t - .3),0,k.p[2] + d[2]*(h.t - .3)]);// 리충성 단검(npc)은 바닥에 남지 않음
@@ -745,12 +764,12 @@
 
   /* ── 조작 관문 ── */
   const OBJ={leave:'회의실을 나가라',toko:'고혁명에게 달려가라',seg:'고혁명을 따라가라 — 놓친 적은 단검으로',office:'집무실로 들어가라'};
-  const out=()=>{const m=K().meet,o=mOut(),v=[me.p[0] - m.doors[0],0,me.p[2] - m.doors[2]];return v[0]*o[0] + v[2]*o[2];};
+  const out=(p=me.p)=>{const m=K().meet,o=mOut(),v=[p[0] - m.doors[0],0,p[2] - m.doors[2]];return v[0]*o[0] + v[2]*o[2];};// p 1.11 그 사람 (혼자 = 나)
   const GT={
-    leave:()=>out()>1.2||(room(me.p)&&room(me.p)!=='meet'&&out()>.5),
-    toko:()=>dxz(me.p,W.ko.p)<2.6&&!E.some(e=>!e.P.dead)||S.t - S.gt>25,
+    leave:()=>anyP(p=>out(p)>1.2||(room(p)&&room(p)!=='meet'&&out(p)>.5)),// 1.11 온라인 방장: 누구든 (혼자 = 나)
+    toko:()=>anyP(p=>dxz(p,W.ko.p)<2.6)&&!E.some(e=>!e.P.dead)||S.t - S.gt>25,
     seg:()=>S.segDone,
-    office:()=>S.ko?koIn():room(me.p)==='office'||dxz(me.p,K().office.centre)<2.2,// 고혁명 조작: 리충성이 들어가면
+    office:()=>S.ko?koIn():anyP(p=>room(p)==='office'||dxz(p,K().office.centre)<2.2),// 고혁명 조작: 리충성이 들어가면 · 1.11 온라인: 누구든 들어가면
  };
   function gate(g){
     S.g=g;S.gt=S.t;ui.o&&(ui.o.textContent=g&&OBJ[g]?'▸ ' + objT(g):'',ui.o.style.opacity=g&&OBJ[g]?1:0);
@@ -992,7 +1011,7 @@
       armsStep(dt);// 고혁명 조작: 백두산 권총 (G.arms)
       if(S.arm&&!S.dead&&!S.ko){if(S.ml){S.ml=0;stab();}if(S.mr){S.mr=0;toss();}}// 고혁명 조작 중에는 단검 · 투척단검 없음
       S.ml=S.mr=0;knives(dt);S.eq=0;drawKnives();X.ph&&!NGG()&&xCorpse();
-      for(const e of E) if(e.P.dead&&!e.hid&&dxz(e.P.p,me.p)>30){e.P.vis=false;e.hid=1;}// 멀리 남은 시신은 숨김 (인원 예산)
+      for(const e of E) if(e.P.dead&&!e.hid&&!anyP(p=>dxz(e.P.p,p)<=30)){e.P.vis=false;e.hid=1;}// 멀리 남은 시신은 숨김 (인원 예산 · 1.11 온라인 방장: 모두에게서 멀 때만)
       camera(dt);marker();dress(dt);hud(dt);
       ui.sk&&(ui.sk.style.display=S.beat!=='end'&&!S.walk&&S.g!=='choice'&&!NGG()?'block':'none');// 온라인: 건너뛰기는 방장만
    } catch (e){G.err('[story3] ' + (e.stack||e));}
@@ -1019,6 +1038,23 @@
         if(!NGG()||!S.fight||S.dead||(m.sg|0)!==S.seg) return;
         const L=SEGPH[S.seg]||[];if(m.ph&&m.ph!==X.ph&&L.includes(m.ph)) xBegin(m.ph);else if(!m.ph&&X.ph) xReset();
         if((m.ph||null)!==X.ph) return;X.wv=m.wv|0;S.khp=+m.kh||0;S.ki=m.ki|0;S.kills=m.kl|0;},
+      at:n=>{const e=E.find(x=>x.nid===n);return e?e.P.p:null;},// 1.11 방장: 그 적의 자리 ('h3' 거리 확인)
+      vl:VL,vc:V3C,// 1.11 시험: 리충성이 따라가는 사람 (방장) · 손님이 받은 'v3' 수
+      lj:()=>{const ph=EXT()&&RESUME.includes(S.beat)&&PH3.includes(X.ph)?X.ph:'',V=S.ko&&W.me&&W.me.vis?W.me.p:me.p;return{beat:S.beat||'meet',o:ph?{cp:{ph}}:undefined,ko:S.ko?1:0,p:V.map(r2),st:r2(S.t),row:S.i|0};},// 1.11 방장: 늦게 온 손님에게 — 지금 장면 · 단계 · 고혁명 조작 · 리충성(없으면 나) 자리 · 시계 · 대본 줄
+      late(b,o,ko,p,st){// 1.11 손님이 늦게 들어옴: 방장의 장면 (전투 = 그 단계 체크포인트 — go 가 다시 확인) · 시계 · 방장이 고혁명 조작이면 나도 · 전투 중이면 리충성 곁에서 3초 무적
+        if(!NGG()) return;
+        go(typeof b==='string'?b:'meet',o&&typeof o==='object'?o:undefined);
+        typeof st==='number'&&isFinite(st)&&st>S.t&&(S.t=st);
+        if(ko&&!S.ko&&S.arm) koOn();
+        const q=Array.isArray(p)&&p.length===3&&p.every(v=>Number.isFinite(v)&&ab(v)<1e4)?p:null;
+        if(q&&S.arm){const a=R()*2*PI;me.p=col([q[0] + sin(a)*1.4,me.p[1],q[2] + cos(a)*1.4],.3);S.iv=S.t + 3;}
+     },
+      v3(m){// 1.11 손님: 방장이 보낸 보이기만 — 리충성 투척단검 (맞아도 피해 없음 · mr) · 저격수 총구 반짝 (그 번호의 대리) · 적 총탄 자국
+        if(!NGG()||!S.on) return;const arr=a=>Array.isArray(a)?a:[],ok3=a=>Array.isArray(a)&&a.length===3&&a.every(v=>Number.isFinite(v)&&ab(v)<1e4);
+        for(const k of arr(m.n).slice(0,6)) if(Array.isArray(k)&&ok3(k[0])&&ok3(k[1])){kn.fly.push({p:k[0].slice(),v:k[1].slice(),s:0,yaw:Number.isFinite(k[2])?k[2]:0,t:0,npc:1,mr:1});V3C.n++;}
+        for(const n of arr(m.g).slice(0,6)){const e=PXM.get(n|0);if(e&&!e.P.dead){glint(e);V3C.g++;}}
+        for(const q of arr(m.h).slice(0,16)) if(ok3(q)){try {G.fx.burst('hit',q,{size:.1});} catch (x){}V3C.h++;}
+     },
       mk:()=>mark()}};// 온라인 스토리 3 (mod_coop): 내 몸
   api.dif={hurt:d=>hurt(d),pHit:()=>pHit(),react:()=>react()};// 테스트 훅 (verify_diff): 게임이 쓰는 바로 그 함수
   // 1.06 확장 시험 훅 (verify_story3): X 단계 상태 · XT 조절 표 · PH3 · XBEATS · RESUME · resume(ph) · koHurt(d) · xwin() 지금 단계를 끝냄 (적 · 대기열 정리 → 다음 단계 / 관문 — 대본으로 돌아가는지 확인용)
