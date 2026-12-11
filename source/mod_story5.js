@@ -1082,7 +1082,7 @@
         if(!pk) faceE(e);
      }
       if(dif('nade',0)>0&&!e.nd&&!e.vis&&S.beat==='b2'&&G.hazard&&G.hazard.nadeOK&&G.hazard.nadeOK()&&S.t - (e.lost??-99)>=XT.nade.lost&&S.t - (e.seen??-99)<=XT.nade.seen){// 1.06 수류탄 (쉬움 0 — 아무것도 안 뽑음)
-        const q=N5H()?nt5(e):null,d=dxz(P.p,q?q.p:me.p);if(d>=XT.nade.r[0]&&d<=XT.nade.r[1]&&(q?camp5(q):G.hazard.camper(me.p))>=XT.nade.camp){e.nd=1;q&&(e.ng=q.pid);e.thr=XT.nade.wind*dif('re');P.pose='throw';P.aim=null;continue;}// 온라인: 마지막에 본 손님에게 (그 손님의 거리 · 머문 시간)
+        const q=N5H()?nt5(e):null,d=dxz(P.p,q?q.p:me.p);if(nk5(q)&&d>=XT.nade.r[0]&&d<=XT.nade.r[1]&&(q?camp5(q):G.hazard.camper(me.p))>=XT.nade.camp){e.nd=1;q&&(e.ng=q.pid);e.thr=XT.nade.wind*dif('re');P.pose='throw';P.aim=null;continue;}// 온라인: 마지막에 본 손님에게 (그 손님의 거리 · 머문 시간)
       }
       const tg=e.tg;
       if(tg){
@@ -1398,7 +1398,7 @@
     }
     const h=G.hazard,N=XT.nade;
     if(!e.nd&&!e.vis&&h&&h.nadeOK&&h.nadeOK()&&S.t - e.lost>=N.lost&&S.t - e.seen<=N.seen){
-      const q=N5H()?nt5(e):null,d=dxz(P.p,q?q.p:me.p);if(d>=N.r[0]&&d<=N.r[1]&&(q?camp5(q):h.camper(me.p))>=N.camp){e.nd=1;q&&(e.ng=q.pid);e.thr=N.wind*dif('re');P.pose='throw';P.aim=null;return 0;}// 온라인: 마지막에 본 손님에게
+      const q=N5H()?nt5(e):null,d=dxz(P.p,q?q.p:me.p);if(nk5(q)&&d>=N.r[0]&&d<=N.r[1]&&(q?camp5(q):h.camper(me.p))>=N.camp){e.nd=1;q&&(e.ng=q.pid);e.thr=N.wind*dif('re');P.pose='throw';P.aim=null;return 0;}// 온라인: 마지막에 본 손님에게
     }
     const tg=e.tg;
     if(tg){
@@ -1815,6 +1815,7 @@
     e.vis=w;
   }
   const nt5=e=>e.lw>=0&&M5().find(m=>m.pid===e.lw)||null;// 방장: 수류탄 표적 = 마지막에 본 손님 (없거나 쓰러졌으면 나)
+  const nk5=q=>!!q||!S.dead||!N5H();// 방장: 던질 사람이 있음 (손님 q 또는 서 있는 나) — 내가 쓰러졌고 손님도 없으면 안 던짐 (하나뿐인 수류탄을 xThrow 에서 버리지 않게) · 혼자 놀이는 늘 참
   function camp5(q){const L=CP5.get(q.pid);if(!L) return 0;let t0=S.t;for(let i=L.length - 1;i>=0;i--){const s=L[i];if(H(s[1] - q.p[0],s[2] - q.p[2])>=2) break;t0=s[0];}return S.t - t0;}// 손님이 지금 자리 2 m 안에 머문 시간 (G.hazard.camper 와 같은 식)
   function cpRec(){for(const m of M5()){let L=CP5.get(m.pid);if(!L) CP5.set(m.pid,L=[]);const z=L[L.length - 1];if(!z||S.t - z[0]>=.25){L.push([S.t,m.p[0],m.p[2]]);while (L.length&&S.t - L[0][0]>30) L.shift();}}}// .25초마다 · 30초
   function rpgGo(o,tg,sp){G.hazard.rocket(o,tg,HZD,Object.assign({speed:sp},N5H()&&{onImpact:r5}))&&N5H()&&N5X('v5',{r:[o,tg,sp]});}// 적 로켓 (온라인: 손님 화면에 같은 로켓 — 보이기만 · 터지면 r5)
