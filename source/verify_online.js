@@ -747,9 +747,9 @@ const SPY = seed => `(()=>{let s=${seed};const nx=()=>{s=s+0x6D2B79F5|0;let t=Ma
     await ev(A, () => { const m = G.story4.me; m.p = [0, m.p[1], 34]; G.story4.S.plate = 100; });
     const at = await until(() => ev(H, () => { const r = G.coop.D.RP.get(1); return !!r && Math.hypot(r.p[0], r.p[2] - 34) < 1.5; }), 5000, 1);// 방장이 A 의 새 자리를 받을 때까지
     await round(2);
-    const c0 = at ? await ev(H, () => G.story4.net.campG(1)) : -1, n0 = await ev(H, () => G.story4.D.ng || 0);
+    const c0 = at ? await ev(H, () => G.story4.net.campG(1)) : -1, n0 = await ev(H, () => G.story4.D.ng || 0), z0 = await ev(A, () => G.hazard.D.nade);// z0 = 던지기 전 (거울 수류탄은 던질 때 셈)
     const th = await until(() => ev(H, ng => { const t = G.story4.net.nadeT(1); return (G.story4.D.ng || 0) > ng && [t, +G.story4.net.campG(1).toFixed(1), G.story4.D.ng]; }, n0), 90000, 4);// 시험 훅: 3초 전에 A 를 봤다고 놓고 규칙을 돌림 (머문 초 · 거리 · 간격은 실제 규칙)
-    const z0 = await ev(A, () => G.hazard.D.nade), h0 = await ev(H, () => G.story4.D.src.nade || 0);
+    const h0 = await ev(H, () => G.story4.D.src.nade || 0);
     await Promise.all([A, B].map(p => ev(p, () => { __d4.length = 0; })));
     const nh = th && await until(() => ev(A, () => __d4.includes('nade') && [__d4.slice(-4), G.hazard.D.nade]), 20000, 2);
     await round(20);
