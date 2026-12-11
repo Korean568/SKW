@@ -544,7 +544,7 @@
     const o=K().office;
     const dq=S.g==='office'&&!S.win?who(p=>dxz(p,o.door)<v.door):null;// 1.11 온라인: 누구든 문 앞에 오면 (그 사람 · 혼자 = 나)
     if(dq){
-      S.win=S.t;const u=oIn();if(dxz(Lr.p,o.door)>6) Lr.p=crumb(1,dq,dq===ld?S.tr:[]);// 멀면 문 앞에 온 그 사람 뒤로 (1.11 따라가던 사람이 아니면 발자국 없이 그 사람 뒤 1.6 m)
+      S.win=S.t;const u=oIn();if(dxz(Lr.p,o.door)>6) Lr.p=crumb(1,dq,dxz(dq.p,ld.p)<.05?S.tr:[]);// 멀면 문 앞에 온 그 사람 뒤로 (1.11 따라가던 사람이 아니면 발자국 없이 그 사람 뒤 1.6 m · 방장의 ld 는 새 객체라 자리로 비교)
       walk(Lr,[offAt(o.door,u,-1),offAt(o.door,u,1.2),at(o.centre)],1.8,Q=>{Q.yaw=yawTo(Q.p,me.p);Q.look=eyeMe();});return;
    }
     if(Lr.wp) return;// 집무실로 걸어 들어가는 중 (npc)
