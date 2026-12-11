@@ -30,7 +30,7 @@
     '쏴라!':'Shoot!','[클릭]':'[Click]',
     // 결말 (K7 안내 · 배드엔딩 끝 카드 — '김민철 하사가 쓰러졌다' · '처음 화면' 은 mod_en1 · mod_i18n)
     '리옥선이 장전을 마치기 전에 머리나 몸통을 쏴라':'Shoot her head or body before Ri Ok-seon finishes reloading',
-    '북한 승리':'North Korea wins',
+    '조선민주주의인민공화국 승리':"Democratic People's Republic of Korea wins",'대한민국 승리':'Republic of Korea wins',
     // 대사 — 폐허 · 헬기
     '그럼 다들 복수를 시작해봅시다!!':"Then let's all begin our revenge!!",
     '내 타고 온 직승기로 같이 가자우.':'Let us go together — in the chopper I came in.',

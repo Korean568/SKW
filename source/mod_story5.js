@@ -668,7 +668,7 @@
       later(1.3,()=>sfx('door',{gain:.5,rate:.45}));// 바닥에 쓰러지는 소리
       later(1.55,()=>{S.bkT=1;S.bkR=2.4;});
    }
-    if(a==='after') S.endK==='bad'?badEnd():after3();// 배드엔딩: 북한 승리 카드 (3인칭 결말 · 크레딧 없음)
+    if(a==='after') S.endK==='bad'?badEnd():after3();// 배드엔딩: 크레딧 → 조선민주주의인민공화국 승리 카드 · 해피엔딩: 3인칭 결말 → 크레딧 → 대한민국 승리 카드
     if(a==='credits') credits();
     if(a==='end') end();
  }
@@ -775,12 +775,12 @@
     G.credits&&G.credits.on&&G.credits.stop();
     S.jmp||G.story&&G.story.done&&G.story.done();// 캠페인 끝: 이어하기 기록 지움 (홈의 캠페인 칸은 처음부터만) · 주소 장면 점프로 온 판은 아님
     const e=ui.end;if(!e) return;
-    e.innerHTML='<h2>스토리 5 — 끝</h2><p class=c>주석궁 외부, 폐허가 된 서강시 : 복수 · 대한민국편</p><div><button>처음 화면</button></div>';// 마지막 카드: 처음 화면만 (캠페인 — 다시 하기 · 장 고르기 없음)
+    e.innerHTML='<h2>대한민국 승리</h2><p class=c>주석궁 외부, 폐허가 된 서강시 : 복수 · 대한민국편</p><div><button>처음 화면</button></div>';// 마지막 카드: 처음 화면만 (캠페인 — 다시 하기 · 장 고르기 없음)
     e.querySelector('button').onclick=()=>{e.style.display='none';G.story&&G.story.title?G.story.title():(stop(),location.reload());};
     e.style.display='grid';
  }
   // 결말 판정 (하나뿐): 'good' = 리옥선의 장전이 끝나기 전에(RL 초) 머리 · 몸통 명중 → 리옥선 사망 → 해피엔딩 · 크레딧
-  //   'bad' = 늦음 · 팔다리 · 빗나감 → 장전을 마친 리옥선이 김민철의 심장을 쏨 → 부여잡기 · 쓰러짐 → 북한 승리 카드 → 처음 화면
+  //   'bad' = 늦음 · 팔다리 · 빗나감 → 장전을 마친 리옥선이 김민철의 심장을 쏨 → 부여잡기 · 쓰러짐 → 크레딧 → 조선민주주의인민공화국 승리 카드 → 처음 화면
   //   결과는 S.endK — 온라인 손님은 방장의 결과로 endPick(k) 만 부르면 같은 결말 (api.endPick)
   function endPick(k,net){
     if(S.endK||k!=='good'&&k!=='bad'||N5G()&&!net) return;S.endK=k;D.endK=k;N5H()&&G.coop.e5(k);showP(0);ui.k.style.opacity=0;S.hintT=0;// 온라인: 방장의 결과만 · 손님에게 보냄
@@ -793,10 +793,10 @@
       later(.42,()=>{S.red=.85;S.jolt={t:S.t,p:.1,r:-.08};sfx('hit',{gain:1,rate:.5});S.hp=18;S.hitMe=1;});
    });
  }
-  function badEnd(){// 배드엔딩 (검은 화면 위): 엔딩 크레딧 (1.12 — 쓰러진 이들 = 배드엔딩 목록) → 끝 카드 북한 승리 → 처음 화면 — 엔딩을 본 표시 없음 · 캠페인 저장(이어하기 = 3번째 전투)은 그대로
+  function badEnd(){// 배드엔딩 (검은 화면 위): 엔딩 크레딧 (1.12 — 쓰러진 이들 = 배드엔딩 목록) → 끝 카드 조선민주주의인민공화국 승리 → 처음 화면 — 엔딩을 본 표시 없음 · 캠페인 저장(이어하기 = 3번째 전투)은 그대로
     S.beat='end';S.nx=1e9;S.mode='';S.tk=1;S.tkA=null;G.timeK=1;S.slowV=0;showDl(0);showP(0);document.pointerLockElement&&document.exitPointerLock();G.hazard&&G.hazard.clear();
     const e=ui.end,card=()=>{if(!e||S.beat!=='end'||!S.on) return;
-      e.innerHTML='<h2>북한 승리</h2><p class=c>김민철 하사가 쓰러졌다</p><div><button>처음 화면</button></div>';
+      e.innerHTML='<h2>조선민주주의인민공화국 승리</h2><p class=c>김민철 하사가 쓰러졌다</p><div><button>처음 화면</button></div>';
       e.querySelector('button').onclick=()=>{e.style.display='none';G.story&&G.story.title?G.story.title():(stop(),location.reload());};
       e.style.display='grid';};
     S.bk=S.bkT=1;ui.bk&&(ui.bk.style.opacity=1);// 크레딧 뒤도 검은 화면 그대로

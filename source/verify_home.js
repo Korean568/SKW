@@ -207,7 +207,7 @@ const TXT = `const txt=r=>{let s='';const w=document.createTreeWalker(r,5,{accep
     say(r.x1.ov === 'grid' && r.x1.view === 'home' && !r.x1.tr && !r.x1.on.length && !r.x1.s1 && r.x1.end === 'none' && r.x2.card && JSON.stringify(r.x2.after.on) === '[2]' && r.x2.after.beat !== 'end' && !r.x2.after.tr,
       'chain cancel: 처음 화면으로 from the pause menu during a card stays on the home · a scene jump (restart) cancels the pending switch: ' + JSON.stringify({ x1: r.x1, x2: r.x2 }));
     const c5 = r.c5;
-    say(c5.save0 === 5 && c5.cr.on && c5.cr.save === 0 && c5.end.end === 'grid' && !c5.end.card && c5.end.h2 === '스토리 5 — 끝' && JSON.stringify(c5.end.btn) === '["처음 화면"]' && c5.home.ov === 'grid' && c5.home.view === 'home' && !c5.home.on.length && !c5.ct && c5.nw
+    say(c5.save0 === 5 && c5.cr.on && c5.cr.save === 0 && c5.end.end === 'grid' && !c5.end.card && c5.end.h2 === '대한민국 승리' && JSON.stringify(c5.end.btn) === '["처음 화면"]' && c5.home.ov === 'grid' && c5.home.view === 'home' && !c5.home.on.length && !c5.ct && c5.nw
       && !r.errs.length && !logs.length, 'Story 5: credits clear the save · final card has only 처음 화면 → home, Campaign panel offers only 처음부터: ' + JSON.stringify(c5) + (r.errs.length || logs.length ? ' ' + JSON.stringify([r.errs, logs.slice(0, 3)]) : ''));
     await p.close();
   }

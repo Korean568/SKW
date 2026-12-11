@@ -79,7 +79,7 @@ function expected() {
   const botCheck = (r, logs, tag, nstruct) => {
     const D = r.D, ord = BEATS.every((x, k) => r.beats.indexOf(x) === k) && r.beats.length === BEATS.length;
     const dur = { b1: +(r.bt.jump - r.bt.b1).toFixed(1), b2: +(r.bt.door - r.bt.b2).toFixed(1), b3: +(r.bt.final - r.bt.b3).toFixed(1) };
-    say(ord && r.cred === 1 && /스토리 5 — 끝|Story 5 — The End/.test(r.end || ''), `${tag} reaches the end card through the ending credits, beats in order: ${r.beats.join(' ')} (${r.steps} steps, story ${r.t} s, battles ${JSON.stringify(dur)})`);
+    say(ord && r.cred === 1 && /대한민국 승리|Republic of Korea wins/.test(r.end || ''), `${tag} reaches the end card through the ending credits, beats in order: ${r.beats.join(' ')} (${r.steps} steps, story ${r.t} s, battles ${JSON.stringify(dur)})`);
     say(JSON.stringify(D.lines) === JSON.stringify(EXP), `${tag} D.lines = script (${D.lines.length}/26)`);
     say(JSON.stringify(r.dom) === JSON.stringify(EXP) && r.paren === 0, `${tag} #dl shows exactly the 26 lines, never '(' or ')' (dom ${r.dom.length}, paren hits ${r.paren})` + (JSON.stringify(r.dom) === JSON.stringify(EXP) ? '' : ' ' + JSON.stringify(r.dom.filter((x, k) => JSON.stringify(x) !== JSON.stringify(EXP[k])).slice(0, 3))));
     say(D.b1.kills === 100 && D.b1.sd === nstruct && D.b1.forced === 0 && D.b1.shots > 0 && D.b1.hits > 0 && D.b2.kills === 25 && D.b2.shots > 0 && D.b2.hits > 0 && D.b3.kills === 2,
@@ -174,7 +174,7 @@ function expected() {
       dispatchEvent(new MouseEvent('mousedown',{button:0}));for(let j=0;j<30;j++){${STEP}}const okDead=!!S5.W.ok.dead;
       for(i=0;i<3000&&document.getElementById('end').style.display!=='grid';i++){${STEP}}
       return {kshot:S5.D.kshot,shown,k,okDead,end:document.getElementById('end').style.display,endTxt:document.getElementById('end').innerText,timeK:G.timeK,beat:S.beat,errs:G.errors.slice()};})()`);
-    say(r.kshot && r.kshot.auto === 0 && r.shown !== 'none' && r.k === 'Enter' && r.okDead && r.end === 'grid' && /스토리 5 — 끝/.test(r.endTxt) && r.timeK === 1 && !r.errs.length && !logs.length, 'kshot via click → end card: ' + JSON.stringify(r) + ' ' + JSON.stringify(logs.slice(0, 3)));
+    say(r.kshot && r.kshot.auto === 0 && r.shown !== 'none' && r.k === 'Enter' && r.okDead && r.end === 'grid' && /대한민국 승리/.test(r.endTxt) && r.timeK === 1 && !r.errs.length && !logs.length, 'kshot via click → end card: ' + JSON.stringify(r) + ' ' + JSON.stringify(logs.slice(0, 3)));
     await p.close();
   }
   // f) 슬로 모션을 실제 G.tick 으로: G.dt = .05·S.tk · 대사 시계(S.t)는 그대로 .05
@@ -597,7 +597,7 @@ function expected() {
       G.story.save(5);G.story.begin(5);S5.go('credits');for(let j=0;j<40;j++){${STEP}}C.skip();for(let j=0;j<3;j++){${STEP}}o.end2=document.getElementById('end').style.display;o.save2=G.story.saved();
       document.getElementById('end').style.display='none';S5.start();for(let j=0;j<3;j++){${STEP}}o.retry={beat:S.beat,on:S5.on,cr:C.on,music:G.sfx.mode(),cls:document.documentElement.classList.contains('cred'),timeK:G.timeK};
       o.errs=G.errors.slice();return o;})()`);
-    say(r.secs >= 90 && r.secs <= 112 && r.fdEnd > .95 && r.uiEnd < .05 && !r.flash.length && r.beat === 'end' && !r.on && r.music === 'off' && r.bk > .95 && /스토리 5 — 끝/.test(r.end) && JSON.stringify(r.btns) === '["처음 화면"]' && !/다시 하기/.test(r.end) && r.save0 === 0 && r.save === 0 && r.save2 === 0 && r.ends.skip === 0 && !r.cls && r.crDisp === 'none'
+    say(r.secs >= 90 && r.secs <= 112 && r.fdEnd > .95 && r.uiEnd < .05 && !r.flash.length && r.beat === 'end' && !r.on && r.music === 'off' && r.bk > .95 && /대한민국 승리/.test(r.end) && JSON.stringify(r.btns) === '["처음 화면"]' && !/다시 하기/.test(r.end) && r.save0 === 0 && r.save === 0 && r.save2 === 0 && r.ends.skip === 0 && !r.cls && r.crDisp === 'none'
       && r.title.ov === 'grid' && !r.title.on && r.title.music === 'calm' && !r.title.cr && r.title.view === 'home' && r.title.ct === 'none' && r.end2 === 'grid' && r.retry.beat === 'intro' && r.retry.on && !r.retry.cr && r.retry.music === 'calm' && !r.retry.cls && r.retry.timeK === 1 && !r.errs.length,
       `credits roll to the end at normal speed (${r.secs} s) → black (no lit frame between the fade and the card) → end card (music off, only 처음 화면, campaign save cleared when the credits start) · 처음 화면 → home (Campaign panel: no 이어하기) · restart → Story 5 intro, nothing left over: ` + JSON.stringify(r));
     // 5) 건너뛰기: Esc (PC판: 일시정지 메뉴가 아니라 건너뛰기) · Enter · '건너뛰기 ▸' 버튼 → 끝 카드

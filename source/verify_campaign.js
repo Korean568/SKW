@@ -739,7 +739,7 @@ async function campaign(browser, G0, CHOICE, Q, OUT) {
       // 4) 끝 카드 → 처음 화면
       const fc = await p.evaluate(() => { const e = document.getElementById('end'); return { text: e.innerText.replace(/\s+/g, ' ').trim(), btn: [...e.querySelectorAll('button')].map(b => b.textContent), save: G.story.saved(), ls: localStorage.getItem('skw-campaign'), ends: G.credits.D.ends.slice(), maxFF: G.credits.D.maxFF, len: G.credits.K.len }; });
       R.final = fc;
-      say(/스토리 5 — 끝/.test(fc.text) && JSON.stringify(fc.btn) === JSON.stringify(['처음 화면']) && fc.save === 0 && fc.ls === null, `끝 카드: '${fc.text}' · 버튼 ${JSON.stringify(fc.btn)} · 저장 ${fc.save}`);
+      say(/대한민국 승리/.test(fc.text) && JSON.stringify(fc.btn) === JSON.stringify(['처음 화면']) && fc.save === 0 && fc.ls === null, `끝 카드: '${fc.text}' · 버튼 ${JSON.stringify(fc.btn)} · 저장 ${fc.save}`);
       await realClick('#end button'); await p.evaluate(() => __cp.ticks(3));
       h = await home();
       say(h.ov === 'grid' && h.view === 'home' && !h.any && h.end === 'none' && h.save === 0 && h.ls === null, `처음 화면 → 홈 (저장 없음) ${JSON.stringify({ ov: h.ov, view: h.view, end: h.end, music: h.music })}`);
