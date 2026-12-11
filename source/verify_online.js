@@ -562,10 +562,62 @@ const SPY = seed => `(()=>{let s=${seed};const nx=()=>{s=s+0x6D2B79F5|0;let t=Ma
     await ev(A, () => { G.story4.hurt(0, 1); G.story4.hurt(0, 1); }); await round(2);
     const dn = await ev(A, () => { const d = document.getElementById('s4d'); return [G.story4.S.dead, G.story4.S.dn, d.style.display, d.querySelector('button').style.display, d.querySelector('small').textContent]; });
     const hd = await ev(H, () => [G.story4.S.dead, document.getElementById('s4d').style.display]);
+    const deadA = () => Promise.all([H, B].map(p => ev(p, () => { const r = G.coop.D.RP.get(1); return r ? !!r.dead : null; })));
+    const df = await until(async () => { const r = await deadA(); return r.every(x => x === true) && r; }, 6000, 2);// 1.11: 쓰러진 손님 A → 방장 (입력) · 손님 B (사진 쓰러짐 비트)
     const up = await until(async () => { const r = await ev(A, () => [G.story4.S.dead, G.story4.S.dn, G.story4.S.plate, document.getElementById('s4d').style.display]); return !r[0] && !r[1] && r[2] === 100 && r[3] === 'none' && r; }, 30000, 8);
+    const du = await until(async () => { const r = await deadA(); return r.every(x => x === false) && r; }, 6000, 2);
+    say(!!df && !!du, 's4 쓰러짐 비트 (1.11): 방장 · 손님 B 가 손님 A 의 쓰러짐을 봄 → 일어나면 꺼짐 ' + JSON.stringify([df, du]));
     const hu = await ev(H, () => [G.story4.S.dead, G.story4.S.mode, document.getElementById('s4d').style.display]);
     say(dn[0] === 1 && dn[1] === 1 && dn[2] === 'grid' && dn[3] === 'none' && /초 뒤 집결지에서 다시/.test(dn[4]) && !hd[0] && hd[1] === 'none' && !!up && !hu[0] && hu[1] === 'foot', 's4 전투: 손님 쓰러짐 → 10초 뒤 집결지 (방장은 계속) ' + JSON.stringify([dn, hd, up, hu]));
-    await ev(H, () => G.params.delete('god')); await ev(B, () => G.params.delete('god'));
+    // ── 1.11 (스토리 4 나머지 공유): RPG ◆ · 머무는 손님에게 수류탄 · 수색은 방장이 정함 ──
+    await ev(A, () => G.params.set('god', ''));
+    await ev(H, () => G.coop.test.jump('lz', { cp: { w: 1 } }));// 2번째 공격 (RPG 1)
+    const lz2 = await until(async () => { const r = await all(() => G.story4.S.beat + '|' + G.story4.S.mode + '|' + G.story4.S.w); return r.every(x => x === 'lz|foot|1') && r; }, 15000);
+    const rq = await until(() => ev(H, () => { const S = G.story4.S; if (!S.wv) return false; const i = S.q.indexOf('rpg'); i > 0 && (S.q.splice(i, 1), S.q.unshift('rpg')); return S.q[0] === 'rpg' || G.story4.E.some(e => e.k === 'rpg'); }), 30000, 4);// 시험: RPG 를 먼저 나오게
+    const tl = await until(async () => {
+      const h = await ev(H, () => { const S = G.story4.S, E = G.story4.E, r = E.find(e => e.k === 'rpg' && !e.P.dead); S.hh = 100; if (!r) { S.q[0] !== 'rpg' && S.q.unshift('rpg'); const a = E.filter(e => !e.P.dead && e.k === 'r'); a.length >= 4 && G.story4.net.hit(a[0].nid, 999, 'head'); return 0; }
+        r.hp = Math.max(r.hp, 1e6); return r.tel > 0 ? r.nid : 0; });// 시험: RPG 가 아군 사격에 먼저 쓰러지지 않게 · 헬기는 100 으로 · 자리가 없으면 소총수 하나를 치움
+      if (!h) return null;
+      const g = await Promise.all([A, B].map(p => ev(p, n => { const e = G.story4.E.find(x => x.px && x.nid === n); if (!e) return null; const m = G.story4.me, y = [m.p[0], m.p[1] + 1.6, m.p[2]], c = e.P.p;
+        m.yaw = Math.atan2(c[0] - y[0], c[2] - y[2]); m.pit = Math.atan2(c[1] + 1.2 - y[1], Math.hypot(c[0] - y[0], c[2] - y[2]));
+        const pj = G.project; G.project = () => [innerWidth / 2, innerHeight / 3, 1]; try { __st(); } finally { G.project = pj; }// STEP 은 viewProj 를 갱신하지 않음 → 투영만 화면 안으로 놓고 표지 길을 1 틱 돌림
+        return [e.tel, [...document.querySelectorAll('.s4mk')].filter(d => d.style.display === 'block' && d.className === 's4mk').length]; }, h)));
+      return g.every(x => x && x[0] > 0 && x[1] > 0) && [h, g];
+    }, 90000, 2);
+    const tf = tl && await until(async () => { const h = await ev(H, n => { const e = G.story4.E.find(x => x.nid === n); return !e || e.P.dead || !(e.tel > 0); }, tl[0]); const g = await Promise.all([A, B].map(p => ev(p, n => { const e = G.story4.E.find(x => x.px && x.nid === n); return !e || !(e.tel > 0); }, tl[0]))); return h && g.every(Boolean) && [h, g]; }, 15000, 2);
+    await ev(H, () => { for (const e of G.story4.E) e.hp > 1e5 && (e.hp = 100); G.story4.S.hh = 100; });// 시험 보호를 풂
+    say(!!lz2 && !!rq && !!tl && !!tf, 's4 RPG ◆ (1.11): 방장 RPG 가 겨눔 → 손님 A · B 의 같은 적 모습에 ◆ (화면 표지) → 쏘거나 쓰러지면 꺼짐 ' + JSON.stringify([lz2, tl, tf]));
+    // 머무는 손님 A → 소총수가 A 발밑에 수류탄 → A 만 다침 (d4 'nade') · B · 방장은 아님 · A 화면에 같은 수류탄 (z4)
+    await Promise.all([A, B].map(p => ev(p, () => { window.__d4 = []; const n = G.story4.net, o = n.dmg; n.dmg = function (m) { __d4.push(m.k || 'b'); return o.apply(this, arguments); }; })));
+    await ev(A, () => { const m = G.story4.me; m.p = [0, m.p[1], 34]; G.story4.S.plate = 100; });
+    const at = await until(() => ev(H, () => { const r = G.coop.D.RP.get(1); return !!r && Math.hypot(r.p[0], r.p[2] - 34) < 1.5; }), 5000, 1);// 방장이 A 의 새 자리를 받을 때까지
+    await round(2);
+    const c0 = at ? await ev(H, () => G.story4.net.campG(1)) : -1, n0 = await ev(H, () => G.story4.D.ng || 0);
+    const th = await until(() => ev(H, ng => { const t = G.story4.net.nadeT(1); return (G.story4.D.ng || 0) > ng && [t, +G.story4.net.campG(1).toFixed(1), G.story4.D.ng]; }, n0), 90000, 4);// 시험 훅: 3초 전에 A 를 봤다고 놓고 규칙을 돌림 (머문 초 · 거리 · 간격은 실제 규칙)
+    const z0 = await ev(A, () => G.hazard.D.nade), h0 = await ev(H, () => G.story4.D.src.nade || 0);
+    await Promise.all([A, B].map(p => ev(p, () => { __d4.length = 0; })));
+    const nh = th && await until(() => ev(A, () => __d4.includes('nade') && [__d4.slice(-4), G.hazard.D.nade]), 20000, 2);
+    await round(20);
+    const nb = await ev(B, () => __d4.filter(k => k === 'nade').length), nH = await ev(H, () => [G.story4.D.src.nade || 0, G.story4.S.dead]);
+    say(c0 >= 0 && c0 < 5 && !!th && th[1] >= 5 && !!nh && nh[1] > z0 && nb === 0 && nH[0] === h0 && !nH[1], 's4 수류탄 (1.11): 5초 넘게 머문 손님 A 발밑 → A 만 폭발 피해 (B · 방장 아님) · A 화면에 같은 수류탄 ' + JSON.stringify([c0, th, nh, z0, nb, nH, h0]));
+    // 수색: 방장이 정함 — A 가 찾음 (E 3초) → 방장 · B 도 같은 자리 · 같은 수 · 보상은 A 만 · B 혼자 끝내기 안 됨 · 방장이 끝내면 함께 끝
+    await ev(H, () => G.story4.xwin());
+    const so = await until(async () => { const r = await all(() => { const s = G.story4.S.sr; return s ? [s.k, s.d.length, s.done] : null; }); return r.every(x => x && x[0] === 0 && x[1] === 6 && !x[2]) && r; }, 10000, 2);
+    const si = 2, sg0 = await ev(H, i => [G.story4.S.sr.sg[i], G.story4.D.sgs || 0], si), sp0 = await all(() => G.story4.S.spare);
+    await ev(A, i => { const S = G.story4.S, m = G.story4.me; S.spare = 1; const q = S.sr.P[i]; m.p = [q[0], m.p[1], q[2]]; G.keys.KeyE = false; }, si); await round(4);
+    await ev(A, () => { G.keys.KeyE = true; });
+    const fs = await until(async () => { const r = await all(i => { const S = G.story4.S, s = S.sr; return s && s.d[i] ? [s.k, s.d.join(''), S.obj, S.spare] : null; }, si); return r.every(Boolean) && r; }, 20000, 2);
+    await ev(A, () => { G.keys.KeyE = false; });
+    const sg1 = await ev(H, () => G.story4.D.sgs || 0), loc = await ev(A, () => G.story4.E.filter(e => !e.px).length);
+    say(!!so && !!fs && fs.every(x => x[0] === 1 && x[1] === fs[0][1] && x[2] === fs[0][2]) && fs[1][3] === 2 && fs[0][3] === sp0[0] && fs[2][3] === sp0[2] && (sg0[0] !== 1 || sg1 > sg0[1]) && loc === 0,
+      's4 수색 (1.11): 손님 A 가 찾은 자리 → 방장 · B 도 찾음 · 같은 수 · 보상은 A 만 · 낙오병은 방장 ' + JSON.stringify([fs, sp0, sg0, sg1, loc]));
+    const bw = await ev(B, () => [G.story4.swin(), G.story4.S.sr.done]); await round(4);
+    const bd = await all(() => G.story4.S.sr.done);
+    await ev(H, () => G.story4.swin());
+    const sx = await until(async () => { const r = await all(() => { const s = G.story4.S.sr; return s && s.done && s.k === 6 && G.story4.S.obj; }); return r.every(Boolean) && r; }, 6000, 1);
+    const sw = await until(async () => { const r = await all(() => G.story4.S.mode); return r.every(x => x === 'safe') && r; }, 15000, 2);
+    say(bw[0] === false && !bw[1] && bd.every(x => !x) && !!sx && new Set(sx).size === 1 && !!sw, 's4 수색 끝 (1.11): 손님은 혼자 끝내지 않음 · 방장이 끝내면 모두 끝 (6/6) → 모두 모으기 ' + JSON.stringify([bw, bd, sx, sw]));
+    await ev(H, () => G.params.delete('god')); await ev(B, () => G.params.delete('god')); await ev(A, () => G.params.delete('god'));
     // 끝 → 장 넘김 카드 (모두) → 방장 넘김 → 모두 함께 스토리 5 (1.09)
     await ev(H, () => G.coop.test.jump('end'));
     const ec = await until(async () => { const r = await all(() => { const e = document.getElementById('end'); return e && e.style.display === 'grid' ? e.innerText.replace(/\s+/g, ' ') : ''; }); return r.every(Boolean) && r; }, 30000, 6);
