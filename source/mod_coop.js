@@ -260,8 +260,8 @@
     const s2=K.sn===3?null:SX();
     if(s2){// 스토리 2 · 4: 원점 0 (마을 좌표 ±150 m) · 사람 = 나 + 손님 · 인물 = 대본 인물 (고정 번호)
       const P=[],L=[],b=body2();
-      P.push({pid:K.pid,f:(K.away?2:0)|(b.ads?8:0)|(b.run?16:0)|32,p:b.p,yaw:b.yaw,pit:b.pit,gun:G.arms&&G.arms.cur||(K.sn===2?'akm':'k2c1'),cr:0,ins:0});
-      for(const r of RP.values()) if(r.fps&&fresh(r)&&K.ing.has(r.pid)) P.push({pid:r.pid,f:(r.away?2:0)|(r.ads?8:0)|(r.run?16:0)|32,p:r.p,yaw:r.yaw,pit:r.pit,gun:r.gun,cr:0,ins:0});
+      P.push({pid:K.pid,f:(K.sn===4&&b.dead?1:0)|(K.away?2:0)|(b.ads?8:0)|(b.run?16:0)|32,p:b.p,yaw:b.yaw,pit:b.pit,gun:G.arms&&G.arms.cur||(K.sn===2?'akm':'k2c1'),cr:0,ins:0});// 스토리 4: 쓰러짐 비트 (1.11)
+      for(const r of RP.values()) if(r.fps&&fresh(r)&&K.ing.has(r.pid)) P.push({pid:r.pid,f:(K.sn===4&&r.dead?1:0)|(r.away?2:0)|(r.ads?8:0)|(r.run?16:0)|32,p:r.p,yaw:r.yaw,pit:r.pit,gun:r.gun,cr:0,ins:0});
       for(const [nid,Q] of s2.net.ids()) L.push({nid,P:Q});
       return {o:[0,0,0],P,L,sgm:[]};
     }
@@ -810,12 +810,16 @@
     h4(nid,dm,part){if(s4c()&&!K.host&&nid) sd(0,{t:'h4',ep:K.ep,nid,dm:+(+dm).toFixed(2),part});return 1;},// 손님 → 방장: 맞혔다 (표시는 맞힘 · 처치는 k4)
     b4(p,r){s4c()&&!K.host&&sd(0,{t:'b4',ep:K.ep,p:[p[0],p[1],p[2]],r});},
     k4(e,byMe){if(!(s4c()&&K.host)||!e.nid) return;const m={t:'k4',ep:K.ep,nid:e.nid,by:byMe?K.by>=0?K.by:K.pid:-1};H_.k4(m);bc(m);},// 누가 잡았는지 (방장 0 · 손님 pid · 아군/정리 −1)
-    z4(m){s4c()&&K.host&&bc(Object.assign({t:'z4',ep:K.ep},m));}});
+    z4(m){s4c()&&K.host&&bc(Object.assign({t:'z4',ep:K.ep},m));},
+    q4(i){s4c()&&!K.host&&Number.isInteger(i)&&sd(0,{t:'q4',ep:K.ep,i});}});// 1.11 손님 → 방장: 수색 자리 i 를 찾았다 (방장이 자리 · 거리 확인 → x4 sd 찾은 자리 비트 · sb 찾은 사람 · sx 끝 · tg 겨누는 RPG ◆)
+  function far4(from,p){const r=RP.get(from);return !r||!r.p||!Array.isArray(p)||!(hypot(p[0]-r.p[0],p[1]-r.p[1],p[2]-r.p[2])<=150);}// 1.11 방장: 손님의 마지막 자리에서 150 m 넘음 (또는 자리 모름) → 그 알림은 버림 (시선 검사 없음)
   Object.assign(H_,{
     h4(m,from){if(!K.host||m.ep!==K.ep||!s4c()||!okRate(from)) return;const s4=S4();if(!s4||!s4.net.hit) return;const dm=+m.dm;if(!(dm>0&&dm<=500)) return;
+      const e=s4.E.find(x=>x.nid===(m.nid|0)&&!x.px);if(!e||far4(from,e.P.p)) return;// 1.11: 그 적이 손님에게서 150 m 넘으면 버림
       const part=m.part==='head'||m.part==='limb'?m.part:'body';K.by=from;try {s4.net.hit(m.nid|0,dm,part);} finally {K.by=-1;}},
-    b4(m,from){if(!K.host||m.ep!==K.ep||!s4c()||!okRate(from)||!Array.isArray(m.p)||m.p.length!==3) return;const s4=S4(),p=m.p.map(Number),r=+m.r||7;if(!s4||!p.every(isFinite)||!(r>0)) return;
+    b4(m,from){if(!K.host||m.ep!==K.ep||!s4c()||!okRate(from)||!Array.isArray(m.p)||m.p.length!==3) return;const s4=S4(),p=m.p.map(Number),r=+m.r||7;if(!s4||!p.every(isFinite)||!(r>0)||far4(from,p)) return;// 1.11: 폭발점이 150 m 넘으면 버림
       K.by=from;try {s4.net.blast(p,min(10,r));} finally {K.by=-1;}},
+    q4(m,from){if(!K.host||m.ep!==K.ep||!s4c()||!okRate(from)||!Number.isInteger(m.i)||m.i<0||m.i>15) return;const s4=S4(),r=RP.get(from);if(!s4||!s4.net.sq||!present(r)||r.dead) return;s4.net.sq(m.i,from,r.p.slice());},// 1.11 방장: 손님의 수색 (자리 · 그 손님의 마지막 자리 확인은 mod_story4)
     k4(m,from){if(m.ep!==K.ep||K.host&&from!=null) return;m.by>=0&&m.by<10&&(K.kc[m.by]=(K.kc[m.by]||0)+1);if(K.host) return;const s4=S4();s4&&s4.net.k4&&s4.net.k4(m.nid|0,m.by===K.pid);},
     d4(m){if(K.host||m.ep!==K.ep||K.sn!==4) return;const s4=S4();s4&&s4.net.dmg&&s4.net.dmg(m);},
     x4(m){if(K.host||m.ep!==K.ep||K.sn!==4) return;const s4=S4();s4&&s4.net.x4&&s4.net.x4(m);},
