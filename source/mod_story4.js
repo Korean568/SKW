@@ -419,14 +419,16 @@
   function cuff4(e){if(!e||e.P.dead||e.px) return 0;const P=e.P;P.cuf=1;if(!dmgE(e,1e9,1)){P.cuf=0;return 0;}G.cuff&&G.cuff.on(P);return 1;}// 1.12 수갑 = 처치 (dmgE) + 무릎 꿇린 모습
   const dmgP=(part,dmg)=>part==='head'?999:part==='limb'?dmg*.6:dmg;// 맞은 곳 → 피해 (머리 즉사 · 팔다리 ×.6)
   function blastE(p,r,f){let k=0;for(const e of E4.slice()){if(e.P.dead) continue;const c=chestP(e.P),d=V3.dist(c,p);if(d<r&&los([p[0],p[1] + .3,p[2]],c)&&dmgE(e,f(d),1)) k++;}return k;}// 내 로켓 폭발 (온라인 방장: 손님 로켓도)
-  function keepDrops(){const a=AR();return a&&a.drops?a.drops.list.map(it=>[it.id,it.p.slice(),it.yaw,it.loaded|0,it.res|0]):[];}
-  function putDrops(L){// 묶기(bind)는 바닥 총을 지우므로 옮겨 다시 놓음 · 체크포인트 사본도 검사 뒤 놓음
-    const a=AR();if(!a||!a.drops||!Array.isArray(L)) return 0;let n=0;
-    for(const q of L.slice(0,12)){if(!Array.isArray(q)||!a.W[q[0]]||!Array.isArray(q[1])||!q[1].slice(0,3).every(Number.isFinite)) continue;
-      try {a.drops.add(q[0],[q[1][0],q[1][1],q[1][2]],+q[2]||0,cl(q[3]|0,0,999),cl(q[4]|0,0,999));n++;} catch (e){}}
+  const isUd=id=>{const a=AR();return!!a&&Array.isArray(a.UT)&&a.UT.includes(id);};// 1.12 바닥 유틸리티 (수류탄 · 화염병 · 수갑 — drops.ut, [3] = 개수)
+  function keepDrops(){const a=AR();return a&&a.drops?[...a.drops.list,...(a.drops.ut||[])].map(it=>[it.id,it.p.slice(),it.yaw,it.loaded|0,it.res|0]):[];}// 총 다음 유틸리티
+  function putDrops(L){// 묶기(bind)는 바닥 총 · 유틸리티를 지우므로 옮겨 다시 놓음 · 체크포인트 사본도 검사 뒤 놓음 (총 12 · 유틸리티 8 까지)
+    const a=AR();if(!a||!a.drops||!Array.isArray(L)) return 0;let n=0,ng=0,nu=0;
+    for(const q of L.slice(0,40)){if(!Array.isArray(q)||!a.W[q[0]]||!Array.isArray(q[1])||!q[1].slice(0,3).every(Number.isFinite)) continue;
+      const u=isUd(q[0]);if(u?nu>=8:ng>=12) continue;
+      try {if(a.drops.add(q[0],[q[1][0],q[1][1],q[1][2]],+q[2]||0,u?cl(q[3]|0,1,a.UMAX&&a.UMAX[q[0]]||1):cl(q[3]|0,0,999),u?0:cl(q[4]|0,0,999))){n++;u?nu++:ng++;}} catch (e){}}
     return n;
  }
-  const nearDrops=()=>keepDrops().filter(q=>q[1][2]>-8&&q[1][2]<46&&ab(q[1][0])<22).slice(0,10);
+  const nearDrops=()=>{const L=keepDrops().filter(q=>q[1][2]>-8&&q[1][2]<46&&ab(q[1][0])<22);return[...L.filter(q=>!isUd(q[0])).slice(0,10),...L.filter(q=>isUd(q[0])).slice(0,6)];};// 체크포인트: 총 10 · 유틸리티 6
 
   /* ── 방탄판 (스토리 5 와 같은 규칙): 재생 없음 · 0 이면 무방비 몸 2발 = 전사 (머리 15% · 앉으면 7%) ── */
   function fresh(){S.plate=100;S.spare=dif('spare',3);S.body=0;S.pw=0;S.dead=0;}

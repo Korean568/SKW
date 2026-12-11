@@ -91,8 +91,9 @@
     if(inv.slot.includes(id)){addPool(w.cal,loaded+res);snd('pick');return'own';}
     const ss=SLOTS[w.slot],fr=ss.find(i=>!inv.slot[i]);
     let s=fr,r='free';
-    if(fr==null){ // 칸이 차 있음: 손에 든 같은 분류 총, 아니면 마지막에 쓴 총과 교체 → 발밑에 떨어뜨림 (장전 수 유지)
-      s=ss.includes(inv.cur)?inv.cur:ss.includes(inv.last[w.slot])?inv.last[w.slot]:ss[0];
+    if(fr==null){ // 칸이 차 있음: 손의 칸(이 총이 들어갈 수 있으면), 아니면 마지막에 쓴 같은 분류 총의 칸 (지금도 그 분류가 들어 있을 때만), 아니면 같은 분류 총이 든 첫 칸과 교체 → 발밑에 떨어뜨림 (장전 수 유지)
+      const gc=i=>inv.slot[i]&&W[inv.slot[i]].slot,lw=inv.last[w.slot]; // 1.12: 3번 칸은 분류가 섞임 — last.P 가 3번을 가리켜도 그 사이 RPG-7 · M134 로 바뀌었으면 쓰지 않음
+      s=ss.includes(inv.cur)?inv.cur:ss.includes(lw)&&gc(lw)===w.slot?lw:ss.find(i=>gc(i)===w.slot)??ss[0];
       dropGun(inv.slot[s]);r='swap';
     }
     if(s===inv.cur){rlCut();st.sw=st.swT=.4;st.rl=0;st.cd=.4;st.spin=0;st.bn=0;st.cyc=0;st.ft=0;} // 손의 총 상태(노리쇠 · 회전)는 새 총으로 넘어가지 않음 (주먹 → 3번 칸 총도 꺼내는 동작)
@@ -122,7 +123,7 @@
     for(const[id,m,r]of K){const s=SLOTS[W[id].slot].find(i=>!inv.slot[i]);if(s==null)continue;inv.slot[s]=id;inv.mag[id]=m;inv.mode[id]=0;inv.scope[id]=0;addPool(W[id].cal,r);}
     const U0=UKIT[story];if(U0)for(const u of UT)inv.ut[u]=U0[u]|0; // 1.12 시작 유틸리티 (스토리 사이 이월 없음)
     inv.cur=first();
-    if(G.params.get('arms')==='all'){for(const id of['k2c1','k7','rpg7']){const s=SLOTS[W[id].slot].find(i=>!inv.slot[i]);if(s!=null&&!inv.slot.includes(id)){inv.slot[s]=id;inv.mag[id]=W[id].mag;inv.mode[id]=0;inv.scope[id]=0;}}for(const c in CAP)inv.pool[c]=CAP[c];for(const u of UT)inv.ut[u]=UMAX[u];} // 1.12: 3칸 = 소총 · 기관단총 · RPG-7 + 유틸리티 최대
+    if(G.params.get('arms')==='all'){for(const[id,s]of[['k2c1',0],['k7',1],['rpg7',2]])if(!inv.slot[s]&&!inv.slot.includes(id)){inv.slot[s]=id;inv.mag[id]=W[id].mag;inv.mode[id]=0;inv.scope[id]=0;}for(const c in CAP)inv.pool[c]=CAP[c];for(const u of UT)inv.ut[u]=UMAX[u];} // 1.12: 빈 칸만 채움 — 1 소총 · 2 기관단총 · 3 RPG-7 (3번에 소총 · 권총을 먼저 넣지 않음 → 스토리 2 · 3 도 RPG-7) + 유틸리티 최대
     const wp=G.params.get('wep');GUN(wp)&&give(wp,0);
     inv.uc=uSel()||'nade';inv.pv=inv.cur<3?inv.cur:first();
     st.msg='';
@@ -305,7 +306,7 @@
     if(h&&h.P){
       const hp=v3(eye,f,h.t);D.ph++;G.fx&&G.fx.burst('hit',hp,{size:.05});snd('door',{gain:.5,rate:1.7,pos:hp});
       if(A.hits!=='enemy'||!A.onHit)return 1;
-      const k=A.onHit(h.P,h.part,h.part==='head'?68:34,hp,f);
+      const k=A.onHit(h.P,'body',h.part==='head'?68:34,hp,f); // 맞은 곳은 언제나 'body' 로 넘김 — 어댑터는 'head' 를 즉사(999) · 'limb' 를 ×.6 으로 바꾸므로 (주먹은 머리 68 · 몸 34 그대로)
       if(k===2){D.kw.fist=(D.kw.fist||0)+1;mgF=-1;return 2;}
       return 1;
     }
@@ -328,7 +329,7 @@
   }
   function addPj(u,p,v,own){ // 날아가는 수류탄 · 화염병 (own 0 = 원격 친구의 것 — 모습만)
     const q={u,p:p.slice(),v:v.slice(),t:0,own:own?1:0,rest:0,a:R()*6.3,prop:{id:u,M:uM(p,0,0,u),vis:mdl(u),spin:0,loaded:1,_arms:1}};
-    props().push(q.prop);pj.push(q);if(pj.length>16)pjOff(pj[0]);return q;
+    props().push(q.prop);pj.push(q);if(pj.length>16)pjOff(pj.find(x=>!x.own)||pj[0]);return q; // 넘치면 가장 오래된 원격 모습부터 (내 수류탄은 언제나 터짐 — 내 것은 많아야 7)
   }
   function pjOff(q){const L=props(),i=L.indexOf(q.prop);i>=0&&L.splice(i,1);const j=pj.indexOf(q);j>=0&&pj.splice(j,1);}
   function gnd(p){const g=A.ground(p[0],p[2],p[1]+.3);return Number.isFinite(g)&&g<=p[1]+.6?g:-1e9;} // 발밑 바닥 (머리 위 지붕 · 이상한 값은 무시)
@@ -367,7 +368,7 @@
     if(!q.own)return; // 원격 화염병의 불은 'f' 가 올 때
     const g=gnd(p),c=[p[0],g>-1e8?g:p[1],p[2]];fire(c,7,1);emit({k:'f',p:r2(c),d:7});
   }
-  function fire(c,d,own){fa.push({p:c.slice(),t:d,d,own:own?1:0,k:.5,lt:0,a:R()*6.3});own&&D.fires++;if(fa.length>8)fa.shift();}
+  function fire(c,d,own){fa.push({p:c.slice(),t:d,d,own:own?1:0,k:.5,lt:0,a:R()*6.3});own&&D.fires++;if(fa.length>8){const i=fa.findIndex(f=>!f.own);fa.splice(i<0?0:i,1);}} // 넘치면 가장 오래된 원격 불부터 (내 불은 7초 동안 피해 — 내 것은 많아야 3)
   function fires(dt){ // 불 자리: 매 프레임 불길 · 연기 · 빛 · 0.5초마다 피해 (내 불만 · 조작할 수 있을 때)
     let dn=1e9;const al=A.allow()||ON,me=A.me();
     for(let i=fa.length-1;i>=0;i--){
