@@ -193,6 +193,7 @@
   const r2=v=>+(+v).toFixed(2);// 보낼 숫자 (소수 둘째 자리)
   let pF=-1,pL=[];const ps=()=>{if(pF!==G.frame){pF=G.frame;pL=G.coop.ps3();}return pL;};// 프레임마다 한 번: 손님 목록 (G.coop.ps3)
   const anyP=f=>f(me.p)||NGH()&&ps().some(r=>f(r.p));// 그 조건을 만족하는 사람이 있는가 (혼자 = f(me.p))
+  const who=f=>f(me.p)?me:NGH()&&ps().find(r=>f(r.p))||null;// 그 조건을 만족하는 사람 {p, yaw} (나 먼저 · 혼자 = 나 또는 없음)
   const V3C={n:0,g:0,h:0};// 1.11 시험: 손님이 받은 'v3' (단검 · 반짝 · 자국)
   const VL={pid:0,c:-1,ct:0};// 온라인 방장: 리충성이 따라가는 사람 (0 = 방장) · 바꿀 후보 · 그 후보가 3 m 넘게 더 가까웠던 시간
   function lead(Lr,dt){// 리충성이 따라갈 사람 {p, yaw}: 혼자 = 나 · 온라인 방장 = 쓰러지지 않은 가장 가까운 사람 (다른 사람이 3 m 넘게 더 가까운 채 1초 → 바꿈 · 떨지 않게)
@@ -524,8 +525,8 @@
     me.pit=-.04;me.eh=me.ehT=1.62;me.hp=100;me.j={};me.jo=0;S.arm=0;S.v=S.run=0;PP.fp.on=0;
     if(fade){S.bk=1;S.bkT=0;S.bkR=XT.vip.fade;}
  }
-  function crumb(b,q=me){// 플레이어가 걸어온 길에서 b m 뒤 (끊긴 발자국 — 2 m 넘는 틈 — 에서 멈춤 · 없으면 플레이어 뒤 1.6 m) · q 1.11 따라가는 사람 (혼자 = 나)
-    const tr=S.tr;let s=0;for(let i=tr.length - 1;i>0;i--){const g=dxz(tr[i],tr[i - 1]);if(g>2) break;s+=g;if(s>=b) return at(tr[i - 1]);}
+  function crumb(b,q=me,tr=S.tr){// 플레이어가 걸어온 길에서 b m 뒤 (끊긴 발자국 — 2 m 넘는 틈 — 에서 멈춤 · 없으면 플레이어 뒤 1.6 m) · q 1.11 따라가는 사람 (혼자 = 나) · tr 그 사람의 발자국
+    let s=0;for(let i=tr.length - 1;i>0;i--){const g=dxz(tr[i],tr[i - 1]);if(g>2) break;s+=g;if(s>=b) return at(tr[i - 1]);}
     return col([q.p[0] - sin(q.yaw)*1.6,q.p[1],q.p[2] - cos(q.yaw)*1.6],.3);
  }
   function vGoal(Lr,q=me){// 리충성의 걸음 목표: 보이면 플레이어 · 아니면 보이는 가장 최근 발자국 · 아니면 경로점 · q 1.11 따라가는 사람 (혼자 = 나)
@@ -541,8 +542,9 @@
     const ld=lead(Lr,dt);// 1.11 따라갈 사람 (혼자 = 나 · 온라인 방장 = 가장 가까운 사람)
     const tr=S.tr,lp=tr[tr.length - 1];if(!lp||dxz(lp,ld.p)>.5){tr.push(ld.p.slice());if(tr.length>80) tr.shift();}
     const o=K().office;
-    if(S.g==='office'&&!S.win&&anyP(p=>dxz(p,o.door)<v.door)){// 1.11 온라인: 누구든 문 앞에 오면
-      S.win=S.t;const u=oIn();if(dxz(Lr.p,o.door)>6) Lr.p=crumb(1,ld);
+    const dq=S.g==='office'&&!S.win?who(p=>dxz(p,o.door)<v.door):null;// 1.11 온라인: 누구든 문 앞에 오면 (그 사람 · 혼자 = 나)
+    if(dq){
+      S.win=S.t;const u=oIn();if(dxz(Lr.p,o.door)>6) Lr.p=crumb(1,dq,dxz(dq.p,ld.p)<.05?S.tr:[]);// 멀면 문 앞에 온 그 사람 뒤로 (1.11 따라가던 사람이 아니면 발자국 없이 그 사람 뒤 1.6 m · 방장의 ld 는 새 객체라 자리로 비교)
       walk(Lr,[offAt(o.door,u,-1),offAt(o.door,u,1.2),at(o.centre)],1.8,Q=>{Q.yaw=yawTo(Q.p,me.p);Q.look=eyeMe();});return;
    }
     if(Lr.wp) return;// 집무실로 걸어 들어가는 중 (npc)
@@ -692,6 +694,7 @@
    }
     if(a==='storm'){// (리옥선의 부하들이 들이닥친다): 뒤돌아본 순간 닫히는 문 틈으로
       S.walk=0;S.fix=offAt(m.doors,mOut(),-3,0);S.fix[1]+=1.3;S.fixF=S.t + 3.2;S.fixR=3;
+      if(NG()&&!lv(me.p)){const o=mOut();me.p=offAt(m.doors,o,1.6,(R() - .5)*1.6);me.yaw=atan2(o[0],o[2]);me.j={};me.jo=0;}// 1.11 온라인: 다른 사람이 먼저 나가 관문이 열렸는데 아직 회의실 안 → 문 밖 (이 장면 시작 자리 · 닫히는 문에 갇히지 않게 · 혼자는 늘 이미 밖)
       (k.storm||[]).slice(0,6).forEach((q,i)=>{
         const P=add('nk',{p:at(q),yaw:q[3]||0,gun:'ak',seed:500 + i*7,pose:'run'});W.storm.push(P);
         const tg=W.o[i % mx(1,W.o.length)];walk(P,[lerp3(at(q),tg?tg.p:at(c),.45)],2.6,Q=>{Q.pose='aim';Q.aim=tg?eye(tg):at(c,1);},'run');
@@ -765,8 +768,9 @@
   /* ── 조작 관문 ── */
   const OBJ={leave:'회의실을 나가라',toko:'고혁명에게 달려가라',seg:'고혁명을 따라가라 — 놓친 적은 단검으로',office:'집무실로 들어가라'};
   const out=(p=me.p)=>{const m=K().meet,o=mOut(),v=[p[0] - m.doors[0],0,p[2] - m.doors[2]];return v[0]*o[0] + v[2]*o[2];};// p 1.11 그 사람 (혼자 = 나)
+  const lv=p=>out(p)>1.2||(room(p)&&room(p)!=='meet'&&out(p)>.5);// p 가 회의실을 나갔는가 ('?leave')
   const GT={
-    leave:()=>anyP(p=>out(p)>1.2||(room(p)&&room(p)!=='meet'&&out(p)>.5)),// 1.11 온라인 방장: 누구든 (혼자 = 나)
+    leave:()=>anyP(lv),// 1.11 온라인 방장: 누구든 (혼자 = 나)
     toko:()=>anyP(p=>dxz(p,W.ko.p)<2.6)&&!E.some(e=>!e.P.dead)||S.t - S.gt>25,
     seg:()=>S.segDone,
     office:()=>S.ko?koIn():anyP(p=>room(p)==='office'||dxz(p,K().office.centre)<2.2),// 고혁명 조작: 리충성이 들어가면 · 1.11 온라인: 누구든 들어가면
