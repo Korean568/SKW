@@ -165,7 +165,8 @@
    }
     for(let j=0;j<w[1];j++){const q=pick(me.p,0,4.5,24)||pick(me.p,0,3,1e9);if(q){const e=spawnE(q,'me');e.t=1.2;}}
  }
-  function kill(e,by){const P=e.P;P.hp=0;P.dead=true;P.pose='dead';P.aim=null;P.look=null;S.kills++;NGH()&&G.coop.k3(e,by==null?-1:by);}// by 온라인: 잡은 사람 (0 방장 · 손님 번호 · −1 리충성 · 고혁명 · 몰이)
+  let dK3=0;// 1.12 쓰러진 차례 (시신 한도 xCorpse 는 오래된 시신부터 — 나온 차례면 일찍 나와 방금 쓰러진 적 · 수갑 찬 무릎 모습이 바로 사라짐)
+  function kill(e,by){const P=e.P;P.hp=0;P.dead=true;P.pose='dead';P.aim=null;P.look=null;e.dK=++dK3;S.kills++;NGH()&&G.coop.k3(e,by==null?-1:by);}// by 온라인: 잡은 사람 (0 방장 · 손님 번호 · −1 리충성 · 고혁명 · 몰이)
   function hurt(d,from,self){// 적 총탄 ('me' 적만 — shoot): 회복(5초 뒤)은 그대로 · self (1.12) 내 수류탄 · 화염병 = 난이도 · 봇 배율 없음
     if(S.dead||S.beat==='end'||S.dn||S.iv>S.t) return;// dn · iv 온라인 손님: 쓰러짐 · 다시 일어난 뒤 3초 무적 (혼자 할 때는 없음)
     me.hp-=self?d:d*(S.bot?.35:1)*dif('dmg');me.ht=S.t;S.hu=1;S.sh=mx(S.sh,.25);
@@ -372,7 +373,7 @@
     if(X.wv>=c.W.length&&!X.q.length&&!al.length){X.end+=dt;if(X.end>XT.gap) xNext();} else X.end=0;
  }
   function xCorpse(){// 시신 수 제한 (인원 예산 · 프레임 끝): 오래된 것부터 치움
-    const dead=E.filter(e=>e.P.dead),n=XT.corpse[lvQ()];
+    const dead=E.filter(e=>e.P.dead).sort((a,b)=>(a.dK||0) - (b.dK||0)),n=XT.corpse[lvQ()];
     while (dead.length>n){const e=dead.shift(),i=E.indexOf(e);PP.remove(e.P);i>=0&&E.splice(i,1);}
  }
   function xWave(w){// 공세 → 대기열 (등장은 xSpawn: 동시 한도 · 문 규칙)

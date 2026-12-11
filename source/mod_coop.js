@@ -24,7 +24,7 @@
   const pIdx=s=>{const i=POSE.indexOf(s);return i<0?0:i;};
   let GUN=null;const guns=()=>GUN||(GUN=['',...Object.keys(G.arms&&G.arms.W||{}).sort(),'rifle','ak','pistol','none']);// 'none' (1.12): 주먹 · 4번 칸 (총 없이 든 손)
   const gIdx=s=>{const i=guns().indexOf(s||'');return i<0?0:i;},gName=i=>guns()[i]||'';
-  const gCur=()=>{const A=G.arms,c=A&&A.cur;return !c?'':A.W&&A.W[c]?c:'none';};// 1.12 내 손: 총 이름 · 주먹 · 수류탄 · 화염병 · 갈고리 · 수갑 = 'none'
+  const gCur=()=>{const A=G.arms,c=A&&A.cur,w=c&&A.W&&A.W[c];return !c?'':w&&!w.nog?c:'none';};// 1.12 내 손: 총 이름 · 주먹 · 수류탄 · 화염병 · 갈고리 · 수갑 = 'none' (mod_arms W 의 자리 표시 항목 nog 은 총이 아님)
   const avG=(r,d)=>r.gun==='none'?0:r.gun||d;// 1.12 친구 모습의 총: 'none' = 총 없음
   const AV0=900,QM=50,ALLY=65001;// 손님 모습 얼굴 seed · 위치 1/50 m · 아군 번호
   const SEG={fight:1,tail:2,defend:3},SEGN=['','fight','tail','defend'],PH={ret:0,brk:1,wave:2},PHN=['ret','brk','wave'];
@@ -436,11 +436,12 @@
       else return null;}
     return JSON.stringify(o).length<200?o:null;
   }
-  function fxIn(m,pid){// 받은 것을 보임 (G.arms.fx 가 있을 때만 — 없으면 아무것도 안 함)
+  function fxIn(m,pid){// 받은 것을 보임 (G.arms.fx 가 있을 때만 — 없으면 아무것도 안 함) · 그 사람 모습의 발 자리 = 함수 (줄이 따라감) · key = 그 사람 (줄 'h' · 'h0' 짝)
     K.ufx=(K.ufx||0) + 1;const A=G.arms;if(!A||typeof A.fx!=='function') return;
-    const P=AV.get(pid),r=RP.get(pid),p=P&&P.vis!==false?P.p.slice():r&&r.p?r.p.slice():null;
-    try {A.fx(m,p);} catch (e){G.err('[coop] fx ' + (e.stack||e));}
+    const at=()=>{const P=AV.get(pid),r=RP.get(pid);return P&&P.vis!==false?P.p:r&&r.p?r.p:null;};
+    try {A.fx(m,at,'p' + pid);} catch (e){G.err('[coop] fx ' + (e.stack||e));}
   }
+
   function fxOut(m){// G.arms.onFx: 내가 한 것 → 다른 사람에게 (한도 · 모양 확인)
     if(!K.on||!K.play) return;const q=uOk(m);if(!q||!uRate(K.pid)) return;
     K.host?bc({t:'u',ep:K.ep,pid:K.pid,m:q}):sd(0,{t:'u',ep:K.ep,m:q});

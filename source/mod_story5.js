@@ -1035,11 +1035,11 @@
   function dmgE2(e,d,byMe){
     if(e.P.dead) return 0;e.hp-=d;
     if(e.hp>0) return 0;
-    const P=e.P;P.dead=true;P.pose='dead';P.aim=null;e.thr=0;if(e.sb>0){e.sb=0;XS.supN=mx(0,XS.supN - 1);}N5H()&&kd5(e,byMe?1:0);
+    const P=e.P;P.dead=true;P.pose='dead';P.aim=null;e.thr=0;e.dK=S.t;if(e.sb>0){e.sb=0;XS.supN=mx(0,XS.supN - 1);}N5H()&&kd5(e,byMe?1:0);// 1.12 dK = 쓰러진 시각 (시신 한도는 오래된 시신부터)
     if(e.hench){if(byMe){S.b3.kills++;D.b3.kills=S.b3.kills;}return 1;}
     S.b2.kills++;D.b2.kills=S.b2.kills;if(!byMe){S.b2.ally++;D.b2.ally=S.b2.ally;}
     if(R()<dif('drop',.35)){const a=AR(),lt=dif('loot'),it=a&&a.drops&&a.drops.add('akm',[P.p[0],pgnd(P.p[0],P.p[2]),P.p[2]],P.yaw,Math.round((8 + R()*22|0)*lt),Math.round((R()*30|0)*lt));N5H()&&it&&lb5(it);}// AKM 떨굼 확률 · 탄 = 난이도 drop · loot · 온라인 방장: 모두에게 같은 총 ('l5')
-    const dead=E2.filter(x=>x.P.dead&&!x.hench),cap=CORP2[lv()]||10;
+    const dead=E2.filter(x=>x.P.dead&&!x.hench).sort((a,b)=>(a.dK??-1) - (b.dK??-1)),cap=CORP2[lv()]||10;// 쓰러진 차례로 (나온 차례면 일찍 나와 늦게 쓰러진 적 — 방금 수갑 찬 무릎 모습 — 이 바로 사라짐)
     while (dead.length>cap){const o=dead.shift();PP.remove(o.P);E2.splice(E2.indexOf(o),1);}
     return 1;
  }
@@ -1454,11 +1454,11 @@
   }
   function dmgX(e,d,byMe){// byMe: 1 플레이어 · 0 동료 · 2 강제 처치(straggle · 시험)
     const P=e.P;if(P.dead) return 0;e.hp-=d;if(e.hp>0) return 0;
-    P.dead=true;P.pose='dead';P.aim=null;e.thr=0;if(e.sb>0){e.sb=0;XS.supN=mx(0,XS.supN - 1);}N5H()&&kd5(e,byMe);
+    P.dead=true;P.pose='dead';P.aim=null;e.thr=0;e.dK=S.t;if(e.sb>0){e.sb=0;XS.supN=mx(0,XS.supN - 1);}N5H()&&kd5(e,byMe);// 1.12 dK = 쓰러진 시각
     XS.k++;XS.kt=S.t;if(!byMe) XS.ak++;
     const x=D.x[XS.name];if(x){x.kills=XS.k;if(byMe===2) x.forced++;else if(!byMe) x.ally++;}
     if(byMe!==2&&R()<dif('drop',.35)){const a=AR(),lt=dif('loot'),it=a&&a.drops&&a.drops.add('akm',[P.p[0],HZE.ground(P.p[0],P.p[2]),P.p[2]],P.yaw,Math.round((8 + R()*22|0)*lt),Math.round((R()*30|0)*lt));N5H()&&it&&lb5(it);}// AKM (2번째 전투와 같은 규칙) · 온라인 방장: 모두에게 ('l5')
-    const C=XT[XS.name],cap=C&&C.corp?C.corp[lv()]||8:8,dead=EX.filter(q=>q.P.dead);
+    const C=XT[XS.name],cap=C&&C.corp?C.corp[lv()]||8:8,dead=EX.filter(q=>q.P.dead).sort((a,b)=>(a.dK??-1) - (b.dK??-1));// 오래된 시신부터 (2번째 전투와 같음)
     while (dead.length>cap){const o=dead.shift();PP.remove(o.P);EX.splice(EX.indexOf(o),1);}
     return 1;
   }

@@ -419,7 +419,7 @@
     free(e);S.kills++;
     const ds=D.seg[sg.id];ds&&(ds.kills=S.kills);
     NG()&&G.coop.kill(e,head); // 온라인: 누가 잡았는지 · 시신의 것 (손님마다 따로 줍기)
-    const dead=E.filter(x=>x.P.dead),cap=QL()?22:9; // 시신 수 제한 (LOW 는 적게)
+    const dead=E.filter(x=>x.P.dead).sort((a,b)=>(a.td||0)-(b.td||0)),cap=QL()?22:9; // 시신 수 제한 (LOW 는 적게) · 1.12: 쓰러진 차례로 (E 차례면 일찍 나와 방금 쓰러진 적 — 수갑 찬 무릎 모습 — 이 먼저 사라질 수 있음)
     if(dead.length>cap){const o=dead.find(x=>!x.pl&&!(x.ammo>0))||dead.find(x=>!x.pl)||dead[0];PP.remove(o.P);E.splice(E.indexOf(o),1);} // 이미 뒤진 시신(방탄판 · 탄약 없음)부터 치움 → 다음은 방탄판 없는 것 → 가장 오래된 것 (LOW 에서 안 주운 방탄판이 사라지지 않게)
     if(sg.id==='fight'&&!sg.k1&&o0.onSeg&&S.kills>=X.fight.cp&&!segDone()){sg.k1=1;ck=mkCk(1);} // (1.06) 체크포인트 k1: 25명 (이야기가 부른 전투만 — 시험이 직접 부른 start 는 1.05 그대로)
     if(segDone()&&!(NG()?G.coop.allDown():pl.dead))segEnd(); // 죽어 있는 동안 아군이 끝내도 승리는 부활 뒤에 (전사 화면을 덮지 않게)
@@ -708,8 +708,8 @@
     }
     const left=k=>k&&(iv.mag[k]|0)+(iv.pool[AR.W[k].cal]|0)>0;
     if(!left(id)){const s=iv.slot.findIndex(left);s>=0&&(I.slot=s+1);}
-    else if(id==='rpg7'&&b.tg&&b.td<9&&!AR.rocket){const s=iv.slot.findIndex((k,i)=>i<3&&left(k));s>=0&&(I.slot=s+1);} // 가까운 적에게는 로켓을 쏘지 않는다
-    else if(id!=='rpg7'&&iv.slot[3]==='rpg7'&&left('rpg7')&&b.tg&&b.td>14&&AR.st.sw<=0&&AR.st.rl<=0)I.slot=4; // 먼 적에게는 다시 로켓
+    else if(id==='rpg7'&&b.tg&&b.td<9&&!AR.rocket){const s=iv.slot.findIndex(k=>k&&k!=='rpg7'&&left(k));s>=0&&(I.slot=s+1);} // 가까운 적에게는 로켓을 쏘지 않는다 (1.12: RPG-7 은 3번 칸)
+    else if(id!=='rpg7'&&iv.slot[2]==='rpg7'&&left('rpg7')&&b.tg&&b.td>14&&AR.st.sw<=0&&AR.st.rl<=0)I.slot=3; // 먼 적에게는 다시 로켓
     const m=AR.mag;
     if(b.tg&&!b.tg.P.dead){
       b.idle=0;const c=chest(b.tg.P),d=V3.sub(c,eye),ty=atan2(d[0],d[2]),tp=atan2(d[1],hypot(d[0],d[2]));

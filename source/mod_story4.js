@@ -654,9 +654,10 @@
     else{const ru=dif('rush',0);if(kind==='r'&&ru>0&&R()<ru) e.rush=1;goTo(e,freePost(kind==='rpg'?'rpg':g));}// 돌진 (난이도 rush, 쉬움 0)
     E4.push(e);V&&V.n++;NGH()&&(e.nid=nid4=nid4 % 60000 + 1);// 온라인 방장: 손님에게 보낼 적 번호
  }
+  let dK4=0;// 1.12 쓰러진 차례 (purge 는 오래된 시신부터 — 나온 차례면 일찍 나와 방금 쓰러진 적 · 수갑 찬 무릎 모습이 바로 사라짐)
   function dmgE(e,d,byMe){
     if(e.P.dead||e.px) return 0;e.hp-=d;if(e.hp>0) return 0;// e.px = 온라인 손님의 방장 적 모습 (피해 · 처치는 방장)
-    const P=e.P,V=S.wv;P.dead=true;P.pose='dead';P.aim=null;e.tel=0;e.gl=0;
+    const P=e.P,V=S.wv;P.dead=true;P.pose='dead';P.aim=null;e.tel=0;e.gl=0;e.dK=++dK4;
     D.kills++;if(byMe) D.mine++;else D.ally++;if(V){V.k++;byMe||V.ally++;}NGH()&&G.coop.k4(e,byMe);// 온라인 방장: 누가 잡았는지 → 모두
     const a=AR(),lt=dif('loot');
     if(a&&a.drops) try {
@@ -669,7 +670,7 @@
   function purge(){// 시신: 착륙장 7 m 안은 바로 · 그 밖은 화질 단계 상한까지 (오래된 것부터)
     const l=K().lz,cap=X4.corp[lv()]||9;let n=0;
     for(const e of E4) if(e.P.dead){if(dxz(e.P.p,l)<X4.lzR) e.rm=1;else n++;}
-    for(const e of E4){if(n<=cap) break;if(e.P.dead&&!e.rm){e.rm=1;n--;}}
+    if(n>cap) for(const e of E4.filter(e=>e.P.dead&&!e.rm).sort((a,b)=>(a.dK||0) - (b.dK||0))){if(n<=cap) break;e.rm=1;n--;}// 쓰러진 차례로
     for(let i=E4.length - 1;i>=0;i--) if(E4[i].rm){PP.remove(E4[i].P);E4.splice(i,1);}
  }
   const pR=(tg,d)=>{const r=tg.r||{};return cl(.028 + .04*(S.exR&&S.exR[tg.pid]||0),.028,.2)*(r.cr>.5?.6:1)*(r.mv>2.5?.65:1)*(d<8?1.3:d<20?1:d<35?.7:.45)*6/(X4.cap[lv()]||6)*dif('aim');};// 온라인: 손님 명중 (p4 와 같은 식 · 손님의 앉기 · 이동 · 노출)
@@ -921,7 +922,7 @@
     hit:(nid,dm,part)=>{const e=E4.find(x=>x.nid===nid&&!x.px);if(!e||e.P.dead||S.mode!=='foot') return 0;if(dmgE(e,dmgP(part,dm),1)) return 2;e.P.pose='hit';return 1;},// 방장: 손님이 맞힘 (G.coop.by = 그 손님)
     blast:(p,r,f)=>{const a=AR();return S.mode==='foot'&&a?blastE(p,r,typeof f==='function'?f:a.blastF):0;},// 방장: 손님 로켓 폭발 · 1.12 수류탄 · 화염병 (f = 손님이 보낸 피해 곡선)
     cuff:(nid,by,p)=>{const e=E4.find(x=>x.nid===nid&&!x.px&&!x.P.dead);if(!e||S.mode!=='foot'||!Array.isArray(p)||dxz(e.P.p,p)>3||ab(e.P.p[1] - p[1])>2) return 0;return cuff4(e);},// 1.12 방장: 손님의 수갑 (그 손님의 마지막 자리에서 3 m 안 · G.coop.by = 그 손님)
-    k4:(nid,mine,cf)=>{const e=E4.find(x=>x.nid===nid&&x.px);if(e){e.kd=1;e.P.dead=true;e.P.pose='dead';e.P.aim=null;cf&&(e.cf=1,G.cuff&&G.cuff.on(e.P));}mine&&(S.hm=1);},// 손님: 처치 (내 것이면 표시 · 1.12 cf 수갑 = 무릎 꿇린 모습)
+    k4:(nid,mine,cf)=>{const e=E4.find(x=>x.nid===nid&&x.px);if(e){e.kd=1;e.dK=++dK4;e.P.dead=true;e.P.pose='dead';e.P.aim=null;cf&&(e.cf=1,G.cuff&&G.cuff.on(e.P));}mine&&(S.hm=1);},// 손님: 처치 (내 것이면 표시 · 1.12 cf 수갑 = 무릎 꿇린 모습)
     dmg:m=>{D.nh=(D.nh||0) + 1;m.k?hurt(m.near?Infinity:+m.pl||0):hurt(+m.dm||0);},// 손님: 방장이 보낸 피해 (총탄 · 폭발 — × dmg 는 hurt 에서)
     z4:m=>{if(!G.hazard||!live4()||!Array.isArray(m.a)||!Array.isArray(m.b)) return;const o=Object.assign({},m.o||{},{own:'mirror'}),e=Object.assign({},env4,{hit:()=>{},live:()=>true});
       try {m.k==='nade'?G.hazard.nade(m.a.slice(0,3),m.b.slice(0,3),e,o):G.hazard.rocket(m.a.slice(0,3),m.b.slice(0,3),e,o);} catch (x){G.err('[story4] z4 ' + x);}},// 손님: 같은 폭발물 (보기만)
