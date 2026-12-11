@@ -365,7 +365,7 @@
   }
 
   /* ── 바닥 드랍 (§4.1) ── */
-  const drops={list:[],near:null,scatter,add,clear,all:dropAll};
+  const drops={list:[],near:null,scatter,add,remove,grab,clear,all:dropAll};
   function dmat(it){
     const L=M4.trs([0,.035,0],it.yaw,0,it.roll),F=it.F?Float32Array.from(it.F):M4.trs(it.p);
     if(it.F){F[12]=it.p[0];F[13]=it.p[1];F[14]=it.p[2];}
@@ -434,10 +434,11 @@
       }
     }
     drops.near=near;
-    if(near&&e0){
-      const k=gain(near),r=take(near.id,near.loaded,near.res);remove(near);drops.near=null;
-      if(r==='own')say(`${W[near.id].n} 탄약 +${k}`,1.5);
-    }
+    if(near&&e0&&!(A.claim&&A.claim(near)))grab(near); // A.claim(it) → true: 스토리가 줍기를 맡음 (온라인 손님 — 방장이 정한 뒤 drops.grab) · 없으면 그대로
+  }
+  function grab(it){ // 바닥 총을 가짐 → 바닥에서 치움 ('own' = 탄약만)
+    const k=gain(it),r=take(it.id,it.loaded,it.res);remove(it);drops.near=null;
+    if(r==='own')say(`${W[it.id].n} 탄약 +${k}`,1.5);
   }
   function seen(it,me){ // 눈높이 · 무릎 높이 선이 둘 다 막히면 숨은 총 (벽 · 좌석 등받이 · 잔해 너머) — 낮은 턱 아래 총은 무릎 선으로 보임
     const t=v3(it.p,[0,.1,0]);
