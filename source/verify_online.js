@@ -21,6 +21,54 @@ const SPY = seed => `(()=>{let s=${seed};const nx=()=>{s=s+0x6D2B79F5|0;let t=Ma
   const P=window.RTCPeerConnection;if(P)window.RTCPeerConnection=class extends P{constructor(...a){super(...a);__n.pc++;}};
   const D=window.RTCDataChannel;if(D){const o=D.prototype.send;D.prototype.send=function(x){const n=typeof x==='string'?new TextEncoder().encode(x).length:x.byteLength;__n.tx++;n>__n.dc&&(__n.dc=n);n>1100&&__n.big++;return o.call(this,x);};}})()`;
 
+// ── 1.12 끝에서 끝까지 (손님 A 의 진짜 무기 엔진 G.arms) — 페이지 안 도우미: me 내 몸 (스토리 1 · 4 · 5) · aim 그 점을 봄 · px 방장 적의 모습 · chest 가슴 (G.arms.pts — 광선이 맞히는 관절) ·
+//    spot L m 앞 빈자리 (무릎 · 가슴 · 눈 높이 막힘 없음 · 바닥 높이 비슷) · hookAim 갈고리가 3.5 ~ 12 m 앞에 걸리고 가는 길이 트인 방향
+const E2H = () => {
+  const { sin, cos, atan2, hypot, PI } = Math;
+  window.__e2 = {
+    me() { return G.fps && G.fps.on ? G.fps.pl : G.coop.sn === 4 ? G.story4.me : G.story5.me; },
+    aim(q) { const a = G.arms.A, e = a.eye(), m = this.me(), d = [q[0] - e[0], q[1] - e[1], q[2] - e[2]]; m.yaw = atan2(d[0], d[2]); m.pit = atan2(d[1], hypot(d[0], d[2])); return +hypot(d[0], d[1], d[2]).toFixed(2); },
+    px(n) {
+      if (G.fps && G.fps.on) { const e = G.fps.E().find(x => x.nid === n); return e ? e.P : null; }
+      if (G.coop.sn === 4) { const e = G.story4.E.find(x => x.nid === n && x.px); return e ? e.P : null; }
+      const e = G.story5.net.PXM.get(n); return e ? e.P : null;
+    },
+    chest(n) { const P = this.px(n), q = P ? G.arms.pts(P) : []; return q.length ? q[0].slice(0, 3) : null; },
+    dirs(pf) { const L = (pf || []).slice(); for (let i = 0; i < 32; i++) L.push(i / 32 * PI * 2); return L; },
+    clear(g, L) { const a = G.arms.A, m = this.me(), d = [sin(g), 0, cos(g)]; let t = L + 1; for (const h of [.4, 1.2, 1.55]) t = Math.min(t, a.solid([m.p[0], m.p[1] + h, m.p[2]], d, L + 1)); return t; },
+    spot(L, pf) {
+      const a = G.arms.A, m = this.me();
+      for (const g of this.dirs(pf)) { if (this.clear(g, L + .6) < L + .6) continue; const x = m.p[0] + sin(g) * L, z = m.p[2] + cos(g) * L, y = a.ground(x, z, m.p[1]); if (!Number.isFinite(y) || Math.abs(y - m.p[1]) > .3) continue; return [x, y, z, g]; }
+      return null;
+    },
+    hookAim(pf) {
+      const a = G.arms.A, m = this.me(), e = a.eye();
+      for (const p of [-.3, -.22, -.15, -.08, 0]) for (const g of this.dirs(pf)) {
+        const f = [sin(g) * cos(p), sin(p), cos(g) * cos(p)], t = a.solid(e, f, 35); if (!(t < 35)) continue;
+        const hd = t * cos(p); if (hd < 3.5 || hd > 12 || this.clear(g, hd) < hd - .5) continue;
+        m.yaw = g; m.pit = p; return { g: +g.toFixed(3), p, hd: +hd.toFixed(2) };
+      }
+      return null;
+    },
+  };
+};
+const FXS = () => { window.__fk = []; window.__fx1 = window.__fx1 || G.arms.fx; const o = window.__fx1; G.arms.fx = function (m) { const r = o.apply(this, arguments); __fk.push(m.k + (m.u ? ':' + m.u : '') + '=' + r); return r; }; };// 받은 보이기만 기록 (원래 fx 그대로 부름)
+const FXR = () => { if (window.__fx1) G.arms.fx = window.__fx1; };
+const HL = () => (G.fps && G.fps.on ? G.fps.E().filter(x => !x.proxy) : G.coop.sn === 4 ? G.story4.E.filter(x => !x.px) : [...G.story5.E2, ...G.story5.EX].filter(x => !x.hench)).filter(e => !e.P.dead && e.nid && e.P.vis !== false).map(e => e.nid);// 방장: 살아 있는 적 번호
+const PLACE = ([n, q]) => { const L = G.fps && G.fps.on ? G.fps.E().filter(x => !x.proxy) : G.coop.sn === 4 ? G.story4.E.filter(x => !x.px) : [...G.story5.E2, ...G.story5.EX], e = L.find(x => x.nid === n && !x.P.dead); if (!e) return 0; e.P.M = null; e.P.p = [q[0], q[1], q[2]]; e.P.yaw = q[3] + Math.PI; return 1; };// 방장: 그 적을 그 자리로 (A 쪽을 봄)
+const HST = n => { const L = G.fps && G.fps.on ? G.fps.E().filter(x => !x.proxy) : G.coop.sn === 4 ? G.story4.E.filter(x => !x.px) : [...G.story5.E2, ...G.story5.EX], e = L.find(x => x.nid === n), Q = e && e.P._q, PL = G.people.list; return e ? { hp: +(+e.hp || 0).toFixed(1), dead: !!e.P.dead, cuf: e.P.cuf | 0, kneel: !!Q && PL.includes(Q) && !PL.includes(e.P) && Q.pose } : null; };
+const KN = n => { const P = __e2.px(n), Q = P && P._q, L = G.people.list; return P ? [!!P.dead, P.cuf | 0, !!Q && L.includes(Q) && !L.includes(P) && Q.pose] : 'gone'; };// 손님: 그 적의 모습이 무릎 꿇린 쌍둥이
+const SLOTS_T = () => {// 칸 규칙: 진짜 바닥 줍기 (drops.add → grab) · 1번 칸이 비면 숨김 (HUD 글자 · slots · 1 을 눌러도 안 됨) · 3번이 비면 주먹 · 되돌림
+  const a = G.arms, s0 = a.snap(), m = __e2.me(), L = () => a.inv.slot.map(x => x || '').join(), tx = () => a.hud().replace(/<[^>]+>/g, '|').replace(/\|+/g, '|');
+  const r = { k: L() }, p = m.p.slice();
+  a.drops.grab(a.drops.add('k2', p, 0, 30, 30)); r.r2 = L();
+  a.drops.grab(a.drops.add('rpg7', p, 0, 1, 2)); r.rp = L(); r.fl = a.drops.list.filter(x => x.pl).map(x => x.id).join(); r.h0 = tx();
+  r.rs = a.restore({ v: 2, k: a.kitN, slot: [null, 'k7', null, null], cur: 1, mag: { k7: 30 }, pool: { 9: 60 }, ut: a.ut, uc: 'nade' });
+  r.h1 = tx(); r.k1 = a.dbg.sel(0); r.k3 = a.dbg.sel(2); r.cur = a.cur; r.h3 = tx(); r.sl = a.slots().map(q => (q.hide ? '~' : '') + q.t).join('|');
+  for (const x of a.drops.list.filter(x => x.pl)) a.drops.remove(x);
+  r.back = a.restore(s0) && L(); return r;
+};
+
 (async () => {
   const t0 = Date.now();
   let bad = 0; const say = (ok, m) => { if (!ok) bad++; console.log((ok ? 'PASS ' : 'FAIL ') + m); };
@@ -44,6 +92,87 @@ const SPY = seed => `(()=>{let s=${seed};const nx=()=>{s=s+0x6D2B79F5|0;let t=Ma
   const step = (p, n) => p.evaluate(n => { for (let i = 0; i < n; i++) __st(); }, n);
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const errs = async p => [...p.logs, ...(await ev(p, () => (G.errors || []).map(String)))].filter(s => !/favicon|WebGPU|GPU|Autoplay|AudioContext/i.test(s));
+  /* 1.12 끝에서 끝까지: 손님 A 가 진짜 무기 엔진으로 (G.arms.dbg.use · punch · sel · 바닥 줍기) → 방장이 판정 (방장 적의 피해 · 처치 · 수갑 · 처치 몫) · B 는 보이기만 (G.arms.fx)
+     방장 적을 A 곁으로 옮김 (PLACE) → 방장 한 프레임 (사진) → 손님 몇 프레임 (모습이 따라옴) → A 가 그 모습의 가슴을 보고 씀 · o: slots fist punch cuff nade molo hook · pf = 먼저 볼 방향 (스토리 1 통로) */
+  const armsE2E = async (H, A, B, tag, o = {}) => {
+    const L3 = [H, A, B], pa = await ev(A, () => G.coop.pid), pf = o.pf || [], used = [];
+    await Promise.all([A, B].map(p => ev(p, E2H))); await Promise.all(L3.map(p => ev(p, FXS)));
+    await ev(A, () => { window.__s0 = G.arms.snap(); window.__bt = G.arms.bot; const m = __e2.me(); window.__m0 = [m.p.slice(), m.yaw, m.pit]; G.arms.kit(G.arms.kitN); G.arms.bot = false; for (const k in G.arms.inp) G.arms.inp[k] = 0; });// 그 스토리 시작 장비로 (앞 시험의 봇이 주운 총 · 쓴 유틸리티 · 남은 봇 입력 없이) — 끝나면 장비 · 자리 (갈고리로 옮겨진) 되돌림
+    const kc = () => ev(H, p => G.coop.kc[p] | 0, pa), fk = p => ev(p, () => __fk.splice(0));
+    const rnd = async (k = 2, n = 2) => { for (let i = 0; i < k; i++) { for (const p of L3) await step(p, n); await sleep(40); } };
+    const sync = async () => { await step(H, 1); await sleep(40); await step(A, 6); await step(B, 6); await sleep(20); };
+    const pick = async () => { for (let k = 0; k < 80; k++) { const h = (await ev(H, HL)).filter(n => !used.includes(n)); const g = await ev(A, h => h.filter(n => !!__e2.chest(n)), h); if (g.length) { used.push(g[0]); return g[0]; } await rnd(1, 3); } return 0; };
+    const put = async (n, d, f) => {// 방장 적을 A 앞 그 자리로 → 사진 (50 ms 마다 · 실제 시계) 이 A 모습에 닿을 때까지 (방장은 1프레임씩 · 매번 다시 놓음)
+      const q = await ev(A, ([d, f]) => __e2.spot(d, f), [d, f]); if (!q) return null;
+      for (let k = 0; k < 25; k++) {
+        if (!(await ev(H, PLACE, [n, q]))) return null;
+        await sync(); const c = await ev(A, n => __e2.chest(n), n);
+        if (c && Math.hypot(c[0] - q[0], c[2] - q[2]) < .6) return q.map(v => +v.toFixed(2));
+        await sleep(30);
+      }
+      return null;
+    };
+    const dir = d => ev(A, ([d, f]) => { const s = __e2.spot(d, f); return s ? s[3] : null; }, [d, pf]);
+    if (o.slots) {
+      const r = await ev(A, SLOTS_T);
+      say(r.k === 'k2c1,k7,,' && r.r2 === 'k2c1,k7,k2,' && r.rp === 'k2c1,k7,rpg7,' && /k2/.test(r.fl) && /\|1 K2C1\|/.test(r.h0) && /\|2 K7\|/.test(r.h0) && /\|3 RPG-7\|/.test(r.h0) && /\|4 수류탄 ×\d\|/.test(r.h0)
+        && r.rs === true && !/\|1 /.test(r.h1) && /\|2 K7\|/.test(r.h1) && /\|3 주먹\|/.test(r.h1) && r.k1 === 0 && r.k3 === 1 && r.cur === 'fist' && /\|주먹\|/.test(r.h3) && /^~—\|K7\|주먹\|수류탄 ×\d$/.test(r.sl) && r.back === r.k,
+        tag + ' 1.12 칸 규칙 (손님 · 진짜 바닥 줍기): 소총 둘째 → 3번 · RPG-7 → 3번 (소총은 바닥) · 1번이 비면 HUD · 고르기에서 숨김 · 3번이 비면 주먹 ' + JSON.stringify(r));
+    }
+    if (o.fist) {
+      const c = await ev(A, () => (G.arms.dbg.sel(2), G.arms.cur)); await rnd(4);
+      const fa = await Promise.all([H, B].map(p => ev(p, pid => { const P = G.coop.D.AV.get(pid), r = G.coop.D.RP.get(pid); return P ? [P.gun, r && r.gun] : null; }, pa)));
+      say(c === 'fist' && fa.every(x => x && x[0] === 0 && x[1] === 'none'), tag + ' 1.12 진짜 주먹 (빈 3번 칸): G.arms.cur fist → 친구 모습 총 없음 ' + JSON.stringify([c, fa]));
+    }
+    let n1 = 0, h1 = null;
+    if (o.punch) {
+      n1 = await pick(); const q = n1 && await put(n1, 1.3, pf), h0 = await ev(H, HST, n1);
+      const r = await ev(A, n => { const c = __e2.chest(n); if (!c) return null; const d = __e2.aim(c), a = G.arms, D0 = a.D.punch; a.dbg.sel(2); return { d, r: a.dbg.punch(), n: a.D.punch - D0, cur: a.cur }; }, n1);
+      await step(A, 1); await sleep(350); h1 = await ev(H, HST, n1); await rnd(2); const bf = await fk(B);// 스토리 5 손님 명중은 프레임마다 묶어 보냄 (h5) → A 한 프레임
+      say(!!q && !!r && r.r >= 1 && r.n === 1 && r.cur === 'fist' && !!h0 && !h0.dead && !!h1 && (h1.dead || h0.hp - h1.hp > 15) && bf.includes('pu=1'), tag + ' 1.12 손님 주먹 (진짜 엔진) → 방장 적 피해 · B 는 휘두름 소리만 ' + JSON.stringify({ n1, q, r, h0, h1, bf }));
+    }
+    if (o.cuff) {
+      const n = n1 && h1 && !h1.dead ? n1 : await pick();
+      const q = n && await put(n, 1.3, pf), k0 = await kc();
+      const r = await ev(A, n => { const c = __e2.chest(n); if (!c) return null; const d = __e2.aim(c), a = G.arms, u0 = a.ut.cuff, c0 = a.D.cuffs; const r = a.dbg.use('cuff'); return { d, r, u: [u0, a.ut.cuff], c: a.D.cuffs - c0 }; }, n);
+      await sleep(400); const h = await ev(H, HST, n), k1 = await kc(); await rnd(3, 3);
+      const g = await Promise.all([A, B].map(p => ev(p, KN, n)));
+      say(!!q && !!r && r.r === 'cuff' && r.u[1] === r.u[0] - 1 && r.c === 1 && !!h && h.dead && h.cuf === 1 && h.kneel === 'kneel' && k1 === k0 + 1 && g.every(x => x !== 'gone' && x[0] && x[1] === 1 && x[2] === 'kneel'),
+        tag + ' 1.12 손님 수갑 (진짜 엔진 · 2.2 m 광선) → 방장 판정 · 처치 · A 몫 · 모두 무릎 ' + JSON.stringify({ n, q, r, h, k: [k0, k1], g }));
+    }
+    if (o.nade) {
+      const n = await pick(), g = await dir(2.5);
+      const t = await ev(A, g => { const m = __e2.me(), a = G.arms; m.yaw = g; m.pit = -1.5; const u0 = a.ut.nade; return { r: a.dbg.use('nade'), u: [u0, a.ut.nade] }; }, g);
+      for (let i = 0; i < 26; i++) { await step(A, 1); if (await ev(A, () => { const q = G.arms.dbg.ustate().pj.find(x => x.own); return !q || q.rest; })) break; }
+      const gp = await ev(A, () => { const q = G.arms.dbg.ustate().pj.find(x => x.own); return q ? q.p : null; });
+      const q = n && await put(n, 1.1, [g + Math.PI]), k0 = await kc(), h0 = await ev(H, HST, n);
+      let bx = 0; for (let i = 0; i < 40 && !bx; i++) { await step(A, 1); bx = await ev(A, () => !G.arms.dbg.ustate().pj.some(x => x.own) && G.arms.D.blasts); }
+      await sleep(400); const h = await ev(H, HST, n), k1 = await kc(); await rnd(2); const bf = await fk(B), hf = await fk(H);
+      say(t.r === 'throw' && t.u[1] === t.u[0] - 1 && !!gp && !!q && bx > 0 && !!h0 && !h0.dead && !!h && h.dead && k1 === k0 + 1 && bf.includes('t:nade=1') && bf.includes('x=1') && hf.includes('x=1'),
+        tag + ' 1.12 손님 수류탄 (진짜 엔진 · 2.5초 신관) → 방장 적 처치 · A 몫 · B · 방장은 날아감 · 폭발 모습만 ' + JSON.stringify({ n, g, t, gp, q, h0, h, k: [k0, k1], bf, hf }));
+    }
+    if (o.molo) {
+      const n = await pick(), g = await dir(2.5), q = n && await put(n, 1.5, [g + Math.PI]), h0 = await ev(H, HST, n);
+      const t = await ev(A, g => { const m = __e2.me(), a = G.arms; m.yaw = g; m.pit = -1.5; const u0 = a.ut.molo, k0 = a.D.ticks; return { r: a.dbg.use('molo'), u: [u0, a.ut.molo], k0 }; }, g);
+      await step(A, 3); const fr = await ev(A, () => G.arms.dbg.ustate().fires.filter(f => f.own).length);
+      for (let i = 0; i < 12 && (await ev(A, k0 => G.arms.D.ticks - k0, t.k0)) < 3; i++) await step(A, 4);
+      await step(A, 2); await sleep(400); const h = await ev(H, HST, n), tk = await ev(A, k0 => G.arms.D.ticks - k0, t.k0);// 불 0.5초마다 → 3번 넘게 탈 때까지 · 마지막 명중을 보냄 (h5 묶음)
+      await ev(A, () => G.arms.util.off()); await rnd(2);
+      const bf = await fk(B), bfi = await ev(B, () => G.arms.dbg.ustate().fires.filter(f => !f.own).length), dm = h0 && h ? +(h0.hp - h.hp).toFixed(1) : -1;
+      say(t.r === 'throw' && t.u[1] === t.u[0] - 1 && fr === 1 && tk >= 3 && !!q && !!h0 && !h0.dead && !!h && (h.dead ? h0.hp <= 12 * tk + .5 : dm >= 24 && Math.abs(dm / 12 - Math.round(dm / 12)) < .03) && bf.includes('t:molo=1') && bf.includes('f=1') && bfi >= 1,
+        tag + ' 1.12 손님 화염병 (진짜 엔진 · 0.5초마다 12) → 방장 적이 여러 번 탐 · B 는 불 모습 ' + JSON.stringify({ n, g, t, fr, tk, q, h0, h, dm, bf, bfi }));
+    }
+    if (o.hook) {
+      const ha = await ev(A, f => __e2.hookAim(f), pf);
+      const r = ha && await ev(A, () => { const m = __e2.me(), a = G.arms; window.__p0 = m.p.slice(); window.__D0 = [a.D.hooks, a.D.pulls]; return { r: a.dbg.use('hook'), on: a.pulling }; });
+      for (let i = 0; i < 50 && (await ev(A, () => G.arms.pulling)); i++) await step(A, 1);
+      const h = await ev(A, () => { const m = __e2.me(), a = G.arms; return { mv: +Math.hypot(m.p[0] - __p0[0], m.p[2] - __p0[2]).toFixed(2), d: [a.D.hooks - __D0[0], a.D.pulls - __D0[1]], ut: a.ut.hook, on: a.pulling, p: m.p.map(v => +v.toFixed(2)) }; });
+      await rnd(4, 2); const hp = await ev(H, pid => { const r = G.coop.D.RP.get(pid); return r ? r.p.map(v => +v.toFixed(2)) : null; }, pa), bf = await fk(B);
+      say(!!ha && !!r && r.r === 'hook' && r.on && h.d[0] === 1 && h.d[1] === 1 && !h.on && h.ut === 1 && h.mv >= Math.min(2.2, ha.hd - 1.3) && !!hp && Math.hypot(hp[0] - h.p[0], hp[2] - h.p[2]) < .6 && bf.includes('h=1') && bf.includes('h0=1'),
+        tag + ' 1.12 손님 갈고리 (진짜 엔진 · A.pull) → A 가 끌려감 · 방장이 새 자리를 봄 · B 는 줄 모습 ' + JSON.stringify({ ha, r, h, hp, bf }));
+    }
+    await ev(A, () => { G.arms.util.off(); G.arms.restore(__s0); G.arms.bot = __bt; const m = __e2.me(); m.p = __m0[0]; m.yaw = __m0[1]; m.pit = __m0[2]; }); await Promise.all(L3.map(p => ev(p, FXR))); await rnd(3, 2);
+  };
 
   // ── solo: 연결 없음 ──
   if (want('solo')) {
@@ -123,6 +252,71 @@ const SPY = seed => `(()=>{let s=${seed};const nx=()=>{s=s+0x6D2B79F5|0;let t=Ma
     await ev(H, () => G.coop.test.shoot(1, 10)); await sleep(150); await round(1);
     const p1 = await all(() => G.fps.S.plate);
     say(Math.abs((p0[1] - p1[1]) - 12) < .6 && p1[0] === p0[0], '총탄 피해: 손님 방탄판 ' + p0[1].toFixed(1) + ' → ' + p1[1].toFixed(1) + ' (보통 ×1.2) · 방장 그대로');
+    // ── 1.12 (스토리 1): PROTO 6 · 4번 칸 허용 · 갈고리 (손님 혼자 움직이고 방장이 봄) · 손님 수갑 'cf' (방장 판정 · 처치로 셈 · 모두 무릎 꿇린 모습) · 폭발 곡선 (명중 한도와 따로) · 보이기만 'u' · 주먹 = 총 없는 친구 모습 ──
+    await Promise.all([H, A, B].map(p => ev(p, () => G.params.set && G.params.set('god', ''))));
+    const allA = (f, a, L = P3) => Promise.all(L.map(p => ev(p, f, a)));
+    const pv = await all(() => [G.net.PROTO, typeof G.cuff, typeof G.coop.cuf]);
+    say(pv.every(x => x[0] === 6 && x[1] === 'object' && x[2] === 'function'), '1.12 PROTO 6 · G.cuff · G.coop.cuf ' + JSON.stringify(pv));
+    const al = await ev(A, () => { const a = G.arms.dbg.ad(); return [a.story, a.allow().util, typeof a.pull, typeof a.onCuff]; });
+    say(al[0] === 1 && al[1] === 1 && al[2] === 'function' && al[3] === 'function', '1.12 스토리 1 어댑터: util 1 · pull · onCuff ' + JSON.stringify(al));
+    const pu = await ev(A, () => {// 통로를 따라 뒤로 3 m → 1 (.8 m 앞) · 바깥 남은 엔진 가운데로 → 엔진에 막힘 −1 (뚫고 안 들어감) · 자리 되돌림
+      const C = G.cabin, F = G.fps, a = G.arms.dbg.ad(), l = C.l(F.pl.p), p0 = F.pl.p.slice(), q = C.w([0, l[1], l[2] - 3]), L = [];
+      let r = 0; for (let i = 0; i < 40 && !r; i++) { r = a.pull(q, .05); L.push(r); }
+      const d = Math.hypot(F.pl.p[0] - q[0], F.pl.p[2] - q[2]), mv = Math.hypot(F.pl.p[0] - p0[0], F.pl.p[2] - p0[2]), vy = F.pl.vy;
+      const p1 = F.pl.p.slice(), e = C.w([-5.9, -1.6, 3]); F.pl.p[0] = e[0] + 3.2; F.pl.p[2] = e[2]; let k = 0, n = 0; for (; n < 40 && !k; n++) k = a.pull([e[0], p1[1], e[2]], .05);
+      const b = [k, n, +Math.hypot(F.pl.p[0] - e[0], F.pl.p[2] - e[2]).toFixed(2)]; F.pl.p[0] = p1[0]; F.pl.p[2] = p1[2];
+      return { r, n: L.length, d: +d.toFixed(2), mv: +mv.toFixed(2), vy, b, p: F.pl.p.map(v => +v.toFixed(2)) };
+    });
+    say(pu.r === 1 && pu.d <= .81 && pu.mv > 1.5 && pu.vy === 0 && pu.b[0] === -1 && pu.b[1] < 20 && pu.b[2] > 1.75, '1.12 갈고리 (스토리 1 손님): 통로 3 m → 도착 · 엔진에 막히면 −1 (뚫고 안 들어감) ' + JSON.stringify(pu));
+    for (let i = 0; i < 4; i++) { await round(2); await sleep(60); }
+    const hpA = await ev(H, () => { const r = G.coop.D.RP.get(1); return r ? r.p.map(v => +v.toFixed(2)) : null; });
+    say(!!hpA && Math.hypot(hpA[0] - pu.p[0], hpA[2] - pu.p[2]) < .5, '1.12 갈고리: 방장이 손님의 새 자리를 봄 ' + JSON.stringify([hpA, pu.p]));
+    // 손님 수갑: 방장 적을 A 곁(1.2 m)으로 → A 가 그 적의 모습에 onCuff → 'cf' → 방장 확인 → 처치 (A 몫) · 쌍둥이 무릎 · 총알이 지나감
+    const kq0 = await ev(H, () => [G.coop.kc[1] | 0, G.fps.S.kills]);
+    const cn = await ev(A, () => { const x = G.fps.E().find(e => e.proxy && !e.P.dead && e.nid); return x ? x.nid : 0; });
+    const tpo = await ev(H, n => { const e = G.fps.E().find(x => x.nid === n && !x.P.dead), r = G.coop.D.RP.get(1); if (!e || !r) return 0; e.P.M = null; e.P.p = [r.p[0] + 1.2, r.p[1], r.p[2]]; return 1; }, cn);
+    const cr = await ev(A, n => { const x = G.fps.E().find(e => e.nid === n); return x ? G.arms.dbg.ad().onCuff(x.P) : -9; }, cn);
+    await sleep(300);
+    const ch = await ev(H, n => { const e = G.fps.E().find(x => x.nid === n), P = e && e.P, Q = P && P._q, L = G.people.list; return P ? { dead: P.dead, cuf: P.cuf, tw: !!Q && L.includes(Q) && !L.includes(P), pose: Q && Q.pose, gun: Q && Q.gun, kc: G.coop.kc[1] | 0, k: G.fps.S.kills } : null; }, cn);
+    say(!!cn && tpo === 1 && cr === 1 && !!ch && ch.dead && ch.cuf === 1 && ch.tw && ch.pose === 'kneel' && ch.gun === 0 && ch.kc === kq0[0] + 1 && ch.k === kq0[1] + 1, '1.12 손님 수갑 (스토리 1): 방장 판정 · 처치 수 · A 몫 · 무릎 꿇린 쌍둥이 ' + JSON.stringify([cn, tpo, cr, kq0, ch]));
+    for (let i = 0; i < 3; i++) { await round(3); await sleep(60); }
+    const cg = await allA(n => { const x = G.fps.E().find(e => e.nid === n), P = x && x.P, Q = P && P._q, L = G.people.list; return P ? [P.dead, P.cuf, !!Q && L.includes(Q) && !L.includes(P), Q && Q.pose, G.coop.kc[1] | 0] : null; }, cn);
+    say(cg.every(x => x && x[0] && x[1] === 1 && x[2] && x[3] === 'kneel' && x[4] === ch.kc), '1.12 수갑: 모든 화면에서 무릎 꿇린 모습 · 같은 표 ' + JSON.stringify(cg));
+    const rh = await ev(H, n => { const P = G.fps.E().find(e => e.nid === n).P, Q = P._q, e = G.people.eye(Q), o = [e[0] + 1.5, e[1] - .3, e[2]], h = G.people.ray(o, [-1, 0, 0], 3); return [!!Q._ok, h ? h.P === Q : false, G.cuff.live(P)]; }, cn);
+    say(rh[0] && !rh[1] && !rh[2], '1.12 수갑 찬 적: 총알이 지나감 · 살아 있는 적 아님 ' + JSON.stringify(rh));
+    // 폭발 곡선: A 가 명중 알림 70번 (한도 60 을 씀) → 화염병 5번 · RPG · 표 곡선 → 방장 F.net.blast 가 모두 받음 (곡선 그대로)
+    await sleep(400);
+    await ev(H, () => { const n = G.fps.net, o = n.blast; window.__bl = []; n.blast = function (p, r, f) { __bl.push([+r.toFixed(2), f ? +f(1).toFixed(1) : null]); return o.apply(this, arguments); }; });
+    await ev(A, () => {
+      for (let i = 0; i < 70; i++) G.net.send(0, { t: 'hit', ep: G.coop.ep, nid: 65000, dm: 1, part: 'body' });
+      const a = G.arms.dbg.ad(), p = G.fps.pl.p, q = [p[0], p[1] + 1, p[2] + 2];
+      for (let i = 0; i < 5; i++) a.onBlast(q, 3.5, () => 12);
+      a.onBlast(q, 7, G.arms.blastF); a.onBlast(q, 5, d => 100 - d * 10);
+    });
+    await sleep(400);
+    const bl = await ev(H, () => __bl);
+    say(bl.length === 7 && bl.slice(0, 5).every(x => x[0] === 3.5 && x[1] === 12) && bl[5][0] === 7 && Math.abs(bl[5][1] - 360) < .6 && bl[6][0] === 5 && Math.abs(bl[6][1] - 90) < .6, '1.12 손님 폭발: 화염병 불 5번 모두 (명중 한도와 따로) · RPG · 곡선 그대로 ' + JSON.stringify(bl));
+    // 보이기만 'u': A 의 G.arms.onFx → 방장 · B 의 G.arms.fx (A 모습 자리) · 모양이 틀리면 버림 · 방장 것 → 모두
+    await all(() => { window.__fx = []; window.__fx0 = G.arms.fx; G.arms.fx = (m, p, k) => __fx.push([m.k, m.u || '', Array.isArray(typeof p === 'function' ? p() : p) && k === 'p' + (m.k === 'x' ? 0 : 1) ? 1 : 0]); });// 1.12: 그 사람 모습 자리 = 함수 (줄이 따라감) · key = 'p' + 보낸 사람
+    const of = await ev(A, () => { const f = G.arms.onFx; if (typeof f !== 'function') return 0; f({ k: 't', u: 'nade', p: [1, 2, 3], v: [0, 1, 0] }); f({ k: 'zz', p: [0, 0, 0] }); f({ k: 't', u: 'x'.repeat(40), p: [0, 0, 0] }); f({ k: 'h', a: [0, 0, 0], b: { x: 1 } }); return 1; });
+    await sleep(300);
+    await ev(H, () => G.arms.onFx && G.arms.onFx({ k: 'x', p: [1, 1, 1] }));
+    await sleep(300);
+    const fx = await all(() => __fx);
+    say(of === 1 && JSON.stringify(fx[0]) === '[["t","nade",1]]' && JSON.stringify(fx[1]) === '[["x","",1]]' && JSON.stringify(fx[2]) === '[["t","nade",1],["x","",1]]', '1.12 보이기만 u: A → 방장 · B · 방장 → 모두 (틀린 모양 버림) ' + JSON.stringify(fx));
+    await all(() => { G.arms.fx = __fx0; });
+    // 주먹 · 4번 칸 → 친구 모습은 총 없음 ('none') → 총으로 돌아오면 다시 총
+    const nf = await ev(A, () => { try { window.__cd = Object.getOwnPropertyDescriptor(G.arms, 'cur'); Object.defineProperty(G.arms, 'cur', { get: () => 'fist', configurable: true, enumerable: true }); return 1; } catch (e) { return 0; } });
+    for (let i = 0; i < 4; i++) { await round(2); await sleep(60); }
+    const ng = await allA(() => { const P = G.coop.D.AV.get(1), r = G.coop.D.RP.get(1); return P ? [P.gun, r && r.gun] : null; }, undefined, [H, B]);
+    await ev(A, () => { Object.defineProperty(G.arms, 'cur', __cd); });
+    for (let i = 0; i < 4; i++) { await round(2); await sleep(60); }
+    const ng2 = await allA(() => { const P = G.coop.D.AV.get(1); return P ? !!G.people.gid(P.gun) : null; }, undefined, [H, B]);
+    say(nf === 1 && ng.every(x => x && x[0] === 0 && x[1] === 'none') && ng2.every(x => x === true), '1.12 주먹 → 친구 모습 총 없음 · 총 → 다시 총 ' + JSON.stringify([ng, ng2]));
+    // 1.12 끝에서 끝까지 (스토리 1 · 손님 A 의 진짜 무기 엔진): 칸 규칙 · 주먹 · 수갑 · 수류탄 · 화염병 · 갈고리 — 먼저 통로 방향
+    const ais = await ev(A, () => { const C = G.cabin, l = C.l(G.fps.pl.p), a = C.w([0, l[1], l[2] + 1]), b = C.w([0, l[1], l[2]]), g = Math.atan2(a[0] - b[0], a[2] - b[2]); return [g, g + Math.PI]; });
+    await armsE2E(H, A, B, 'p3', { slots: 1, fist: 1, punch: 1, cuff: 1, nade: 1, molo: 1, hook: 1, pf: ais });
+    await Promise.all([H, A, B].map(p => ev(p, () => G.params.delete && G.params.delete('god'))));
     // 손님 일시정지 → 자리 비움 (방장은 그대로)
     await ev(A, () => G.desktop.pause()); await sleep(300); await round(3); await sleep(200); await round(1);
     const aw = await ev(H, () => [G.paused, !!(G.coop.D.RP.get(1) || {}).away]); const ap = await ev(A, () => G.paused);
@@ -335,6 +529,19 @@ const SPY = seed => `(()=>{let s=${seed};const nx=()=>{s=s+0x6D2B79F5|0;let t=Ma
     await ev(A, () => { G.story2.S.eq = 1; }); await round(1, [A]); await sleep(250); await round(3);
     const rc = await until(async () => { const h = await ev(H, () => [G.story2.X.dw, !!G.story2.X.run, G.story2.W.vic.pose]); return h[0] === apid && !h[1] && h[2] === 'drag' && h; }, 6000);
     say(!!rn0 && !!dn && /붙잡기/.test(cp2) && !!rc, 's2 도망자 쏘기: 모두 쏠 수 있음 · 손님이 맞힘 → 넘어짐 → 손님이 붙잡아 다시 끎 ' + JSON.stringify([rn0, dn, cp2, rc]));
+    // 1.12: 다시 뿌리침 → 4번 칸은 달아나는 동안만 · 손님 B 의 화염병 (G.arms onBlast) → 방장: 넘어짐 · 손님 A 의 수갑 (onCuff) = [E] 붙잡기와 같은 길 → 다시 끎 · 그 뒤 4번 칸 닫힘
+    const u0 = await ev(B, () => { const a = G.arms.dbg.ad(); return a && a.story === 2 ? a.allow().util : 'x'; });
+    await ev(H, () => { const D = G.story2.X.dg; if (D) { D.q1 = 1; D.q2 = 1; } G.story2.t.brk(); });
+    const rn2 = await until(async () => { const r = await all(() => !!(G.story2.X.run || (G.story2.X.rn && G.story2.X.rn.P))); return r.every(Boolean) && r; }, 6000);
+    const u1 = await until(() => ev(B, () => { const a = G.arms.dbg.ad(); return a && a.story === 2 && a.allow().util === 1 && [typeof a.onCuff, typeof a.pull]; }), 4000, 2);
+    const bl2 = await ev(B, () => { const a = G.arms.dbg.ad(), P = G.story2.W.vic; return a.onBlast([P.p[0] + 1, P.p[1] + .4, P.p[2]], 3.5, () => 12); });
+    await round(2); await sleep(250); await round(2);
+    const dn2 = await until(async () => { const h = await ev(H, () => { const R = G.story2.X.run; return R && R.dn ? G.story2.W.vic.pose : null; }), a = await ev(A, () => !!(G.story2.X.rn && G.story2.X.rn.ok)); return h && a && h; }, 6000);
+    await ev(A, () => { const S2 = G.story2, v = S2.W.vic.p; S2.me.p = [v[0] + .9, v[1], v[2]]; }); await round(1, [A]); await sleep(200); await round(1, [A]);
+    const cf2 = await ev(A, () => G.arms.dbg.ad().onCuff(G.story2.W.vic)); await round(1, [A]); await sleep(250); await round(3);
+    const rc2 = await until(async () => { const h = await ev(H, () => [G.story2.X.dw, !!G.story2.X.run, G.story2.W.vic.pose]); return h[0] === apid && !h[1] && h[2] === 'drag' && h; }, 6000);
+    const u2 = await until(() => ev(B, () => { const a = G.arms.dbg.ad(); return a && a.allow().util === 0 && 'closed'; }), 4000, 2);
+    say(u0 === 0 && !!rn2 && !!u1 && bl2 === 0 && !!dn2 && cf2 === 1 && !!rc2 && !!u2, '1.12 s2 4번 칸: 달아나는 동안만 · 손님 화염병 → 넘어짐 · 손님 수갑 → 다시 끎 ' + JSON.stringify([u0, rn2, u1, bl2, dn2, cf2, rc2, u2]));
     await ev(H, () => { const D = G.story2.X.dg; if (D) { D.q1 = 1; D.brk = 1; D.q2 = 1; } });// 시험: 몸부림 · 뿌리침 없이 (끌기 판정만)
     // A 가 처형장 앞으로 (끌려오는 사람은 방장 화면에서도 A 앞 0.8 m)
     await ev(A, () => { const S2 = G.story2, q = S2.S.path[S2.S.path.length - 1]; S2.me.p = [q[0] + .3, q[1] || 0, q[2]]; }); await round(2, [A]); await sleep(300); await round(4);
@@ -478,6 +685,12 @@ const SPY = seed => `(()=>{let s=${seed};const nx=()=>{s=s+0x6D2B79F5|0;let t=Ma
     const off = (R, d, s) => [R[0] + d[0] * s, R[1], R[2] + d[2] * s];
     const j3 = async (b, o, ph) => { await ev(H, a => G.coop.test.jump(a[0], a[1] || undefined), [b, o || null]); return until(async () => { await keep(); await god(); const r = await all(() => [G.story3.S.beat, G.story3.ph]); return r.every(x => x[0] === b && (!ph || x[1] === ph)) && r; }, 15000); };
     const vl = () => ev(H, () => G.story3.net.vl.pid);
+    const foe = async () => {// 방장의 살아 있는 적 (③ 의 단검 시험이 리충성 곁으로 옮긴 적을 다 잡아 공세가 끝났으면 rear 체크포인트로 다시 — 다음 시험의 전제)
+      const n = () => ev(H, () => G.story3.E.filter(e => !e.P.dead && e.nid && e.x && e.k === 'me').length);
+      if (await until(async () => { await keep(); await god(); return (await n()) > 0; }, 4000, 2, [H])) return 1;
+      await j3('escort', { cp: { ph: 'rear' } }, 'rear');
+      return !!(await until(async () => { await keep(); await god(); return (await n()) > 0; }, 15000, 4));
+    };
     // ① 리충성 = 가장 가까운 사람 (방장이 고름 · 3 m 넘게 더 가까운 채 1초가 지나야 바꿈 · 자리 비움 → 다른 사람)
     const j1 = await j3('escort', { cp: { ph: 'rear' } }, 'rear');
     await round(4);
@@ -511,6 +724,7 @@ const SPY = seed => `(()=>{let s=${seed};const nx=()=>{s=s+0x6D2B79F5|0;let t=Ma
       await round(2, [H]); await sleep(130); await round(2, [H, A]);
       const v = await ev(A, () => G.story3.net.vc); return v.n > vc0.n && v.h > vc0.h && v;
     }, 30000, 2, [H, A]);
+    await foe();
     const gl = await until(async () => {
       await keep(); await god();
       await ev(H, () => { const e = G.story3.E.find(x => x.x && !x.P.dead && x.k === 'me' && x.st === 1 && x.ty !== 'sn'); if (e) { e.ty = 'sn'; e.gl = 0; e.t = 1.25; e.fb = 0; } });
@@ -521,6 +735,7 @@ const SPY = seed => `(()=>{let s=${seed};const nx=()=>{s=s+0x6D2B79F5|0;let t=Ma
     say(!!v3a && !!gl, 's3 ③ 보이기만 v3 → 손님: 리충성 단검 · 총탄 자국 · 저격수 반짝 ' + JSON.stringify({ v0: vc0, v3a, gl, fl: mrk }));
     // ⑥ 'h3' 거리 확인: 손님의 마지막 자리에서 150 m 넘는 적은 무시 (시야는 보지 않음)
     await ev(H, () => { const n = G.story3.net, o = n.hit; window.__h3L = []; n.hit = (...a) => { const e = G.story3.E.find(x => x.nid === a[0]), h0 = e ? e.P.hp : null, r = o(...a); __h3L.push({ nid: a[0], k: a[1], dm: a[2], by: a[4], h0, h1: e ? (e.P.dead ? -1 : e.P.hp) : null, r }); return r; }; });
+    await foe(); for (let i = 0; i < 4; i++) { await keep(); await round(2); await sleep(40); }// 손님 A 의 그 적 모습까지
     const tg = await ev(H, () => { const e = G.story3.E.find(x => !x.P.dead && x.nid); return e ? e.nid : 0; });
     const Ap0 = await ev(A, () => G.story3.me.p.slice());
     await setP(A, [Ap0[0] + 200, Ap0[1], Ap0[2]]); await sleep(300);
@@ -550,6 +765,60 @@ const SPY = seed => `(()=>{let s=${seed};const nx=()=>{s=s+0x6D2B79F5|0;let t=Ma
     const cnn = await ev(C, () => __n); say(cnn.big === 0, 's3 ④ 늦게 참가: 메시지 ≤ 1100 B (최대 ' + cnn.dc + ')');
     await ev(C, () => G.net.leave('leave')); await sleep(300); await round(2);
     await C.context().close(); pages.splice(pages.indexOf(C), 1);
+    // ── 1.12 (스토리 3 · ④ 다시 하기 뒤 새 적이 있을 때 · ② 의 장면 점프 앞 — 처치 하나가 단계를 넘겨도 다음 시험에 영향 없음): 4번 칸 · 바꾸기 켬 · 손님 수갑 'cf' (방장 판정 · 처치 · 모두 무릎) · 손님 폭발 'b3' (명중 한도와 따로 · 곡선 그대로) · 갈고리 (궁 충돌) ──
+    const ap3 = await ev(A, () => { const m = G.story3.me; return [m.p.slice(), m.yaw, m.pit]; });// 1.12 수갑 시험이 A 를 적 곁으로 옮김 → 갈고리 시험 뒤 되돌림 (② 호위 경로점 · 관문은 '누가 앞서 있나' 를 봄)
+    const a3 = await ev(A, () => { const a = G.arms.dbg.ad(); return a ? [a.story, a.allow().util, a.allow().sw, typeof a.pull, typeof a.onCuff] : null; });
+    say(!!a3 && a3[0] === 3 && a3[1] === 1 && a3[2] === 1 && a3[3] === 'function' && a3[4] === 'function', '1.12 s3 어댑터: util 1 · 바꾸기 1 · pull · onCuff ' + JSON.stringify(a3));
+    const kq3 = await ev(H, () => [G.coop.kc[1] | 0, G.story3.S.kills]);
+    let c3 = null, c3n = 0;
+    for (let k = 0; k < 30 && !c3; k++) {
+      const n = await ev(A, () => {
+        const s = G.story3, m = s.me, x = s.E.find(e => e.px && !e.P.dead && e.P.vis !== false && e.P._ok); if (!x) return 0;
+        const h = G.people.eye(x.P);
+        for (let i = 0; i < 16; i++) {
+          const a = i / 16 * Math.PI * 2, d = [Math.sin(a), 0, Math.cos(a)], t = G.palace.ray(h, d, 1.6);
+          if (Number.isFinite(t) && t < 1.5) continue;
+          m.p = [x.P.p[0] + d[0] * 1.2, x.P.p[1], x.P.p[2] + d[2] * 1.2]; m.j = {}; return x.nid;
+        }
+        return 0;
+      });
+      if (!n) { await keep(); await god(); await round(4); await sleep(60); continue; }// 적이 아직 없으면 방장 공세를 기다림
+      await round(1, [A]); await sleep(250);
+      const ok = await ev(A, n => { const x = G.story3.E.find(e => e.nid === n); return x && !x.P.dead ? G.arms.dbg.ad().onCuff(x.P) : 0; }, n);
+      await sleep(350);
+      const hc = await ev(H, n => { const e = G.story3.E.find(x => x.nid === n), P = e && e.P, Q = P && P._q, L = G.people.list; return P ? { dead: P.dead, cuf: P.cuf, tw: !!Q && L.includes(Q) && !L.includes(P), pose: Q && Q.pose, kc: G.coop.kc[1] | 0, k: G.story3.S.kills } : null; }, n);
+      if (ok && hc && hc.dead) { c3 = hc; c3n = n; }
+    }
+    say(!!c3 && c3.cuf === 1 && c3.tw && c3.pose === 'kneel' && c3.kc === kq3[0] + 1 && c3.k === kq3[1] + 1, '1.12 s3 손님 수갑: 방장 판정 · 처치 수 · A 몫 · 무릎 꿇린 쌍둥이 ' + JSON.stringify([c3n, kq3, c3]));
+    for (let i = 0; i < 3; i++) { await round(3); await sleep(60); }
+    const cg3 = await all(n => { const x = G.story3.E.find(e => e.nid === n), P = x && x.P, Q = P && P._q, L = G.people.list; return P ? [P.dead, P.cuf, !!Q && L.includes(Q) && !L.includes(P), Q && Q.pose, G.coop.kc[1] | 0] : 'gone'; }, c3n);
+    say(!!c3 && cg3.every(x => x === 'gone' || x[0] && x[1] === 1 && x[2] && x[3] === 'kneel' && x[4] === c3.kc) && cg3.slice(1).every(x => x !== 'gone'), '1.12 s3 수갑: 모든 화면에서 무릎 꿇린 모습 · 같은 표 ' + JSON.stringify(cg3));
+    // 폭발 곡선: A 가 명중 알림 70번 → 화염병 5번 · RPG · 표 곡선 (하늘 40 m — 적은 맞지 않음) → 방장 G.story3.net.blast 가 모두 받음
+    await sleep(1800);
+    await ev(H, () => { const n = G.story3.net, o = n.blast; window.__b3 = []; n.blast = function (p, r, f, by) { __b3.push([+r.toFixed(2), f ? +f(1).toFixed(1) : null, by]); return o.apply(this, arguments); }; });
+    const bs3 = await ev(A, () => {
+      for (let i = 0; i < 70; i++) G.net.send(0, { t: 'h3', ep: G.coop.ep, nid: 65000, k: 'g', dm: 1, part: 'body' });
+      const a = G.arms.dbg.ad(), p = G.story3.me.p, q = [p[0], p[1] + 40, p[2]], r = [];
+      for (let i = 0; i < 5; i++) r.push(a.onBlast(q, 3.5, () => 12));
+      r.push(a.onBlast(q, 7, G.arms.blastF), a.onBlast(q, 5, d => 100 - d * 10)); return r;
+    });
+    await sleep(400);
+    const b3 = await ev(H, () => __b3);
+    say(bs3.every(x => x === 0) && b3.length === 7 && b3.slice(0, 5).every(x => x[0] === 3.5 && x[1] === 12 && x[2] === 1) && b3[5][0] === 7 && Math.abs(b3[5][1] - 360) < .6 && b3[6][0] === 5 && Math.abs(b3[6][1] - 90) < .6, '1.12 s3 손님 폭발 b3: 화염병 5번 모두 (명중 한도와 따로) · RPG · 곡선 그대로 · A 몫 ' + JSON.stringify([bs3, b3]));
+    // 갈고리: 궁 충돌로 더듬어 트인 쪽 (3.5 m 가 막힘 없이) → 3 m 당김 = 1 · 막힌 쪽 (충돌이 멈추는 벽) 너머 → −1 · 벽을 지나지 않음
+    const pl3 = await ev(A, () => {
+      const m = G.story3.me, a = G.arms.dbg.ad(), p0 = m.p.slice(), R = { op: null, wl: null };
+      const probe1 = (s0, d) => { const c = a.collide(s0, .3); if (Math.hypot(c[0] - s0[0], c[2] - s0[2]) > .02) return null; let q = c; for (let i = 0; i < 45; i++) { const n = a.collide([q[0] + d[0] * .1, q[1], q[2] + d[2] * .1], .3), f = (n[0] - q[0]) * d[0] + (n[2] - q[2]) * d[2]; if (f < .02) { const x = q[0] - s0[0], z = q[2] - s0[2]; return { b: x * d[0] + z * d[2], s: Math.abs(x * d[2] - z * d[0]) }; } q = n; } return { b: 99, s: 0 }; };
+      const probe = d => { const c = probe1(p0, d); if (!c || c.b > 4) return c || { b: 0, s: 9 }; for (const o of [-.7, .7]) { const r = probe1([p0[0] + d[2] * o, p0[1], p0[2] - d[0] * o], d); if (!r || Math.abs(r.b - c.b) > .3 || r.s > .1) return { b: c.b, s: 9 }; } return c; };// 막힌 쪽 = 양옆 .7 m 줄도 같은 거리에서 막힘 (넓은 벽 — 작은 상자 · 기둥은 돌아 나감)
+      for (let i = 0; i < 32 && !(R.op && R.wl); i++) {
+        const ang = i / 32 * Math.PI * 2, d = [Math.sin(ang), 0, Math.cos(ang)], pr = probe(d);
+        if (!R.op && pr.b > 4) { m.p = p0.slice(); const q = [p0[0] + d[0] * 3, p0[1], p0[2] + d[2] * 3]; let k = 0, n = 0; for (; n < 40 && !k; n++) k = a.pull(q, .05); R.op = [k, n, +Math.hypot(m.p[0] - q[0], m.p[2] - q[2]).toFixed(2)]; }
+        else if (!R.wl && pr.b > .3 && pr.b < 4.3 && pr.s < .1) { m.p = p0.slice(); const q = [p0[0] + d[0] * (pr.b + 2), p0[1], p0[2] + d[2] * (pr.b + 2)]; let k = 0, n = 0; for (; n < 60 && !k; n++) k = a.pull(q, .05); const x = m.p[0] - p0[0], z = m.p[2] - p0[2]; R.wl = [k, n, +pr.b.toFixed(2), +(x * d[0] + z * d[2]).toFixed(2)]; }
+      }
+      m.p = p0; return R;
+    });
+    say(!!pl3.op && pl3.op[0] === 1 && pl3.op[2] <= .81 && !!pl3.wl && pl3.wl[0] === -1 && pl3.wl[3] < pl3.wl[2] + .5, '1.12 s3 갈고리: 트인 쪽 도착 · 벽 너머는 −1 (벽 앞에서 멈춤 — 지났다면 목표 .8 m 앞까지 감) ' + JSON.stringify(pl3));
+    await ev(A, o => { const m = G.story3.me; m.p = o[0]; m.yaw = o[1]; m.pit = o[2]; m.j = {}; }, ap3); for (let i = 0; i < 3; i++) { await keep(); await god(); await round(3); await sleep(40); }
     // ② 호위 경로점: 손님이 앞서가면 방장이 그 자리를 셈 · 방장은 그대로 · 아무도 끌려오지 않음 · 손님도 같은 경로점 (x3)
     const j2 = await j3('escort', { cp: { ph: 'esc1' } }, 'esc1');
     await round(4);
@@ -557,10 +826,11 @@ const SPY = seed => `(()=>{let s=${seed};const nx=()=>{s=s+0x6D2B79F5|0;let t=Ma
     await setP(B, e0.p); for (let i = 0; i < 4; i++) { await keep(); await god(); await round(4); }
     const ki1 = await ev(H, () => G.story3.S.ki);
     const tq = e0.path[Math.min(ki1 + 2, e0.kend)];
+    const dg2 = ki1 + 2 <= e0.kend ? null : await all(() => G.story3.me.p.map(v => +v.toFixed(1)));// 실패 때만: 그때 모두의 자리
     await setP(A, [tq[0], e0.p[1], tq[2]]); await sleep(150);
     const ek = await until(async () => { await keep(); await god(); const r = await all(() => [G.story3.S.ki, G.story3.me.p.slice()]); return r[0][0] >= ki1 + 2 && r[1][0] === r[0][0] && r; }, 10000);
     const ep = ek && ek[0][1], ap = ek && ek[1][1];
-    say(!!j2 && ki1 <= e0.ki + 1 && !!ek && Math.hypot(ep[0] - e0.p[0], ep[2] - e0.p[2]) < .3 && Math.hypot(ap[0] - tq[0], ap[2] - tq[2]) < .6, 's3 ② 호위 경로점: 손님이 앞서가면 열림 (방장 그대로 · 손님 안 끌려옴 · 손님도 같은 경로점) ' + JSON.stringify({ ki0: e0.ki, ki1, kend: e0.kend, ek: ek && ek.map(x => x[0]) }));
+    say(!!j2 && ki1 <= e0.ki + 1 && !!ek && Math.hypot(ep[0] - e0.p[0], ep[2] - e0.p[2]) < .3 && Math.hypot(ap[0] - tq[0], ap[2] - tq[2]) < .6, 's3 ② 호위 경로점: 손님이 앞서가면 열림 (방장 그대로 · 손님 안 끌려옴 · 손님도 같은 경로점) ' + JSON.stringify({ ki0: e0.ki, ki1, kend: e0.kend, ek: ek && ek.map(x => x[0]) }) + (dg2 ? ' ' + JSON.stringify({ at: dg2, path: e0.path.map(q => q.map(v => +v.toFixed(1))), j2: !!j2 }) : ''));
     // ② 집무실 문 (고혁명 조작): 모두 멀리 → 관문만 열림 · 리충성은 그대로 → 손님이 문 앞 → 리충성이 들어감 → 관문 지남 (방장은 멀리)
     const j4 = await j3('escort2', { cp: { ph: 'c2' } }, 'c2');
     const o0 = await ev(H, () => { const k = G.palace.K, P = k.path, d = k.office.door, c = k.office.centre; let b = null; for (let i = P.length - 1; i >= 0 && !b; i--) if (Math.hypot(P[i][0] - d[0], P[i][2] - d[2]) > 9) b = P[i].slice(); const l = Math.hypot(c[0] - d[0], c[2] - d[2]) || 1; return { far: b, out: [d[0] - (c[0] - d[0]) / l * 1.5, 0, d[2] - (c[2] - d[2]) / l * 1.5] }; });
@@ -577,16 +847,20 @@ const SPY = seed => `(()=>{let s=${seed};const nx=()=>{s=s+0x6D2B79F5|0;let t=Ma
     const wd = ww && Math.hypot(ww[1][0] - o0.far[0], ww[1][2] - o0.far[2]);
     say(!!j4 && !!og && w0[0] === 0 && w0[1] === 'office' && w0[2] > 6 && !!ww && wd < .3 && ww[2] < 5.5 && !!wg && wg[2] < 12, 's3 ② 집무실 문 (고혁명 조작): 손님이 문 앞 → 리충성이 그 손님 뒤로 (문 ' + (ww && ww[2]) + ' m) · 걸어 들어감 → 관문 지남 (' + (wg && wg[2]) + '초 · 15초 옮김 전) · 방장은 멀리 그대로 ' + JSON.stringify({ w0, ww: ww && ww[0], wd, wg }));
     // ② 회의실 관문 ('?leave'): 손님 A 가 먼저 나가면 열림 → '!storm' 에서 아직 안의 방장 · 브라보는 문 밖으로 (닫히는 문에 갇히지 않음) · A 는 그대로
+    const mc = await ev(H, () => G.palace.K.meet.centre.slice());// 점프 전에 손님을 회의실 안으로: 방장은 손님의 새 자리(50 ms 마다)가 오기 전 지난 자리로 '누가 나갔나' 를 봄 → 복도의 옛 자리면 관문이 바로 열림
+    await setP(A, [mc[0] + .6, mc[1], mc[2]]); await setP(B, [mc[0] - .6, mc[1], mc[2]]); await sleep(300);
     const jl = await j3('leave');
     const m0 = await ev(H, () => { const m = G.palace.K.meet, c = m.centre, d = m.doors, l = Math.hypot(d[0] - c[0], d[2] - c[2]) || 1, o = [(d[0] - c[0]) / l, 0, (d[2] - c[2]) / l]; return { o, d: d.slice(), a: [d[0] + o[0] * 2.4, G.story3.me.p[1], d[2] + o[2] * 2.4], i: G.story3.S.i }; });
     const ot = (p, m) => (p[0] - m.d[0]) * m.o[0] + (p[2] - m.d[2]) * m.o[2];
+    const lj0 = await all(() => [G.story3.S.beat, G.story3.S.g, G.story3.S.i, G.story3.me.p.map(v => +v.toFixed(1)), G.palace.room(G.story3.me.p)]);
     const li = await until(async () => { await keep(); await god(); const r = await all(() => [G.story3.S.g, G.story3.me.p.slice()]); return r[0][0] === 'leave' && r.every(x => ot(x[1], m0) < .5) && r; }, 10000);
+    const lj1 = li ? null : await all(() => [G.story3.S.beat, G.story3.S.g, G.story3.S.i, G.story3.me.p.map(v => +v.toFixed(1)), G.palace.room(G.story3.me.p), G.story3.S.ko, G.story3.S.walk]);// 실패 때만
     await setP(A, m0.a); await sleep(150);
     const ls = await until(async () => { await keep(); await god(); const r = await all(() => [G.story3.S.beat, G.story3.me.p.slice(), G.palace.room(G.story3.me.p)]); return r.every(x => x[0] === 'storm') && r; }, 15000);
     for (let i = 0; i < 6; i++) { await keep(); await round(4); await sleep(30); }
     const la = await all(() => [G.story3.me.p.slice(), G.palace.room(G.story3.me.p), +((G.palace.S.doors || {}).meet || 0).toFixed(2)]);
     const lo = la.map(x => +ot(x[0], m0).toFixed(2)), lam = Math.hypot(la[1][0][0] - m0.a[0], la[1][0][2] - m0.a[2]);
-    say(!!jl && !!li && !!ls && lo[0] > 1.2 && lo[2] > 1.2 && la[0][1] !== 'meet' && la[2][1] !== 'meet' && lam < .6, 's3 ② 회의실 관문: 손님이 먼저 나가면 열림 → 안의 방장 · 브라보는 문 밖으로 (갇히지 않음) · 먼저 나간 손님은 그대로 ' + JSON.stringify({ lo, rm: la.map(x => x[1]), dm: la.map(x => x[2]), lam: +lam.toFixed(2) }));
+    say(!!jl && !!li && !!ls && lo[0] > 1.2 && lo[2] > 1.2 && la[0][1] !== 'meet' && la[2][1] !== 'meet' && lam < .6, 's3 ② 회의실 관문: 손님이 먼저 나가면 열림 → 안의 방장 · 브라보는 문 밖으로 (갇히지 않음) · 먼저 나간 손님은 그대로 ' + JSON.stringify({ jl: !!jl, li: !!li, ls: !!ls, lo, rm: la.map(x => x[1]), dm: la.map(x => x[2]), lam: +lam.toFixed(2) }) + (li ? '' : ' ' + JSON.stringify({ m0, lj0, lj1 })));
     // ⑤ 1.05 단검 모드 (?ext=0) 온라인: 고혁명 AI = 방장 것 (손님 화면이 따라 그림) · 손님 단검 · 투척단검 명중 → 'h3' s · t → 방장이 같은 피해 · 고혁명은 누구든 7 m 안이면 나아감 · 집무실 관문은 누구든
     await all(() => G.params.set('ext', '0'));
     await ev(H, () => G.coop.test.jump('escort'));
@@ -722,6 +996,56 @@ const SPY = seed => `(()=>{let s=${seed};const nx=()=>{s=s+0x6D2B79F5|0;let t=Ma
     const kd = await until(async () => { const r = await ev(H, n => { const e = G.story4.E.find(x => x.nid === n); return [G.coop.kc[1] || 0, !e || e.P.dead]; }, tn); const g = await ev(A, n => { const e = G.story4.E.find(x => x.nid === n); return !e || e.P.dead; }, tn); return tn && r[0] === kc0 + 1 && r[1] && g && [kc0, r, g]; }, 8000, 2);
     const kb = await ev(B, () => G.coop.kc[1] || 0);
     say(!!kd && kb === kc0 + 1, 's4 전투: 손님 명중 → 방장이 처치 · 손님 A 몫 (모두 같은 표) ' + JSON.stringify([tn, kd, kb]));
+    // ── 1.12 (스토리 4 착륙장): 4번 칸 · 손님 수갑 'cf' (방장 판정 · 처치 · 모두 무릎) · 손님 폭발 'b4' z 곡선 (명중 한도와 따로) · 갈고리 (길 범위 · 충돌) ──
+    const P3s4 = [H, A, B];
+    const a4 = await ev(A, () => { const a = G.arms.dbg.ad(); return a ? [a.story, a.allow().util, typeof a.pull, typeof a.onCuff] : null; });
+    say(!!a4 && a4[0] === 4 && a4[1] === 1 && a4[2] === 'function' && a4[3] === 'function', '1.12 s4 어댑터: util 1 · pull · onCuff ' + JSON.stringify(a4));
+    const kq4 = await ev(H, () => G.coop.kc[1] || 0);
+    let c4 = null, c4n = 0; const t4 = [];
+    for (let k = 0; k < 8 && !c4; k++) {
+      const n = await ev(A, () => { const e = G.story4.E.find(x => x.px && !x.P.dead && x.P.vis !== false); return e ? e.nid : 0; });
+      if (!n) { await round(2); continue; }
+      const ap = await ev(A, () => G.story4.me.p.slice());// 적은 길 범위 밖 먼 곳에서 오고 A 는 범위 안 (z ≤ 44) — A 가 가는 대신 방장 적을 A 옆 1.2 m 로
+      await ev(H, PLACE, [n, [ap[0] + 1.2, ap[1], ap[2], -Math.PI / 2]]); await round(1); await sleep(250);
+      const ok = await ev(A, n => { const e = G.story4.E.find(x => x.nid === n), s = G.story4.S; return e && !e.P.dead ? [G.arms.dbg.ad().onCuff(e.P), s.mode, s.dead ? 1 : 0, s.cm, s.beat, G.story4.me.p.map(v => +v.toFixed(1)), e.P.p.map(v => +v.toFixed(1))] : 0; }, n);
+      await sleep(350);
+      const hc = await ev(H, ([n, pa]) => { const e = G.story4.E.find(x => x.nid === n), P = e && e.P, Q = P && P._q, L = G.people.list, r = G.coop.D.RP.get(pa); return P ? { dead: P.dead, cuf: P.cuf, tw: !!Q && L.includes(Q) && !L.includes(P), pose: Q && Q.pose, kc: G.coop.kc[1] || 0, hp: P.p.map(v => +v.toFixed(1)), rp: r && r.p && r.p.map(v => +v.toFixed(1)) } : null; }, [n, 1]);
+      t4.push([n, ok, hc]);
+      if (ok && ok[0] && hc && hc.dead) { c4 = hc; c4n = n; }
+    }
+    say(!!c4 && c4.cuf === 1 && c4.tw && c4.pose === 'kneel' && c4.kc === kq4 + 1, '1.12 s4 손님 수갑: 방장 판정 · A 몫 · 무릎 꿇린 쌍둥이 ' + JSON.stringify([c4n, kq4, c4]) + (c4 ? '' : ' ' + JSON.stringify(t4)));
+    for (let i = 0; i < 3; i++) { await round(3); await sleep(60); }
+    const cg4 = await Promise.all(P3s4.map(p => ev(p, n => { const x = G.story4.E.find(e => e.nid === n), P = x && x.P, Q = P && P._q, L = G.people.list; return P ? [P.dead, P.cuf, !!Q && L.includes(Q) && !L.includes(P), Q && Q.pose, G.coop.kc[1] || 0] : 'gone'; }, c4n)));
+    say(!!c4 && cg4.every(x => x !== 'gone' && x[0] && x[1] === 1 && x[2] && x[3] === 'kneel' && x[4] === c4.kc), '1.12 s4 수갑: 모든 화면에서 무릎 꿇린 모습 · 같은 표 ' + JSON.stringify(cg4));
+    // 폭발 곡선: 명중 알림 70번 → 화염병 5번 · RPG · 표 곡선 (하늘 40 m) → 방장 G.story4.net.blast 가 모두 받음
+    await sleep(1800);
+    await ev(H, () => { const n = G.story4.net, o = n.blast; window.__b4 = []; n.blast = function (p, r, f) { __b4.push([+r.toFixed(2), f ? +f(1).toFixed(1) : null, G.coop.by]); return o.apply(this, arguments); }; });
+    await ev(A, () => {
+      for (let i = 0; i < 70; i++) G.net.send(0, { t: 'h4', ep: G.coop.ep, nid: 65000, dm: 1, part: 'body' });
+      const a = G.arms.dbg.ad(), p = G.story4.me.p, q = [p[0], p[1] + 40, p[2]];
+      for (let i = 0; i < 5; i++) a.onBlast(q, 3.5, () => 12);
+      a.onBlast(q, 7, G.arms.blastF); a.onBlast(q, 5, d => 100 - d * 10);
+    });
+    await sleep(400);
+    const b4 = await ev(H, () => __b4);
+    say(b4.length === 7 && b4.slice(0, 5).every(x => x[0] === 3.5 && x[1] === 12 && x[2] === 1) && b4[5][0] === 7 && Math.abs(b4[5][1] - 360) < .6 && b4[6][0] === 5 && Math.abs(b4[6][1] - 90) < .6, '1.12 s4 손님 폭발 b4: 화염병 5번 모두 (명중 한도와 따로) · RPG · 곡선 그대로 · A 몫 ' + JSON.stringify(b4));
+    // 갈고리: 트인 쪽 3 m → 1 · 길 범위 밖 목표 → 범위 끝에서 −1 (범위를 넘지 않음)
+    const pl4 = await ev(A, () => {
+      const s = G.story4, m = s.me, a = G.arms.dbg.ad(), C = s.S.sr ? s.X4.srch.clamp : s.X4.clamp, R = { op: null, cl: null };
+      m.p = [0, m.p[1], 20]; m.p = a.collide(m.p, .3); const p0 = m.p.slice(), e = [p0[0], p0[1] + 1, p0[2]];
+      for (let i = 0; i < 32 && !R.op; i++) {
+        const ang = i / 32 * Math.PI * 2, d = [Math.sin(ang), 0, Math.cos(ang)];
+        if (a.solid(e, d, 6) < 5.9 || a.solid([e[0], e[1] - .7, e[2]], d, 6) < 5.9) continue;
+        const q = [p0[0] + d[0] * 3, p0[1], p0[2] + d[2] * 3]; let k = 0, n = 0; for (; n < 40 && !k; n++) k = a.pull(q, .05); R.op = [k, n, +Math.hypot(m.p[0] - q[0], m.p[2] - q[2]).toFixed(2)];
+      }
+      m.p = [C.x - 1, p0[1], 20]; m.p = a.collide(m.p, .3); let k = 0, n = 0; for (; n < 60 && !k; n++) k = a.pull([C.x + 8, p0[1], 20], .05);
+      R.cl = [k, n, +m.p[0].toFixed(2), C.x]; m.p = p0; return R;
+    });
+    say(!!pl4.op && pl4.op[0] === 1 && pl4.op[2] <= .81 && pl4.cl[0] === -1 && pl4.cl[2] <= pl4.cl[3] + .01, '1.12 s4 갈고리: 트인 쪽 도착 · 길 범위 끝에서 −1 ' + JSON.stringify(pl4));
+    // 1.12 끝에서 끝까지 (스토리 4 착륙장 · 손님 A 의 진짜 무기 엔진 — 시험 동안 A 도 다치지 않음): 주먹 · 수갑 · 수류탄 → 방장 판정
+    await ev(A, () => G.params.set('god', ''));
+    await armsE2E(H, A, B, 's4', { fist: 1, punch: 1, cuff: 1, nade: 1 });
+    await ev(A, () => G.params.delete('god'));
     await ev(A, () => { const S = G.story4.S; S.plate = 100; S.spare = 3; const m = G.story4.me; m.p = [1, m.p[1], 38]; });
     const sh = await until(async () => { const r = await ev(A, () => { const S = G.story4.S, m = G.story4.me; S.spare = 3; S.plate < 40 && (S.plate = 100); m.p[2] < 34 && (m.p = [1, m.p[1], 38]); return [G.story4.D.nh || 0, G.story4.D.src.rifle || 0, +S.plate.toFixed(1), S.dead]; }); return r[0] > 0 && r; }, 60000, 4);
     const hs = await ev(H, () => [G.story4.S.dead, G.story4.S.plate]);
@@ -865,6 +1189,53 @@ const SPY = seed => `(()=>{let s=${seed};const nx=()=>{s=s+0x6D2B79F5|0;let t=Ma
     await round(6); await sleep(100); await round(6);
     const gK = await all(([n, p]) => { const e = G.story5.net.PXM.get(n); return { dead: !!(e && e.P.dead), kc: G.coop.kc[p] | 0, b2: G.story5.S.b2.kills, xk: G.story5.XS.k }; }, [tg && tg[0], pa], G2L);
     say(!!tg && tg[1] === 1 && !tg[2] && !!kd && gK.every((g, i) => g.dead && g.kc === k0[i + 1] + 1 && g.b2 === kd.b2 && g.xk === kd.xk), 's5 손님 명중 → 방장이 처치 (그 손님 몫 · 숫자 같음) ' + JSON.stringify({ tg, k0, kd, gK }));
+    // ── 1.12 (스토리 5 걸어서 전투): 4번 칸 · 손님 화염병 → 'h5' 로 방장 피해 · 손님 수갑 'cf' (방장 판정 · 처치 · 모두 무릎) · 갈고리 (방장이 새 자리를 봄) ──
+    const ap5 = await ev(A, () => { const m = G.story5.me; return [m.p.slice(), m.yaw, m.pit]; });// 1.12 시험 (수갑 · 갈고리) 이 A 를 적 곁으로 옮김 → 끝나면 되돌림 (뒤의 '적이 A 를 쏨' 은 처음 자리에서)
+    const a5 = await ev(A, () => { const a = G.story5.net.ad('foot'); return [a.story, a.allow().util, typeof a.pull, typeof a.onCuff]; });
+    say(a5[0] === 5 && a5[1] === 1 && a5[2] === 'function' && a5[3] === 'function', '1.12 s5 어댑터: util 1 · pull · onCuff ' + JSON.stringify(a5));
+    await until(async () => (await hLive()) >= 2, 30000);
+    for (let i = 0; i < 4; i++) { await round(4, G2L); await sleep(60); }
+    const mo = await ev(A, () => {
+      const e = [...G.story5.net.PXM.values()].find(e => !e.P.dead && !e.kd && !e.hench); if (!e) return null;
+      const h = G.people.eye(e.P), c = [h[0], h[1] - .3, h[2]], a = G.story5.net.ad('foot');
+      let p = null; for (let i = 0; i < 8 && !p; i++) { const ang = i / 8 * Math.PI * 2, d = [Math.sin(ang), 0, Math.cos(ang)]; if (a.solid(c, d, .8) >= .79) p = [c[0] + d[0] * .7, c[1], c[2] + d[2] * .7]; }
+      return p ? { nid: e.nid, p } : null;
+    });
+    const mh0 = mo && await ev(H, n => { const e = [...G.story5.E2, ...G.story5.EX].find(x => x.nid === n); return e ? e.hp : null; }, mo.nid);
+    const mr = mo && await ev(A, o => G.story5.net.ad('foot').onBlast(o.p, 3.5, () => 12), mo);
+    await round(8, [A]); await sleep(300);
+    const mh1 = mo && await ev(H, n => { const e = [...G.story5.E2, ...G.story5.EX].find(x => x.nid === n); return e ? [e.hp, e.P.dead] : null; }, mo.nid);
+    say(!!mo && mr === 0 && typeof mh0 === 'number' && !!mh1 && (mh1[1] || Math.abs(mh0 - mh1[0] - 12) < .2), '1.12 s5 손님 화염병 → h5 → 방장 피해 12 ' + JSON.stringify([mo && mo.nid, mr, mh0, mh1]));
+    const kq5 = await ev(H, p => G.coop.kc[p] | 0, pa);
+    let c5 = null, c5n = 0;
+    for (let k = 0; k < 8 && !c5; k++) {
+      const n = await ev(A, () => { const e = [...G.story5.net.PXM.values()].find(e => !e.P.dead && !e.kd && !e.hench && e.P.vis !== false); if (!e) return 0; const m = G.story5.me; m.p = [e.P.p[0] + 1.2, e.P.p[1], e.P.p[2]]; return e.nid; });
+      if (!n) { await round(2); continue; }
+      await round(1, [A]); await sleep(250);
+      const ok = await ev(A, n => { const e = G.story5.net.PXM.get(n); return e && !e.P.dead ? G.story5.net.ad('foot').onCuff(e.P) : 0; }, n);
+      await sleep(350);
+      const hc = await ev(H, ([n, p]) => { const e = [...G.story5.E2, ...G.story5.EX].find(x => x.nid === n), P = e && e.P, Q = P && P._q, L = G.people.list; return P ? { dead: P.dead, cuf: P.cuf, tw: !!Q && L.includes(Q) && !L.includes(P), pose: Q && Q.pose, kc: G.coop.kc[p] | 0 } : null; }, [n, pa]);
+      if (ok && hc && hc.dead) { c5 = hc; c5n = n; }
+    }
+    say(!!c5 && c5.cuf === 1 && c5.tw && c5.pose === 'kneel' && c5.kc === kq5 + 1, '1.12 s5 손님 수갑: 방장 판정 · A 몫 · 무릎 꿇린 쌍둥이 ' + JSON.stringify([c5n, kq5, c5]));
+    for (let i = 0; i < 3; i++) { await round(4, G2L); await sleep(80); }
+    const cg5 = await all(([n, p]) => { const e = G.story5.net.PXM.get(n), P = e && e.P, Q = P && P._q, L = G.people.list; return P ? [P.dead, P.cuf, !!Q && L.includes(Q) && !L.includes(P), Q && Q.pose, G.coop.kc[p] | 0] : 'gone'; }, [c5n, pa], G2L);
+    say(!!c5 && cg5.every(x => x !== 'gone' && x[0] && x[1] === 1 && x[2] && x[3] === 'kneel' && x[4] === c5.kc), '1.12 s5 수갑: 손님 화면에서도 무릎 꿇린 모습 · 같은 표 ' + JSON.stringify(cg5));
+    // 갈고리: 트인 쪽 3 m → 1 · 방장이 손님의 새 자리를 봄
+    const pl5 = await ev(A, () => {
+      const m = G.story5.me, a = G.story5.net.ad('foot'), p0 = m.p.slice(), e = [p0[0], p0[1] + 1, p0[2]];
+      for (let i = 0; i < 32; i++) {
+        const ang = i / 32 * Math.PI * 2, d = [Math.sin(ang), 0, Math.cos(ang)];
+        if (a.solid(e, d, 6) < 5.9 || a.solid([e[0], e[1] - .7, e[2]], d, 6) < 5.9) continue;
+        const q = [p0[0] + d[0] * 3, p0[1], p0[2] + d[2] * 3]; let k = 0, n = 0; for (; n < 40 && !k; n++) k = a.pull(q, .05);
+        return [k, n, +Math.hypot(m.p[0] - q[0], m.p[2] - q[2]).toFixed(2), m.p.map(v => +v.toFixed(2))];
+      }
+      return null;
+    });
+    for (let i = 0; i < 4; i++) { await round(2, G2L); await sleep(80); }
+    const hp5 = await ev(H, p => { const r = G.coop.D.RP.get(p); return r ? r.p.map(v => +v.toFixed(2)) : null; }, pa);
+    say(!!pl5 && pl5[0] === 1 && pl5[2] <= .81 && !!hp5 && Math.hypot(hp5[0] - pl5[3][0], hp5[2] - pl5[3][2]) < .6, '1.12 s5 갈고리: 트인 쪽 도착 · 방장이 새 자리를 봄 ' + JSON.stringify([pl5, hp5]));
+    await ev(A, o => { const m = G.story5.me; m.p = o[0]; m.yaw = o[1]; m.pit = o[2]; }, ap5); for (let i = 0; i < 4; i++) { await round(2, G2L); await sleep(60); }
     const ms = await ev(H, () => G.coop.mates5().map(m => m.pid).sort().join());
     await ev(A, () => { G.story5.S.inv = 0; });
     const p0 = await all(() => [G.story5.S.plate, G.story5.D.pl.n], undefined, G2L);
@@ -872,7 +1243,8 @@ const SPY = seed => `(()=>{let s=${seed};const nx=()=>{s=s+0x6D2B79F5|0;let t=Ma
     const p1 = await until(async () => { const r = await all(() => [G.story5.S.plate, G.story5.D.pl.n], undefined, G2L); return r[0][1] > p0[0][1] && r; }, 5000);
     say(/^\d+,\d+$/.test(ms) && !!p1 && p1[0][0] < p0[0][0] && p1[1][1] === p0[1][1], 's5 적 총탄 → 그 손님만 피해 (손님의 hurt · 방장이 노리는 손님 ' + ms + ') ' + JSON.stringify([p0, p1]));
     const rs = await until(async () => { const r = await ev(A, () => G.story5.D.pl.n); return r > p1[0][1] && r; }, 20000, 4);
-    say(!!rs, 's5 방장의 적이 손님 A 를 쏨 (A 피격 수 ' + p1[0][1] + ' → ' + rs + ')');
+    const dg5 = rs ? '' : ' ' + JSON.stringify(await ev(H, p => { const r = G.coop.D.RP.get(p), S = G.story5; return { r: r && [r.p.map(v => +v.toFixed(1)), r.dead, r.eh, r.cr], m5: G.coop.mates5().map(m => m.pid), ph: S.S.ph || S.S.mode, E: [...S.E2, ...S.EX].filter(e => !e.P.dead).slice(0, 12).map(e => [e.nid, e.hench ? 1 : 0, +Math.hypot(e.P.p[0] - r.p[0], e.P.p[2] - r.p[2]).toFixed(1), e.vis ? 1 : 0, e.lw, e.st || e.s || e.mode || '', e.P.M ? 1 : 0]) }; }, pa));// 실패 때만: 방장 적의 상태
+    say(!!rs, 's5 방장의 적이 손님 A 를 쏨 (A 피격 수 ' + p1[0][1] + ' → ' + rs + ')' + dg5);
     await ev(A, () => { G.story5.S.inv = 1e9; });// 1.11 바닥 총: 방장만 굴림 → 'l5' 모두 같은 총 (번호 · 자리) · 손님은 굴리지 않음 · 손님 A [E] → 'p5' → 방장 확인 → 'q5' 모두 치움 · A 만 가짐
     await all(() => { window.__dr = G.diff.drop; G.diff.drop = 1; });// 손님도 1: 손님이 굴리면 반드시 보임
     const hd0 = await ev(H, () => [...G.story5.net.HD5.keys()]);
@@ -894,7 +1266,10 @@ const SPY = seed => `(()=>{let s=${seed};const nx=()=>{s=s+0x6D2B79F5|0;let t=Ma
     }, 10000);
     await ev(A, () => { G.keys.KeyE = false; });
     await all(() => { G.diff.drop = window.__dr; });
-    say(!!pk && !inv0[1] && !pk[0].akm && !pk[2].akm, 's5 바닥 총: 손님 A [E] → 방장 확인 → 모두 치움 · A 만 가짐 ' + JSON.stringify({ near, inv0, pk }));
+    const dpk = pk ? '' : ' ' + JSON.stringify(await ev(A, i => { const a = G.arms, n = a.drops.near, it = a.drops.list.find(x => x.n5 === i), m = G.story5.me, al = a.A && a.A.allow(); return { me: m.p.map(v => +v.toFixed(2)), it: it && [it.id, it.p.map(v => +v.toFixed(2)), it.seen], near: n && [n.id, n.n5, n.u ? 1 : 0], ut: a.drops.ut.map(x => [x.id, +Math.hypot(x.p[0] - m.p[0], x.p[2] - m.p[2]).toFixed(1)]).filter(x => x[1] < 2), al: al && [al.use, al.free], busy: !!(a.A && a.A.busyE && a.A.busyE()), cur: a.cur, slot: a.inv.slot }; }, did));// 실패 때만
+    say(!!pk && !inv0[1] && !pk[0].akm && !pk[2].akm, 's5 바닥 총: 손님 A [E] → 방장 확인 → 모두 치움 · A 만 가짐 ' + JSON.stringify({ near, inv0, pk }) + dpk);
+    // 1.12 끝에서 끝까지 (스토리 5 걸어서 전투 · 손님 A 의 진짜 무기 엔진): 주먹 · 수갑 · 화염병 (h5) · 갈고리 → 방장 판정 (적이 A 를 쏘는 시험 · 바닥 총 시험 뒤 — 적 · A 자리를 흩뜨리지 않게)
+    await armsE2E(H, A, B, 's5', { punch: 1, cuff: 1, molo: 1, hook: 1 });
     // 손님 쓰러짐: 방장 판은 그대로 · 10초 뒤 방장 곁에서 다시 (방탄판 100 · 3초 무적)
     await ev(A, () => { const S = G.story5.S; S.inv = 0; S.plate = 0; S.spare = 0; S.body = 1; S.hcd = 0; G.story5.hurt(5); });
     await round(30); await sleep(150); await round(2);// 방장: A 의 입력(쓰러짐)이 온 뒤의 프레임

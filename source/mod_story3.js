@@ -165,10 +165,11 @@
    }
     for(let j=0;j<w[1];j++){const q=pick(me.p,0,4.5,24)||pick(me.p,0,3,1e9);if(q){const e=spawnE(q,'me');e.t=1.2;}}
  }
-  function kill(e,by){const P=e.P;P.hp=0;P.dead=true;P.pose='dead';P.aim=null;P.look=null;S.kills++;NGH()&&G.coop.k3(e,by==null?-1:by);}// by 온라인: 잡은 사람 (0 방장 · 손님 번호 · −1 리충성 · 고혁명 · 몰이)
-  function hurt(d,from){// 적 총탄 ('me' 적만 — shoot): 회복(5초 뒤)은 그대로
+  let dK3=0;// 1.12 쓰러진 차례 (시신 한도 xCorpse 는 오래된 시신부터 — 나온 차례면 일찍 나와 방금 쓰러진 적 · 수갑 찬 무릎 모습이 바로 사라짐)
+  function kill(e,by){const P=e.P;P.hp=0;P.dead=true;P.pose='dead';P.aim=null;P.look=null;e.dK=++dK3;S.kills++;NGH()&&G.coop.k3(e,by==null?-1:by);}// by 온라인: 잡은 사람 (0 방장 · 손님 번호 · −1 리충성 · 고혁명 · 몰이)
+  function hurt(d,from,self){// 적 총탄 ('me' 적만 — shoot): 회복(5초 뒤)은 그대로 · self (1.12) 내 수류탄 · 화염병 = 난이도 · 봇 배율 없음
     if(S.dead||S.beat==='end'||S.dn||S.iv>S.t) return;// dn · iv 온라인 손님: 쓰러짐 · 다시 일어난 뒤 3초 무적 (혼자 할 때는 없음)
-    me.hp-=d*(S.bot?.35:1)*dif('dmg');me.ht=S.t;S.hu=1;S.sh=mx(S.sh,.25);
+    me.hp-=self?d:d*(S.bot?.35:1)*dif('dmg');me.ht=S.t;S.hu=1;S.sh=mx(S.sh,.25);
     if(me.hp<=0&&NGG()) return gDown();// 온라인 손님: 방장 게임은 그대로 · 10초 뒤 다시
     if(me.hp<=0){me.hp=0;S.dead=1;S.walk=0;xCard(0);ui.fd&&(ui.fd.style.display='grid');NGH()&&G.coop.f3(0);document.pointerLockElement&&document.exitPointerLock();sfx('gun',{gain:.6,rate:.6});if(S.bot) later(1.6,retry);}
  }
@@ -372,7 +373,7 @@
     if(X.wv>=c.W.length&&!X.q.length&&!al.length){X.end+=dt;if(X.end>XT.gap) xNext();} else X.end=0;
  }
   function xCorpse(){// 시신 수 제한 (인원 예산 · 프레임 끝): 오래된 것부터 치움
-    const dead=E.filter(e=>e.P.dead),n=XT.corpse[lvQ()];
+    const dead=E.filter(e=>e.P.dead).sort((a,b)=>(a.dK||0) - (b.dK||0)),n=XT.corpse[lvQ()];
     while (dead.length>n){const e=dead.shift(),i=E.indexOf(e);PP.remove(e.P);i>=0&&E.splice(i,1);}
  }
   function xWave(w){// 공세 → 대기열 (등장은 xSpawn: 동시 한도 · 문 규칙)
@@ -482,16 +483,30 @@
   const AR=()=>G.arms&&G.arms.bind?G.arms:null;
   const VIP=()=>S.ko?W.me:W.ko;// 'ko' 몫 적이 겨누는 사람 · S.khp 의 주인 (1.06 버티기의 고혁명 · 고혁명 조작 중이면 리충성)
   const koFree=()=>!!(S.on&&S.ko&&S.cm==='fp'&&S.walk&&!S.dead&&!S.dn&&S.bk<.5&&S.beat!=='end');
-  const A_ON={free:1,fire:1,ads:1,sw:0,use:0,rl:1},A_OFF={free:0,fire:0,ads:0,sw:0,use:0,rl:0};
+  const A_ON={free:1,fire:1,ads:1,sw:1,use:0,rl:1,util:1},A_OFF={free:0,fire:0,ads:0,sw:0,use:0,rl:0,util:0};// 1.12: 바꾸기 켬 (백두산 · 주먹 · 4번 칸 — 바닥 총 · 줍기는 그대로 없음)
   function rayE(o,d,t){const F=[W.me,W.ko].filter(Boolean),v=F.map(P=>P.vis);for(const P of F) P.vis=false;let h=null;try {h=PP.ray(o,d,t);} finally {F.forEach((P,i)=>P.vis=v[i]);}return h;}// 리충성 · 고혁명은 맞지 않음
   function adapter(){// G.arms 어댑터 (스토리 4 · 5 의 걸어서 전투처럼 hits 'enemy') — 적 체력 100: 백두산 36 × XT.vip.pd (몸 2발) · 팔다리 ×.6 · 머리 즉사
+    const PS={};// 1.12 갈고리 상태
     return{story:3,hits:'enemy',hud:'lite',eye:eyeMe,fwd:look,solid:(o,d,m)=>wray(o,d,m),ground:(x,z)=>gnd(x,z),collide:(p,r)=>col(p,r),
       me:()=>({p:me.p,yaw:me.yaw,pit:me.pit,mv:S.v||0,cr:me.cr||0,run:S.run||0,air:me.j.y>0?1:0}),
       recoil:(dp,dy)=>{me.pit=cl(me.pit + dp,-1.3,1.3);me.yaw+=dy;},ray:(o,d,t)=>rayE(o,d,t),
       onHit:(P,part,dmg)=>{const e=E.find(x=>x.P===P);if(!e||P.dead) return 0;mark();if(e.px) G.coop.h3(e.nid,'g',dmg,part);else P.hp-=part==='head'?999:(part==='limb'?.6:1)*dmg*XT.vip.pd;// 온라인 손님: 대리 적 → 방장에게
         if(P.hp<=0){kill(e,0);return 2;}P.pose='hit';if(e.st===0) e.t*=dif('re');e.st=1;return 1;},// 단검처럼: 다가오던 적이 맞으면 멈춰 섬
-      onBlast:null,hurtSelf:null,allow:()=>koFree()?A_ON:A_OFF,busyE:()=>true,people:()=>PP.list.map(P=>P.p.slice())};
+      onBlast:(p,r,f)=>{if(!koFree()) return 0;if(NGG()){G.coop.b3&&G.coop.b3(p,r,f);mark();return 0;}const k=blast3(p,r,f,0);k&&mark();return k;},// 1.12 수류탄 · 화염병: 적만 (리충성 · 고혁명은 맞지 않음) · 온라인 손님 = 방장에게 'b3'
+      hurtSelf:(d,b)=>hurt(b?100:d,null,1),// 1.12 내 폭발 · 불: 2.5 m 안 = 체력 100
+      onCuff:P=>{const e=E.find(x=>x.P===P);if(!e||P.dead||!koFree()) return 0;// 1.12 수갑: 처치로 셈 (공세 · 단계 · 관문) · 온라인 손님 = 방장에게 'cf'
+        if(e.px){if(!G.coop.cuf||!G.coop.cuf(e.nid)) return 0;mark();return 1;}
+        if(!cuff3(e,0)) return 0;mark();return 1;},
+      pull:(q,dt)=>{if(!koFree()||!G.cuff) return -1;me.j&&(me.j.v=0);return G.cuff.pull(PS,q,dt,()=>me.p,(dx,dz)=>{me.p=col([me.p[0] + dx,me.p[1],me.p[2] + dz],.3);});},// 1.12 갈고리: 궁 충돌 그대로
+      allow:()=>koFree()?A_ON:A_OFF,busyE:()=>true,people:()=>PP.list.map(P=>P.p.slice())};
  }
+  function blast3(p,r,f,by){// 1.12 폭발 (방장 · 혼자): 반경 안 · 가려지지 않은 적 (by 온라인: 던진 사람 0 방장 · 손님 번호)
+    let k=0;if(!Array.isArray(p)) return 0;const o=[p[0],p[1] + .3,p[2]];
+    for(const e of E.slice()){const P=e.P;if(P.dead||e.px) continue;const q=eye(P),c=[q[0],q[1] - .3,q[2]],d=H(c[0] - p[0],c[1] - p[1],c[2] - p[2]);if(!(d<r)||!los(o,c)) continue;
+      P.hp-=f(d);if(P.hp<=0){kill(e,by);k++;} else {P.pose='hit';if(e.st===0) e.t*=dif('re');e.st=1;}}
+    return k;
+ }
+  function cuff3(e,by){if(!e||e.P.dead||e.px) return 0;e.P.cuf=1;kill(e,by);G.cuff&&G.cuff.on(e.P);return 1;}// 1.12 수갑 = 처치 + 무릎 꿇린 모습
   function koArms(on){// 묶기 = 스토리 3 시작 장비 (mod_arms KIT[3] = 백두산 15 + 90) · 풀기
     const a=AR();if(!a) return;
     try {
@@ -1037,6 +1052,9 @@
         P.hp-=k==='g'?(part==='head'?999:(part==='limb'?.6:1)*dm*XT.vip.pd):dm;
         if(P.hp<=0){kill(e,by);return 2;}P.pose='hit';if(e.st===0) e.t*=dif('re');k==='s'&&(e.t+=.7);e.st=1;return 1;},
       hurt:d=>{NGG()&&hurt(cl(+d||0,0,60));},
+      blast:(p,r,f,by)=>S.on?blast3(p,r,f,by):0,// 1.12 방장: 손님의 수류탄 · 화염병 (f = 손님이 보낸 피해 곡선)
+      cuff(nid,by,p){// 1.12 방장: 손님의 수갑 — 살아 있는 내 적 · 그 손님의 마지막 자리에서 3 m 안
+        const e=E.find(x=>x.nid===nid&&!x.px&&!x.P.dead);if(!S.on||!e||!Array.isArray(p)||dxz(e.P.p,p)>3||ab(e.P.p[1] - p[1])>2) return 0;return cuff3(e,by);},
       state:()=>({ph:X.ph||'',wv:X.wv|0,kh:Math.round(mx(0,S.khp||0)),ki:S.ki|0,kl:S.kills|0,sg:S.seg|0}),
       apply(m){// 손님: 방장의 단계 · 공세 수 · 리충성 체력 · 호위 경로점 (같은 구간 · 전투 중일 때만 · 단계는 앞으로 · 구간 끝)
         if(!NGG()||!S.fight||S.dead||(m.sg|0)!==S.seg) return;

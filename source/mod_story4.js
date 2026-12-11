@@ -97,7 +97,7 @@
       ground:(x,z)=>gnd(x,z),collide:(p,r)=>col(p,r),
       me:()=>({p:me.p,yaw:me.yaw,pit:me.pit,mv:S.v||0,cr:0,run:S.run||0,air:me.j.y>0?1:0}),
       recoil:(dp,dy)=>{me.pit=cl(me.pit + dp,-1.3,1.3);me.yaw+=dy;},
-      allow:()=>{const f=free()?1:0;return{free:f,fire:0,ads:f,sw:f,use:f,rl:f};},// 쏘기는 언제나 막힘 → 딸깍 + '지금은 쏠 수 없다'
+      allow:()=>{const f=free()?1:0;return{free:f,fire:0,ads:f,sw:f,use:f,rl:f,util:0};},// 쏘기는 언제나 막힘 → 딸깍 + '지금은 쏠 수 없다' · 1.12 대치 중 4번 칸(수류탄 · 화염병 · 갈고리 · 수갑) 없음
       busyE:()=>false,people:()=>PP.list.map(P=>P.p.slice())};
  }
   function drops4(){
@@ -369,7 +369,7 @@
         {p:[-23,33],r:'radio',t:'무전기를 찾았다'},{p:[-15.3,21.5],r:'med',t:'구급상자를 찾았다'},{p:[-16,11],r:'map',t:'지도를 찾았다'}],// r: ammo G.arms.topUp(4) · plate 예비 방탄판 +1 (3 까지) · med 방탄판 100 · 나머지는 찾기만
       nav:[[6.6,-1.5],[6.6,10],[11.5,21],[11.5,31],[15,37],[2,33],[-9,32],[-14,33],[-11,22],[-12,14],[-14.5,6],[-14.5,-3]]},
   };
-  const ON={free:1,fire:1,ads:1,sw:1,use:1,rl:1},OFF={free:0,fire:0,ads:0,sw:0,use:0,rl:0},RPA={free:1,fire:0,ads:0,sw:0,use:1,rl:0};// 방탄판 교체 중: 줍기만
+  const ON={free:1,fire:1,ads:1,sw:1,use:1,rl:1,util:1},OFF={free:0,fire:0,ads:0,sw:0,use:0,rl:0,util:0},RPA={free:1,fire:0,ads:0,sw:0,use:1,rl:0,util:0};// 방탄판 교체 중: 줍기만 · util (1.12) 4번 칸
   let nid4=0;
   const E4=[],AL4=[],D={lines:0,kills:0,mine:0,ally:0,forced:0,deaths:0,dheli:0,heli:0,rpg:0,rpgTel:0,sn:0,mo:0,nade:0,waves:0,cp:0,maxP:0,dmg:0,win:0,srch:0,found:0,sgs:0,src:{}};// src: 플레이어가 맞은 횟수 (rifle · sn · rocket · shell · nade) · srch 수색 시작 · found 찾은 자리 · sgs 낙오병
   const sub=(a,b)=>[a[0] - b[0],a[1] - b[1],a[2] - b[2]],nrm=a=>{const l=H(a[0],a[1],a[2])||1;return[a[0]/l,a[1]/l,a[2]/l];};
@@ -403,23 +403,32 @@
   function friends(){return[...W.sq,W.ko,...W.crew].filter(Boolean);}
   function rayE(o,d,t){const F=friends(),v=F.map(P=>P.vis);for(const P of F) P.vis=false;let h=null;try {h=PP.ray(o,d,t);} finally {F.forEach((P,i)=>P.vis=v[i]);}return h;}// 아군은 맞지 않음
   function adFoot4(){
+    const PS={};// 1.12 갈고리 상태
     return Object.assign(adapter(),{hits:'enemy',eye:eyeMe,
       me:()=>({p:me.p,yaw:me.yaw,pit:me.pit,mv:S.v||0,cr:me.cr||0,run:S.run||0,air:me.j.y>0?1:0}),
       ray:(o,d,t)=>rayE(o,d,t),
       onHit:(P,part,dmg)=>{const e=E4.find(x=>x.P===P);if(!e||P.dead) return 0;S.hm=1;if(e.px) return G.coop.h4(e.nid,dmg,part);if(dmgE(e,dmgP(part,dmg),1)) return 2;P.pose='hit';return 1;},// 온라인 손님: 방장 적의 모습 → 방장에게 '맞혔다'
-      onBlast:(p,r,f)=>{if(NGG()){G.coop.b4(p,r);return 0;}const k=blastE(p,r,f);if(k) S.hm=1;return k;},
-      hurtSelf:(d,b)=>hurt(d,b,1),allow:()=>footFree()?S.pw>0?RPA:ON:OFF,busyE:()=>srNear()>=0||!!(S.sr&&S.sr.a>=0)});// 수색 자리에서는 E = 수색 (바닥 총 줍기 · 안내 없음)
+      onBlast:(p,r,f)=>{if(NGG()){G.coop.b4(p,r,f);return 0;}const k=blastE(p,r,f);if(k) S.hm=1;return k;},
+      hurtSelf:(d,b)=>hurt(d,b,1),allow:()=>footFree()?S.pw>0?RPA:ON:OFF,busyE:()=>srNear()>=0||!!(S.sr&&S.sr.a>=0),// 수색 자리에서는 E = 수색 (바닥 총 줍기 · 안내 없음)
+      onCuff:P=>{const e=E4.find(x=>x.P===P);if(!e||P.dead||!footFree()) return 0;// 1.12 수갑: 처치로 셈 (공격 처치 수 · 웨이브) · 온라인 손님 = 방장에게 'cf'
+        if(e.px){if(!G.coop.cuf||!G.coop.cuf(e.nid)) return 0;S.hm=1;return 1;}
+        if(!cuff4(e)) return 0;S.hm=1;return 1;},
+      pull:(q,dt)=>{if(!footFree()||!G.cuff) return -1;me.j&&(me.j.v=0);const C=clampT();// 1.12 갈고리: 착륙장 길 범위 · 충돌 그대로
+        return G.cuff.pull(PS,q,dt,()=>me.p,(dx,dz)=>{me.p=col([cl(me.p[0] + dx,-C.x,C.x),me.p[1],cl(me.p[2] + dz,C.z0,C.z1)],.3);});}});
  }
+  function cuff4(e){if(!e||e.P.dead||e.px) return 0;const P=e.P;P.cuf=1;if(!dmgE(e,1e9,1)){P.cuf=0;return 0;}G.cuff&&G.cuff.on(P);return 1;}// 1.12 수갑 = 처치 (dmgE) + 무릎 꿇린 모습
   const dmgP=(part,dmg)=>part==='head'?999:part==='limb'?dmg*.6:dmg;// 맞은 곳 → 피해 (머리 즉사 · 팔다리 ×.6)
   function blastE(p,r,f){let k=0;for(const e of E4.slice()){if(e.P.dead) continue;const c=chestP(e.P),d=V3.dist(c,p);if(d<r&&los([p[0],p[1] + .3,p[2]],c)&&dmgE(e,f(d),1)) k++;}return k;}// 내 로켓 폭발 (온라인 방장: 손님 로켓도)
-  function keepDrops(){const a=AR();return a&&a.drops?a.drops.list.map(it=>[it.id,it.p.slice(),it.yaw,it.loaded|0,it.res|0]):[];}
-  function putDrops(L){// 묶기(bind)는 바닥 총을 지우므로 옮겨 다시 놓음 · 체크포인트 사본도 검사 뒤 놓음
-    const a=AR();if(!a||!a.drops||!Array.isArray(L)) return 0;let n=0;
-    for(const q of L.slice(0,12)){if(!Array.isArray(q)||!a.W[q[0]]||!Array.isArray(q[1])||!q[1].slice(0,3).every(Number.isFinite)) continue;
-      try {a.drops.add(q[0],[q[1][0],q[1][1],q[1][2]],+q[2]||0,cl(q[3]|0,0,999),cl(q[4]|0,0,999));n++;} catch (e){}}
+  const isUd=id=>{const a=AR();return!!a&&Array.isArray(a.UT)&&a.UT.includes(id);};// 1.12 바닥 유틸리티 (수류탄 · 화염병 · 수갑 — drops.ut, [3] = 개수)
+  function keepDrops(){const a=AR();return a&&a.drops?[...a.drops.list,...(a.drops.ut||[])].map(it=>[it.id,it.p.slice(),it.yaw,it.loaded|0,it.res|0]):[];}// 총 다음 유틸리티
+  function putDrops(L){// 묶기(bind)는 바닥 총 · 유틸리티를 지우므로 옮겨 다시 놓음 · 체크포인트 사본도 검사 뒤 놓음 (총 12 · 유틸리티 8 까지)
+    const a=AR();if(!a||!a.drops||!Array.isArray(L)) return 0;let n=0,ng=0,nu=0;
+    for(const q of L.slice(0,40)){if(!Array.isArray(q)||!a.W[q[0]]||!Array.isArray(q[1])||!q[1].slice(0,3).every(Number.isFinite)) continue;
+      const u=isUd(q[0]);if(u?nu>=8:ng>=12) continue;
+      try {if(a.drops.add(q[0],[q[1][0],q[1][1],q[1][2]],+q[2]||0,u?cl(q[3]|0,1,a.UMAX&&a.UMAX[q[0]]||1):cl(q[3]|0,0,999),u?0:cl(q[4]|0,0,999))){n++;u?nu++:ng++;}} catch (e){}}
     return n;
  }
-  const nearDrops=()=>keepDrops().filter(q=>q[1][2]>-8&&q[1][2]<46&&ab(q[1][0])<22).slice(0,10);
+  const nearDrops=()=>{const L=keepDrops().filter(q=>q[1][2]>-8&&q[1][2]<46&&ab(q[1][0])<22);return[...L.filter(q=>!isUd(q[0])).slice(0,10),...L.filter(q=>isUd(q[0])).slice(0,6)];};// 체크포인트: 총 10 · 유틸리티 6
 
   /* ── 방탄판 (스토리 5 와 같은 규칙): 재생 없음 · 0 이면 무방비 몸 2발 = 전사 (머리 15% · 앉으면 7%) ── */
   function fresh(){S.plate=100;S.spare=dif('spare',3);S.body=0;S.pw=0;S.dead=0;}
@@ -647,9 +656,10 @@
     else{const ru=dif('rush',0);if(kind==='r'&&ru>0&&R()<ru) e.rush=1;goTo(e,freePost(kind==='rpg'?'rpg':g));}// 돌진 (난이도 rush, 쉬움 0)
     E4.push(e);V&&V.n++;NGH()&&(e.nid=nid4=nid4 % 60000 + 1);// 온라인 방장: 손님에게 보낼 적 번호
  }
+  let dK4=0;// 1.12 쓰러진 차례 (purge 는 오래된 시신부터 — 나온 차례면 일찍 나와 방금 쓰러진 적 · 수갑 찬 무릎 모습이 바로 사라짐)
   function dmgE(e,d,byMe){
     if(e.P.dead||e.px) return 0;e.hp-=d;if(e.hp>0) return 0;// e.px = 온라인 손님의 방장 적 모습 (피해 · 처치는 방장)
-    const P=e.P,V=S.wv;P.dead=true;P.pose='dead';P.aim=null;e.tel=0;e.gl=0;
+    const P=e.P,V=S.wv;P.dead=true;P.pose='dead';P.aim=null;e.tel=0;e.gl=0;e.dK=++dK4;
     D.kills++;if(byMe) D.mine++;else D.ally++;if(V){V.k++;byMe||V.ally++;}NGH()&&G.coop.k4(e,byMe);// 온라인 방장: 누가 잡았는지 → 모두
     const a=AR(),lt=dif('loot');
     if(a&&a.drops) try {
@@ -662,7 +672,7 @@
   function purge(){// 시신: 착륙장 7 m 안은 바로 · 그 밖은 화질 단계 상한까지 (오래된 것부터)
     const l=K().lz,cap=X4.corp[lv()]||9;let n=0;
     for(const e of E4) if(e.P.dead){if(dxz(e.P.p,l)<X4.lzR) e.rm=1;else n++;}
-    for(const e of E4){if(n<=cap) break;if(e.P.dead&&!e.rm){e.rm=1;n--;}}
+    if(n>cap) for(const e of E4.filter(e=>e.P.dead&&!e.rm).sort((a,b)=>(a.dK||0) - (b.dK||0))){if(n<=cap) break;e.rm=1;n--;}// 쓰러진 차례로
     for(let i=E4.length - 1;i>=0;i--) if(E4[i].rm){PP.remove(E4[i].P);E4.splice(i,1);}
  }
   const pR=(tg,d)=>{const r=tg.r||{};return cl(.028 + .04*(S.exR&&S.exR[tg.pid]||0),.028,.2)*(r.cr>.5?.6:1)*(r.mv>2.5?.65:1)*(d<8?1.3:d<20?1:d<35?.7:.45)*6/(X4.cap[lv()]||6)*dif('aim');};// 온라인: 손님 명중 (p4 와 같은 식 · 손님의 앉기 · 이동 · 노출)
@@ -912,8 +922,9 @@
       return e.px?e:null;},
     unpup:nid=>{const i=E4.findIndex(x=>x.px&&x.nid===nid);if(i>=0){PP.remove(E4[i].P);E4.splice(i,1);}},
     hit:(nid,dm,part)=>{const e=E4.find(x=>x.nid===nid&&!x.px);if(!e||e.P.dead||S.mode!=='foot') return 0;if(dmgE(e,dmgP(part,dm),1)) return 2;e.P.pose='hit';return 1;},// 방장: 손님이 맞힘 (G.coop.by = 그 손님)
-    blast:(p,r)=>{const a=AR();return S.mode==='foot'&&a?blastE(p,r,a.blastF):0;},// 방장: 손님 로켓 폭발
-    k4:(nid,mine)=>{const e=E4.find(x=>x.nid===nid&&x.px);if(e){e.kd=1;e.P.dead=true;e.P.pose='dead';e.P.aim=null;}mine&&(S.hm=1);},// 손님: 처치 (내 것이면 표시)
+    blast:(p,r,f)=>{const a=AR();return S.mode==='foot'&&a?blastE(p,r,typeof f==='function'?f:a.blastF):0;},// 방장: 손님 로켓 폭발 · 1.12 수류탄 · 화염병 (f = 손님이 보낸 피해 곡선)
+    cuff:(nid,by,p)=>{const e=E4.find(x=>x.nid===nid&&!x.px&&!x.P.dead);if(!e||S.mode!=='foot'||!Array.isArray(p)||dxz(e.P.p,p)>3||ab(e.P.p[1] - p[1])>2) return 0;return cuff4(e);},// 1.12 방장: 손님의 수갑 (그 손님의 마지막 자리에서 3 m 안 · G.coop.by = 그 손님)
+    k4:(nid,mine,cf)=>{const e=E4.find(x=>x.nid===nid&&x.px);if(e){e.kd=1;e.dK=++dK4;e.P.dead=true;e.P.pose='dead';e.P.aim=null;cf&&(e.cf=1,G.cuff&&G.cuff.on(e.P));}mine&&(S.hm=1);},// 손님: 처치 (내 것이면 표시 · 1.12 cf 수갑 = 무릎 꿇린 모습)
     dmg:m=>{D.nh=(D.nh||0) + 1;m.k?hurt(m.near?Infinity:+m.pl||0):hurt(+m.dm||0);},// 손님: 방장이 보낸 피해 (총탄 · 폭발 — × dmg 는 hurt 에서)
     z4:m=>{if(!G.hazard||!live4()||!Array.isArray(m.a)||!Array.isArray(m.b)) return;const o=Object.assign({},m.o||{},{own:'mirror'}),e=Object.assign({},env4,{hit:()=>{},live:()=>true});
       try {m.k==='nade'?G.hazard.nade(m.a.slice(0,3),m.b.slice(0,3),e,o):G.hazard.rocket(m.a.slice(0,3),m.b.slice(0,3),e,o);} catch (x){G.err('[story4] z4 ' + x);}},// 손님: 같은 폭발물 (보기만)

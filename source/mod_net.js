@@ -10,7 +10,7 @@
      send(pid,msg) · bcast(msg,except) · on(t,fn) · off(t,fn) · sendB(pid,buf) · onSnap(fn) · setSnapper(fn) · setInputer(fn) · now() · peers() · room · last() · sigs · D}
    이벤트 (on): 'room' 참가자 바뀜 · 'state' · 'late' 시작한 방에 참가 요청 · 'deny' 거절 · 'closed' 방이 끝남(why) · 'hostlost' / 'hostback' · 'join' · 'leave' · 그 밖 = ctl 메시지 t */
 {
-  const PROTO=5,AL='23456789ABCDEFGHJKMNPQRSTUVWXYZ',CS=['알파','브라보','찰리','델타','에코','폭스트롯','골프','호텔','인디아','줄리엣'];
+  const PROTO=6,AL='23456789ABCDEFGHJKMNPQRSTUVWXYZ',CS=['알파','브라보','찰리','델타','에코','폭스트롯','골프','호텔','인디아','줄리엣'];// 1.12 = 6 (수갑 'cf' · 보이기만 'u' · 사진 깃발 16 · 'none' 손 · 폭발 피해 곡선 z)
   const loc=/^(127\.0\.0\.1|localhost)$/.test(location.hostname),tp=k=>loc?G.params.get(k):null;
   const MAX=Math.max(2,Math.min(10,+tp('netmax')||10));
   const SIG=()=>tp('netsig')||'wss://0.peerjs.com:443/peerjs';
