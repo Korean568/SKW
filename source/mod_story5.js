@@ -793,12 +793,15 @@
       later(.42,()=>{S.red=.85;S.jolt={t:S.t,p:.1,r:-.08};sfx('hit',{gain:1,rate:.5});S.hp=18;S.hitMe=1;});
    });
  }
-  function badEnd(){// 배드엔딩 끝 카드 (검은 화면 위): 북한 승리 → 처음 화면 — 크레딧 · 엔딩을 본 표시 없음 · 캠페인 저장(이어하기 = 3번째 전투)은 그대로
+  function badEnd(){// 배드엔딩 (검은 화면 위): 엔딩 크레딧 (1.12 — 쓰러진 이들 = 배드엔딩 목록) → 끝 카드 북한 승리 → 처음 화면 — 엔딩을 본 표시 없음 · 캠페인 저장(이어하기 = 3번째 전투)은 그대로
     S.beat='end';S.nx=1e9;S.mode='';S.tk=1;S.tkA=null;G.timeK=1;S.slowV=0;showDl(0);showP(0);document.pointerLockElement&&document.exitPointerLock();G.hazard&&G.hazard.clear();
-    const e=ui.end;if(!e) return;
-    e.innerHTML='<h2>북한 승리</h2><p class=c>김민철 하사가 쓰러졌다</p><div><button>처음 화면</button></div>';
-    e.querySelector('button').onclick=()=>{e.style.display='none';G.story&&G.story.title?G.story.title():(stop(),location.reload());};
-    e.style.display='grid';
+    const e=ui.end,card=()=>{if(!e||S.beat!=='end'||!S.on) return;
+      e.innerHTML='<h2>북한 승리</h2><p class=c>김민철 하사가 쓰러졌다</p><div><button>처음 화면</button></div>';
+      e.querySelector('button').onclick=()=>{e.style.display='none';G.story&&G.story.title?G.story.title():(stop(),location.reload());};
+      e.style.display='grid';};
+    S.bk=S.bkT=1;ui.bk&&(ui.bk.style.opacity=1);// 크레딧 뒤도 검은 화면 그대로
+    const K=G.credits,ok=!!(K&&K.play&&K.play({from:'s5',end:'bad',onEnd:card}));
+    ok||card();// 크레딧 모듈이 없으면 예전처럼 바로 끝 카드
  }
   function banner(t){ui.ttl.textContent=t;ui.ttl.style.opacity=1;later(2.5,()=>ui.ttl.textContent===t&&(ui.ttl.style.opacity=0));}
   function hint(k){ui.k.textContent=HINT[k];ui.k.style.opacity=1;S.hintT=S.t + 8;}
