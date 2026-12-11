@@ -425,7 +425,7 @@
   }
   function uTick(dt){ // 매 프레임 (step 안): 날아가는 것 · 불 · 훅 · 원격 줄
     for(const q of pj.slice())pjTick(q,dt);
-    fires(dt);hookStep(dt);
+    fires(dt);hk.on&&!(A.allow()||ON).free&&hookOff();hookStep(dt); // 쓰러짐 · 컷신 (조작 불가) → 줄을 놓음
     for(let i=rr.length-1;i>=0;i--){const r=rr[i];r.t+=dt;if(r.t>3){ropeOff(r);rr.splice(i,1);continue;}const o=r.o();r.prop&&(r.prop.M=segM(o?v3(o,[0,1.3,0]):r.a,r.b));}
   }
   function utilOff(){ // 새 판 · 묶기 · 풀기: 날아가는 것 · 불 · 훅 · 줄을 모두 치움
