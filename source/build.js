@@ -1,11 +1,11 @@
 // 단일 HTML 빌드: template.html + core.js + mod_*.js → HTML 한 파일
-//   node build.js                     웹판(GitHub Pages) = Ship War(해상 반격 임무)만 → ../index.html
+//   node build.js                     웹판(GitHub Pages) = Ship War(해상 반격 임무)만 → ../shipwar/index.html (저장소 루트 index.html 은 shipwar/ 로 넘기는 안내 쪽)
 //   node build.js <출력> --story      스토리 게임 (스토리 1~5 · 영어 지원) — PC판(desktop/)이 이걸로 빌드함. 스토리 게임은 itch.io 에서만 배포
 //   node build.js <출력> --naval      개발용: 스토리 + Ship War 모두 (?mode=naval 로 Ship War)
 //   --readable 읽기 쉬운 빌드 (디버깅용) · --raw 자기해제 압축 없이 minify 만 · --stubs 없는 모듈을 stubs.js 로 채움 (개발용)
 // 기본 빌드는 minify 한 JS 를 gzip + base64 로 담고, 브라우저 내장 DecompressionStream 으로 풀어 실행하는 자기해제 방식 (외부 라이브러리 없음)
 const fs = require('fs'), path = require('path'), zlib = require('zlib'), D = __dirname;
-const out = process.argv[2] && !process.argv[2].startsWith('--') ? process.argv[2] : path.join(D, '..', 'index.html'), stubs = process.argv.includes('--stubs'), readable = process.argv.includes('--readable'), raw = process.argv.includes('--raw');
+const out = process.argv[2] && !process.argv[2].startsWith('--') ? process.argv[2] : path.join(D, '..', 'shipwar', 'index.html'), stubs = process.argv.includes('--stubs'), readable = process.argv.includes('--readable'), raw = process.argv.includes('--raw');
 const story = process.argv.includes('--story'), both = process.argv.includes('--naval');
 const NAVAL = ['ocean', 'models', 'game', 'ennav'];
 const ALL = ['gpu', 'sky', 'post', 'ocean', 'mesh', 'models', 'fx', 'audio', 'i18n', 'logo', 'brand', 'game', 'people', 'guns', 'arms', 'hazard', 'cabin', 'fps', 'village', 'story2', 'palace', 'story3', 'ruins', 'story4', 'grounds', 'story5', 'story', 'credits', 'voice', 'desktop', 'touch', 'net', 'coop', 'lobby', 'en1', 'en2', 'en3', 'en4', 'en5', 'enui', 'enarms', 'ennav', 'ennet'];
@@ -97,6 +97,7 @@ let html = fs.readFileSync(path.join(D, 'template.html'), 'utf8');
 if (MODE === 'naval') {
   const icon = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='#0b2140'/><rect y='20' width='32' height='12' fill='#1b4f7a'/><path d='M3 19h26l-3 5H6z' fill='#a7b2bd'/><rect x='13' y='13' width='7' height='6' fill='#c3ccd5'/><rect x='16' y='8' width='1.6' height='5' fill='#c3ccd5'/><rect x='6' y='16' width='5' height='3' fill='#c3ccd5'/><path d='M3 27c3-1.5 6 1.5 9 0s6 1.5 9 0 6 1.5 9 0' stroke='#8fc1e3' stroke-width='1.4' fill='none'/></svg>";
   html = html.replace(/<title>[^<]*<\/title>/, '<title>Ship War · Second Korean Wars</title>')
+    .replace('src="clkky-opening.js"', 'src="../clkky-opening.js"')// shipwar/ 폴더 안 → 오프닝은 저장소 루트의 것
     .replace(/<link rel="icon" href="[^"]*">/, () => '<link rel="icon" href="data:image/svg+xml,' + encodeURIComponent(icon) + '">');
 }
 const srcKB = Buffer.byteLength(code) / 1024; let rawKB = 0;
@@ -112,7 +113,7 @@ else {
   html = html.replace(/<style>([^]*?)(?=<\/style>)/, css).replace(/>\s+</g, '><').replace('/*__CODE__*/', () => js).replace(/<script>\s+/, '<script>').replace(/\s+<\/script>/, '</script>');
   console.log(`  WGSL 템플릿 ${cnt}개 축약`);
 }
-fs.writeFileSync(out, html);
+fs.mkdirSync(path.dirname(out), { recursive: true }); fs.writeFileSync(out, html);
 for (const [k, v] of rep) console.log(`  ${k.padEnd(8)} ${(v / 1024).toFixed(1)} KB`);
 const b = Buffer.byteLength(html);
 console.log(`=> ${out}  ${(b / 1024).toFixed(1)} KB (${b} bytes)${readable ? ' 읽기용' : raw ? ' (압축 안 함)' : ` 자기해제 압축 · 풀린 JS ${rawKB.toFixed(1)} KB`} · 소스 ${srcKB.toFixed(1)} KB · gzip ${(zlib.gzipSync(html, { level: 9 }).length / 1024).toFixed(1)} KB`);

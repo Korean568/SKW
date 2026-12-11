@@ -370,7 +370,7 @@ kbd{margin:0 .15em;padding:0 .45em;border:1px solid #48a;border-radius:4px;backg
         .replace(/(.+?)\|(.+?)\|/g, (m, k, t) => `<span><i>${k.replace(/\w+/g, '<kbd>$&</kbd>')}</i>${t}</span>`) + '</div>';
       ui.help.hidden = 1; ui.help.innerHTML = KEYS + '<br>' + 'M 음소거 F2 그래픽'.replace(/\w+/g, '<kbd>$&</kbd>');
       ui.ov = G.el('div', { id: 'ov', className: 't' });
-      ui.ov.innerHTML = `<div><h1>SECOND<br><b>KOREAN WARS</b></h1><h2>해상 반격 — ${G.SCENARIO.title}</h2><p>날아오는 대함미사일을 요격하고 적 함대와 해안포대를 격파하라.</p><button>출 격</button><kbd>Enter</kbd><div class="pn">${KEYS}</div><small></small></div>`; ui.q = ui.ov.lastChild.lastChild;
+      ui.ov.innerHTML = `<div><h1>SHIP<br><b>WAR</b></h1><h2>해상 반격 — ${G.SCENARIO.title}</h2><p>날아오는 대함미사일을 요격하고 적 함대와 해안포대를 격파하라.</p><button>출 격</button><kbd>Enter</kbd><div class="pn">${KEYS}</div><small></small></div>`; ui.q = ui.ov.lastChild.lastChild;
       ui.ov.onclick = e => { if (e.target.tagName === 'BUTTON') start(); };
       addEventListener('keydown', e => {
         if (state !== 'play') { if (e.code === 'Enter') start(); return; }

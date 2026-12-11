@@ -6,7 +6,7 @@
 
 | 게임 | 어디서 | 내용 |
 |---|---|---|
-| **Ship War** (해상 반격 — 훈련 교전 · 동해 차단선) | ▶ **https://korean568.github.io/SKW/** (브라우저에서 바로) | 이지스 구축함을 몰아 대함미사일을 요격하고 적 함대·해안포대를 격파 |
+| **Ship War** (해상 반격 — 훈련 교전 · 동해 차단선) | ▶ **https://korean568.github.io/SKW/shipwar/** (브라우저에서 바로) | 이지스 구축함을 몰아 대함미사일을 요격하고 적 함대·해안포대를 격파 |
 | **제 2차 한국전쟁** (1인칭 스토리 게임) | ▶ **https://whgkwns.itch.io/second-korean-wars** (PC 다운로드판) | 캠페인: 스토리 1~5 를 이어서 하기 (이어하기 저장) · 온라인: 친구와 함께 최대 10명 (1.08: 스토리 1 · 2) · 한국어/English. 스토리 게임은 itch.io 에서만 배포합니다 |
 
 PC · Chrome/Edge 최신 버전 권장 (WebGPU 필요).
@@ -179,7 +179,7 @@ Very Low 는 휴대폰·내장 그래픽용(배율 0.75 · MSAA 없음 · 그림
 - 휴대폰에서는 어느 등급이든 화소 예산을 묶습니다 (Very Low ≈ 960×540 · Medium ≈ 1280×720 · Ultra ≈ 2270×1280, 그림자 맵은 4096² 까지).
 
 ## 소스와 빌드
-`index.html`(웹판 = Ship War)은 `source/` 폴더의 읽기 쉬운 소스를 압축해 만든 결과물입니다 (직접 고치지 마세요).
+`shipwar/index.html`(웹판 = Ship War · 저장소 루트 `index.html` 은 예전 주소에서 `shipwar/` 로 넘겨 주는 쪽)은 `source/` 폴더의 읽기 쉬운 소스를 압축해 만든 결과물입니다 (직접 고치지 마세요).
 스토리 게임은 같은 소스에서 `--story` 로 빌드하며, PC판(`desktop/`)이 빌드할 때 자동으로 만듭니다 — 웹에는 올리지 않습니다.
 용량을 줄이려고 minify 한 코드를 gzip 으로 한 번 더 묶어 넣고, 브라우저 내장 기능(`DecompressionStream`)으로 풀어 실행합니다 — 외부 라이브러리는 쓰지 않습니다.
 
@@ -213,7 +213,7 @@ Very Low 는 휴대폰·내장 그래픽용(배율 0.75 · MSAA 없음 · 그림
 ```
 cd source
 npm install
-npm run build        # index.html = 웹판 Ship War (자기해제 압축)
+npm run build        # shipwar/index.html = 웹판 Ship War (자기해제 압축)
 npm run build:story  # source/story.html = 스토리 게임 (확인용, 저장소에 올리지 않음)
 npm run build:raw    # 압축 없이 minify 만 (코드가 그대로 보임)
 ```
