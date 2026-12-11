@@ -383,7 +383,7 @@
       onHit:(P,part,dmg)=>{const e=E2.find(x=>x.P===P),x=e?null:EX.find(q=>q.P===P);if(!e&&!x||P.dead) return 0;S.hm=1;const dd=part==='head'?999:part==='limb'?dmg*.6:dmg;if(N5G()){cq(e||x,dd);P.pose='hit';return 1;}if(e?dmgE2(e,dd,1):dmgX(x,dd,1)) return 2;P.pose='hit';return 1;},// 온라인 손님: 방장에게 (피해 · 처치는 방장)
       onBlast:(p,r,f)=>{let k=0;if(N5G()){for(const e of [...E2,...EX]){if(e.P.dead) continue;const c=chest(e.P),d=V3.dist(c,p);if(d<r&&los(p,c)){cq(e,f(d));k++;}}k&&(S.hm=1);return 0;}for(const e of E2.slice()){if(e.P.dead) continue;const c=chest(e.P),d=V3.dist(c,p);if(d<r&&los(p,c)&&dmgE2(e,f(d),1)) k++;}
         for(const e of EX.slice()){if(e.P.dead) continue;const c=chest(e.P),d=V3.dist(c,p);if(d<r&&los(p,c)&&dmgX(e,f(d),1)) k++;}if(k) S.hm=1;return k;},
-      hurtSelf:(d,b)=>hurt(d,b,1),allow:()=>footFree()?S.pw>0?RPA:ON:OFF,busyE:()=>false,people:()=>PP.list.map(P=>P.p.slice())};
+      hurtSelf:(d,b)=>hurt(d,b,1),allow:()=>footFree()?S.pw>0?RPA:ON:OFF,busyE:()=>false,people:()=>PP.list.map(P=>P.p.slice()),claim:pk5};// claim: 온라인 나눠 가진 바닥 총 (혼자 = 언제나 false → 그대로 줍기)
  }
   function adCut(){// 컷신: 총은 보이지만 조작 없음
     return{story:5,hits:'safe',hud:'lite',eye:()=>G.cam.pos.slice(),fwd:()=>nrm(sub(G.cam.target,G.cam.pos)),solid:(o,d,m)=>sray(o,d,m),ground:(x,z)=>sgnd(x,z),collide:(p,r)=>scol(p,r),
@@ -394,7 +394,7 @@
     const a=AR();if(!a) return;
     try {
       if(kind==='b1'&&a.bound&&S.ad!=='b1'){D.b1.shots=a.D.shots;D.b1.hits=a.D.hits;}
-      a.bind(kind==='b1'?adB1():kind==='foot'?adFoot():adCut());a.kit(5);S.ad=kind;
+      a.bind(kind==='b1'?adB1():kind==='foot'?adFoot():adCut());a.kit(5);S.ad=kind;N5H()&&dclr5();// 온라인 방장: 바닥이 비었음 → 손님도 ('q5' i 0)
       if(kind==='b1'){a.give('m134',0);a.inv.mag.m134=500;S.sh0=a.D.shots;}
       if(o.drops) drops5();
       if(o.present) a.present(o.present);
@@ -868,16 +868,16 @@
     E.push(e);B.n++;return e;
  }
   const doorPt=()=>hm([1,1.6,4.25]);
-  function kill1(e){
-    const P=e.P;if(P.dead) return;P.dead=true;P.pose='dead';P.aim=null;e.td=S.wt;e.rk=0;N5H()&&kd5(e,1);
+  function kill1(e,f=1){// f: 1 쏜 사람 (방장 · G.coop.by 손님) · 2 강제 (straggle · 강제 붕괴 · 시험) — 온라인 처치 몫
+    const P=e.P;if(P.dead) return;P.dead=true;P.pose='dead';P.aim=null;e.td=S.wt;e.rk=0;N5H()&&kd5(e,f);
     if(e.xs){XS.k++;XS.kt=S.t;const x=D.x.b1b;x&&(x.kills=XS.k);} else {S.b1.kills++;D.b1.kills=S.b1.kills;if(S.b1.kills===XT.cpB1&&S.beat==='b1'&&EXT()) xCp('b1',{kills:XT.cpB1,wrecked:STR().filter(s=>!sAlive(s.id)).map(s=>s.id)},1);}
     const dead=E.filter(x=>x.P.dead),cap=CORP1[lv()]||14;
     while (dead.length>cap){const o=dead.shift();PP.remove(o.P);E.splice(E.indexOf(o),1);}
     if(S.b1.kills>=100&&S.b1.k100<0) S.b1.k100=S.b1.t;
  }
-  function structDown(k){
+  function structDown(k,f=1){// f: 무너뜨린 사람 (1 쏜 사람 · 2 강제) → 깔린 적의 처치 몫
     k=sid(k);S.b1.sd++;D.b1.sd=S.b1.sd;S.hm=1;const s=sOf(k);if(!s) return;
-    for(const e of E.slice()) if(!e.P.dead&&V3.dist(e.P.p,s.p)<(s.br||4) + .5) kill1(e);// 사본: kill1 의 시신 정리(splice)가 E 를 줄여도 건너뛰지 않게
+    for(const e of E.slice()) if(!e.P.dead&&V3.dist(e.P.p,s.p)<(s.br||4) + .5) kill1(e,f);// 사본: kill1 의 시신 정리(splice)가 E 를 줄여도 건너뛰지 않게
  }
   /* ── 방탄판 (mod_fps 와 같은 규칙): 재생 없음 · 총탄은 방탄판이 받음 → 0 이면 무방비: 몸 2발 = 전사 (머리 15% · 앉으면 7% = 즉사) ── */
   function fresh(b1){const sp=dif('spare',3);S.plate=100;S.spare=b1?mx(sp,2):sp;S.body=0;S.pw=0;}// 예비 방탄판: 난이도 spare (1번째 전투는 움직일 수 없어 최소 2)
@@ -936,14 +936,16 @@
       if(a.ft>0){a.ft-=dt;
         if((a.tr-=dt)<=0){a.tr=.1;const dd=nrm(V3.add(sub(Hh.p,m),[(R() - .5)*.04*d,(R() - .5)*.04*d,(R() - .5)*.04*d]));tracer(m,dd,600);sfx('r762',{pos:m,rate:.62,gain:.9});}
         if((a.fl-=dt)<=0){a.fl=.4;const r=6 + R()*8,u=nrm([R() - .5,R() - .5,R() - .5]),p=V3.add(Hh.p,V3.mul(u,r));strip(()=>{fx('flash',p,{size:.35});fx('smoke',p,{size:.5});});}
-        if(a.ft<=0&&a.hit){hurt(8 + R()*4);S.shake=mx(S.shake,.3);N5H()&&all5(8 + R()*4);}// 온라인: 헬기의 손님 모두
+        if(a.ft<=0&&a.hit){hurt(8 + R()*4);S.shake=mx(S.shake,.3);}
+        a.ft<=0&&a.gh&&aaHit5(a);// 온라인: 이 연사에 맞은 손님 (손님마다 제 헬기 문으로 굴림)
      } else if(!N5G()&&(a.cd-=dt)<=0){// 온라인 손님: 대공포 연사는 방장이 알려 줌 ('v5' — 보이기만)
         a.cd=3.5 + R()*2.5;if(d<220&&los(m,Hh.p)){a.ft=1.6;a.hit=R()<pAA();N5H()&&N5X('v5',{a:k});}
+        N5H()&&aa5(a,k,m);// 온라인: 손님마다 제 헬기 문 (내 헬기가 안 보여도 · 내가 쓰러져 있어도)
      }
    }
     // 목표 · 표지
     if(S.beat==='b1') S.obj=B.kills>=100&&B.sd<NS()?OBJ.b1s:B.sd>=NS()&&B.kills<100?OBJ.b1k:OBJ.b1;
-    if(B.k100>=0&&B.t - B.k100>600) for(const s of STR()) if(sAlive(s.id)){wreckS(s.id);structDown(s.id);D.b1.forced++;}
+    if(B.k100>=0&&B.t - B.k100>600) for(const s of STR()) if(sAlive(s.id)){wreckS(s.id);structDown(s.id,2);D.b1.forced++;}// 강제 붕괴: 아무도 쏘지 않음 (온라인 처치 몫 없음)
     D.b1.maxP=mx(D.b1.maxP,PP.list.length);
  }
   // 적 명중 확률 (× 난이도 aim): 1번째 전투 보병 (거리 · 화질 단계마다 살아 있는 적 상한이 달라도(10/16/24) 받는 피해는 같게) · 대공포 한 연사 · 2 · 3번째 전투 (노출 · 앉기 · 이동 · 거리 — mod_fps 와 같음)
@@ -1030,7 +1032,7 @@
     const P=e.P;P.dead=true;P.pose='dead';P.aim=null;e.thr=0;if(e.sb>0){e.sb=0;XS.supN=mx(0,XS.supN - 1);}N5H()&&kd5(e,byMe?1:0);
     if(e.hench){if(byMe){S.b3.kills++;D.b3.kills=S.b3.kills;}return 1;}
     S.b2.kills++;D.b2.kills=S.b2.kills;if(!byMe){S.b2.ally++;D.b2.ally=S.b2.ally;}
-    if(R()<dif('drop',.35)){const a=AR(),lt=dif('loot');a&&a.drops&&a.drops.add('akm',[P.p[0],pgnd(P.p[0],P.p[2]),P.p[2]],P.yaw,Math.round((8 + R()*22|0)*lt),Math.round((R()*30|0)*lt));}// AKM 떨굼 확률 · 탄 = 난이도 drop · loot
+    if(R()<dif('drop',.35)){const a=AR(),lt=dif('loot'),it=a&&a.drops&&a.drops.add('akm',[P.p[0],pgnd(P.p[0],P.p[2]),P.p[2]],P.yaw,Math.round((8 + R()*22|0)*lt),Math.round((R()*30|0)*lt));N5H()&&it&&lb5(it);}// AKM 떨굼 확률 · 탄 = 난이도 drop · loot · 온라인 방장: 모두에게 같은 총 ('l5')
     const dead=E2.filter(x=>x.P.dead&&!x.hench),cap=CORP2[lv()]||10;
     while (dead.length>cap){const o=dead.shift();PP.remove(o.P);E2.splice(E2.indexOf(o),1);}
     return 1;
@@ -1072,7 +1074,7 @@
       if((e.scan-=dt)<=0){
         e.scan=.3 + R()*.2;const pe=[me.p[0],me.p[1] + me.eh - .1,me.p[2]],o=[];
         const v=!S.dead&&los(ey,pe);if(v) o.push({pl:1,p:pe});
-        if(v){e.seen=S.t;e.sup=0;} else if(e.vis){e.lost=S.t;e.lkp=pe.slice();}e.vis=v;// 1.06: 본 · 놓친 시각 (수류탄 · 제압 사격 조건 — 난수 없음)
+        if(N5H()) vis5(e,ey,v,pe);else {if(v){e.seen=S.t;e.sup=0;} else if(e.vis){e.lost=S.t;e.lkp=pe.slice();}e.vis=v;}// 1.06: 본 · 놓친 시각 (수류탄 · 제압 사격 조건 — 난수 없음) · 온라인: 서 있는 모든 사람 (vis5)
         for(const a of AL){const c=chest(a.P);if(V3.dist(c,ey)<40&&los(ey,c)) o.push({a,p:c});}
         N5H()&&addM(o,ey);// 온라인: 보이는 손님도 표적 (가까운 사람 먼저)
         const pk=o.length?o[0].pl&&R()<.6?o[0]:o[(R()*o.length)|0]:null;
@@ -1080,7 +1082,7 @@
         if(!pk) faceE(e);
      }
       if(dif('nade',0)>0&&!e.nd&&!e.vis&&S.beat==='b2'&&G.hazard&&G.hazard.nadeOK&&G.hazard.nadeOK()&&S.t - (e.lost??-99)>=XT.nade.lost&&S.t - (e.seen??-99)<=XT.nade.seen){// 1.06 수류탄 (쉬움 0 — 아무것도 안 뽑음)
-        const d=dxz(P.p,me.p);if(d>=XT.nade.r[0]&&d<=XT.nade.r[1]&&G.hazard.camper(me.p)>=XT.nade.camp){e.nd=1;e.thr=XT.nade.wind*dif('re');P.pose='throw';P.aim=null;continue;}
+        const q=N5H()?nt5(e):null,d=dxz(P.p,q?q.p:me.p);if(d>=XT.nade.r[0]&&d<=XT.nade.r[1]&&(q?camp5(q):G.hazard.camper(me.p))>=XT.nade.camp){e.nd=1;q&&(e.ng=q.pid);e.thr=XT.nade.wind*dif('re');P.pose='throw';P.aim=null;continue;}// 온라인: 마지막에 본 손님에게 (그 손님의 거리 · 머문 시간)
       }
       const tg=e.tg;
       if(tg){
@@ -1188,7 +1190,7 @@
   const rpgIdx=(nr,i)=>{const[a,b]=XT.rpgB1;for(let k=0;k<nr;k++) if(i===Math.round(nr>1?a + k*(b - a)/(nr - 1):(a + b)/2)) return true;return false;};
   const HZE={ray:(o,d,m)=>sray(o,d,m),ground:(x,z)=>S.scene==='in'?pgnd(x,z):sgnd(x,z,me.p[1] + .5),chest:()=>[me.p[0],me.p[1] + me.eh - .35,me.p[2]],// 적 폭발물 → 걸어 다니는 플레이어
     hit:b=>{if(b.near) hurt(0,1);else if(b.plate>0) hurt(b.plate);},live:()=>!!(S.on&&!S.dead&&S.beat!=='end'&&(S.mode==='foot'||S.mode==='gun'))};// 즉사권 안 = 방탄판 0 + 몸 1발 (자기 로켓과 같은 규칙) · 밖 = 방탄판 피해 (×dmg 는 hurt 가)
-  const HZD={ray:(o,d,m)=>wray(o,d,m),ground:(x,z)=>gnd(x,z),chest:()=>doorPt(),hit:()=>{hurt(XT.b1b.rdmg[0] + R()*XT.b1b.rdmg[1]);N5H()&&all5(XT.b1b.rdmg[0] + R()*XT.b1b.rdmg[1]);},live:()=>!!(S.on&&!S.dead&&S.mode==='gun')};// 적 RPG → 헬기 문 사수
+  const HZD={ray:(o,d,m)=>wray(o,d,m),ground:(x,z)=>gnd(x,z),chest:()=>doorPt(),hit:()=>{hurt(XT.b1b.rdmg[0] + R()*XT.b1b.rdmg[1]);},live:()=>!!(S.on&&!S.dead&&S.mode==='gun')};// 적 RPG → 헬기 문 사수
   function hzDodge(){const h=G.hazard;if(!h||!h.list) return null;for(const q of h.list()) if(q.t!=null&&q.t<2&&dxz(q.p,me.p)<6){const v=sub(me.p,q.p),l=H(v[0],v[2])||1;return[me.p[0] + v[0]/l*5,me.p[1],me.p[2] + v[2]/l*5];}return null;}
   function xReset(b){// go: 확장 구간 상태 비움 · 다음에 붙잡을 자리 = 이 장면 뒤(포함)의 첫 확장 장면
     XS.on=0;XS.name='';XS.mk=null;XS.fin=0;XS.supN=0;EX.length=0;AX.length=0;
@@ -1284,7 +1286,7 @@
   }
   function xwin(){// 시험 훅: 지금 구간을 이긴 것으로 (남은 적 처치 · 모두 나온 것으로 · 관문 자리로) — 다음 프레임에 관문이 열리고 대본이 그 자리부터
     if(!XS.on) return false;const n=XS.name;
-    if(n==='b1b'){for(const e of E.slice()) if(e.xs&&!e.P.dead) kill1(e);XS.n=xTot(n);XS.k=mx(XS.k,xTot(n));}
+    if(n==='b1b'){for(const e of E.slice()) if(e.xs&&!e.P.dead) kill1(e,2);XS.n=xTot(n);XS.k=mx(XS.k,xTot(n));}
     else {for(const e of EX.slice()) if(!e.P.dead) dmgX(e,1e9,2);XS.w=XT[n].waves.length - 1;XS.wn=XT[n].waves[XS.w];XS.k=mx(XS.k,xTot(n));
       if(n==='sweep') me.p=pcol(MEETK.slice(),.3);if(n==='c2') me.p=pcol([19,0,50.8],.3);}
     const x=D.x[n];x&&(x.kills=XS.k);return true;
@@ -1385,8 +1387,9 @@
     const P=e.P,ey=eye(P),pe=[me.p[0],me.p[1] + me.eh - .1,me.p[2]];
     if((e.scan-=dt)<=0){
       e.scan=.3 + R()*.2;const o=[],v=!S.dead&&los(ey,pe);
-      if(v){o.push({pl:1,p:pe});e.seen=S.t;e.sup=0;} else if(e.vis){e.lost=S.t;e.lkp=pe.slice();}
-      e.vis=v;
+      if(N5H()){v&&o.push({pl:1,p:pe});vis5(e,ey,v,pe);}// 온라인: '봄' = 서 있는 모든 사람 (수류탄 · 제압 사격)
+      else {if(v){o.push({pl:1,p:pe});e.seen=S.t;e.sup=0;} else if(e.vis){e.lost=S.t;e.lkp=pe.slice();}
+      e.vis=v;}
       for(const a of AX){if(a.P.dead) continue;const c=chest(a.P);if(V3.dist(c,ey)<40&&los(ey,c)) o.push({a,p:c});}
       N5H()&&addM(o,ey);// 온라인: 보이는 손님도 표적
       const pk=o.length?o[0].pl&&R()<.6?o[0]:o[(R()*o.length)|0]:null;
@@ -1395,7 +1398,7 @@
     }
     const h=G.hazard,N=XT.nade;
     if(!e.nd&&!e.vis&&h&&h.nadeOK&&h.nadeOK()&&S.t - e.lost>=N.lost&&S.t - e.seen<=N.seen){
-      const d=dxz(P.p,me.p);if(d>=N.r[0]&&d<=N.r[1]&&h.camper(me.p)>=N.camp){e.nd=1;e.thr=N.wind*dif('re');P.pose='throw';P.aim=null;return 0;}
+      const q=N5H()?nt5(e):null,d=dxz(P.p,q?q.p:me.p);if(d>=N.r[0]&&d<=N.r[1]&&(q?camp5(q):h.camper(me.p))>=N.camp){e.nd=1;q&&(e.ng=q.pid);e.thr=N.wind*dif('re');P.pose='throw';P.aim=null;return 0;}// 온라인: 마지막에 본 손님에게
     }
     const tg=e.tg;
     if(tg){
@@ -1436,10 +1439,10 @@
     e.sup=1;e.sb=XT.sup.n[0] + (R()*XT.sup.n[1]|0);e.sbt=0;XS.supN++;return true;
   }
   function xThrow(e,dt){// 던지는 자세 .6초×re → 수류탄 (플레이어 발치 조금 앞 · 포물선이 막히면 굴림)
-    const P=e.P;P.pose='throw';P.yaw+=wrap(yawTo(P.p,me.p) - P.yaw)*mn(1,dt*6);
+    const P=e.P,q=e.ng>=0&&N5H()&&M5().find(m=>m.pid===e.ng)||null,tp=q?q.p:me.p;P.pose='throw';P.yaw+=wrap(yawTo(P.p,tp) - P.yaw)*mn(1,dt*6);// 온라인: 고른 손님에게 (없어졌으면 나)
     if((e.thr-=dt)>0) return;e.thr=0;P.pose='aim';
-    const h=G.hazard;if(!h||S.dead) return;
-    const v=sub(me.p,P.p),l=H(v[0],v[2])||1,k=mx(0,l - XT.nade.short)/l;
+    const h=G.hazard;if(!h||!q&&S.dead) return;
+    const v=sub(tp,P.p),l=H(v[0],v[2])||1,k=mx(0,l - XT.nade.short)/l;
     const a0=[P.p[0],P.p[1] + 1.7,P.p[2]],a1=[P.p[0] + v[0]*k,null,P.p[2] + v[2]*k],ap=S.scene==='in'?2.2:3;
     h.nade(a0,a1,HZE,Object.assign({roll:1,apex:ap},N5H()&&{onImpact:p=>z5(p,'nade')}))&&N5H()&&N5X('v5',{n:[a0,a1,ap]});// 온라인: 손님 화면에 같은 수류탄 (보이기만) · 터지면 가까운 손님에게 피해
   }
@@ -1448,7 +1451,7 @@
     P.dead=true;P.pose='dead';P.aim=null;e.thr=0;if(e.sb>0){e.sb=0;XS.supN=mx(0,XS.supN - 1);}N5H()&&kd5(e,byMe);
     XS.k++;XS.kt=S.t;if(!byMe) XS.ak++;
     const x=D.x[XS.name];if(x){x.kills=XS.k;if(byMe===2) x.forced++;else if(!byMe) x.ally++;}
-    if(byMe!==2&&R()<dif('drop',.35)){const a=AR(),lt=dif('loot');a&&a.drops&&a.drops.add('akm',[P.p[0],HZE.ground(P.p[0],P.p[2]),P.p[2]],P.yaw,Math.round((8 + R()*22|0)*lt),Math.round((R()*30|0)*lt));}// AKM (2번째 전투와 같은 규칙)
+    if(byMe!==2&&R()<dif('drop',.35)){const a=AR(),lt=dif('loot'),it=a&&a.drops&&a.drops.add('akm',[P.p[0],HZE.ground(P.p[0],P.p[2]),P.p[2]],P.yaw,Math.round((8 + R()*22|0)*lt),Math.round((R()*30|0)*lt));N5H()&&it&&lb5(it);}// AKM (2번째 전투와 같은 규칙) · 온라인 방장: 모두에게 ('l5')
     const C=XT[XS.name],cap=C&&C.corp?C.corp[lv()]||8:8,dead=EX.filter(q=>q.P.dead);
     while (dead.length>cap){const o=dead.shift();PP.remove(o.P);EX.splice(EX.indexOf(o),1);}
     return 1;
@@ -1487,7 +1490,7 @@
     XS.w=mn(C.waves.length - 1,(XS.n/C.waves[0])|0);
     if(XS.n<tot&&al<capN&&(XS.spT-=dt)<=0){spawnB();XS.spT=C.gap[0] + R()*C.gap[1];}
     const st=G.story;
-    st&&st.straggle&&st.straggle(XS.sg,E.filter(e=>e.xs&&!e.P.dead),dt,{left:tot - XS.n,rush:e=>{if(!e.rpg){e.st='go';e.post=xFrontPost(e.P.p,e.post);e.t=0;e.stk=0;}},kill:e=>{kill1(e);const x=D.x.b1b;x&&x.forced++;},pos:e=>e.P.p});
+    st&&st.straggle&&st.straggle(XS.sg,E.filter(e=>e.xs&&!e.P.dead),dt,{left:tot - XS.n,rush:e=>{if(!e.rpg){e.st='go';e.post=xFrontPost(e.P.p,e.post);e.t=0;e.stk=0;}},kill:e=>{kill1(e,2);const x=D.x.b1b;x&&x.forced++;},pos:e=>e.P.p});
     const x=D.x.b1b;x&&(x.w=XS.w + 1);
   }
   function spawnB(){// 정문 · 주석궁 문들에서 번갈아 · 앞마당 · 옆 마당의 자리로 뜀 (웨이브마다 RPG 사수 2)
@@ -1504,7 +1507,7 @@
     const P=e.P,C=XT.b1b;if(e.rc==null) e.rc=2 + R()*3;e.rc-=dt;
     if(e.rk>0){P.pose='kneel';
       if((e.rk-=dt)<=0){const[o]=muz(P),tf=V3.dist(o,dp)/C.speed,to=V3.add(dp,V3.mul(Hh.v,tf*C.lead)),er=C.err;
-        if(G.hazard){const tg=[to[0] + (R() - .5)*er,to[1] + (R() - .5)*er,to[2] + (R() - .5)*er];G.hazard.rocket(o,tg,HZD,{speed:C.speed})&&N5H()&&N5X('v5',{r:[o,tg,C.speed]});}e.rc=C.rcd[0] + R()*C.rcd[1];}// 온라인: 손님 화면에 같은 로켓 (보이기만 — 피해는 HZD.hit)
+        if(G.hazard){const tg=[to[0] + (R() - .5)*er,to[1] + (R() - .5)*er,to[2] + (R() - .5)*er];rpgGo(o,tg,C.speed);}e.rc=C.rcd[0] + R()*C.rcd[1];}// 온라인: 손님 화면에 같은 로켓 (보이기만) · 손님 피해는 제 헬기 문 (r5)
       return;}
     P.pose=e.cover?'crouch':'aim';
     if(e.los) e.nl=0;else if((e.nl=(e.nl||0) + dt)>C.relo){e.nl=0;const q=e.xs?xFrontPost(P.p,e.post):freePost(e.zone,P.p);if(q&&q!==e.post){e.post=q;e.cover=q[4]===1;e.st='go';e.t=0;e.stk=0;return;}}// 헬기 문이 안 보이는 자리면 옮김
@@ -1761,8 +1764,12 @@
      손님 명중 → 'h5' (0.1초마다 모아서 [번호, 피해] · 구조물 [id, 피해]) → 방장이 이 이야기의 피해 함수로 (처치 = 그 손님 · G.coop.by)
      'k5' 처치 (누가) · 'c5' 숫자 (처치 · 구조물 · 웨이브) · 'd5' 손님 피해 (손님이 자기 hurt — 난이도 · 방탄판 · 몸 그대로) · 'v5' 보이기만 (대공포 연사 · 로켓 · 수류탄 거울)
      헬기 문 (1번째 전투 · 증원군): 맞은 탄은 문의 사람 중 하나 · 대공포 · 로켓은 헬기의 모두 | 걸어서: 적이 보이는 손님도 고름 (가까운 사람 .6 — 스토리 1 과 같은 꼴)
-     손님 쓰러짐: 10초 뒤 방장 곁에서 다시 (방탄판 100 · 예비 0 · 3초 무적 — 방장이 서 있을 때) · 방장이 쓰러지면 지금처럼 방장의 다시 하기가 모두를 */
+     손님 쓰러짐: 10초 뒤 방장 곁에서 다시 (방탄판 100 · 예비 0 · 3초 무적 — 방장이 서 있을 때) · 방장이 쓰러지면 지금처럼 방장의 다시 하기가 모두를
+     1.11 바닥 총 (적이 떨굼): 방장만 굴림 → 'l5' {i 번호, g 총, p, y, ro, a 장전, r 예비} 모두 같은 자리 · 손님 [E] → 'p5' {i} → 방장이 확인 (서 있고 4 m 안 · 아직 있음) → 'q5' {i, pid} 모두 치움 · 그 사람만 가짐
+       방장이 주우면 'q5' {i, pid 0} · 방장이 무기를 다시 묶으면 (장면 · 다시 하기) 'q5' {i 0} = 모두 비움 · 손님은 내 묶기로 지워진 총을 다시 놓음
+     1.11 수류탄 · 제압 사격의 '봄' = 서 있는 모든 사람 (vis5 · 표적 = 마지막에 본 사람) · 로켓 · 대공포 = 손님마다 제 헬기 문 (r5 · aa5) · 'h5' 150 m 밖 적은 버림 */
   const NID=new Map(),PXM=new Map(),HQ=new Map(),EXM=new Map(),SEEN5=new Set(),NQ=[0,0,0];let lq=0,hqT=0;
+  const HD5=new Map(),SD5=new Map(),CP5=new Map(),LJ5=new Set();let ln5=0,sdT=0;// 1.11 방장: 나눠 가진 바닥 총 (번호 → 드랍) · 손님: 방장이 알린 총 (번호 → {알림, 내 드랍}) · 방장: 손님마다 머문 자리
   const N5X=(t,m,pid)=>G.coop.x5&&G.coop.x5(t,m,pid);
   const M5=()=>N5H()&&G.coop.mates5?G.coop.mates5():[];// 방장: 적이 노릴 수 있는 손님 [{pid,p,eh,cr,mv}]
   const kOf=n=>n>=64000?3:n>=40000?2:n>=20000?1:0,arrK=k=>k===0?E:k===2?EX:E2;
@@ -1793,13 +1800,62 @@
     if(R()>=acc) return 0;N5X('d5',{k:'b',dm:+(dm0 + R()*dmR).toFixed(2)},m.pid);return 1;
   }
   function hit1(d){const L=M5(),n=L.length + (S.dead?0:1);if(!n) return;const i=(R()*n)|0;i<L.length?N5X('d5',{k:'b',dm:+d.toFixed(2)},L[i].pid):hurt(d);}// 헬기 문: 맞은 탄은 문의 사람 중 하나
-  function all5(d){for(const m of M5()) N5X('d5',{k:'b',dm:+d.toFixed(2)},m.pid);}// 대공포 · 로켓: 헬기의 손님 모두
   function z5(p,k){// 방장: 적 수류탄이 터짐 → 반경 안 · 가려지지 않은 손님 (HZE.hit 와 같은 규칙: 즉사권 = 방탄판 0 + 몸 1발)
     const Z=G.hazard&&G.hazard.HZ,b=Z&&Z.blast&&Z.blast[k];if(!b) return;
     for(const m of M5()){const c=[m.p[0],m.p[1] + m.eh - .35,m.p[2]],dd=V3.dist(c,p);if(dd>=b.R) continue;
       const o=[p[0],p[1] + Z.lift,p[2]],w=sub(c,o),wl=H(w[0],w[1],w[2]);if(wl>1e-3&&sray(o,nrm(w),wl)<wl - Z.los) continue;
       const nr=dd<b.near;N5X('d5',{k:'z',near:nr?1:0,plate:nr?0:+(b.P*(1 - dd/b.R)**1.5).toFixed(1)},m.pid);}
   }
+  const gp5=pid=>{const r=pid>=0&&G.coop.D&&G.coop.D.RP.get(pid);return r&&Array.isArray(r.p)?r.p:null;};// 방장: 그 손님의 마지막 자리
+  const dc5=c=>[c.p[0],c.p[1] + .75,c.p[2]];// 손님 헬기 문의 가슴 (보낸 자리 = 문 발치 DOOR_P → doorPt 높이)
+  function seeM(ey){for(const m of M5()) if(los(ey,eyeM(m))) return m;return null;}// 방장: 이 눈에 보이는 손님 (처음 하나)
+  function vis5(e,ey,v,pe){// 방장: 적의 '봄' (수류탄 · 제압 사격 조건) = 서 있는 모든 사람 (나 v · 손님) — 놓친 자리 = 마지막에 본 사람의 지금 자리
+    const m=v?null:seeM(ey),w=!!(v||m);
+    if(w){e.seen=S.t;e.sup=0;e.lw=m?m.pid:-1;} else if(e.vis){e.lost=S.t;const q=e.lw>=0?M5().find(x=>x.pid===e.lw):null;e.lkp=q?eyeM(q):pe.slice();}
+    e.vis=w;
+  }
+  const nt5=e=>e.lw>=0&&M5().find(m=>m.pid===e.lw)||null;// 방장: 수류탄 표적 = 마지막에 본 손님 (없거나 쓰러졌으면 나)
+  function camp5(q){const L=CP5.get(q.pid);if(!L) return 0;let t0=S.t;for(let i=L.length - 1;i>=0;i--){const s=L[i];if(H(s[1] - q.p[0],s[2] - q.p[2])>=2) break;t0=s[0];}return S.t - t0;}// 손님이 지금 자리 2 m 안에 머문 시간 (G.hazard.camper 와 같은 식)
+  function cpRec(){for(const m of M5()){let L=CP5.get(m.pid);if(!L) CP5.set(m.pid,L=[]);const z=L[L.length - 1];if(!z||S.t - z[0]>=.25){L.push([S.t,m.p[0],m.p[2]]);while (L.length&&S.t - L[0][0]>30) L.shift();}}}// .25초마다 · 30초
+  function rpgGo(o,tg,sp){G.hazard.rocket(o,tg,HZD,Object.assign({speed:sp},N5H()&&{onImpact:r5}))&&N5H()&&N5X('v5',{r:[o,tg,sp]});}// 적 로켓 (온라인: 손님 화면에 같은 로켓 — 보이기만 · 터지면 r5)
+  function r5(p){// 방장: 적 로켓이 터짐 → 반경 안 · 가려지지 않은 손님의 헬기 문 (HZD.hit 와 같은 피해 — 내 문이 안 맞아도 · 내가 쓰러져 있어도)
+    const Z=G.hazard&&G.hazard.HZ,b=Z&&Z.blast&&Z.blast.rocket;if(!b) return;
+    for(const m of M5()){const c=dc5(m),dd=V3.dist(c,p);if(dd>=b.R) continue;
+      const o=[p[0],p[1] + Z.lift,p[2]],w=sub(c,o),wl=H(w[0],w[1],w[2]);if(wl>1e-3&&wray(o,nrm(w),wl)<wl - Z.los) continue;
+      N5X('d5',{k:'b',dm:+(XT.b1b.rdmg[0] + R()*XT.b1b.rdmg[1]).toFixed(2)},m.pid);}
+  }
+  function aa5(a,k,m){// 방장: 대공포 연사 → 손님마다 제 헬기 문 (220 m 안 · 보임 · 명중 굴림) — 내 헬기가 안 보여도 연사
+    const L=[];for(const q of M5()){const c=dc5(q);if(V3.dist(m,c)<220&&los(m,c)&&R()<pAA()) L.push(q.pid);}
+    a.gh=L;if(L.length&&a.ft<=0){a.ft=1.6;a.hit=0;N5X('v5',{a:k});}
+  }
+  function aaHit5(a){const L=a.gh;a.gh=null;for(const pid of L) M5().some(q=>q.pid===pid)&&N5X('d5',{k:'b',dm:+(8 + R()*4).toFixed(2)},pid);}// 연사 끝: 맞은 손님 (아직 서 있으면)
+  function lb5(it){ln5=ln5 % 65000 + 1;it.n5=ln5;HD5.set(ln5,it);sl5(it);}// 방장: 적이 떨군 총 → 번호를 붙여 모두에게 (같은 자리 · 같은 총 · 줍기는 먼저 온 사람)
+  function sl5(it,pid){N5X('l5',{i:it.n5,g:it.id,p:it.p.map(v=>+v.toFixed(2)),y:+(+it.yaw||0).toFixed(3),ro:it.roll<0?-1:1,a:it.loaded|0,r:it.res|0},pid);}// 'l5' (pid 없으면 모두)
+  function lj5(){const L=M5();for(const m of L) if(!LJ5.has(m.pid)) for(const it of HD5.values()) sl5(it,m.pid);LJ5.clear();for(const m of L) LJ5.add(m.pid);}// 방장: 새로 온 · 다시 선 손님에게 지금 바닥 총 (늦게 참가 · 쓰러짐 뒤 — 이미 알면 손님이 무시)
+  function dclr5(){HD5.clear();N5X('q5',{i:0});}// 방장: 무기를 다시 묶음 (바닥 비움) → 손님도 나눠 가진 총을 비움
+  function put5(i,q){const a=AR();if(!a||!a.bound||!a.drops) return;q.it=a.drops.add(q.g,q.p,q.y,q.a,q.r,{roll:q.ro*PI/2});q.it&&(q.it.n5=i);}// 손님: 내 바닥에 놓음
+  function l5(m){// 손님: 방장이 떨군 총 (이미 알면 그대로)
+    const a=AR(),i=m.i|0;if(!a||!a.W||!(i>0)||SD5.has(i)||typeof m.g!=='string'||!a.W[m.g]||!v3k(m.p)||!Number.isFinite(+m.y)) return;
+    const q={g:m.g,p:m.p.map(Number),y:+m.y,ro:m.ro<0?-1:1,a:cl(m.a|0,0,999),r:cl(m.r|0,0,999),it:null};SD5.set(i,q);put5(i,q);
+  }
+  function q5(m){// 손님: 방장이 정한 줍기 → 모두 바닥에서 치움 · 주운 사람이 나면 내가 가짐 (i 0 = 방장 바닥 비움)
+    const a=AR();if(!a||!a.drops) return;const i=m.i|0;
+    if(!(i>0)){for(const q of SD5.values()) q.it&&a.drops.remove(q.it);SD5.clear();a.drops.near=null;return;}
+    const q=SD5.get(i);if(!q) return;SD5.delete(i);const on=!!q.it&&a.drops.list.includes(q.it);
+    if(m.pid===G.coop.pid){on||put5(i,q);q.it&&a.bound&&a.drops.list.includes(q.it)&&a.drops.grab(q.it);return;}
+    on&&a.drops.remove(q.it);a.drops.near===q.it&&(a.drops.near=null);
+  }
+  function p5(m){// 방장: 손님이 줍겠다 → 아직 있고 · 그 손님이 서 있고 4 m 안이면 그 손님 것 → 모두에게 'q5'
+    const by=G.coop.by,it=HD5.get(m.i|0),a=AR(),q=M5().find(x=>x.pid===by);
+    if(!it||!a||!a.drops||!a.drops.list.includes(it)||!q||dxz(q.p,it.p)>4||ab(q.p[1] - it.p[1])>2.5) return;
+    HD5.delete(it.n5);a.drops.remove(it);a.drops.near===it&&(a.drops.near=null);N5X('q5',{i:it.n5,pid:by});
+  }
+  function pk5(it){// 어댑터 claim: 나눠 가진 바닥 총 — 방장: 모두에게 치움을 알리고 그대로 가짐 · 손님: 방장에게 'p5' (확인 'q5' 가 오면 가짐)
+    if(!it||!it.n5||!N5()) return false;
+    if(N5H()){HD5.delete(it.n5);N5X('q5',{i:it.n5,pid:G.coop.pid});return false;}
+    const t=performance.now();if(!(t - (it.cl||0)<1e3)){it.cl=t;N5X('p5',{i:it.n5});}return true;
+  }
+  function sdTick(dt){if((sdT-=dt)>0||!SD5.size) return;sdT=.5;const a=AR();if(!a||!a.bound||!a.drops) return;for(const[i,q] of SD5) (!q.it||!a.drops.list.includes(q.it))&&put5(i,q);}// 손님: 내 무기 묶기(장면)로 지워진 나눠 가진 총을 다시 놓음
   const xMk=n=>n==='sweep'?inMeet(me.p)?null:MEETM:n==='c2'?me.p[2]>C2Z?null:C2K:null;
   function cq(e,d){const k=typeof e==='string'?e:e&&e.nid;k&&d>0&&HQ.set(k,(HQ.get(k)||0) + d);}// 손님: 명중을 모음 (번호 · 's'+구조물 id)
   function hqFlush(dt){hqT-=dt;if(!HQ.size||hqT>0) return;hqT=.1;const L=[],Q=[];for(const[k,d] of HQ) typeof k==='string'?Q.push([k.slice(1),+d.toFixed(1)]):L.push([k,+d.toFixed(1)]);HQ.clear();N5X('h5',{L,S:Q});}
@@ -1809,7 +1865,7 @@
     tracer(o,dd,b1?420:320);strip(()=>fx('muzzle',o,{size:.025,dir:dd}));sfx('r762',{pos:o,gain:b1?.5:.7});
   }
   function px5(R2,dt){// 손님: 방장 사진 → 적 모습 (자리 · 방향 · 자세 · 총 · 조준 · 쓰러짐) — 처음 보는 번호는 세우고 2.5초 동안 안 오면 치움
-    const t=performance.now(),b1=S.beat==='b1'||S.beat==='b1b';
+    const t=performance.now();
     for(const[n,r] of R2){
       const k=kOf(n),A=arrK(k);let e=PXM.get(n);
       if(e&&(!A.includes(e)||!PP.list.includes(e.P))){PXM.delete(n);e=null;}
@@ -1819,12 +1875,12 @@
         else {const P=add('nk',{p:r.p.slice(),yaw:r.yaw,gun:r.gun||'ak',seed:r.seed,pose:r.dead?'dead':r.pose,dead:r.dead});e={P,nid:n,px:1,hp:1e9,st:'hold',sb:0,thr:0,fx:0,rpg:r.gun==='rpg7'?1:0};A.push(e);}
         PXM.set(n,e);
       }
-      const P=e.P,dd=H(r.p[0] - P.p[0],r.p[1] - P.p[1],r.p[2] - P.p[2]),a=mn(1,dt*12);
-      P.p=dd>4?r.p.slice():[P.p[0] + (r.p[0] - P.p[0])*a,P.p[1] + (r.p[1] - P.p[1])*a,P.p[2] + (r.p[2] - P.p[2])*a];P.yaw+=wrap(r.yaw - P.yaw)*mn(1,dt*14);
+      const P=e.P,dd=H(r.p[0] - P.p[0],r.p[1] - P.p[1],r.p[2] - P.p[2]),a=mn(1,dt*12),dr=k===0&&r.aim&&!r.dead&&!e.kd&&S.scene==='out'?doorPt():null;// 1번째 전투 · 증원군 적: 내 헬기 문을 겨눔 (방장 헬기와 조금 다른 자리 — 몸 · 총 · 예광탄 모두)
+      P.p=dd>4?r.p.slice():[P.p[0] + (r.p[0] - P.p[0])*a,P.p[1] + (r.p[1] - P.p[1])*a,P.p[2] + (r.p[2] - P.p[2])*a];P.yaw+=wrap((dr?yawTo(P.p,dr):r.yaw) - P.yaw)*mn(1,dt*14);
       P.vis=r.vis&&(k!==0||S.scene==='out');r.gun&&(P.gun=r.gun);// 1번째 전투 적: 바깥 장면에서만 (손님 대본이 아직 폐허 · 헬기 안이면 숨김)
       if(r.dead||e.kd){P.dead=true;P.pose='dead';P.aim=null;P.look=null;continue;}
-      P.dead=false;P.pose=r.pose;P.aim=r.aim?k===0&&b1?doorPt():r.aim:null;P.look=P.aim;// 헬기 문을 겨눔: 내 헬기 문 (방장 헬기와 조금 다른 자리)
-      P.aim&&P.vis&&r.pose==='fire'&&fireV(e,dt,k===0&&b1);
+      P.dead=false;P.pose=r.pose;P.aim=dr||r.aim||null;P.look=P.aim;
+      P.aim&&P.vis&&r.pose==='fire'&&fireV(e,dt,!!dr);
     }
   }
   const MIR=v=>Object.assign({},v,{hit:()=>{},live:()=>false});// 손님 거울 폭발물: 피해 없음 (피해는 방장의 'd5')
@@ -1832,8 +1888,9 @@
   function on5(t,m){// mod_coop 이 부름 (방장: h5 · 손님: k5 c5 d5 v5)
     if(t==='h5'){// 방장: 손님 명중 → 이 이야기의 피해 함수 (G.coop.by = 그 손님)
       if(!(S.mode==='gun'||S.mode==='foot')) return;
+      const gp=gp5(G.coop.by);// 그 손님의 마지막 자리 (헬기 문 사수 = 제 헬기 문)
       for(const q of Array.isArray(m.L)?m.L.slice(0,40):[]){
-        const e=NID.get(q&&q[0]),d=mn(4000,+(q&&q[1]));if(!e||e.P.dead||!(d>0)||!arrK(kOf(e.nid||0)).includes(e)) continue;
+        const e=NID.get(q&&q[0]),d=mn(4000,+(q&&q[1]));if(!e||e.P.dead||!(d>0)||!arrK(kOf(e.nid||0)).includes(e)||gp&&V3.dist(gp,e.P.p)>150) continue;// 그 손님에게서 150 m 밖의 적은 버림 (구조물은 그대로)
         const k=kOf(e.nid);
         if(k===0){e.hp-=d;if(e.hp<=0) kill1(e);else e.P.pose='hit';}
         else if(k===2){dmgX(e,d,1)||(e.P.pose='hit');}
@@ -1842,12 +1899,14 @@
       if(S.mode==='gun') for(const q of Array.isArray(m.S)?m.S.slice(0,12):[]){const k=String(q&&q[0]),d=mn(8000,+(q&&q[1]));if(!sOf(k)||!sAlive(k)||!(d>0)) continue;dmgS(k,d,null)===2&&structDown(k);}
       return;
     }
-    if(t==='k5'){// 손님: 방장의 처치 → 쓰러짐 · 내 바닥 총 (각자 줍기 — 같은 확률)
+    if(t==='k5'){// 손님: 방장의 처치 → 쓰러짐 (떨군 총은 방장이 굴려 'l5' 로 — 손님은 굴리지 않음)
       const e=PXM.get(m.nid);
-      if(e&&!e.kd){e.kd=1;const P=e.P,k=kOf(m.nid);P.dead=true;P.pose='dead';P.aim=null;
-        if((k===1||k===2)&&!m.f&&R()<dif('drop',.35)){const a=AR(),lt=dif('loot');a&&a.drops&&a.drops.add('akm',[P.p[0],HZE.ground(P.p[0],P.p[2]),P.p[2]],P.yaw,Math.round((8 + R()*22|0)*lt),Math.round((R()*30|0)*lt));}}
+      if(e&&!e.kd){e.kd=1;const P=e.P;P.dead=true;P.pose='dead';P.aim=null;}
       m.by===G.coop.pid&&(S.hm=1);return;
     }
+    if(t==='l5'){l5(m);return;}// 손님: 방장이 떨군 총 → 내 바닥 (같은 번호 · 자리 · 총)
+    if(t==='q5'){q5(m);return;}// 손님: 방장이 정한 줍기 → 바닥에서 치움 · 주운 사람이 나면 가짐
+    if(t==='p5'){p5(m);return;}// 방장: 손님이 줍겠다 → 먼저 온 사람
     if(t==='c5'){// 손님: 방장의 숫자 (처치 · 구조물 · 확장 구간 처치 · 웨이브 — 웨이브가 바뀌면 시작 탄약까지 채움)
       const b=m.b1;if(Array.isArray(b)){S.b1.kills=D.b1.kills=b[0]|0;S.b1.sd=D.b1.sd=b[1]|0;}S.b2.kills=D.b2.kills=m.b2|0;S.b3.kills=D.b3.kills=m.b3|0;
       const x=m.x;if(Array.isArray(x)&&XS.on&&XS.name===x[0]){XS.k=x[1]|0;const w=x[2]|0;if(w>XS.w&&w<9){XS.w=w;const a=AR();a&&a.bound&&a.topUp&&a.topUp();}const q=D.x[XS.name];q&&(q.kills=XS.k,q.w=XS.w + 1);}
@@ -1880,7 +1939,7 @@
     const h=G.coop.D&&G.coop.D.RP.get(0);if(S.mode==='foot'&&h&&h.p) me.p=mcol([h.p[0] + .8,h.p[1],h.p[2] + .8],.3);
     G.lobby&&G.lobby.toast&&G.lobby.toast('집결지에서 다시 · 3초간 무적');
   }
-  function n5Tick(raw,wd){if(N5H()){ex5(wd);return;}if(!N5G()) return;hqFlush(raw);S.dead&&down5(raw);}// 매 프레임 (온라인일 때만)
+  function n5Tick(raw,wd){if(N5H()){ex5(wd);cpRec();lj5();return;}if(!N5G()) return;hqFlush(raw);sdTick(raw);S.dead&&down5(raw);}// 매 프레임 (온라인일 때만)
   function run(dt){
     S.t+=dt;
     for(let i=wait.length - 1;i>=0;i--) if(S.t>=wait[i][0]){const f=wait[i][1];wait.splice(i,1);f();}
@@ -1928,7 +1987,7 @@
     ui.end&&(ui.end.style.display='none');for(const k of ['t','k']) ui[k].style.opacity=0;ui.d.style.display='none';showP(0);
     G.cabin&&(G.cabin.on=false);G.village&&(G.village.on=false);
     S.on=1;S.t=0;S.wt=0;S.lineEnd=0;S.spk=null;S.line='';S.mv=0;S.bkR=2;S.g=null;S.gt=0;S.gunT=3;S.shake=0;S.hm=0;S.hintT=0;S.dip=null;S.holeL=0;S.btg=null;S.bhold=0;S.bwi=0;S.bwT=0;
-    wait.length=0;showDl(0);S.tk=1;G.timeK=1;S.cd=-1;PXM.clear();HQ.clear();EXM.clear();// 온라인: 적 모습 · 모은 명중 · 노출 (장면 점프 · 다시 하기)
+    wait.length=0;showDl(0);S.tk=1;G.timeK=1;S.cd=-1;PXM.clear();HQ.clear();EXM.clear();HD5.clear();SD5.clear();CP5.clear();LJ5.clear();// 온라인: 적 모습 · 모은 명중 · 노출 · 나눠 가진 바닥 총 · 머문 자리 (장면 점프 · 다시 하기)
     S.cl=null;S.e3=null;S.okW=S.okT=null;S.k7d=0;W.me3=W.k7p=null;fpOff();ui.e&&(ui.e.style.opacity=0);
     S.rlV&&G.sfx.stop&&G.sfx.stop(S.rlV);S.endK=null;S.hitMe=0;S.rlEnd=null;S.rlV=null;S.dg=null;// 결말 판정 (endPick) · 리옥선 장전 끝 시각 · 장전 소리 · 피하기
     if(G.hazard) try {G.hazard.clear();G.hazard.owner('s5');} catch (e){}// 적 폭발물: 장면이 바뀌면 남은 탄 없음 · 이 이야기가 소유자
@@ -1978,8 +2037,9 @@
  }
   const api=G.story5={S,go,start,stop,me,W,D,SC,E,E2,H:Hh,get on(){return !!S.on;},get bot(){return !!S.bot;},set bot(v){S.bot=!!v;},retry,fire:()=>fireK7(0),hurt,
     XS,EX,AX,XQ,XT,xwin};// 1.06 확장 시험 훅: xwin() = 지금 구간을 끝냄 (남은 적 처치 · 관문 통과 → 대본이 이어지는지)
-  api.net={body:()=>({p:me.p,yaw:me.yaw,pit:me.pit,eh:me.eh,cr:me.cr,run:!!S.run,mv:S.mv||0,fp:S.cm==='fp'||S.cm==='gun',dead:!!S.dead}),clock(t){typeof t==='number'&&isFinite(t)&&t>S.t&&(S.t=t);},beat:()=>S.beat,// 온라인 (mod_coop): 내 병사 · 늦게 온 사람 시계 · 지금 장면
-    L:L5,px:px5,on:on5,cnt:cnt5,PXM,ad:k=>k==='b1'?adB1():adFoot()};// 1.10 전투: 사진의 적 (방장) · 적 모습 (손님) · 메시지 · 숫자 · ad = 시험 훅 (게임이 쓰는 그 명중 함수)
+  api.net={body:()=>{const g=S.cm==='gun';return{p:g?hm(DOOR_P):me.p,yaw:g?ME1.yaw:me.yaw,pit:g?ME1.pit:me.pit,eh:me.eh,cr:me.cr,run:!!S.run,mv:S.mv||0,fp:S.cm==='fp'||g,dead:!!S.dead};},clock(t){typeof t==='number'&&isFinite(t)&&t>S.t&&(S.t=t);},beat:()=>S.beat,// 온라인 (mod_coop): 내 병사 (헬기 문 사수 = 내 헬기 문 — 방장의 로켓 · 대공포 · 'h5' 거리) · 늦게 온 사람 시계 · 지금 장면
+    L:L5,px:px5,on:on5,cnt:cnt5,PXM,ad:k=>k==='b1'?adB1():adFoot(),// 1.10 전투: 사진의 적 (방장) · 적 모습 (손님) · 메시지 · 숫자 · ad = 시험 훅 (게임이 쓰는 그 명중 함수)
+    HD5,SD5,rk:(o,tg)=>{N5H()&&G.hazard&&rpgGo(o,tg,XT.b1b.speed);}};// 1.11 시험 훅: 나눠 가진 바닥 총 (방장 · 손님) · rk = 적 RPG 사수와 같은 발사 (방장)
   api.dif={hurt:(d,b,s)=>hurt(d,b,s),p1:d=>p1(d),pAA:()=>pAA(),p2:(b,d)=>p2(b,d),react:lo=>react(lo)};// 테스트 훅 (verify_diff): 게임이 쓰는 바로 그 함수
   api.endPick=endPick;// 결말 판정 endPick('good'|'bad') · 결과 S.endK (온라인: 손님은 방장의 결과로)
   G.register('story5',{

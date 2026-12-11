@@ -759,6 +759,7 @@
       X5()&&s5Tick(dt);// 스토리 5 전투 (1.10)
       waitTick(dt);
       avSync();avPose(dt);
+      X5()&&av5();// 스토리 5: 헬기 문 사수 동안 친구 모습 숨김 (1.11)
     } catch (e){G.err('[coop] ' + (e.stack||e));}
   }
   function prepare(){
@@ -844,6 +845,7 @@
   /* ── 스토리 5 전투 ── (1.10) 방장이 적 (나오기 · AI · 사격 · 처치 · 관문) · 손님은 방장 사진(L)의 적 모습 · 명중은 방장에게
      'h5' 손님 → 방장: 모은 명중 {L:[[번호, 피해]], S:[[구조물, 피해]]} (G.coop.by = 그 손님 → 처치 · K.kc 는 그 손님)
      'k5' 처치 {nid, by, f} · 'c5' 숫자 (바뀔 때 · 2초마다) · 'd5' 손님 피해 (그 손님에게만) · 'v5' 보이기만 (대공포 · 로켓 · 수류탄)
+     1.11 바닥 총: 'l5' 방장 → 모두 (적이 떨군 총 · 번호) · 'p5' 손님 → 방장 (줍겠다 · G.coop.by) · 'q5' 방장 → 모두 (누가 주웠는지 · i 0 = 비움) — 판정은 mod_story5
      적 번호 · 피해 규칙 · 쓰러짐(10초 뒤 방장 곁)은 mod_story5 의 온라인 전투 절 */
   const s5L=()=>{const s=S5();return s&&s.net.L&&K.host?s.net.L():[];};
   let m5f=-1,m5L=[];
@@ -854,7 +856,7 @@
   }
   function x5(t,m,pid){// mod_story5 → 보냄 (손님은 'h5' 만 · 방장은 모두에게 또는 한 사람에게)
     if(!K.on||!K.play||!X5()) return;const q=Object.assign({},m,{t,ep:K.ep});
-    if(!K.host){t==='h5'&&sd(0,q);return;}
+    if(!K.host){(t==='h5'||t==='p5')&&sd(0,q);return;}// 손님 → 방장: 명중 · 바닥 총 줍기
     if(t==='k5'&&q.by>=0) K.kc[q.by]=(K.kc[q.by]||0) + 1;
     pid!=null?sd(pid,q):bc(q);
   }
@@ -864,9 +866,10 @@
     s.net.px(R2,dt);
   }
   const g5=(m,from)=>!K.host&&from===0&&m&&m.ep===K.ep&&!!X5();// 손님: 지금 판의 방장 메시지
-  H_.h5=(m,from)=>{if(!K.host||from==null||!m||m.ep!==K.ep||!X5()||!okRate(from)) return;K.by=from;try {S5().net.on('h5',m);} finally {K.by=-1;}};
+  for(const t of ['h5','p5']) H_[t]=(m,from)=>{if(!K.host||from==null||!m||m.ep!==K.ep||!X5()||!okRate(from)) return;K.by=from;try {S5().net.on(t,m);} finally {K.by=-1;}};// 손님 → 방장 (그 손님 = G.coop.by)
   H_.k5=(m,from)=>{if(!g5(m,from)) return;m.by>=0&&(K.kc[m.by]=(K.kc[m.by]||0) + 1);S5().net.on('k5',m);};
-  for(const t of ['c5','d5','v5']) H_[t]=(m,from)=>{g5(m,from)&&S5().net.on(t,m);};
+  for(const t of ['c5','d5','v5','l5','q5']) H_[t]=(m,from)=>{g5(m,from)&&S5().net.on(t,m);};
+  function av5(){const s=S5();if(s&&s.S.cm==='gun') for(const P of AV.values()) P.vis=false;}// 헬기 문 사수 (1번째 전투 · 증원군): 친구는 모두 제 헬기 문 → 내 시점과 겹침 · 모습 · 꼬리표 숨김
   Object.assign(G.coop,{x5,mates5,up5:anyUp});
   G.register('coop',{
     init(){wrapTitle();if(NETOK()) wire();},
