@@ -754,15 +754,34 @@ const SPY = seed => `(()=>{let s=${seed};const nx=()=>{s=s+0x6D2B79F5|0;let t=Ma
     for (let i = 0; sw && i < 30; i++) await round(4);// 손님이 5초 넘게 머묾 (방장 CP5)
     await lg5(P3, 1);
     const gn0 = await all(() => G.story5.D.pl.n, undefined, G2L);
-    const gt = sw && await ev(H, ([n, p]) => { const e = G.story5.EX.find(x => x.nid === n), S = G.story5.S; if (!e) return null; window.__nd = G.diff.nade; G.diff.nade = .01; Object.assign(e, { st: 'hold', t: 0, rt: null, nt: 0, bn: 0, ht: 1e9 }); e.P.p = p.slice(); e.scan = 1e9; e.vis = 0; e.lost = S.t - 2.5; e.seen = S.t - 2.5; const m = G.coop.mates5().map(m => [m.pid, +Math.hypot(m.p[0] - e.P.p[0], m.p[2] - e.P.p[2]).toFixed(1)]); for (let i = 0; i < 3 && !e.nd; i++) __st(); return { nd: e.nd, ng: e.ng, thr: +(e.thr || 0).toFixed(2), m, st: e.st, ok: G.hazard.nadeOK() }; }, [gq.nid, gq.p]);// 그 적은 처음 자리에 섬 (돌진 · 옮기기 없음) · 시야를 잃음 (2.5초 전) · 다시 보지 않음 → 방장 한 프레임 안에 결정
+    const ho = sw && await ev(H, ([n, p]) => { const e = G.story5.EX.find(x => x.nid === n); if (!e) return 0; Object.assign(e, { st: 'hold', t: 0, rt: null, nt: 0, bn: 0, ht: 1e9, rush: 0 }); e.P.p = p.slice(); window.__sp = G.diff.sup; G.diff.sup = 2; return 1; }, [gq.nid, gq.p]);// 그 적은 처음 자리 p 에 섬 (돌진 · 옮기기 없음) · 제압 사격 켬 (보통 = 2)
+    const sv = ho && await until(() => ev(H, ([n, L]) => { const e = G.story5.EX.find(x => x.nid === n); return !!e && e.vis && L.includes(e.lw) && e.lw; }, [gq.nid, [pa, pb]]), 6000);// p 에서 손님을 다시 봄 (vis5 의 '봄' 갈래)
+    const lq = sv && await ev(H, ([n, p]) => {// 가림 자리 Q: 손님 둘과 (40 m 안) 동료가 눈높이에서 안 보임 · 땅 높이 비슷 · 막힌 곳 아님 (먼저 p 에서 트인 길) → 그 적을 Q 로 (손님은 그대로 머묾)
+      const e = G.story5.EX.find(x => x.nid === n), ad = G.story5.net.ad('foot'); if (!e) return null;
+      const M = G.coop.mates5().map(m => [m.p[0], m.p[1] + m.eh - .1, m.p[2]]), A = G.story5.AX.filter(a => !a.P.dead).map(a => [a.P.p[0], a.P.p[1] + 1.25, a.P.p[2]]);
+      const ln = (o, t) => { const d = [t[0] - o[0], t[1] - o[1], t[2] - o[2]], l = Math.hypot(...d) || 1; return [ad.solid(o, d.map(v => v / l), l), l]; }, hid = (x, y, z, g) => [1.1, 1.4, 1.75].every(h => { const [t, l] = ln([x, y + h, z], g); return t < l - .5; }), f = { y: 0, c: 0, o: 0, m: 0, a: 0 };
+      for (const op of [1, 0]) for (const r of [2, 3, 4, 5, 6, 7, 8, 10, 12, 14, 16, 18, 21, 24, 27, 30]) for (let k = 0; k < 36; k++) {
+        const a = k * Math.PI / 18, x = p[0] + Math.sin(a) * r, z = p[2] + Math.cos(a) * r, y = ad.ground(x, z);
+        if (!(Math.abs(y - p[1]) < 1.2)) { f.y++; continue; } const c = ad.collide([x, y, z], .3); if (Math.hypot(c[0] - x, c[2] - z) > .05) { f.c++; continue; }
+        if (op) { const [t0, l0] = ln([p[0], p[1] + 1, p[2]], [x, y + 1, z]); if (t0 < l0 - .05) { f.o++; continue; } }
+        if (!M.every(g => hid(x, y, z, g))) { f.m++; continue; }
+        if (!A.every(g => Math.hypot(g[0] - x, g[2] - z) > 42 || hid(x, y, z, g))) { f.a++; continue; }
+        const v = !!e.vis, l1 = e.lost ?? -99; e.bn = 0; e.P.p = [x, y, z]; return { q: [x, y, z].map(v => +v.toFixed(1)), r, op, v, l1 };
+      }
+      return { q: null, f, M: M.map(g => g.map(v => +v.toFixed(1))), A: A.map(g => +Math.hypot(g[0] - p[0], g[2] - p[2]).toFixed(1)) };
+    }, [gq.nid, gq.p]);
+    const ls = lq && lq.q && await until(() => ev(H, ([n, l1]) => { const e = G.story5.EX.find(x => x.nid === n), S = G.story5.S, me = G.story5.me; if (!e || e.vis || !(e.lost > l1)) return null; const m = G.coop.mates5().find(m => m.pid === e.lw), g = m && [m.p[0], m.p[1] + m.eh - .1, m.p[2]], h = [me.p[0], me.p[1] + me.eh - .1, me.p[2]], d = (a, b) => +Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]).toFixed(2); return { lost: e.lost, lw: e.lw, lk: g && e.lkp ? d(e.lkp, g) : -1, lh: e.lkp ? d(e.lkp, h) : -1, dt: +(S.t - e.lost).toFixed(2) }; }, [gq.nid, lq.l1]), 4000);// 실제 scan → vis5 의 놓친 갈래: e.lost = 그때 · e.lkp = 마지막에 본 손님의 눈 (방장 눈 아님)
+    const sp = ls && await until(() => ev(H, n => { const e = G.story5.EX.find(x => x.nid === n), S = G.story5.S; if (!e) return null; const dl = S.t - e.lost; return (e.sup === 1 || dl > 1.5) && { sup: e.sup | 0, sb: e.sb | 0, aim: e.sb > 0 ? e.P.aim === e.lkp : null, dl: +dl.toFixed(2), nd: e.nd | 0 }; }, gq.nid), 4000);// 제압 사격 (xSup): 놓친 자리 e.lkp 에 한 연사
+    const bk = sp && await ev(H, ([n, p]) => { const e = G.story5.EX.find(x => x.nid === n), S = G.story5.S; if (!e) return null; e.P.p = p.slice(); e.scan = 1e9; e.tg = null; e.bn = 0; window.__nd = G.diff.nade; G.diff.nade = .01; return { nd: e.nd | 0, dl: +(S.t - e.lost).toFixed(2) }; }, [gq.nid, gq.p]);// 다시 트인 자리 p 로 (다시 보지 않음 — 수류탄이 막히지 않게) · 시각은 손대지 않음
+    const gt = bk && !bk.nd && await until(() => ev(H, n => { const e = G.story5.EX.find(x => x.nid === n), S = G.story5.S; if (!e || e.nd !== 1) return null; return { nd: e.nd, ng: e.ng, thr: +(e.thr || 0).toFixed(2), lost: e.lost, dl: +(S.t - e.lost).toFixed(2), m: G.coop.mates5().map(m => [m.pid, +Math.hypot(m.p[0] - e.P.p[0], m.p[2] - e.P.p[2]).toFixed(1)]), st: e.st }; }, gq.nid), 8000);// 놓친 지 2초 (실제 시간) → 마지막에 본 손님에게 (nt5 · camp5)
     const gi = gt && gt.nd === 1 ? [pa, pb].indexOf(gt.ng) : -1;
     gi >= 0 && await ev(G2L[gi], () => { const S = G.story5.S; S.inv = 0; S.plate = 100; S.body = 0; });// 던진 뒤 그 손님만 무적 풂
     const gz = gi >= 0 && await until(async () => { const h = await ev(H, () => __x5L.filter(([t, m]) => t === 'd5' && m.k === 'z').map(x => x[2])), g = await all(() => [__onL.filter(m => m.k === 'z').length, G.story5.D.pl.n], undefined, G2L); return h.includes(gt.ng) && g[gi][0] > 0 && g[gi][1] > gn0[gi] && { h, g }; }, 12000);
     const gd = gi >= 0 && !gz && await ev(H, () => ({ d5: __x5L.filter(x => x[0] === 'd5').map(x => [x[2], x[1].k]).slice(-8), m: G.coop.mates5().map(m => m.pid), hz: G.hazard.D }));
-    await ev(H, n => { G.story5.S.dead = 0; window.__nd !== undefined && (G.diff.nade = window.__nd); const e = G.story5.EX.find(x => x.nid === n); e && (e.scan = 0); }, gq && gq.nid);
+    await ev(H, n => { G.story5.S.dead = 0; window.__nd !== undefined && (G.diff.nade = window.__nd); window.__sp !== undefined && (G.diff.sup = window.__sp); const e = G.story5.EX.find(x => x.nid === n); e && (e.scan = 0); }, gq && gq.nid);
     await all(() => { const S = G.story5.S; S.inv = 1e9; S.plate = 100; S.body = 0; }, undefined, G2L);
     await lg5(P3, 0);
-    say(!!gq && !!sw && gi >= 0 && !!gz, 's5 적 수류탄: 방장이 안 보여도 → 본 손님에게 (vis5 · nt5) → 그 손님 피해 (z5) ' + JSON.stringify({ gq: gq && gq.nid, sw, gt, gz, gd }));
+    say(!!gq && !!sw && !!sv && !!lq && !!lq.q && lq.v && !!ls && ls.lk >= 0 && ls.lk < .3 && !!sp && sp.sup === 1 && !!gt && gt.dl >= 1.99 && gt.lost === ls.lost && gt.ng === ls.lw && gi >= 0 && !!gz, 's5 적 수류탄: 방장이 안 보여도 → 본 손님을 가림 뒤에서 놓침 (vis5 실제 갈래 · 놓친 자리 = 그 손님 눈 · 제압 사격) → 2초 뒤 그 손님에게 (nt5) → 그 손님 피해 (z5) ' + JSON.stringify({ gq: gq && gq.nid, sw, sv, lq, ls, sp, bk, gt, gz, gd }));
     await same5('c2', 2);
     await same5('b3', 2, [64001, 64002]);
     // 1.09 결말: 방장의 K7 결과 (e5) → 손님도 같은 결말 · 손님 혼자는 결정 못 함
