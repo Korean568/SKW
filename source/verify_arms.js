@@ -162,7 +162,7 @@ const SLOG = `const LOG=[];let FR=0;{const p0=G.sfx.play,l0=G.sfx.loop;G.sfx.pla
       const x=pl.p[0]+Math.sin(C.K.site.yaw+1.57)*9,z=pl.p[2]+Math.cos(C.K.site.yaw+1.57)*9;pl.p=[x,C.ground(x,z),z];pl.yaw=C.K.site.yaw+1.57;pl.pit=.06;
       let vmax=0,vs=[],launched=0,rk=0,st=G.sfx.voices();const sl=ms=>new Promise(r=>setTimeout(r,ms));
       for(let i=0;i<110;i++){const t0=performance.now();for(const k in I)I[k]=0;I.fire=i===39?0:1;
-        if(i===40){A.inv.slot[3]='rpg7';A.inv.mag.rpg7=1;}if(i===41){A.inv.slot[3]='m134';launched=A.D.blasts+A.D.unarmed+(A.rocket?1:0);}
+        if(i===40){A.inv.slot[A.inv.cur]='rpg7';A.inv.mag.rpg7=1;}if(i===41){A.inv.slot[A.inv.cur]='m134';launched=A.D.blasts+A.D.unarmed+(A.rocket?1:0);}
         ${STEP}A.rocket&&rk++;const v=G.sfx.voices();i>=20&&(vmax=Math.max(vmax,v));i%10||vs.push(v);await sl(Math.max(0,50-(performance.now()-t0)));}
       return {vmax,vs,rocketFrames:rk,launched,shots:A.D.shots,ctx:typeof AudioContext,errs:G.errors};})()`);
     say(r.vmax <= 25 && r.rocketFrames > 3 && r.shots > 100 && !r.errs.length && !logs.length, 'realtime voices (M134 burst + rocket + NPC fire): ' + JSON.stringify(r));
