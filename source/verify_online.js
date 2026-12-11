@@ -1266,7 +1266,8 @@ const SLOTS_T = () => {// 칸 규칙: 진짜 바닥 줍기 (drops.add → grab) 
     }, 10000);
     await ev(A, () => { G.keys.KeyE = false; });
     await all(() => { G.diff.drop = window.__dr; });
-    say(!!pk && !inv0[1] && !pk[0].akm && !pk[2].akm, 's5 바닥 총: 손님 A [E] → 방장 확인 → 모두 치움 · A 만 가짐 ' + JSON.stringify({ near, inv0, pk }));
+    const dpk = pk ? '' : ' ' + JSON.stringify(await ev(A, i => { const a = G.arms, n = a.drops.near, it = a.drops.list.find(x => x.n5 === i), m = G.story5.me, al = a.A && a.A.allow(); return { me: m.p.map(v => +v.toFixed(2)), it: it && [it.id, it.p.map(v => +v.toFixed(2)), it.seen], near: n && [n.id, n.n5, n.u ? 1 : 0], ut: a.drops.ut.map(x => [x.id, +Math.hypot(x.p[0] - m.p[0], x.p[2] - m.p[2]).toFixed(1)]).filter(x => x[1] < 2), al: al && [al.use, al.free], busy: !!(a.A && a.A.busyE && a.A.busyE()), cur: a.cur, slot: a.inv.slot }; }, did));// 실패 때만
+    say(!!pk && !inv0[1] && !pk[0].akm && !pk[2].akm, 's5 바닥 총: 손님 A [E] → 방장 확인 → 모두 치움 · A 만 가짐 ' + JSON.stringify({ near, inv0, pk }) + dpk);
     // 1.12 끝에서 끝까지 (스토리 5 걸어서 전투 · 손님 A 의 진짜 무기 엔진): 주먹 · 수갑 · 화염병 (h5) · 갈고리 → 방장 판정 (적이 A 를 쏘는 시험 · 바닥 총 시험 뒤 — 적 · A 자리를 흩뜨리지 않게)
     await armsE2E(H, A, B, 's5', { punch: 1, cuff: 1, molo: 1, hook: 1 });
     // 손님 쓰러짐: 방장 판은 그대로 · 10초 뒤 방장 곁에서 다시 (방탄판 100 · 3초 무적)
