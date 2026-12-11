@@ -126,19 +126,25 @@
         if (now() - wpn.t0 < 350) (G.canvas || document).dispatchEvent(new WheelEvent('wheel', { deltaY: 100, bubbles: true }));
       },
     };
-    /* ── 무기 고르기 (4칸: 1 주무기 · 2 보조 · 3 주무기 B · 4 중화기) — 무기 버튼을 .45초 누르면 그 아래에 열림, 칸을 누르면 Digit1~4 ── */
+    /* ── 무기 고르기 (1.12 4칸: 1 소총 (비면 숨김) · 2 권총 · 기관단총 · 3 아무 총 (비면 주먹) · 4 유틸리티 — 고른 4 를 다시 톡 = 다음 유틸리티) — 무기 버튼을 .45초 누르면 그 아래에 열림, 칸을 누르면 Digit1~4 ── */
     const wpn = { on: 0, t0: 0, open: 0, t: 0 };
     const armsW = () => G.arms && G.arms.bound && G.arms.inv ? G.arms : null;
     function picker(v) {
       if (!ui || !ui.wp) return; v = v ? 1 : 0;
-      if (v) { // 칸 이름은 짧은 이름(K2C1 · RPG-7 …, 한글 없음) — 빈 칸은 '빈 칸'
+      if (v) { // 칸 이름은 짧은 이름(K2C1 · RPG-7 · 주먹 · '수류탄 ×2' …) — 빈 칸은 '빈 칸' · 빈 1번 칸은 숨김
         const A = armsW(); if (!A) v = 0;
+        else if (A.slots) A.slots().forEach((q, i) => { const b = ui.ws[i]; if (!b) return; b.style.display = q.hide ? 'none' : ''; b.firstChild.textContent = String(i + 1); b.lastChild.textContent = q.t === '—' ? '빈 칸' : q.t; b.classList.toggle('on', !!q.on); b.classList.toggle('no', !!q.no); });
         else ui.ws.forEach((b, i) => { const k = A.inv.slot[i], w = k && A.W[k]; b.firstChild.textContent = String(i + 1); b.lastChild.textContent = w ? w.sh : '빈 칸'; b.classList.toggle('on', i === A.inv.cur); b.classList.toggle('no', !w); });
       }
       wpn.open = v; wpn.t = now(); ui.wp.classList.toggle('v', !!v); ui.weapon.classList.toggle('on', !!v);
       if (!v) for (const b of ui.ws) b.classList.remove('dn');
     }
-    function pickSlot(n) { const A = armsW(); if (A && A.inv.slot[n - 1]) tap('Digit' + n); picker(0); }
+    function pickSlot(n) { // 1.12: 고를 수 있는 칸만 (A.slots) · 이미 든 4번을 톡 = 다음 유틸리티 → 고르기를 열어 둔 채 이름만 새로
+      const A = armsW(), q = A && A.slots ? A.slots()[n - 1] : null, ok = A && (q ? !q.no && !q.hide : A.inv.slot[n - 1]);
+      if (ok) tap('Digit' + n);
+      if (ok && q && n === 4 && q.on) { setTimeout(() => wpn.open && picker(1), 160); return; }
+      picker(0);
+    }
     const DRAG = { fire: 1, stab: 1 }; // 누른 손가락을 밀면 시점도 같이 움직임
 
     /* ── 터치 추적 (여러 손가락: 이동 + 시점 + 사격 동시) ── */
@@ -262,7 +268,7 @@
       if (C.set === 's5' || C.set === 's5g') { const S5 = G['story' + C.n].S; cls('plate', 'hl', S5.plate <= 10 && S5.spare > 0 && !(S5.pw > 0)); } // 스토리 5 방탄판 (스토리 1 과 같음): 10 이하 · 예비 있음 → 강조
       if (C.set === 's5') { // 스토리 5 걸어서 전투: 바닥 총 줍기 [E] · 재장전 [R] 강조 · 스코프 · 사격 모드 (스토리 1 과 같은 규칙)
         cls('use', 'v', wk === 'KeyE'); cls('reload', 'hl', wk === 'KeyR'); cls('scope', 'on', A && A.view.scope); cls('scope', 'dim', W && W.sc !== 1); cls('mode', 'dim', W && W.md.length < 2);
-        if (C.n === 3) for (const a of ['plate', 'weapon', 'scope', 'mode']) cls(a, 'v', 0); // 스토리 3 고혁명: 권총 하나 · 방탄판 없음
+        if (C.n === 3) for (const a of ['plate', 'weapon', 'scope', 'mode']) cls(a, 'v', a === 'weapon' && !!(A && A.ut && Object.values(A.ut).some(x => x > 0))); // 스토리 3 고혁명: 권총 하나 · 방탄판 없음 (1.12: 유틸리티가 있으면 무기 버튼은 보임)
       }
       if (C.set === 's2' || C.set === 's4') { // 스토리 2·4: 줍기 · 들기 · 바꾸기 · 조준만 (방아쇠는 늘 잠김 → 사격 버튼 없음). 무기 HUD(#wh)가 보일 때(자유 조작)만
         const wh = $('wh'), fr = !!(A && W && wh && wh.style.display === 'block');
