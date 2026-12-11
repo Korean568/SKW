@@ -8,7 +8,53 @@
   const dif=(k,d=1)=>G.diff&&G.diff[k]!=null?G.diff[k]:d; // 난이도 (mod_story 의 G.diff · d = 1.05 의 값 = 쉬움): dmg 적 총탄 피해 · aim 적 명중 확률 · re 적 반응 지연 · rof 연사 쉬는 시간 · hp 적 체력 · spare 예비 방탄판 · plate 시신 방탄판 확률 · loot 시신 탄약 · press 적 +n · hold 버티는 시간
   const NG=()=>!!(G.coop&&G.coop.on),NH=()=>!NG()||G.coop.host,QL=()=>NG()?G.coop.QL:G.Q.level; // 1.07 온라인: 방 안 · 방장(또는 혼자) · 방 전체 등급 — 혼자 할 때는 모든 갈림길이 원래 식 그대로
   const k106=()=>dif('rpg',0)>0||dif('flank',0)>0||dif('rush',0)>0||dif('nade',0)>0||dif('sup',0)>0; // 1.06 새 적 행동이 켜진 난이도 (쉬움 = 모두 0 → 1.05 전투 그대로 · 난수를 뽑기 전에 봄)
-  const ONA={free:1,fire:1,ads:1,sw:1,use:1,rl:1},RPA={free:1,fire:0,ads:0,sw:0,use:1,rl:0},OFFA={free:0,fire:0,ads:0,sw:0,use:0,rl:0};
+  const ONA={free:1,fire:1,ads:1,sw:1,use:1,rl:1,util:1},RPA={free:1,fire:0,ads:0,sw:0,use:1,rl:0,util:0},OFFA={free:0,fire:0,ads:0,sw:0,use:0,rl:0,util:0}; // util (1.12): 4번 칸 (수류탄 · 화염병 · 갈고리 · 수갑)
+  /* ── 1.12 수갑 · 갈고리 (스토리 1 ~ 5 공용 G.cuff — 이 모듈은 모든 이야기 빌드에 있음)
+     수갑 on(P): 이야기의 처치 길을 먼저 그대로 (P.dead → 처치 수 · 공격 · 목표 · 정리 모두 처치와 같음) + P.cuf → PP.list 의 그 자리를 무릎 꿇린 쌍둥이 Q 로 바꿔 그림 (손은 등 뒤 · 총 없음 · 같은 얼굴)
+       Q 는 이야기의 적 목록에 없음 → 적 · 아군이 노리지 않음 · 총알은 지나감 (PP.ray 감쌈) · PP.remove(P) 는 Q 도 지움 · 온라인 대리는 P.cuf 만 켜면 sync 가 바꿈 · 다시 살아나면 되돌림
+     갈고리 pull(s,q,dt,pos,mv): 목표 xz 쪽으로 16 m/s (.1 m 씩 그 이야기의 충돌 mv(dx,dz)) · .8 m 앞에서 멈춤 → 1 · 0.2초 동안 기대의 5% 도 못 가면 → -1 · 가는 중 0 (s = 어댑터마다의 상태) */
+  const CF=(()=>{
+    const CQ=new Map(),L=PP.list,rm0=PP.remove,ray0=PP.ray;
+    function twin(P,i){
+      const o={};for(const k in P) if(k[0]!=='_'&&typeof P[k]!=='function') o[k]=P[k];
+      Object.assign(o,{p:P.p.slice(),pose:'kneel',dead:false,aim:null,look:null,talk:0,gun:0,hands:null,lay:0,cuf:0,wp:null});
+      const Q=PP.add(P.kind,o);L.pop();L[i]=Q;
+      if(P._cp&&P._cp!=='dead'&&P._a&&Q._a){Q._a.set(P._a);Q._cp=P._cp;} // 서 있던 자세에서 무릎으로 (.8초 블렌드) · 시신 · 처음 보는 대리는 바로 무릎
+      Q._cs=P;P._q=Q;CQ.set(P,Q);return Q;
+    }
+    function on(P){if(!P) return false;P.cuf=1;P.aim=P.look=null;if(P.dead&&!P._q){const i=L.indexOf(P);i>=0&&twin(P,i);}return true;}
+    function sync(){
+      for(let i=0;i<L.length;i++){const P=L[i];if(!P.cuf||P._cs) continue;
+        if(!P.dead){P.cuf=0;continue;}
+        if(P._q){const j=L.indexOf(P._q);if(j<0) L[i]=P._q;else{L.splice(i,1);i--;}continue;} // 이야기가 P 를 다시 넣음 → 쌍둥이 하나만
+        twin(P,i);}
+      for(const [P,Q] of CQ){const j=L.indexOf(Q);
+        if(j<0){CQ.delete(P);P._q=null;continue;} // 장면을 새로 (PP.clear)
+        if(!P.cuf||!P.dead){const k=L.indexOf(P);k<0?L[j]=P:L.splice(j,1);CQ.delete(P);P._q=null;P.dead||(P.cuf=0);continue;}
+        const p=P.p;Q.p[0]=p[0];Q.p[1]=p[1];Q.p[2]=p[2];Q.yaw=P.yaw;Q.M=P.M;Q.vis=P.vis;}
+    }
+    PP.remove=function(P){rm0.call(PP,P);const Q=P&&P._q;if(Q){rm0.call(PP,Q);CQ.delete(P);P._q=null;}};
+    PP.ray=function(){// 수갑 찬 사람(쌍둥이)은 총알이 지나감
+      if(!CQ.size) return ray0.apply(PP,arguments);
+      const s=[];for(const Q of CQ.values()){s.push(Q.vis);Q.vis=false;}
+      try {return ray0.apply(PP,arguments);} finally {let i=0;for(const Q of CQ.values()) Q.vis=s[i++];}
+    };
+    function pull(s,q,dt,pos,mv){
+      if(!s||!Array.isArray(q)||!Number.isFinite(q[0])||!Number.isFinite(q[2])) return -1;
+      if(!(dt>0)) return 0;
+      const t=G.time;if(!s.q||t-s.t>.3||hypot(q[0]-s.q[0],q[2]-s.q[2])>.5) s.b=0;s.q=[q[0],q[1],q[2]];s.t=t; // 새 목표 · .3초 넘게 안 부름 → 처음부터
+      let p=pos();const dx=q[0]-p[0],dz=q[2]-p[2],d=hypot(dx,dz);
+      if(d<=.8){s.b=0;return 1;}
+      const w=min(d-.8,16*dt),n=max(1,Math.ceil(w/.1)),ux=dx/d*w/n,uz=dz/d*w/n,x0=p[0],z0=p[2];
+      for(let i=0;i<n;i++) mv(ux,uz);
+      p=pos();
+      if(hypot(q[0]-p[0],q[2]-p[2])<=.8+1e-6){s.b=0;return 1;}
+      if(hypot(p[0]-x0,p[2]-z0)<w*.05){if((s.b=(s.b||0)+dt)>=.2-1e-9) return -1;} else s.b=0;
+      return 0;
+    }
+    return {on,sync,pull,CQ,live:P=>!!P&&!P.dead&&!P.cuf};
+  })();
+  G.cuff=CF;
   const DROP1={k2:12,k2c1:4,k2c:10,k2a:10,m16:10,aug:8,akm:6,k7:8,k14:6,rpg7:4,m134:3}; // 바닥 총 가중치 (§4.2 · 중화기 1개 · K14 1개)
   /* ── 1.06 확장 조절 표 (CONTRACT v9 · WP-B — 구간 fight → tail → defend · 새 적 행동). 수 · 시간은 모두 여기 (플레이 테스트 뒤 표만 고침) ──
      좌표: t = 꼬리 좌표(뒤 동체 · M4.point(TR,·)) · p = 평면 좌표(앞 동체) · m0/m1 = 꼬리에 가장 가까운 흙더미 둘 뒤 */
@@ -378,6 +424,7 @@
     if(sg.id==='fight'&&!sg.k1&&o0.onSeg&&S.kills>=X.fight.cp&&!segDone()){sg.k1=1;ck=mkCk(1);} // (1.06) 체크포인트 k1: 25명 (이야기가 부른 전투만 — 시험이 직접 부른 start 는 1.05 그대로)
     if(segDone()&&!(NG()?G.coop.allDown():pl.dead))segEnd(); // 죽어 있는 동안 아군이 끝내도 승리는 부활 뒤에 (전사 화면을 덮지 않게)
   }
+  function cuffE(e){if(!e||e.P.dead)return 0;e.P.cuf=1;kill(e,false);CF.on(e.P);return 1;} // 1.12 수갑: 처치와 같은 길 (처치 수 · 체크포인트 · 구간 끝) + 무릎 꿇린 모습
   function damage(e,dmg,part){
     if(e.P.dead)return;
     e.hp-=part==='head'?999:part==='limb'?dmg*.6:dmg;
@@ -578,7 +625,8 @@
   F.net={ // 1.07 온라인 (mod_coop): 방장 = 적 · 아군 · 구간 · 처치 수 · 손님 = 자기 몸 · 무기 · 줍기 · 방장이 보낸 피해
     get T(){return T;},get sg(){return sg;},get A(){return A;},solid,los,floor:floorAt,env:hzEnv,
     damage:(e,dm,part)=>damage(e,dm,part), // 방장: 손님이 맞힌 적
-    blast:(p,r)=>{let k=0;for(const e of E){if(e.P.dead)continue;const c=chest(e.P),d=hypot(...V3.sub(c,p));if(d<r&&los(p,c)){damage(e,AR.blastF(d),'body');e.P.dead&&k++;}}return k;}, // 방장: 손님의 RPG
+    blast:(p,r,f)=>{const g=typeof f==='function'?f:AR.blastF;let k=0;for(const e of E){if(e.P.dead)continue;const c=chest(e.P),d=hypot(...V3.sub(c,p));if(d<r&&los(p,c)){damage(e,g(d),'body');e.P.dead&&k++;}}return k;}, // 방장: 손님의 RPG · 수류탄 · 화염병 (f = 손님이 보낸 피해 곡선 · 없으면 RPG)
+    cuff:(nid,by,p)=>{const e=E.find(x=>x.nid===nid&&!x.P.dead&&!x.proxy);if(!F.on||!e||!Array.isArray(p))return 0;const w=wp(e.P);if(hypot(w[0]-p[0],w[2]-p[2])>3||abs(w[1]-p[1])>2)return 0;return cuffE(e);}, // 1.12 방장: 손님의 수갑 (그 손님의 마지막 자리에서 3 m 안 · G.coop.by = 그 손님)
     hurt:(dm,a)=>{if(safe())return;hurt(dm);hud.dA=a;}, // 손님: 방장이 보낸 적 총탄
     hz:b=>hzHit(b),hm:v=>{hud.hm=v;},
     retry:()=>{if(F.on){pl.dead||(pl.dead=T,S.dead=1);retry();}}, // 방장: 모두 쓰러짐 → 체크포인트
@@ -589,16 +637,21 @@
 
   /* ── 플레이어 ── */
   function adapter(){ // mod_arms 스토리 1 어댑터 (§3.2)
+    const PS={}; // 1.12 갈고리 상태
     return {story:1,hits:'enemy',hud:'fps',eye:()=>G.cam.pos,fwd:()=>fwd(pl.yaw,pl.pit),solid,me:()=>pl,
       ground:(x,z,y)=>floorAt(x,z,(y??pl.p[1])+.6)[0],
       collide:(p,r)=>{const q=[p[0],p[1],p[2]];move(q,0,0,r);return q;},
       ray:(o,d,t)=>{for(const x of A)x.P.vis=false;const h=PP.ray(o,d,t);for(const x of A)x.P.vis=true;return h;}, // 아군 오사 없음
       onHit:(P,part,dmg)=>{const e=E.find(x=>x.P===P);if(!e)return 0;if(NG()&&!G.coop.host){hud.hm=1;return G.coop.claim(e,dmg,part);}NG()&&(G.coop.by=G.coop.pid);damage(e,dmg,part);hud.hm=e.P.dead?2:1;if(e.P.dead){D.pk++;return 2;}return 1;}, // 온라인 손님: 방장에게 '맞혔다'
-      onBlast:(p,r,f)=>{if(NG()&&!G.coop.host)return G.coop.blast(p,r);NG()&&(G.coop.by=G.coop.pid);let k=0;for(const e of E){if(e.P.dead)continue;const c=chest(e.P),d=hypot(...V3.sub(c,p));if(d<r&&los(p,c)){damage(e,f(d),'body');e.P.dead&&(k++,D.pk++);}}if(k)hud.hm=2;return k;},
+      onBlast:(p,r,f)=>{if(NG()&&!G.coop.host)return G.coop.blast(p,r,f);NG()&&(G.coop.by=G.coop.pid);let k=0;for(const e of E){if(e.P.dead)continue;const c=chest(e.P),d=hypot(...V3.sub(c,p));if(d<r&&los(p,c)){damage(e,f(d),'body');e.P.dead&&(k++,D.pk++);}}if(k)hud.hm=2;return k;},
       hurtSelf:(dm,body)=>{ // 로켓 폭발 · 후폭풍: 방탄판 피해 (2.5 m 안: 방탄판 0 + 몸 1발)
         if(safe())return;D.ht++;hud.dd=hud.fl=1;G.sfx.play('hit',{gain:.8});
         if(body){S.plate=0;bodyHit(0);}else if(S.plate>0)S.plate=max(0,S.plate-dm);else bodyHit(0);D.mh=min(D.mh,S.plate);},
       allow:()=>pl.dead||pl.end?OFFA:pl.rp>0?RPA:ONA,busyE:()=>!!hud.pkN||hud.eT===T,people:()=>PP.list.map(wp),
+      onCuff:P=>{const e=E.find(x=>x.P===P);if(!e||P.dead||pl.dead||pl.end)return 0; // 1.12 수갑: 처치로 셈 (온라인 손님 = 방장에게 'cf')
+        if(NG()&&!G.coop.host){if(typeof G.coop.cuf!=='function'||!G.coop.cuf(e.nid))return 0;hud.hm=1;return 1;}
+        NG()&&(G.coop.by=G.coop.pid);if(!cuffE(e))return 0;hud.hm=2;D.pk++;return 1;},
+      pull:(q,dt)=>{if(pl.dead||pl.end)return -1;pl.vy=0;return CF.pull(PS,q,dt,()=>pl.p,(dx,dz)=>move(pl.p,dx,dz,.22));}, // 1.12 갈고리: 기내 벽 · 잔해 · 엔진 충돌 그대로 · 당기는 동안 vy 0
       targets:()=>{const o=[];for(const e of E)AR.pts(e.P,o);return o;}, // M134 자석 조준: 살아 있는 적의 몸통 · 머리 (mod_arms)
       frame:p=>{const z=floorAt(p[0],p[2],p[1]+.6)[1];return z===1?C.M:z===2?M4.mul(C.M,TR):null;}}; // 기내 바닥 기울기를 따른다
   }
@@ -789,6 +842,7 @@
   }
 
   function update(dt){
+    CF.sync(); // 1.12 수갑 찬 사람 → 무릎 꿇린 모습 (스토리 1 ~ 5 · 온라인 대리도)
     if(!F.on)return;
     if(pl.rt){pl.rt=0;try{ck?restoreCk(ck):o0.onRetry?o0.onRetry():start({...o0,cp:1});}catch(e){G.err('fps retry: '+(e.stack||e));}return;} // k0(전투 시작) = 이야기가 다시 세움 · 그 밖의 체크포인트 = 이 모듈 안에서
     try{
