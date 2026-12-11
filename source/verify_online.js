@@ -770,6 +770,8 @@ const SPY = seed => `(()=>{let s=${seed};const nx=()=>{s=s+0x6D2B79F5|0;let t=Ma
     // 수색: 방장이 정함 — A 가 찾음 (E 3초) → 방장 · B 도 같은 자리 · 같은 수 · 보상은 A 만 · B 혼자 끝내기 안 됨 · 방장이 끝내면 함께 끝
     await ev(H, () => G.story4.xwin());
     const so = await until(async () => { const r = await all(() => { const s = G.story4.S.sr; return s ? [s.k, s.d.length, s.done] : null; }); return r.every(x => x && x[0] === 0 && x[1] === 6 && !x[2]) && r; }, 10000, 2);
+    const qd = await ev(H, () => { const S = G.story4.S, R0 = S.sr, d0 = S.dead; S.dead = 1; let v; try { v = G.story4.net.sq(0, 1, R0.P[0].slice()); } finally { S.dead = d0; } return [v, R0.d[0], R0.k, S.mode, d0]; });// 방장이 쓰러진 사이 늦게 온 q4 (같은 틱 안에서 S.dead 를 잠깐 놓고 되돌림)
+    say(!!qd && qd[0] === 0 && qd[1] === 0 && qd[2] === 0 && qd[3] === 'foot' && !qd[4], 's4 수색 (1.11): 방장이 쓰러진 뒤 늦게 온 손님 q4 는 버림 (찾은 자리 · 수 그대로) ' + JSON.stringify(qd));
     const si = 2, sg0 = await ev(H, i => [G.story4.S.sr.sg[i], G.story4.D.sgs || 0], si), sp0 = await all(() => G.story4.S.spare);
     await ev(A, i => { const S = G.story4.S, m = G.story4.me; S.spare = 1; const q = S.sr.P[i]; m.p = [q[0], m.p[1], q[2]]; G.keys.KeyE = false; }, si); await round(4);
     await ev(A, () => { G.keys.KeyE = true; });
