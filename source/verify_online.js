@@ -569,12 +569,24 @@ const SPY = seed => `(()=>{let s=${seed};const nx=()=>{s=s+0x6D2B79F5|0;let t=Ma
     await ev(H, () => G.story3.xwin());
     const og = await until(async () => { await keep(); await god(); return (await ev(H, () => G.story3.S.g)) === 'office'; }, 10000);
     for (let i = 0; i < 6; i++) { await keep(); await round(4); }
-    const w0 = await ev(H, () => [G.story3.S.win, G.story3.S.g]);
+    await ev(H, q => { const L = G.story3.W.me; L.p = q.slice(); L.wp = null; }, o0.far);// 리충성도 문에서 9 m 넘게 (따라가는 사람은 방장 · 문 앞 손님이 아님)
+    const w0 = await ev(H, () => { const d = G.palace.K.office.door, L = G.story3.W.me.p; return [G.story3.S.win, G.story3.S.g, +Math.hypot(L[0] - d[0], L[2] - d[2]).toFixed(2)]; });
     await setP(A, o0.out); await sleep(150);
-    const ww = await until(async () => { await keep(); await god(); const r = await ev(H, () => [G.story3.S.win, G.story3.me.p.slice()]); return r[0] > 0 && r; }, 8000);
-    const wg = await until(async () => { await keep(); await god(); const r = await ev(H, () => [G.story3.S.g, G.story3.S.beat]); return r[0] !== 'office' && r; }, 25000);
+    const ww = await until(async () => { await keep(); await god(); const r = await ev(H, () => { const d = G.palace.K.office.door, L = G.story3.W.me.p; return [G.story3.S.win, G.story3.me.p.slice(), +Math.hypot(L[0] - d[0], L[2] - d[2]).toFixed(2)]; }); return r[0] > 0 && r; }, 8000);
+    const wg = await until(async () => { await keep(); await god(); const r = await ev(H, () => [G.story3.S.g, G.story3.S.beat, +(G.story3.S.t - G.story3.S.win).toFixed(2)]); return r[0] !== 'office' && r; }, 25000);
     const wd = ww && Math.hypot(ww[1][0] - o0.far[0], ww[1][2] - o0.far[2]);
-    say(!!j4 && !!og && w0[0] === 0 && w0[1] === 'office' && !!ww && wd < .3 && !!wg, 's3 ② 집무실 문 (고혁명 조작): 손님이 문 앞 → 리충성이 들어감 → 관문 지남 · 방장은 멀리 그대로 ' + JSON.stringify({ w0, ww: ww && ww[0], wd, wg }));
+    say(!!j4 && !!og && w0[0] === 0 && w0[1] === 'office' && w0[2] > 6 && !!ww && wd < .3 && ww[2] < 5.5 && !!wg && wg[2] < 12, 's3 ② 집무실 문 (고혁명 조작): 손님이 문 앞 → 리충성이 그 손님 뒤로 (문 ' + (ww && ww[2]) + ' m) · 걸어 들어감 → 관문 지남 (' + (wg && wg[2]) + '초 · 15초 옮김 전) · 방장은 멀리 그대로 ' + JSON.stringify({ w0, ww: ww && ww[0], wd, wg }));
+    // ② 회의실 관문 ('?leave'): 손님 A 가 먼저 나가면 열림 → '!storm' 에서 아직 안의 방장 · 브라보는 문 밖으로 (닫히는 문에 갇히지 않음) · A 는 그대로
+    const jl = await j3('leave');
+    const m0 = await ev(H, () => { const m = G.palace.K.meet, c = m.centre, d = m.doors, l = Math.hypot(d[0] - c[0], d[2] - c[2]) || 1, o = [(d[0] - c[0]) / l, 0, (d[2] - c[2]) / l]; return { o, d: d.slice(), a: [d[0] + o[0] * 2.4, G.story3.me.p[1], d[2] + o[2] * 2.4], i: G.story3.S.i }; });
+    const ot = (p, m) => (p[0] - m.d[0]) * m.o[0] + (p[2] - m.d[2]) * m.o[2];
+    const li = await until(async () => { await keep(); await god(); const r = await all(() => [G.story3.S.g, G.story3.me.p.slice()]); return r[0][0] === 'leave' && r.every(x => ot(x[1], m0) < .5) && r; }, 10000);
+    await setP(A, m0.a); await sleep(150);
+    const ls = await until(async () => { await keep(); await god(); const r = await all(() => [G.story3.S.beat, G.story3.me.p.slice(), G.palace.room(G.story3.me.p)]); return r.every(x => x[0] === 'storm') && r; }, 15000);
+    for (let i = 0; i < 6; i++) { await keep(); await round(4); await sleep(30); }
+    const la = await all(() => [G.story3.me.p.slice(), G.palace.room(G.story3.me.p), +((G.palace.S.doors || {}).meet || 0).toFixed(2)]);
+    const lo = la.map(x => +ot(x[0], m0).toFixed(2)), lam = Math.hypot(la[1][0][0] - m0.a[0], la[1][0][2] - m0.a[2]);
+    say(!!jl && !!li && !!ls && lo[0] > 1.2 && lo[2] > 1.2 && la[0][1] !== 'meet' && la[2][1] !== 'meet' && lam < .6, 's3 ② 회의실 관문: 손님이 먼저 나가면 열림 → 안의 방장 · 브라보는 문 밖으로 (갇히지 않음) · 먼저 나간 손님은 그대로 ' + JSON.stringify({ lo, rm: la.map(x => x[1]), dm: la.map(x => x[2]), lam: +lam.toFixed(2) }));
     // ⑤ 1.05 단검 모드 (?ext=0) 온라인: 고혁명 AI = 방장 것 (손님 화면이 따라 그림) · 손님 단검 · 투척단검 명중 → 'h3' s · t → 방장이 같은 피해 · 고혁명은 누구든 7 m 안이면 나아감 · 집무실 관문은 누구든
     await all(() => G.params.set('ext', '0'));
     await ev(H, () => G.coop.test.jump('escort'));
