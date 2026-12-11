@@ -5,7 +5,7 @@
  *   ../source/build.js --story → app/index.html  (오프닝 <script> 한 줄은 빼고 저장 · scripts/build-story.js)
  *   build/icon.png             → app/icon.png    (Linux 창 아이콘)
  *
- * 저장소 루트의 index.html 은 웹판(GitHub Pages)의 해상대전이라 PC판에 쓰지 않는다. 스토리 게임은 itch.io 에서만 배포.
+ * 저장소 루트의 index.html 은 웹판(GitHub Pages)의 Ship War이라 PC판에 쓰지 않는다. 스토리 게임은 itch.io 에서만 배포.
  * 빌드에 필요한 esbuild 는 이 폴더의 devDependency (npm install 로 설치).
  * 앱이 켜질 때 받는 자동 업데이트(update/)는 scripts/publish-update.js 로 만든다.
  */

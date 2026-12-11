@@ -2,11 +2,11 @@
 
 개발사: **CLKKY STUDIO**
 
-이 저장소에는 두 게임이 들어 있습니다. 둘 다 외부 엔진·3D 모델 없이 JavaScript + WebGPU(WGSL) + Web Audio 로 만들었고, 음악·효과음은 모두 코드로 합성합니다. 스토리 게임에 들어간 파일은 개발사 로고(스튜디오가 보내 준 PNG 그대로 — `source/mod_logo.js`)와 대사 목소리 녹음(보내 준 녹음을 줄마다 잘라 넣은 MP3 — `source/mod_voice.js`) 두 가지뿐입니다 (해상대전에는 둘 다 없음).
+이 저장소에는 두 게임이 들어 있습니다. 둘 다 외부 엔진·3D 모델 없이 JavaScript + WebGPU(WGSL) + Web Audio 로 만들었고, 음악·효과음은 모두 코드로 합성합니다. 스토리 게임에 들어간 파일은 개발사 로고(스튜디오가 보내 준 PNG 그대로 — `source/mod_logo.js`)와 대사 목소리 녹음(보내 준 녹음을 줄마다 잘라 넣은 MP3 — `source/mod_voice.js`) 두 가지뿐입니다 (Ship War에는 둘 다 없음).
 
 | 게임 | 어디서 | 내용 |
 |---|---|---|
-| **해상대전** (해상 반격 — 훈련 교전 · 동해 차단선) | ▶ **https://korean568.github.io/SKW/** (브라우저에서 바로) | 이지스 구축함을 몰아 대함미사일을 요격하고 적 함대·해안포대를 격파 |
+| **Ship War** (해상 반격 — 훈련 교전 · 동해 차단선) | ▶ **https://korean568.github.io/SKW/** (브라우저에서 바로) | 이지스 구축함을 몰아 대함미사일을 요격하고 적 함대·해안포대를 격파 |
 | **제 2차 한국전쟁** (1인칭 스토리 게임) | ▶ **https://whgkwns.itch.io/second-korean-wars** (PC 다운로드판) | 캠페인: 스토리 1~5 를 이어서 하기 (이어하기 저장) · 온라인: 친구와 함께 최대 10명 (1.08: 스토리 1 · 2) · 한국어/English. 스토리 게임은 itch.io 에서만 배포합니다 |
 
 PC · Chrome/Edge 최신 버전 권장 (WebGPU 필요).
@@ -23,7 +23,7 @@ PC · Chrome/Edge 최신 버전 권장 (WebGPU 필요).
 
 스토리 게임의 판: **PC 앱**(Windows · macOS · Linux, `desktop/`) · **Android 앱**(`android/`) · **브라우저판**(`web/`) · **iPhone · iPad 앱**(`ios/`, iOS 26 이상 — 빌드와 Simulator 시험까지 됨. 서명 없는 IPA `SecondKoreanWars.ipa` 를 GitHub Releases · itch.io(`ios` 채널)에서 받아 AltStore · SideStore · Sideloadly 로 사이드로딩: `ios/README-ios.md` 3-1. App Store · TestFlight 는 Apple 개발자 계정이 생긴 뒤). 세 앱(PC · Android · iPhone/iPad)은 같은 게임 내용 자동 업데이트(`desktop/update/`)를 씁니다.
 
-## 해상대전 조작법
+## Ship War 조작법
 | 키 | 동작 |
 |---|---|
 | W S / A D | 추력 / 조타 |
@@ -179,7 +179,7 @@ Very Low 는 휴대폰·내장 그래픽용(배율 0.75 · MSAA 없음 · 그림
 - 휴대폰에서는 어느 등급이든 화소 예산을 묶습니다 (Very Low ≈ 960×540 · Medium ≈ 1280×720 · Ultra ≈ 2270×1280, 그림자 맵은 4096² 까지).
 
 ## 소스와 빌드
-`index.html`(웹판 = 해상대전)은 `source/` 폴더의 읽기 쉬운 소스를 압축해 만든 결과물입니다 (직접 고치지 마세요).
+`index.html`(웹판 = Ship War)은 `source/` 폴더의 읽기 쉬운 소스를 압축해 만든 결과물입니다 (직접 고치지 마세요).
 스토리 게임은 같은 소스에서 `--story` 로 빌드하며, PC판(`desktop/`)이 빌드할 때 자동으로 만듭니다 — 웹에는 올리지 않습니다.
 용량을 줄이려고 minify 한 코드를 gzip 으로 한 번 더 묶어 넣고, 브라우저 내장 기능(`DecompressionStream`)으로 풀어 실행합니다 — 외부 라이브러리는 쓰지 않습니다.
 
@@ -199,7 +199,7 @@ Very Low 는 휴대폰·내장 그래픽용(배율 0.75 · MSAA 없음 · 그림
 | `source/mod_arms.js` · `mod_guns.js` · `mod_enarms.js` | 무기 11종 공용: 표 · 칸 · 탄약 · 사격 · RPG · M134 · 바닥 드랍 / 총 모델 / 무기 영어 사전 |
 | `source/mod_hazard.js` | 1.06 적의 폭발물 공용 (`G.hazard`): 수류탄 · 박격포탄 · 적 RPG 로켓 · 폭발 피해 콜백 · 표지 (스토리 게임만) |
 | `source/story1.txt` ~ `story5.txt` | 원본 대본 |
-| `source/mod_ocean.js` · `mod_models.js` · `mod_game.js` | 해상대전 (웹판): 바다, 함정·섬 모델, 임무·HUD |
+| `source/mod_ocean.js` · `mod_models.js` · `mod_game.js` | Ship War (웹판): 바다, 함정·섬 모델, 임무·HUD |
 | `source/mod_i18n.js` · `mod_en*.js` | 스토리 게임 영어 지원: 화면 글자를 사전으로 바꿈, 스토리별 영어 사전 |
 | `source/mod_story2~4.js` · `mod_village.js` · `mod_palace.js` · `mod_ruins.js` | 스토리 2~4 진행과 장면 |
 | `source/mod_story5.js` · `mod_grounds.js` | 스토리 5 진행(헬기 문 사수 · 낙하산 · 주석궁 실내전 · 슬로 모션 결말)과 주석궁 외부 장면 (`node verify_story5.js`) |
@@ -213,7 +213,7 @@ Very Low 는 휴대폰·내장 그래픽용(배율 0.75 · MSAA 없음 · 그림
 ```
 cd source
 npm install
-npm run build        # index.html = 웹판 해상대전 (자기해제 압축)
+npm run build        # index.html = 웹판 Ship War (자기해제 압축)
 npm run build:story  # source/story.html = 스토리 게임 (확인용, 저장소에 올리지 않음)
 npm run build:raw    # 압축 없이 minify 만 (코드가 그대로 보임)
 ```

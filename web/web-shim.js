@@ -1,6 +1,6 @@
 /*
  * 브라우저(itch.io HTML5) 판 전용 다리 — web/scripts/build-web.js 가 게임 index.html 의 <head> 맨 앞(게임 코드보다 먼저)에 끼워 넣는다.
- * 해상대전 웹판(GitHub Pages) · PC 앱 · Android 앱에는 들어가지 않는다 (그쪽은 preload.js / android-shim.js 가 window.skwDesktop 을 만든다).
+ * Ship War 웹판(GitHub Pages) · PC 앱 · Android 앱에는 들어가지 않는다 (그쪽은 preload.js / android-shim.js 가 window.skwDesktop 을 만든다).
  *
  * 게임의 mod_desktop(일시정지 메뉴 · 설정 · 진행 저장)이 쓰는 window.skwDesktop 을 브라우저 기능으로 만든다.
  *   platform 'web'
