@@ -900,7 +900,7 @@
     state:()=>S.on&&S.beat==='lz'&&S.mode==='foot'?Object.assign({w:S.w,v:S.wv?1:0,k:S.wv?S.wv.k:0,tot:S.wv?S.wv.tot:0,l:Math.ceil(mx(0,S.lull||0)),sr:S.sr?1:0,hh:Math.ceil(S.hh)},S.sr&&srSt(),tg4()):null,// 방장: 공격 상태 (x4) · 수색 (sd sb sx) · 겨누는 RPG (tg)
     x4:m=>{S.hx={w:cl(m.w|0,0,X4.waves.length),v:m.v?1:0,k:mx(0,m.k|0),tot:mx(0,m.tot|0),l:mx(0,+m.l||0),sr:m.sr?1:0,hh:cl(+m.hh||0,0,100),
       sd:(m.sd|0)&65535,sb:Array.isArray(m.sb)?m.sb.slice(0,16).map(v=>v|0):[],sx:m.sx?1:0,tg:Array.isArray(m.tg)?m.tg.slice(0,8).map(v=>v|0):[],rx:S.t};},// 손님 (숫자만)
-    sq:(i,pid,p)=>{const R0=S.sr;if(!NGH()||S.mode!=='foot'||!R0||R0.done||!Number.isInteger(i)||!(i>=0&&i<R0.d.length)||R0.d[i]||!Array.isArray(p)||!(dxz(p,R0.P[i])<=X4.srch.keep + 1.5)) return 0;srMark(i,pid);return 1;},// 방장: 손님이 찾았다 (q4) — 그 손님의 마지막 자리가 그 자리 keep + 1.5 m 안일 때만
+    sq:(i,pid,p)=>{const R0=S.sr;if(!NGH()||S.mode!=='foot'||S.dead||!R0||R0.done||!Number.isInteger(i)||!(i>=0&&i<R0.d.length)||R0.d[i]||!Array.isArray(p)||!(dxz(p,R0.P[i])<=X4.srch.keep + 1.5)) return 0;srMark(i,pid);return 1;},// 방장: 손님이 찾았다 (q4) — 그 손님의 마지막 자리가 그 자리 keep + 1.5 m 안일 때만 · 방장이 쓰러진 뒤 (실패 카드) 늦게 온 q4 는 버림
     campG:pid=>{const r=NGH()&&G.coop.t4().find(x=>x.pid===pid);return r?camp4(r):-1;},// 시험: 그 손님이 머문 초 (방장)
     nadeT:pid=>{// 시험: 그 손님에게서 min~max m 의 소총수가 3초 전에 그 손님을 봤다고 놓고 수류탄 규칙 (머문 초 · 거리 · 간격) 을 돌림 → 던지면 1
       if(!NGH()||S.mode!=='foot'||!G.hazard||!G.hazard.nadeOK()) return 0;const r=G.coop.t4().find(x=>x.pid===pid);if(!r) return 0;

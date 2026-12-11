@@ -592,9 +592,9 @@ const SPY = seed => `(()=>{let s=${seed};const nx=()=>{s=s+0x6D2B79F5|0;let t=Ma
     await ev(A, () => { const m = G.story4.me; m.p = [0, m.p[1], 34]; G.story4.S.plate = 100; });
     const at = await until(() => ev(H, () => { const r = G.coop.D.RP.get(1); return !!r && Math.hypot(r.p[0], r.p[2] - 34) < 1.5; }), 5000, 1);// 방장이 A 의 새 자리를 받을 때까지
     await round(2);
-    const c0 = at ? await ev(H, () => G.story4.net.campG(1)) : -1, n0 = await ev(H, () => G.story4.D.ng || 0);
+    const c0 = at ? await ev(H, () => G.story4.net.campG(1)) : -1, n0 = await ev(H, () => G.story4.D.ng || 0), z0 = await ev(A, () => G.hazard.D.nade);// z0: 던지기 전 (보통 적이 먼저 던지면 z4 가 먼저 닿음)
     const th = await until(() => ev(H, ng => { const t = G.story4.net.nadeT(1); return (G.story4.D.ng || 0) > ng && [t, +G.story4.net.campG(1).toFixed(1), G.story4.D.ng]; }, n0), 90000, 4);// 시험 훅: 3초 전에 A 를 봤다고 놓고 규칙을 돌림 (머문 초 · 거리 · 간격은 실제 규칙)
-    const z0 = await ev(A, () => G.hazard.D.nade), h0 = await ev(H, () => G.story4.D.src.nade || 0);
+    const h0 = await ev(H, () => G.story4.D.src.nade || 0);
     await Promise.all([A, B].map(p => ev(p, () => { __d4.length = 0; })));
     const nh = th && await until(() => ev(A, () => __d4.includes('nade') && [__d4.slice(-4), G.hazard.D.nade]), 20000, 2);
     await round(20);
@@ -603,6 +603,8 @@ const SPY = seed => `(()=>{let s=${seed};const nx=()=>{s=s+0x6D2B79F5|0;let t=Ma
     // 수색: 방장이 정함 — A 가 찾음 (E 3초) → 방장 · B 도 같은 자리 · 같은 수 · 보상은 A 만 · B 혼자 끝내기 안 됨 · 방장이 끝내면 함께 끝
     await ev(H, () => G.story4.xwin());
     const so = await until(async () => { const r = await all(() => { const s = G.story4.S.sr; return s ? [s.k, s.d.length, s.done] : null; }); return r.every(x => x && x[0] === 0 && x[1] === 6 && !x[2]) && r; }, 10000, 2);
+    const qd = await ev(H, () => { const S = G.story4.S, R0 = S.sr, d0 = S.dead; S.dead = 1; let v; try { v = G.story4.net.sq(0, 1, R0.P[0].slice()); } finally { S.dead = d0; } return [v, R0.d[0], R0.k, S.mode, d0]; });// 방장이 쓰러진 사이 늦게 온 q4 (같은 틱 안에서 S.dead 를 잠깐 놓고 되돌림)
+    say(!!qd && qd[0] === 0 && qd[1] === 0 && qd[2] === 0 && qd[3] === 'foot' && !qd[4], 's4 수색 (1.11): 방장이 쓰러진 뒤 늦게 온 손님 q4 는 버림 (찾은 자리 · 수 그대로) ' + JSON.stringify(qd));
     const si = 2, sg0 = await ev(H, i => [G.story4.S.sr.sg[i], G.story4.D.sgs || 0], si), sp0 = await all(() => G.story4.S.spare);
     await ev(A, i => { const S = G.story4.S, m = G.story4.me; S.spare = 1; const q = S.sr.P[i]; m.p = [q[0], m.p[1], q[2]]; G.keys.KeyE = false; }, si); await round(4);
     await ev(A, () => { G.keys.KeyE = true; });
