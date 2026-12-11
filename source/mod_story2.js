@@ -96,13 +96,16 @@
   const free=()=>!!(S.on&&S.cm==='fp'&&S.walk&&S.bk<.5&&S.g!=='choice'&&!S.drag&&!S.lock&&(!S.pr||shoot())&&G.people.fp.on&&!S.dead&&!(X.frz>0));// 1.06: 실패 카드 · 수색 중(1초)에는 아님
   const fwd3=()=>[sin(me.yaw)*Math.cos(me.pit),sin(me.pit),cos(me.yaw)*Math.cos(me.pit)];
   function adapter(){
-    return{story:2,hits:'enemy',hud:'lite',onHit:hitRun,onBlast:null,hurtSelf:null,
+    const PS={};// 1.12 갈고리 상태
+    return{story:2,hits:'enemy',hud:'lite',onHit:hitRun,onBlast:blast2,hurtSelf:()=>{},// 1.12: 수류탄 · 화염병은 도주자만 · 스토리 2 의 나는 다치지 않음 (그대로)
       eye:()=>[me.p[0],me.p[1] + 1.62 + (me.j.y||0),me.p[2]],fwd:fwd3,// 점프 중이면 올라간 눈
       solid:(o,d,m)=>{const t=vc('ray',o,d,m);return Number.isFinite(t)?t:m;},
       ground:(x,z,y)=>col([x,y||0,z],.01)[1],collide:(p,r)=>col(p,r),
       me:()=>({p:me.p,yaw:me.yaw,pit:me.pit,mv:S.v||0,cr:0,run:S.run||0,air:me.j.y>0?1:0}),
       recoil:(dp,dy)=>{me.pit=cl(me.pit + dp,-1.3,1.3);me.yaw+=dy;},
-      allow:()=>{const f=free()?1:0,k=f&&shoot()?1:0;return{free:f,fire:k,ads:f,sw:f,use:f,rl:f,safe:k?0:1};},// 쏘기는 언제나 막힘 → 딸깍 + '지금은 쏠 수 없다'
+      allow:()=>{const f=free()?1:0,k=f&&shoot()?1:0;return{free:f,fire:k,ads:f,sw:f,use:f,rl:f,safe:k?0:1,util:k};},// 쏘기는 언제나 막힘 → 딸깍 + '지금은 쏠 수 없다' · 1.12 4번 칸(수류탄 · 화염병 · 갈고리 · 수갑)도 도주자가 달아나는 동안만
+      onCuff:cuff2,// 1.12 수갑 = [E] 붙잡기와 같은 길
+      pull:(q,dt)=>{if(!free()||!G.cuff) return -1;me.j&&(me.j.v=0);return G.cuff.pull(PS,q,dt,()=>me.p,(dx,dz)=>{me.p=col([me.p[0] + dx,me.p[1],me.p[2] + dz],.3);});},// 1.12 갈고리: 마을 충돌 그대로
       busyE:()=>!!S.itE,// 이야기의 E (문 · 끌기) 가 이긴다 (R6)
       people:()=>PP.list.map(P=>P.p.slice())};
  }
@@ -703,6 +706,19 @@
     if(NGG()){const r=X.rn;r&&r.P===P&&a2({a:'shot',h:part==='head'?1:0});return 0;}
     const R0=X.run;if(!R0||R0.P!==P) return 0;
     return xshot(part==='head');
+ }
+  function blast2(p,r,f){// 1.12 수류탄 · 화염병 (G.arms onBlast): 달아나는 사람만 (주민 · 대본 인물 · 친구는 맞지 않음) — 치명(100 이상) = 머리처럼 죽음 · 아니면 넘어짐 (온라인 손님 = 방장에게 'shot')
+    const P=NGG()?X.rn&&X.rn.P:X.run&&X.run.P;if(!P||P.dead||!Array.isArray(p)) return 0;
+    const c=[P.p[0],P.p[1] + 1.1,P.p[2]],v=[c[0] - p[0],c[1] - p[1],c[2] - p[2]],d=H(v[0],v[1],v[2]);if(!(d<r)) return 0;
+    const t=d>.05?vc('ray',p,[v[0]/d,v[1]/d,v[2]/d],d):d;if(Number.isFinite(t)&&t<d - .3) return 0;// 벽 · 집 뒤 = 안 맞음
+    const hd=f(d)>=100;if(NGG()){a2({a:'shot',h:hd?1:0});return 0;}
+    return xshot(hd)===2?1:0;
+ }
+  function cuff2(P){// 1.12 수갑 (G.arms onCuff): 달아나는 사람 = [E] 붙잡기와 같은 길 (붙잡은 뒤는 이야기 그대로 — 손들기 · 경비병 · 끌고 가기) · 온라인 손님 = 방장에게 'catch'
+    if(!P||P.dead||!free()) return 0;
+    if(NGG()){const r=X.rn;if(!r||r.P!==P||!r.ok||dxz(me.p,P.p)>2.6) return 0;me.kick=.5;a2({a:'catch'});return 1;}
+    const R0=X.run;if(!R0||R0.P!==P||!(R0.dn||R0.t>=(R0.gr||0))||dxz(me.p,P.p)>2.6) return 0;
+    xcatch();return 1;
  }
   function xshot(hd){// 방장 · 혼자: 도주자를 맞힘
     const R0=X.run;if(!R0) return 0;const P=R0.P;XD.shot=(XD.shot||0) + 1;
