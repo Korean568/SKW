@@ -3,6 +3,7 @@
 //   node build.js <출력> --story      스토리 게임 (스토리 1~5 · 영어 지원) — PC판(desktop/)이 이걸로 빌드함. 스토리 게임은 itch.io 에서만 배포
 //   node build.js <출력> --naval      개발용: 스토리 + Ship War 모두 (?mode=naval 로 Ship War)
 //   node build.js [출력] --tkw        새 게임 제 3차 한국전쟁(Third Korean Wars) → ../third/index.html (웹: korean568.github.io/SKW/third/) — 위 빌드들의 모듈 목록은 그대로
+//                                     버전은 tkw-version.json 하나 (웹 · PC · Android · iOS 앱 공용) → 게임 안 G.TKW_LABEL · G.TKW_VERSION (SKW 의 G.LABEL · G.VERSION 은 넣지 않음)
 //   --readable 읽기 쉬운 빌드 (디버깅용) · --raw 자기해제 압축 없이 minify 만 · --stubs 없는 모듈을 stubs.js 로 채움 (개발용)
 // 기본 빌드는 minify 한 JS 를 gzip + base64 로 담고, 브라우저 내장 DecompressionStream 으로 풀어 실행하는 자기해제 방식 (외부 라이브러리 없음)
 const fs = require('fs'), path = require('path'), zlib = require('zlib'), D = __dirname;
@@ -88,6 +89,18 @@ if (MODE !== 'naval' && !tkw) { // 제 3차 한국전쟁은 SKW 앱 버전을 �
   if (ok(ver)) code += `\nG.VERSION = ${JSON.stringify(ver)};`;
   if (pkg.skwLock === true) code += `\nG.LOCKED = true;`; // 받기 잠금 (desktop/package.json 의 "skwLock") → mod_desktop 의 업데이트 · 새 앱 받기 버튼이 회색 '곧 열려요'
   console.log(`  버전: ${ok(label) ? label : '(표시 번호 없음)'} (내부 ${ok(ver) ? ver : '-'})${pkg.skwLock === true ? ' · 받기 잠금' : ''}`);
+}
+// 제 3차 한국전쟁의 버전: tkw-version.json 의 label (보이는 1.00) · version (내부 semver, 앱 자동 업데이트 비교용) → G.TKW_LABEL · G.TKW_VERSION
+//   홈 화면 왼쪽 아래 v1.00 과 온라인 버전 표('tkw1:' + label)에 쓰인다 → 틀린 파일이면 빌드를 멈춘다.
+//   G.VERSION 을 쓰지 않는 까닭: mod_net 이 G.VERSION 으로 방을 가르면 1.0.0 · 1.0.1 처럼 같은 1.00 끼리도 못 만나므로 (mod_net 은 SKW 와 공용이라 고치지 않음)
+if (tkw) {
+  const f = path.join(D, 'tkw-version.json'); let v;
+  try { v = JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { throw new Error('source/tkw-version.json 을 읽지 못했습니다: ' + e.message); }
+  const version = String(v && v.version || ''), label = String(v && v.label || '');
+  if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error(`source/tkw-version.json 의 version 은 1.0.0 꼴이어야 합니다: '${version}'`);
+  if (!/^\d+\.\d\d$/.test(label)) throw new Error(`source/tkw-version.json 의 label 은 1.00 꼴이어야 합니다: '${label}'`);
+  code += `\nG.TKW_LABEL = ${JSON.stringify(label)};\nG.TKW_VERSION = ${JSON.stringify(version)};`;
+  console.log(`  TKW 버전: ${label} (내부 ${version})`);
 }
 for (const m of MODS) {
   if (!fs.existsSync(path.join(D, `mod_${m}.js`))) { console.log(`  (없음) mod_${m}.js`); continue; }

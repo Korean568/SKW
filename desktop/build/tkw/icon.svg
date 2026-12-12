@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- 제 3차 한국전쟁 앱 아이콘 원본 (desktop/scripts/make-icon.js --tkw 가 PNG 4장으로 만든다)
+       뒤 층 #bg: 홈 화면의 밤의 북한 기지 (art.jpg = 게임 화면을 자른 것) + 어둡게 + 가장자리 비네트
+       앞 층 #fg: 탭 아이콘(source/build.js --tkw)과 같은 III 표지 — 빨간 고리 #c9302c · 십자선 · III (#e8edf2), 글꼴 없이 사각형으로 -->
+  <defs>
+    <radialGradient id="vg" cx="512" cy="512" r="724" gradientUnits="userSpaceOnUse">
+      <stop offset="0.38" stop-color="#000" stop-opacity="0"/>
+      <stop offset="1" stop-color="#000" stop-opacity="0.75"/>
+    </radialGradient>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2a0d10" stop-opacity="0.35"/>
+      <stop offset="0.5" stop-color="#070b12" stop-opacity="0"/>
+    </linearGradient>
+    <clipPath id="rr"><rect width="1024" height="1024" rx="192"/></clipPath>
+  </defs>
+  <g id="all">
+    <g id="bg">
+      <rect width="1024" height="1024" fill="#070b12"/>
+      <image href="art.jpg" x="0" y="0" width="1024" height="1024" preserveAspectRatio="xMidYMid slice"/>
+      <rect width="1024" height="1024" fill="#070b12" opacity="0.28"/>
+      <rect width="1024" height="1024" fill="url(#sky)"/>
+      <rect width="1024" height="1024" fill="url(#vg)"/>
+    </g>
+    <g id="fg">
+      <circle cx="512" cy="512" r="336" fill="#070b12" fill-opacity="0.8"/>
+      <circle cx="512" cy="512" r="336" fill="none" stroke="#c9302c" stroke-width="64"/>
+      <path d="M512 96v224M512 704v224M96 512h224M704 512h224" stroke="#e8edf2" stroke-width="64" fill="none"/>
+      <g fill="#e8edf2">
+        <rect x="382" y="388" width="60" height="252"/>
+        <rect x="482" y="388" width="60" height="252"/>
+        <rect x="582" y="388" width="60" height="252"/>
+      </g>
+    </g>
+  </g>
+</svg>
