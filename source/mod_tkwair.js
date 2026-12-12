@@ -2,9 +2,10 @@
 /* TKW AIR — 제 3차 한국전쟁 (Third Korean Wars) · 하늘 구간 두 개. 대사 없음: 목표 글 · 제목 카드 · HUD 글자만
    heli: 제808특수임무대 (새 주둔지) · 우리 수송 헬기 왼쪽 문의 M134 로 북한 · 중국 헬기를 떨어뜨리며 국정원 요원 김민수가 기다리는 착륙장으로 → 착륙 · 탑승 → o.onDone()
    nuke: CIA 요원 · 스텔스 폭격기 → 대공포 · 지대공 미사일(플레어) 피하기 → 폭탄창 열기 → 조준점을 목표(가상의 중국 군사 기지)에 맞춰 투하 → 이탈하며 먼 섬광 · 충격파 · 버섯구름 → '중국 항복' → o.onDone()
-   API (고정): G.tkwAir = { on, start(seg, o) → bool, stop() } · o = { onDone(), obj(textKo), lang } — 켜져 있는 동안 카메라 · 입력 · 이 모듈의 HUD(#tka) 를 씀. stop() 이 메시 그리기 · 사람 · 듣개 · 소리를 모두 치움
+   API (고정): G.tkwAir = { on, start(seg, o) → bool, stop(), retry(), live(), touch() } · o = { onDone(), obj(textKo), lang } — 켜져 있는 동안 카메라 · 입력 · 이 모듈의 HUD(#tka) 를 씀. stop() 이 메시 그리기 · 사람 · 듣개 · 소리를 모두 치움 (음악은 'off' — 껍데기가 다시 정함)
+     retry() 구간을 조작 시작부터 다시 (껍데기 일시정지 메뉴) · live() 조작 중인지 · touch() mod_touch 에 줄 장면 ({move:0, look:0} — 터치는 #tkaT 가 받음) · 일시정지(G.paused) 동안 지속음을 끔
    혼자 시험: source/dev.html?mods=gpu,sky,post,mesh,fx,audio,i18n,people,touch,tkwair,entkwair&tkwair=heli   (&tkwair=nuke · &q=LOW · &lang=en · &touch)
-     혼자 시험에서는 heli 가 끝나면 nuke 로 이어짐. 시험 도구: G.tkwAir.dbg (S 상태 · jump(단계) · bot 자동 조종 · sim(초) 그리기 없이 빨리 돌리기)
+     혼자 시험에서는 heli 가 끝나면 nuke 로 이어짐 (제 3차 한국전쟁 빌드 안 = G.tkw 가 있으면 ?tkwair 는 무시 — 진행은 껍데기 mod_tkw 가 함). 시험 도구: G.tkwAir.dbg (S 상태 · jump(단계) · bot 자동 조종 · sim(초) 그리기 없이 빨리 돌리기)
    꼭 필요: mesh (G.addMesh · G.draw — 단단한 모양은 모두 공용 메시 파이프라인, 구름 · 빛무리 · 날개 흐림은 이 모듈의 반투명 덩이 파이프라인 하나). 있으면 씀: sky · post · fx · audio · people (요원 · 대원) · touch · i18n */
 {
   const { sin, cos, abs, hypot, PI, min, max, atan2, sqrt, floor, exp, pow, sign, asin } = Math;
@@ -14,6 +15,9 @@
   const A = G.tkwAir = { on: false, seg: '' }, DQ = G.params.get('tkwair'); // DQ: 혼자 시험 (?tkwair=heli|nuke)
   A.start = (seg, o) => start(seg, o);
   A.stop = () => stop();
+  A.retry = () => { if (A.on && S && S.retry) S.retry(); }; // 껍데기의 일시정지 '체크포인트에서 다시' → 이 구간 처음(조작 시작)부터
+  A.live = () => A.on && !!S && (S.ph === 'fly' || S.ph === 'run') && !S.card; // 조작 중 (포인터 고정이 풀리면 껍데기가 일시정지)
+  A.touch = () => ({ move: 0, look: 0, set: '' }); // 터치는 이 모듈의 덮개(#tkaT)가 모두 받음 → mod_touch 는 이동 · 시점 · 버튼을 내지 않음 (일시정지 버튼만)
 
   /* ════ 잡음 (지형 · 위장 무늬) ════ */
   const NT = (() => { const r = G.rng(31), t = new Float32Array(4096); for (let i = 0; i < 4096; i++) t[i] = r(); return t; })();
@@ -439,7 +443,7 @@ fn nz(p: vec2f) -> f32 { return textureSampleLevel(noiseTex, linSamp, p / 256.0,
   };
 
   /* ════ 상태 ════ */
-  let S = null, O = null, built = { h: 0, n: 0 }, SV = null, dev = 0, R = G.rng(1), noDraw = 0;
+  let S = null, O = null, built = { h: 0, n: 0 }, SV = null, dev = 0, R = G.rng(1), noDraw = 0, pzd = false;
   const E = [], PJ = [], FL = [], PPL = [], LP = new Set(); // 적 · 날아가는 것(로켓 · 미사일 · 폭탄) · 플레어 · 내가 넣은 사람 · 켠 지속음
   const touch = () => !!(G.touch && G.touch.on) || G.params.has('touch') || (() => { try { return matchMedia('(pointer:coarse)').matches && navigator.maxTouchPoints > 0; } catch (e) { return false; } })();
   const sfx = (n, o) => { try { return G.sfx && G.sfx.play(n, o || {}); } catch (e) { return null; } };
@@ -492,7 +496,7 @@ html.touch #tkap small{display:none}
     const r = G.el('div', { id: 'tka' }), q = s => r.querySelector(s);
     r.innerHTML = '<div class=tc id=tkat0><small></small><b></b><small></small></div><div id=tkao></div><div id=tkad><span></span><b></b><i></i></div><div id=tkak><span>격추</span><b>0</b></div>'
       + '<div class=tkbar id=tkah><i></i><span></span></div><div class=tkbar id=tkat><i></i><span>총열 온도</span></div><div id=tkaf><span>플레어</span><b></b></div>'
-      + '<div id=tkaR></div><div id=tkaG><span>목표</span></div><div id=tkax></div><div id=tkam></div><div id=tkaa></div><div id=tkap><span></span><small></small></div><div id=tkaC><span>폭발까지</span><b></b><span>초</span></div><div id=tkal>클릭해서 조준</div>'
+      + '<div id=tkaR></div><div id=tkaG><span>폭격 목표</span></div><div id=tkax></div><div id=tkam></div><div id=tkaa></div><div id=tkap><span></span><small></small></div><div id=tkaC><span>폭발까지</span><b></b><span>초</span></div><div id=tkal>클릭해서 조준</div>'
       + '<div id=tkav></div><div id=tkaw></div><div id=tkab></div><div id=tkac><b></b><small></small><button>다시 하기</button></div>';
     ui = { r, t: q('#tkat0'), o: q('#tkao'), d: q('#tkad'), k: q('#tkak'), h: q('#tkah'), ht: q('#tkat'), f: q('#tkaf'), R: q('#tkaR'), G: q('#tkaG'), x: q('#tkax'), m: q('#tkam'), a: q('#tkaa'), p: q('#tkap'), C: q('#tkaC'), l: q('#tkal'), v: q('#tkav'), w: q('#tkaw'), b: q('#tkab'), c: q('#tkac'), mk: [] };
     ui.ds = ui.d.children; ui.ts = ui.t.children; ui.cs = ui.c.children; ui.ps = ui.p.children;
@@ -676,7 +680,7 @@ html.touch #tkap small{display:none}
     e.sta = best; e.t2 = 7 + R() * 5;
   }
   const hurt = (dm, kind) => {
-    const s = S; if (s.ph !== 'fly' || dev && G.params.has('god')) return;
+    const s = S; if (s.ph !== 'fly' || G.params.has('god')) return;
     s.hp -= dm; s.dmgV = min(1, s.dmgV + .25 + dm * .03); shake(s, .15 + dm * .03); sfx(kind === 'rk' ? 'boom' : 'mode', { gain: kind === 'rk' ? .6 : .7, rate: .8 + R() * .4 });
     if (s.hp <= 0) { s.hp = 0; s.ph = 'dead'; s.pt = 0; IN.fire = 0; loop('m134f', 0); sfx('crash', { gain: 1 }); mus('off'); s.amb = []; loop('engine', 0); }
   };
@@ -944,7 +948,7 @@ html.touch #tkap small{display:none}
     shw(ui.ht, false); shw(ui.k, false); shw(ui.x, false); tx(ui.h.lastChild, '폭격기 내구도'); tx(ui.ds[0], '목표까지'); tx(ui.f.firstChild, '플레어');
   }
   const hurtB = (dm) => {
-    const s = S; if (!(s.ph === 'fly' || s.ph === 'run') || dev && G.params.has('god')) return;
+    const s = S; if (!(s.ph === 'fly' || s.ph === 'run') || G.params.has('god')) return;
     s.hp -= dm; s.dmgV = min(1, s.dmgV + .3 + dm * .02); shake(s, .3 + dm * .02); sfx('boom', { gain: .5 + dm * .02, rate: .7 });
     if (s.hp <= 0) { s.hp = 0; s.ph = 'dead'; s.pt = 0; sfx('crash', { gain: 1.2 }); mus('off'); s.amb = [['wind', { rate: 1.4, gain: .4 }]]; loop('engine', 0); }
   };
@@ -1182,13 +1186,14 @@ html.touch #tkap small{display:none}
     },
     update(dt) {
       PFn = 0;
-      if (!A.on) { // 혼자 시험: ?tkwair=heli|nuke 로 바로 시작 (heli 가 끝나면 nuke)
-        const q = DQ; if (q && !dev) { dev = 1; const go = seg => start(seg, { obj: t => { if (S) S.obj = t; }, onDone: () => seg === 'heli' ? setTimeout(() => go('nuke'), 900) : ui && card('하늘 구간 끝', 'onDone', 0) }); go(q); }
+      if (!A.on) { // 혼자 시험: ?tkwair=heli|nuke 로 바로 시작 (heli 가 끝나면 nuke) — 제 3차 한국전쟁 빌드(G.tkw 있음)에서는 하지 않음
+        const q = DQ; if (q && !dev && !G.tkw) { dev = 1; const go = seg => start(seg, { obj: t => { if (S) S.obj = t; }, onDone: () => seg === 'heli' ? setTimeout(() => go('nuke'), 900) : ui && card('하늘 구간 끝', 'onDone', 0) }); go(q); }
         return;
       }
       try { run1(dt); } catch (e) { G.err('[tkwair] ' + (e.stack || e)); }
     },
     prepare() {
+      if (A.on && G.paused !== pzd) { pzd = !!G.paused; if (pzd) { for (const n of [...LP]) loop(n, 0); rotorSet(0); IN.fire = IN.tf = IN.zoom = 0; if (S) S.ambT = 0; } } // 일시정지 동안 소리 끔 · 풀리면 update 가 다시 켬
       if (!pbuf) { PN = 0; return; }
       const L2 = PF.slice(0, PFn).sort((a, b) => b.d - a.d); PN = L2.length;
       for (let i = 0; i < PN; i++) PD.set(L2[i].f, i * 20);

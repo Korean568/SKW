@@ -10,7 +10,7 @@ if (G.i18n) {
   G.i18n.add(IT);
   G.i18n.add({
     // 홈 · 로비
-    '제 3차 한국전쟁': 'The Third Korean War', '통일된 한반도 · 후조선의 음모를 막아라': 'A unified Korea · Stop the Later Joseon plot',
+    '제 3차 한국전쟁': 'Third Korean Wars', '통일된 한반도 · 후조선의 음모를 막아라': 'A unified Korea · Stop the Later Joseon plot',
     '멀티플레이': 'Multiplayer', '설정': 'Settings', '크레딧': 'Credits', '게임 종료': 'Quit Game', '↑ ↓ 고르기 · Enter 확인': '↑ ↓ Select · Enter Confirm',
     '친구와 함께하는 방은 준비 중이에요. 바로 진행을 누르면 혼자서 시작해요.': 'Rooms with friends are coming soon. Press Play Now to start on your own.',
     '방 만들기': 'Create Room', '방 참가': 'Join Room', '준비 중': 'Coming soon', '바로 진행': 'Play Now', '◂ 뒤로': '◂ Back',
@@ -43,7 +43,7 @@ if (G.i18n) {
     // 크레딧
     '개발사': 'Developer', '총괄': 'Executive', '총괄 디렉터': 'Executive Director', '프로그래밍 · 그래픽 · 사운드': 'Programming · Graphics · Sound',
     '연출': 'Direction', '스토리 기획': 'Story', '조*준': 'Cho *-jun', '이야기': 'Story', '대한민국편': 'Republic of Korea',
-    '등장인물': 'Cast', '플레이어': 'Player', '등장 무기': 'Weapons', '만든 방법': 'How It Was Made', '자체 제작 WebGPU 엔진': 'Custom-built WebGPU engine',
+    '등장인물': 'Cast', '플레이어': 'Player', '등장 무기': 'Weapons', 'M134 미니건': 'M134 Minigun', '핵폭탄': 'Nuclear Bomb', '만든 방법': 'How It Was Made', '자체 제작 WebGPU 엔진': 'Custom-built WebGPU engine',
     '모델 · 텍스처 · 음악 · 효과음은 모두 코드로 만들었습니다': 'All models, textures, music and sound effects were made with code',
     '플레이해 주셔서 감사합니다': 'Thank you for playing', '건너뛰기 ▸': 'Skip ▸',
     '김민수': 'Kim Min-su', '고선옥': 'Go Seon-ok', '김민철': 'Kim Min-cheol', '고혁명': 'Go Hyeok-myeong',

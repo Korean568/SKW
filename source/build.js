@@ -6,13 +6,13 @@
 //   --readable 읽기 쉬운 빌드 (디버깅용) · --raw 자기해제 압축 없이 minify 만 · --stubs 없는 모듈을 stubs.js 로 채움 (개발용)
 // 기본 빌드는 minify 한 JS 를 gzip + base64 로 담고, 브라우저 내장 DecompressionStream 으로 풀어 실행하는 자기해제 방식 (외부 라이브러리 없음)
 const fs = require('fs'), path = require('path'), zlib = require('zlib'), D = __dirname;
-const tkw = process.argv.includes('--tkw'); // 제 3차 한국전쟁: 아래 TKW 목록만 (없는 모듈은 건너뜀 — mod_tkwair.js 는 다른 작업에서 옴)
+const tkw = process.argv.includes('--tkw'); // 제 3차 한국전쟁: 아래 TKW 목록만 (없는 모듈은 건너뜀)
 const out = process.argv[2] && !process.argv[2].startsWith('--') ? process.argv[2] : path.join(D, '..', tkw ? 'third' : 'shipwar', 'index.html'), stubs = process.argv.includes('--stubs'), readable = process.argv.includes('--readable'), raw = process.argv.includes('--raw');
 const story = process.argv.includes('--story'), both = process.argv.includes('--naval');
 const NAVAL = ['ocean', 'models', 'game', 'ennav'];
 const ALL = ['gpu', 'sky', 'post', 'ocean', 'mesh', 'models', 'fx', 'audio', 'i18n', 'logo', 'brand', 'game', 'people', 'guns', 'arms', 'hazard', 'cabin', 'fps', 'village', 'story2', 'palace', 'story3', 'ruins', 'story4', 'grounds', 'story5', 'story', 'credits', 'voice', 'desktop', 'touch', 'net', 'coop', 'lobby', 'en1', 'en2', 'en3', 'en4', 'en5', 'enui', 'enarms', 'ennav', 'ennet'];
 const SHARED = ['gpu', 'sky', 'post', 'mesh', 'fx', 'audio', 'i18n', 'enui']; // 언어 모듈은 웹판(Ship War)에도 들어감
-const TKW = ['gpu', 'sky', 'post', 'mesh', 'fx', 'audio', 'i18n', 'people', 'guns', 'arms', 'ruins', 'tkw', 'tkwmap', 'tkwbase', 'tkwair', 'touch', 'enui', 'enarms', 'entkw']; // 엔진 공용 모듈 + 제 3차 한국전쟁 모듈 (SKW 이야기 · 홈 · 크레딧 · 목소리 · 앱 설정은 넣지 않음)
+const TKW = ['gpu', 'sky', 'post', 'mesh', 'fx', 'audio', 'i18n', 'people', 'guns', 'arms', 'ruins', 'tkw', 'tkwmap', 'tkwbase', 'tkwair', 'touch', 'enui', 'enarms', 'entkw', 'entkwair']; // 엔진 공용 모듈 + 제 3차 한국전쟁 모듈 (SKW 이야기 · 홈 · 크레딧 · 목소리 · 앱 설정은 넣지 않음) · tkwair 는 tkw · tkwbase 뒤 (하늘 구간 카메라가 이김) · entkwair 는 entkw 뒤
 const MODS = tkw ? TKW : both ? ALL : story ? ALL.filter(m => !NAVAL.includes(m)) : ALL.filter(m => SHARED.includes(m) || NAVAL.includes(m));
 const MODE = tkw ? 'story' : both ? null : story ? 'story' : 'naval';
 const strip = s => s.replace(/^'use strict';\s*/, '').trimEnd();

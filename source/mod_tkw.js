@@ -2,7 +2,8 @@
 { /* ═══ TKW — 제 3차 한국전쟁 (Third Korean Wars): 홈 · 멀티플레이 로비 · 설정 · 크레딧 · 일시정지 · 장면 카드 · 목표 HUD · 임무 진행 (G.tkw) ═══
      대사 없음: 글자는 목표 · 장면 카드(장 제목 · 역할 이름) · HUD 이름 · 짧은 상태 알림뿐.
      진행: 카드(북한 기지) → 'base' 국정원 요원 김민수 (G.tkwBase) → 카드(제808특수임무대) → G.tkwAir 'heli' → 카드(CIA 요원) → G.tkwAir 'nuke' → 끝 카드 → 크레딧 → 홈
-     G.tkwAir = { on, start(seg, {onDone, obj, lang}) → bool, stop() } (다른 작업): 없으면 '준비 중' 카드를 보이고 다음으로.
+     G.tkwAir = { on, start(seg, {onDone, obj, lang}) → bool, stop(), retry(), live(), touch() } (mod_tkwair): 장면 카드가 걷히기 시작할 때 start · 다음 카드가 까매지면 stop (그 뒤 껍데기 음악으로)
+       켜져 있는 동안 카메라 · 입력 · 터치 덮개는 G.tkwAir 것 (껍데기는 Esc 일시정지 · 목표 HUD 만). 없거나 시작 못 하면 '준비 중' 카드를 보이고 다음으로.
      죽으면: 실패 카드 → 체크포인트에서 다시 · 처음 화면 */
   const D = window.skwDesktop, app = !!(D && D.platform && !/^(web|ios)$/.test(D.platform)); // 게임 종료 버튼: PC 앱(데스크톱)만
   const $ = id => document.getElementById(id), esc = s => String(s).replace(/[&<>"]/g, c => '&#' + c.charCodeAt(0) + ';');
@@ -19,10 +20,10 @@
       c.innerHTML = lines.map(([t, k]) => `<div class=${k || 's'}>${esc(t)}</div>`).join('') + (o.buttons ? '<nav>' + o.buttons.map((b, i) => `<button data-i=${i}>${esc(b[0])}</button>`).join('') + '</nav>' : '');
       c.className = 'v' + (o.cls ? ' ' + o.cls : ''); T.busy++;
       requestAnimationFrame(() => c.classList.add('in'));
-      const done = r => { c.classList.remove('in'); setTimeout(() => { if (!c.classList.contains('in')) c.className = ''; T.busy = Math.max(0, T.busy - 1); res(r); }, 650); };
+      const done = r => { c.classList.remove('in'); try { o.out && o.out(r); } catch (e) { G.err('[tkw] card out ' + (e.stack || e)); } setTimeout(() => { if (!c.classList.contains('in')) c.className = ''; T.busy = Math.max(0, T.busy - 1); res(r); }, 650); };
       if (o.buttons) { c.querySelectorAll('nav button').forEach(b => b.onclick = () => done(+b.dataset.i)); fi = 0; focus(c.querySelectorAll('nav button')); try { document.pointerLockElement && document.exitPointerLock(); } catch (e) { } }
       else setTimeout(() => done(-1), (hold + .7) * 1000);
-      o.mid && setTimeout(o.mid, 700); // 완전히 까매진 뒤 (장면 바꾸기)
+      o.mid && setTimeout(o.mid, 700); // 완전히 까매진 뒤 (장면 바꾸기) · o.out(r) = 걷히기 시작할 때 (다음 장면 시작)
     });
   }
   T.card = card;
@@ -38,31 +39,39 @@
 
   /* ── 진행 ── */
   const AIR = () => G.tkwAir && typeof G.tkwAir.start === 'function' ? G.tkwAir : null;
-  function air(seg) { // G.tkwAir 구간 — 끝나면 resolve (없거나 시작 못 하면 '준비 중' 카드)
+  function airGo(seg) { // G.tkwAir 구간 시작 (장면 카드가 걷힐 때) → 끝나면 1 · 없거나 시작 못 하면 바로 0
     return new Promise(res => {
       const A = AIR(); let ok = false;
-      if (A) try { T.seg = seg; ok = !!A.start(seg, { onDone: () => { T.seg = ''; res(1); }, obj: t => T.obj(t), lang: G.lang || 'ko' }); } catch (e) { G.err('[tkw] tkwAir.start ' + (e.stack || e)); ok = false; }
-      if (!ok) { T.seg = ''; card([[seg === 'heli' ? '헬리콥터 구간' : '핵폭탄 구간', 'b'], ['준비 중', 's']], { hold: 1.6 }).then(() => res(0)); }
+      if (G.tkwMap) G.tkwMap.on = false; // 하늘 구간에는 기지 지도를 그리지 않음
+      if (A) try { T.seg = seg; ok = !!A.start(seg, { onDone: () => { if (T.seg === seg) T.seg = ''; res(1); }, obj: t => T.obj(t), lang: G.lang || 'ko' }); } catch (e) { G.err('[tkw] tkwAir.start ' + (e.stack || e)); ok = false; }
+      if (!ok) { T.seg = ''; res(0); }
     });
+  }
+  function airStop() { // 하늘 구간을 치움 (카드가 까매진 뒤) → stop() 이 음악을 'off' 로 하므로 껍데기 음악을 다시 켬
+    const A = AIR(); if (!A || !A.on) return;
+    try { A.stop(); } catch (e) { G.err('[tkw] tkwAir.stop ' + (e.stack || e)); }
+    if (T.seg === 'heli' || T.seg === 'nuke') T.seg = '';
+    G.sfx.music('calm');
+  }
+  async function airSeg(seg, lines) { // 역할 카드 → 하늘 구간 → 끝날 때까지 (돌려줌: 계속 진행해도 되면 true)
+    let p = null;
+    await card(lines, { hold: 2.4, mid: () => { if (!T.on) return; G.tkwBase && G.tkwBase.stop(); airStop(); T.obj(''); }, out: () => { if (T.on) p = airGo(seg); } });
+    if (!T.on || !p) return false;
+    if (!(await p) && T.on) await card([[seg === 'heli' ? '헬리콥터 구간' : '핵폭탄 구간', 'b'], ['준비 중', 's']], { hold: 1.6 });
+    return T.on;
   }
   async function run(from) {
     T.on = true; showHome(0); G.sfx.init(); G.sfx.music('calm');
     const at = s => ['base', 'heli', 'nuke'].indexOf(from) <= ['base', 'heli', 'nuke'].indexOf(s);
     try {
       if (at('base')) {
-        await card([['스토리 · 대한민국편', 'k'], ['북한 기지 : 고선옥을 찾아서', 'b'], ['플레이어 · 국정원 요원 김민수', 's'], ['K5 권총 · 주먹 · 청산가리 주사기', 'x']], { hold: 3.4, mid: () => baseStart() });
+        await card([['스토리 · 대한민국편', 'k'], ['북한 기지 : 고선옥을 찾아서', 'b'], ['플레이어 · 국정원 요원 김민수', 's'], ['K5 권총 · 주먹 · 청산가리 주사기', 'x']], { hold: 3.4, mid: () => { if (T.on) baseStart(); } });
         await new Promise(res => { T._baseDone = res; });
         if (!T.on) return;
       }
-      if (at('heli')) {
-        await card([['역할 변경', 'k'], ['제808특수임무대', 'b'], ['헬리콥터 탑승', 's']], { hold: 2.4, mid: () => { G.tkwBase && G.tkwBase.stop(); T.obj(''); } });
-        if (!T.on) return; await air('heli'); if (!T.on) return;
-      }
-      if (at('nuke')) {
-        await card([['역할 변경', 'k'], ['CIA 요원', 'b']], { hold: 2.4, mid: () => { G.tkwBase && G.tkwBase.stop(); T.obj(''); } });
-        if (!T.on) return; await air('nuke'); if (!T.on) return;
-      }
-      await card([['제 3차 한국전쟁', 'k'], ['끝', 'b']], { hold: 2.8, mid: () => { stopAll(); } });
+      if (at('heli') && !(await airSeg('heli', [['역할 변경', 'k'], ['제808특수임무대', 'b'], ['헬리콥터 탑승', 's']]))) return;
+      if (at('nuke') && !(await airSeg('nuke', [['역할 변경', 'k'], ['CIA 요원', 'b']]))) return;
+      await card([['제 3차 한국전쟁', 'k'], ['끝', 'b']], { hold: 2.8, mid: () => { if (T.on) stopAll(); } }); // 핵 구간은 버섯구름이 보이는 채로 끝남 → 까매진 뒤 치움
       if (!T.on) return;
       T.on = false; credits(1);
     } catch (e) { G.err('[tkw] run ' + (e.stack || e)); }
@@ -79,7 +88,7 @@
   }
   function stopAll() {
     try { G.tkwBase && G.tkwBase.stop(); } catch (e) { G.err('[tkw] ' + e); }
-    try { const A = AIR(); A && A.on && A.stop(); } catch (e) { G.err('[tkw] tkwAir.stop ' + e); }
+    airStop();
     T.seg = ''; T.obj('');
   }
   function toHome() {
@@ -116,7 +125,7 @@
   /* ── 설정 · 일시정지 (같은 창: 쪽 'pause' · 'set') ── */
   const QL = [['자동', ''], ['낮음', 'Low'], ['보통', 'Medium'], ['높음', 'High'], ['최고', 'Max']];
   function openMenu(m) {
-    if (m === 'pause' && (!T.on || menu)) return;
+    if (m === 'pause' && (!T.on || menu || T.busy)) return; // 장면 카드 중에는 열지 않음 (카드 시계는 실제 시간)
     const was = menu; menu = m; ui.menu.style.display = 'grid'; ui.menu.querySelectorAll('.pg').forEach(p => p.hidden = p.dataset.m !== m);
     if (T.on && !was) { G.paused = true; G.sfx.duck && G.sfx.duck(1); }
     try { document.pointerLockElement && document.exitPointerLock(); } catch (e) { }
@@ -150,9 +159,9 @@
       + `<section><h3>총괄</h3><h4>총괄 디렉터</h4><p class=n>조*준</p></section>`
       + `<section><h3>프로그래밍 · 그래픽 · 사운드</h3><p class=n>Claude Code (Anthropic)</p></section>`
       + `<section><h3>연출</h3><h4>스토리 기획</h4><p class=n>조*준</p></section>`
-      + `<section><h3>이야기</h3><p class=c>북한 기지 : 고선옥을 찾아서<span><i> · </i>대한민국편</span></p></section>`
+      + `<section><h3>이야기</h3><p class=c>북한 기지 : 고선옥을 찾아서<span><i> · </i>대한민국편</span></p><p class=c>헬기 출격<span><i> · </i>제808특수임무대</span></p><p class=c>스텔스 폭격기<span><i> · </i>CIA 요원</span></p></section>`
       + `<section><h3>등장인물</h3>${CAST.map(([n, r, pl]) => `<div class=r><b>${esc(n)}</b><small>${pl ? '<em>플레이어</em>' : ''}${r ? `<span>${esc(r)}</span>` : ''}</small></div>`).join('')}</section>`
-      + `<section><h3>등장 무기</h3><div class=w><span>K5 권총</span><span>주먹</span><span>청산가리 주사기</span><span>무전기</span></div></section>`
+      + `<section><h3>등장 무기</h3><div class=w><span>K5 권총</span><span>주먹</span><span>청산가리 주사기</span><span>무전기</span><span>M134 미니건</span><span>플레어</span><span>핵폭탄</span></div></section>`
       + `<section><h3>만든 방법</h3><p class=m>자체 제작 WebGPU 엔진</p><p class=m>모델 · 텍스처 · 음악 · 효과음은 모두 코드로 만들었습니다</p></section>`
       + `<div class=ty><p>플레이해 주셔서 감사합니다</p><small>© 2026 CLKKY STUDIO</small></div>`;
     c.style.display = 'block'; c.classList.remove('out'); const inr = c.querySelector('.in'); inr.style.transform = 'translateY(100vh)';
@@ -184,15 +193,17 @@
     if (k === 'ArrowDown' || k === 'ArrowUp') { e.preventDefault(); fi = (fi + (k === 'ArrowDown' ? 1 : B.length - 1)) % B.length; focus(B); }
     else if (k === 'Enter' || k === 'NumpadEnter') { const b = B[fi]; if (b && b.tagName === 'BUTTON') { e.preventDefault(); b.click(); } }
   });
-  document.addEventListener('pointerlockchange', () => { // 고정이 풀리면 (Esc · 창 전환) → 일시정지 (걸어서 조작하는 구간만)
-    if (!document.pointerLockElement && T.on && T.seg === 'base' && !menu && !T.busy && !touch() && G.tkwBase && G.tkwBase.live && G.tkwBase.live()) openMenu('pause');
+  document.addEventListener('pointerlockchange', () => { // 고정이 풀리면 (Esc · 창 전환) → 일시정지 (걸어서 조작하는 구간 · 하늘 구간 조작 중)
+    if (document.pointerLockElement || !T.on || menu || T.busy || touch()) return;
+    const A = AIR(), air = A && A.on && A.live && A.live();
+    if (air || T.seg === 'base' && G.tkwBase && G.tkwBase.live && G.tkwBase.live()) openMenu('pause');
   });
   document.addEventListener('visibilitychange', () => { if (document.hidden && T.on && !menu && !touch()) openMenu('pause'); });
   // 터치 (mod_touch): 지금 장면이 어떤 조작인지
   const tExt = () => {
     if (!T.on || T.busy || ui.card.classList.contains('v')) return T.on ? { n: 'tkw' } : null;
     if (T.seg === 'base' && G.tkwBase && G.tkwBase.touch) return Object.assign({ n: 'tkw' }, G.tkwBase.touch());
-    const A = AIR(); if (A && A.on) return Object.assign({ n: 'tkw', look: 1 }, A.touch ? A.touch() : {});
+    const A = AIR(); if (A && A.on) return Object.assign({ n: 'tkw' }, A.touch ? A.touch() : {}); // 하늘 구간: 터치는 #tkaT 가 받음 → 이동 · 시점 · 버튼 없음 (일시정지 버튼만)
     return { n: 'tkw' };
   };
 
@@ -252,8 +263,8 @@
 html.touch #ov.tkh{padding:calc(14px + var(--st)) calc(5vw + var(--sr)) calc(14px + var(--sb)) calc(6vw + var(--sl));align-content:safe center;overflow-y:auto;background:linear-gradient(90deg,#000d,#0009 55%,#0003)}
 html.touch #ov.tkh nav button{min-height:44px}html.touch #ov.tkh .lng{position:absolute;grid-column:auto;grid-row:auto;bottom:calc(10px + var(--sb));right:calc(12px + var(--sr))}
 html.touch #ov.tkh .tk{position:absolute;right:calc(14px + var(--sr));top:calc(54px + var(--st));grid-column:auto;grid-row:auto;max-width:22em;text-align:right;font-size:12px;line-height:1.6;color:#8796a6}
-html.touch #tkm button{min-height:44px}html.touch #ov.tkh .k{display:none}html.touch #tko{left:calc(66px + var(--sl,0px));max-width:min(400px,44vw)}@media(max-height:480px){#ov.tkh nav{margin-top:1em;gap:0}#ov.tkh .tg{display:none}#ov.tkh h1{font-size:clamp(30px,5vw,56px)}}`);
-      // 홈
+html.touch #tkm button{min-height:44px}html.touch #ov.tkh .k{display:none}html.touch #tko{left:calc(66px + var(--sl,0px));max-width:min(400px,44vw)}body:has(#tka) #tko{max-width:max(200px,min(440px,calc(50vw - 150px)))}html.touch body:has(#tka) #tko{max-width:max(190px,min(400px,calc(50vw - 184px)))}@media(max-height:480px){#ov.tkh nav{margin-top:1em;gap:0}#ov.tkh .tg{display:none}#ov.tkh h1{font-size:clamp(30px,5vw,56px)}}`);
+      // 홈 (위 CSS 끝: 하늘 구간 HUD #tka 가 있으면 목표 상자를 좁혀 가운데 위 거리 표시와 겹치지 않게)
       ui.ov = G.el('div', { id: 'ov', className: 'tkh', innerHTML:
         `<div data-p=home><div class=tt><small data-i18n-skip>CLKKY STUDIO</small><h1 data-i18n-skip><b>THIRD</b><b>KOREAN WARS</b></h1><p class=su>제 3차 한국전쟁</p><p class=tg>통일된 한반도 · 후조선의 음모를 막아라</p></div>`
         + `<nav><button data-a=mp class=pri>멀티플레이</button><button data-a=set>설정</button><button data-a=cr>크레딧</button>${app ? '<button data-a=quit>게임 종료</button>' : ''}</nav><div class=k>↑ ↓ 고르기 · Enter 확인</div></div>`
@@ -282,7 +293,7 @@ html.touch #tkm button{min-height:44px}html.touch #ov.tkh .k{display:none}html.t
         if (b.dataset.l) { G.i18n && G.i18n.set(b.dataset.l); syncSet(); return; }
         const c = b.dataset.c;
         if (c === 'res') resume(); else if (c === 'set') openMenu('set'); else if (c === 'back') back(); else if (c === 'home') toHome();
-        else if (c === 'cp') { closeMenu(); if (T.seg === 'base' && G.tkwBase) { G.tkwBase.retry(); lock(); } }
+        else if (c === 'cp') { closeMenu(); if (T.seg === 'base' && G.tkwBase) { G.tkwBase.retry(); lock(); } else { const A = AIR(); A && A.on && A.retry && A.retry(); } } // 하늘 구간: 그 구간을 조작 시작부터
       });
       ui.menu.addEventListener('input', e => { const k = e.target.dataset.k; if (!k) return; cfg[k] = +e.target.value; applyCfg(); syncSet(); });
       if (touch()) { const s = ui.menu.querySelector('[data-k=sens]'); s && (s.closest('.row').firstChild.textContent = '시점 감도'); }
@@ -304,7 +315,7 @@ html.touch #tkm button{min-height:44px}html.touch #ov.tkh .k{display:none}html.t
       if (G.params.has('tkwcr')) setTimeout(() => credits(0), 50);
     },
     update(dt) {
-      if (G.tkwMap) { if (home || T.cr) { homeCam(dt); G.tkwMap.night(); } else if (!T.seg || T.seg !== 'base') { const A = AIR(); if (!(A && A.on)) G.tkwMap.on = home; } }
+      if (G.tkwMap) { const A = AIR(); if (home || T.cr) { homeCam(dt); G.tkwMap.night(); } else if (A && A.on || T.seg !== 'base') G.tkwMap.on = false; } // 하늘 구간 · 구간 사이 카드: 기지 지도 끔
       if (G.sfx.listener) G.sfx.listener(G.cam.pos, V3.norm(V3.sub(G.cam.target, G.cam.pos)));
     },
   }, 'story');
