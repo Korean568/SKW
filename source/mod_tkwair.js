@@ -517,7 +517,7 @@ html.touch #tkap small{display:none}
   };
 
   /* ── 입력: 키보드 · 마우스(포인터 고정) · 터치(이 모듈의 덮개) ── */
-  const IN = { dx: 0, dy: 0, fire: 0, zoom: 0, click: 0, jx: 0, jy: 0, tf: 0, tfl: 0, tbay: 0, tdrop: 0, any: 0 }, PK = {};
+  const IN = { dx: 0, dy: 0, fire: 0, zoom: 0, click: 0, jx: 0, jy: 0, tf: 0, tfl: 0, tbay: 0, tdrop: 0, any: 0, tap: 0 }, PK = {}; // tap: 이번 프레임에 새로 누른 터치 (common 이 매 프레임 지움)
   let lis = [];
   const on = (t, ty, f, o) => { t.addEventListener(ty, f, o); lis.push([t, ty, f, o]); };
   const locked = () => !!G.canvas && document.pointerLockElement === G.canvas && !touch();
@@ -525,7 +525,7 @@ html.touch #tkap small{display:none}
   const keyHeld = (...c) => c.some(k => G.keys[k]);
   const listen = () => {
     const sfxInit = () => { try { G.sfx && G.sfx.init && G.sfx.init(); } catch (e) { } };
-    on(document, 'mousemove', e => { if (!A.on || touch()) return; if (locked() || e.buttons & 1 && S && S.seg === 'heli') { IN.dx += e.movementX || 0; IN.dy += e.movementY || 0; } });
+    on(document, 'mousemove', e => { if (!A.on || touch() || G.paused) return; if (locked() || e.buttons & 1 && S && S.seg === 'heli') { IN.dx += e.movementX || 0; IN.dy += e.movementY || 0; } });
     on(window, 'mousedown', e => {
       if (!A.on || touch()) return; sfxInit(); IN.any = 1;
       if (e.target !== G.canvas && !(ui && ui.r.contains(e.target)) && e.target !== document.body) return;
@@ -545,7 +545,7 @@ html.touch #tkap small{display:none}
     ui.T = T0; ui.B = B; ui.J = T0.firstChild;
     const P = new Map();
     on(T0, 'pointerdown', e => {
-      e.preventDefault(); IN.any = 1; try { G.sfx && G.sfx.init && G.sfx.init(); } catch (x) { }
+      e.preventDefault(); IN.any = 1; IN.tap = 1; try { G.sfx && G.sfx.init && G.sfx.init(); } catch (x) { }
       const b = e.target.closest && e.target.closest('[data-a]'), s = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, a: b ? b.dataset.a : '' };
       if (b) { b.classList.add('dn'); if (s.a === 'fire') IN.tf = 1; else IN['t' + (s.a === 'flare' ? 'fl' : s.a)] = 1; }
       else if (S && S.seg === 'nuke' && e.clientX < innerWidth * .45) { s.a = 'joy'; shw(ui.J, true); ui.J.style.left = s.x + 'px'; ui.J.style.top = s.y + 'px'; ui.J.firstChild.style.transform = ''; }
@@ -937,7 +937,7 @@ html.touch #tkap small{display:none}
     for (let k = 0; k < 9; k++) { const z = -14600 + k * 1300 + (r() - .5) * 500, lx = 700 * (-z / 16500); S.sites.push({ p: [lx + (r() < .5 ? -1 : 1) * (500 + r() * 1500), 0, z], lock: 0, ft: 0, bt: r() }); }
     for (let k = 0; k < 4; k++) { const a = k / 4 * 2 * PI + .4; S.sites.push({ p: [cos(a) * 1150, 0, sin(a) * 1150], lock: 0, ft: 0, bt: r(), base: 1 }); }
     S.sams = [[2600, 0, -10200, 1], [-2700, 0, -7600, 1], [2200, 0, -4800, 2]].map(q => ({ p: q.slice(0, 3), n: q[3], used: 0, t: 0 }));
-    shw(ui.c, false); opa(ui.b, S.fade);
+    shw(ui.c, false); opa(ui.b, S.fade); opa(ui.w, 0); // 폭발 중에 다시 하면 흰 섬광 덮개가 남지 않게 (boomUpd 만 씀)
     G.setEnv({ sunEl: 5, sunAz: 112, cloud: .32, cloudBase: 3400, cloudTop: 5400, haze: .5, fogDen: 1 / 14000, exposure: 1.08, indoor: 0, sea: 0 });
     if (G.people) { for (const P of PPL) G.people.remove(P); PPL.length = 0; }
     rotorOff(); for (const n of ['m134s', 'm134f']) loop(n, 0);
@@ -1087,7 +1087,7 @@ html.touch #tkap small{display:none}
   function boomStart(s) { // 섬광 · 소리 · 불덩이 (끔찍한 장면 없이 멀리서)
     s.btm = 0; s.shocked = 0; G.addLight(s.bp, [1, .9, .75], 70, 26000, 1.8);
     G.fx && (G.fx.burst('flash', s.bp, { size: 30 }), G.fx.burst('explosion', s.bp, { size: 10 }));
-    sfx('boomf', { gain: 1.6, rate: .7 }); setTimeout(() => A.on && sfx('explosion', { gain: 2.2, rate: .38 }), 1600); setTimeout(() => A.on && sfx('crash', { gain: 1.4, rate: .45 }), 3200);
+    sfx('boomf', { gain: 1.6, rate: .7 }); setTimeout(() => A.on && S === s && sfx('explosion', { gain: 2.2, rate: .38 }), 1600); setTimeout(() => A.on && S === s && sfx('crash', { gain: 1.4, rate: .45 }), 3200); // 같은 판일 때만 (다시 하기 · 멈춤 뒤에는 울리지 않음)
     mus('off');
   }
   function boomUpd(s, dt) {
@@ -1156,7 +1156,8 @@ html.touch #tkap small{display:none}
     if ((S.ambT = (S.ambT || 0) - G.dt) < 0) { S.ambT = .5; for (const [n, o] of S.amb || []) loop(n, 1, o); if (S.mus) try { G.sfx && G.sfx.music(S.mus); } catch (e) { } } // 지속음 · 음악: 소리는 첫 입력 뒤에야 켜지므로 0.5초마다 다시 켬
     for (const k of ['Enter', 'Space', 'KeyF', 'KeyB']) PK[k] = G.keys[k];
     if (S && S.seg === 'heli') { tbtn('fire', S.ph === 'fly'); for (const a of ['flare', 'bay', 'drop']) tbtn(a, 0); }
-    if (S && S.card && ui && (IN.tf || IN.tdrop) && touch()) { IN.tf = IN.tdrop = 0; S.retry && S.ph === 'dead' && S.retry(); }
+    if (S && S.card && ui && IN.tap && touch() && S.ph === 'dead' && S.retry) S.retry(); // 격추 카드: 새로 누른 터치만 '다시 하기' (누르고 있던 사격 버튼은 아님)
+    IN.tap = 0;
   }
   const run1 = dt => { if (!A.on || !S) return; (S.seg === 'heli' ? heliUpd : nukeUpd)(dt); common(); };
   A.dbg = {
@@ -1193,7 +1194,7 @@ html.touch #tkap small{display:none}
       try { run1(dt); } catch (e) { G.err('[tkwair] ' + (e.stack || e)); }
     },
     prepare() {
-      if (A.on && G.paused !== pzd) { pzd = !!G.paused; if (pzd) { for (const n of [...LP]) loop(n, 0); rotorSet(0); IN.fire = IN.tf = IN.zoom = 0; if (S) S.ambT = 0; } } // 일시정지 동안 소리 끔 · 풀리면 update 가 다시 켬
+      if (A.on && G.paused !== pzd) { pzd = !!G.paused; IN.dx = IN.dy = 0; if (pzd) { for (const n of [...LP]) loop(n, 0); rotorSet(0); IN.fire = IN.tf = IN.zoom = 0; if (S) S.ambT = 0; } } // 일시정지 동안 소리 끔 · 풀리면 update 가 다시 켬
       if (!pbuf) { PN = 0; return; }
       const L2 = PF.slice(0, PFn).sort((a, b) => b.d - a.d); PN = L2.length;
       for (let i = 0; i < PN; i++) PD.set(L2[i].f, i * 20);

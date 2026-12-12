@@ -78,7 +78,7 @@ html.touch #tbr small{display:none}html.touch #tbh{left:calc(72px + var(--sl));b
     ui.r.addEventListener('click', e => { const b = e.target.closest('button[data-r]'); b && call(+b.dataset.r); });
     ui.mk = [];
   }
-  function hudOff() { for (const k of ['h', 'a', 'p', 'r', 'x']) ui[k] && (ui[k].style.display = 'none'); ui.a && (ui.a.className = ''); ui.m && (ui.m.innerHTML = '', ui.mk = []); }
+  function hudOff() { for (const k of ['h', 'a', 'p', 'r', 'x']) ui[k] && (ui[k].style.display = 'none'); ui.a && (ui.a.className = ''); ui.m && (ui.m.innerHTML = '', ui.mk = []); ui.f && (ui.f.style.opacity = 0); S.flash = 0; } // 붉은 피격 덮개(#tbf)도 끔 (홈 · 하늘 구간 위에 남지 않게)
   let mkN = 0;
   const marker = (p, cls, html) => { // 화면에 표시 (머리 위 ? ! · 목표 ◆)
     const q = G.project(p); if (!q || !(q[2] > 0)) return;
@@ -97,7 +97,7 @@ html.touch #tbr small{display:none}html.touch #tbh{left:calc(72px + var(--sl));b
   function begin(cp) {
     const M = MP(); M.on = true; M.alarm = 0; M.dyn.length = 0;
     clearPeople();
-    Object.assign(S, { phase: cp.phase, t: 0, intel: cp.intel.slice(), alarm: 0, at: 0, hp: 100, hurtT: -9, dead: 0, radio: [0, 0, 0, 0, 0], rc: -1, rt: 0, sgo: cp.sgo, seen: 0, lkp: null, flash: 0, sus: 0, rd: 0 });
+    Object.assign(S, { phase: cp.phase, t: 0, intel: cp.intel.slice(), alarm: 0, at: 0, hp: 100, hurtT: -9, dead: 0, radio: [0, 0, 0, 0, 0], rc: -1, rt: 0, sgo: cp.sgo, sgoT: cp.intel.length ? 0 : null, seen: 0, lkp: null, flash: 0, sus: 0, rd: 0, fk: 0, dnT: 0, dnk: 0 }); // sgoT: 정보를 가진 체크포인트면 새 시계로 곧 출발 · fk 실패 카드 보냄 · dnT/dnk 호출 완료 시각 · 보냄
     M.items.forEach(it => { it.got = S.intel.includes(it.k); M.items_on[it.k] = it.got ? 0 : 1; });
     Object.assign(me, { p: cp.p.slice(), yaw: cp.yaw, pit: -.05, cr: 0, mv: 0, run: 0, j: {}, lt: -9 });
     M.collide(me.p, .3);
@@ -105,7 +105,7 @@ html.touch #tbr small{display:none}html.touch #tbh{left:calc(72px + var(--sl));b
     if (S.sgo === 'office') spawnSeon(); else heliGone();
     const a = AR(); if (a) { a.bind(adapter()); a.kit(0); a.give('k5', 0); a.inv.pool[a.W.k5.cal] = 39; a.util.give('syr', 3); a.dbg.sel(1); } // K5 13발 + 예비 39발 (잠입이라 넉넉하지 않게)
     const F = PP().fp; Object.assign(F, FP, { on: 1, reload: 0 });
-    G.sfx.loop('siren', 0); G.sfx.music('calm');
+    G.sfx.loop('siren', 0); G.sfx.loop('engine', 0); G.sfx.music('calm'); // 고선옥 헬기 엔진 소리도 끔 (떠나는 중에 다시 하면 남지 않게)
     if (S.phase === 'radio') radioStart(1);
     obj(); T0 = G.time; ui.h.style.display = 'block'; ui.x.style.display = touchOn() ? 'none' : 'block';
   }
@@ -173,7 +173,7 @@ html.touch #tbr small{display:none}html.touch #tbh{left:calc(72px + var(--sl));b
   function alarm(why) {
     if (!S.alarm) { S.alarm = 1; MP().alarm = 1; G.sfx.loop('siren', 1, { gain: .22 }); G.sfx.music('combat'); note(why === 'shot' ? '총소리 — 경보 발령!' : '발각 — 경보 발령!', 2.4); }
     S.at = 0; S.lkp = me.p.slice();
-    for (const e of E) if (alive(e) && e.tw < 0 && e.st !== 'hunt') { e.st = 'hunt'; e.path = null; e.sus = 1; }
+    for (const e of E) if (alive(e) && e.st !== 'hunt') { e.st = 'hunt'; e.path = null; e.sus = 1; } // 감시탑 보초도 'hunt' (제자리 · 보이면 사격) → 'alert' 에 남아 경보를 끝없이 다시 울리지 않음
   }
   const alive = e => !e.P.dead && e.st !== 'dead' && e.st !== 'ko';
   function calm() { S.alarm = 0; MP().alarm = 0; G.sfx.loop('siren', 0, { fade: .8 }); G.sfx.music('calm', 2); note('경보 해제', 2); for (const e of E) if (alive(e)) { e.st = e.mode === 'route' || e.mode === 'pp' ? 'patrol' : 'post'; e.path = null; e.sus = .3; } }
@@ -194,15 +194,14 @@ html.touch #tbr small{display:none}html.touch #tbh{left:calc(72px + var(--sl));b
     if (hit) hurt(7 + R() * 6);
   }
   function hurt(dm) {
-    if (S.dead || G.params.has('god')) return;
+    if (S.dead || S.phase === 'done' || G.params.has('god')) return; // 다섯 부대 호출을 마친 뒤(다음 구간으로 넘어가는 중)에는 맞지 않음
     S.hp = max(0, S.hp - dm); S.hurtT = S.t; S.flash = 1; G.sfx.play('hit', { gain: .55 });
     if (S.hp <= 0) die();
   }
   function die() {
-    S.dead = S.t; G.sfx.play('hit', { gain: 1, rate: .5 });
+    S.dead = S.t || 1e-3; G.sfx.play('hit', { gain: 1, rate: .5 }); // 쓰러진 시각 (0 이면 '안 쓰러짐' 이 되므로)
     try { document.pointerLockElement && document.exitPointerLock(); } catch (e) { }
-    setTimeout(() => { if (B.on && S.dead) O.onFail ? O.onFail() : B.retry(); }, 1700);
-  }
+  } // 1.7초 뒤 실패 카드는 update 가 게임 시계로 (일시정지 동안 기다림)
 
   /* ── 피해 · 처치 (G.arms 어댑터) ── */
   const findE = P => E.find(e => e.P === P);
@@ -306,13 +305,13 @@ html.touch #tbr small{display:none}html.touch #tbh{left:calc(72px + var(--sl));b
     if (S.rc >= 0 && (S.rt += dt) > 1.4) {
       const i = S.rc, b = ui.r.querySelectorAll('button')[i]; S.radio[i] = 2; S.rc = -1; b.className = 'ok'; b.querySelector('em').textContent = '✓ 응답';
       G.sfx.play('ping', { gain: .5 }); obj();
-      if (S.radio.every(x => x === 2)) { S.phase = 'done'; note('모든 부대 호출 완료', 2.4); setTimeout(() => { if (B.on && S.phase === 'done') { ui.r.style.display = 'none'; O.onDone && O.onDone(); } }, 2200); }
+      if (S.radio.every(x => x === 2)) { S.phase = 'done'; S.dnT = S.t; note('모든 부대 호출 완료', 2.4); } // 2.2초 뒤 onDone 은 update 가 게임 시계로
     }
     PP().fp.aim = .55 + (S.rc >= 0 ? .15 * sin(S.t * 6) : 0);
   }
 
   /* ── 고선옥: 지휘소 → 헬기장 → 헬기로 떠남 ── */
-  const SPATH = [[8, 21.4], [8, 19], [10, 16.6], [13.2, 16.6], [18, 18.5], [27, 23.2], [36.6, 25.6]];
+  const SPATH = [[8, 21.4], [8, 19], [10, 16.6], [13.2, 16.6], [18, 18.5], [27, 23.2], [36.6, 25.6]], SOUT = 4; // SOUT: 건물 밖 첫 길 점 (집무실 문 · 동쪽 문은 가운데로)
   function seon(dt) {
     if (!SEON) return;
     const M = MP(), hq = hypot(me.p[0] - 0, me.p[2] - 20);
@@ -321,14 +320,15 @@ html.touch #tbr small{display:none}html.touch #tbh{left:calc(72px + var(--sl));b
       if ((hq < 26 || S.sgoT != null && S.t - S.sgoT > 3) && S.t > 2) { S.sgo = 'walk'; SEON.wi = 0; for (const P of ESC) P.wi = 0; }
       return;
     }
-    const step = (P, path, sp, lag) => {
+    const step = (P, path, sp, lag, lead) => { // lag: 옆 벌림 (건물 밖 길 점부터만 — 안에서는 문을 그대로 지나게) · lead: 앞사람 (1.2 m 안이면 기다림)
       if (!P.vis && P.vis !== undefined) return 1;
-      const wi = P.wi || 0, q = path[min(wi, path.length - 1)], tq = [q[0] + (lag ? lag[0] : 0), 0, q[1] + (lag ? lag[1] : 0)], dx = tq[0] - P.p[0], dz = tq[2] - P.p[2], d = hypot(dx, dz);
-      if (d < .35) { if (wi >= path.length - 1) { P.pose = 'stand'; return 1; } P.wi = wi + 1; return 0; }
+      const wi = P.wi || 0, q = path[min(wi, path.length - 1)], lg = lag && wi >= SOUT ? lag : null, tq = [q[0] + (lg ? lg[0] : 0), 0, q[1] + (lg ? lg[1] : 0)], dx = tq[0] - P.p[0], dz = tq[2] - P.p[2], d = hypot(dx, dz);
+      if (lead && !lead.sd && hypot(lead.p[0] - P.p[0], lead.p[2] - P.p[2]) < 1.2) { P.pose = 'stand'; return 0; }
+      if (d < .35) { if (wi >= path.length - 1) { P.pose = 'stand'; P.sd = 1; return 1; } P.wi = wi + 1; return 0; } // sd: 끝까지 옴 (뒷사람이 더 기다리지 않음)
       P.pose = 'walk'; const v = min(d, sp * dt); P.p[0] += dx / d * v; P.p[2] += dz / d * v; P.yaw += wrap(atan2(dx, dz) - P.yaw) * min(1, dt * 6); return 0;
     };
     if (S.sgo === 'walk') {
-      const a = step(SEON, SPATH, 1.45), b = step(ESC[0], SPATH, 1.5, [-.9, -1.2]), c = step(ESC[1], SPATH, 1.5, [.9, -1.6]);
+      const a = step(SEON, SPATH, 1.45), b = step(ESC[0], SPATH, 1.5, [-.9, -1.2], SEON), c = step(ESC[1], SPATH, 1.5, [.9, -1.6], ESC[0]);
       if (a && b && c) { S.sgo = 'board'; S.sbT = S.t; }
     } else if (S.sgo === 'board') { // 차례로 문으로 들어감 → 문 닫힘 → 로터
       const u = S.t - S.sbT;
@@ -346,9 +346,12 @@ html.touch #tbr small{display:none}html.touch #tbh{left:calc(72px + var(--sl));b
   }
 
   /* ── 북한군 행동 ── */
-  function goTo(e, q, sp, dt) { // 길 찾기로 q 까지 (도착 = true)
-    const P = e.P;
-    if (!e.path || e.pt !== q) { e.path = MP().path(P.p, q); e.pi = 0; e.pt = q; }
+  function goTo(e, q, sp, dt) { // 길 찾기로 q 까지 (도착 = true) — 목표가 1.5 m 넘게 옮겨졌을 때만 다시 찾음 (0.3~0.5초에 한 번까지 · 매 프레임 새 배열이어도)
+    const P = e.P; e.pT = (e.pT || 0) + dt;
+    if (!e.path || !e.pq || e.pT > .5 && hypot(q[0] - e.pq[0], q[2] - e.pq[2]) > 1.5) {
+      const pa = e.path = MP().path(P.p, q); e.pi = 0; e.pq = q.slice(); e.pT = R() * .2;
+      while (e.pi < pa.length - 1 && MP().clearPath(P.p, pa[e.pi + 1])) e.pi++; // 곧장 갈 수 있는 다음 점부터 (지나온 길 점으로 되돌아가지 않게)
+    }
     const w = e.path[min(e.pi, e.path.length - 1)], dx = w[0] - P.p[0], dz = w[2] - P.p[2], d = hypot(dx, dz);
     if (d < .5) { if (e.pi >= e.path.length - 1) return true; e.pi++; return false; }
     const v = min(d, sp * dt); P.p[0] += dx / d * v; P.p[2] += dz / d * v; MP().collide(P.p, .28); P.p[1] = 0;
@@ -378,6 +381,8 @@ html.touch #tbr small{display:none}html.touch #tbh{left:calc(72px + var(--sl));b
     }
     if (tw) { // 감시탑: 제자리 · 탐조등 쪽을 봄 · 경보 때 사격
       P.yaw = M.spots[e.tw].yaw; e.look = P.yaw;
+      if (e.st === 'sus' && e.sus <= .05) e.st = 'post'; // 잠잠해지면 의심 풀기
+      if (e.st === 'body') { e.st = 'alert'; e.alT = 0; } // 쓰러진 동료를 봄: 내려갈 수 없으니 그 자리에서 1.1초 뒤 경보 ('body' 에 남아 '!' 만 띄우지 않게)
       if (e.st === 'alert') { if ((e.alT += dt) > 1.1) alarm('seen'); }
       if ((S.alarm || e.st === 'alert') && v > 0) shoot(e, dt); else { P.pose = 'stand'; P.aim = null; }
       P.look = v > 0 || e.st === 'sus' ? head() : null; return;
@@ -505,13 +510,16 @@ html.touch #tbr small{display:none}html.touch #tbh{left:calc(72px + var(--sl));b
         // 체력 회복 (6초 동안 안 맞으면)
         if (!S.dead && S.t - S.hurtT > 6 && S.hp < 100) S.hp = min(100, S.hp + 9 * dt);
         hud();
+        // 쓰러진 뒤 1.7초 → 실패 카드 · 호출 완료 2.2초 뒤 → 다음 구간 (게임 시계: 일시정지 메뉴가 열려 있으면 기다림 · 둘 중 하나만)
+        if (S.dead && !S.fk && S.t - S.dead > 1.7) { S.fk = 1; O.onFail ? O.onFail() : B.retry(); }
+        else if (B.on && S.phase === 'done' && !S.dead && !S.dnk && S.t - S.dnT > 2.2) { S.dnk = 1; ui.r.style.display = 'none'; O.onDone && O.onDone(); }
       } catch (e) { G.err('[tkwbase] ' + (e.stack || e)); }
     },
   }, 'story');
 
   /* ── 시험용 ── */
   B.dbg = {
-    me, E: () => E, seon: () => SEON, tp(x, z, yaw) { me.p = [x, 0, z]; if (yaw != null) me.yaw = yaw; },
+    me, E: () => E, seon: () => SEON, esc: () => ESC, tp(x, z, yaw) { me.p = [x, 0, z]; if (yaw != null) me.yaw = yaw; },
     take(k) { const it = MP().items.find(q => q.k === k && !q.got); it && take(it); }, all() { for (const it of MP().items) if (!it.got) take(it); },
     alarm: () => alarm('seen'), calm, call, hurt, state: () => ({ phase: S.phase, intel: S.intel.slice(), alarm: S.alarm, hp: Math.round(S.hp), sgo: S.sgo, radio: S.radio.slice(), kills: S.kills, sus: E.map(e => +e.sus.toFixed(2)), st: E.map(e => e.st) }),
   };

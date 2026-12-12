@@ -83,6 +83,7 @@
     B.start({ cp, obj: t => T.obj(t), note: (t, d) => T.note(t, d), onDone: () => { T.seg = ''; T._baseDone && T._baseDone(); }, onFail: failed });
   }
   async function failed() { // 'base' 에서 쓰러짐 → 실패 카드
+    if (!T.on || T.seg !== 'base') return; // 기지 구간이 이미 끝났으면 (다음 역할 카드가 떴으면) 카드를 겹치지 않음
     const r = await card([['임무 실패', 'b'], ['북한군에게 당했다', 's']], { buttons: [['체크포인트에서 다시'], ['처음 화면으로']], cls: 'fail' });
     if (r === 0) { G.tkwBase && G.tkwBase.retry(); lock(); } else toHome();
   }
@@ -92,11 +93,11 @@
     T.seg = ''; T.obj('');
   }
   function toHome() {
-    T.on = false; stopAll(); closeMenu(); G.paused = false; T._baseDone = null;
+    T.on = false; stopAll(); closeMenu(); G.paused = false; T._baseDone = null; G.sfx.duck && G.sfx.duck(0); // 일시정지 메뉴에서 왔으면 낮춘 음악 · 지속음을 되돌림 (closeMenu 는 T.on 일 때만)
     ui.card.className = ''; T.busy = 0; showHome(1);
   }
   T.home = toHome;
-  const lock = () => { if (!touch() && T.seg === 'base' && G.canvas.requestPointerLock) try { G.canvas.requestPointerLock(); } catch (e) { } };
+  const lock = () => { if (!touch() && T.seg === 'base' && G.tkwBase && G.tkwBase.live && G.tkwBase.live() && G.canvas.requestPointerLock) try { G.canvas.requestPointerLock(); } catch (e) { } }; // 걸어서 조작할 수 있을 때만 (쓰러진 뒤 · 호출을 마친 뒤에는 잡지 않음)
 
   /* ── 홈 ── */
   function showHome(v) {
@@ -194,7 +195,8 @@
     else if (k === 'Enter' || k === 'NumpadEnter') { const b = B[fi]; if (b && b.tagName === 'BUTTON') { e.preventDefault(); b.click(); } }
   });
   document.addEventListener('pointerlockchange', () => { // 고정이 풀리면 (Esc · 창 전환) → 일시정지 (걸어서 조작하는 구간 · 하늘 구간 조작 중)
-    if (document.pointerLockElement || !T.on || menu || T.busy || touch()) return;
+    if (document.pointerLockElement) { if (menu || ui.card.classList.contains('v') && ui.card.querySelector('nav')) try { document.exitPointerLock(); } catch (e) { } return; } // 늦게 잡힌 고정이 메뉴 · 버튼 카드를 가리면 바로 풂
+    if (!T.on || menu || T.busy || touch()) return;
     const A = AIR(), air = A && A.on && A.live && A.live();
     if (air || T.seg === 'base' && G.tkwBase && G.tkwBase.live && G.tkwBase.live()) openMenu('pause');
   });

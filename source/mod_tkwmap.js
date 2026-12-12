@@ -193,7 +193,7 @@
       for (const a of [-1, 1]) for (const b of [-1, 1]) box(tx + a * 1.6 - .05, 6.18, tz + b * 1.6 - .05, tx + a * 1.6 + .05, 8.5, tz + b * 1.6 + .05, C.woodD, 3, { solid: false });
       box(tx - 2, 8.5, tz - 2, tx + 2, 8.7, tz + 2, C.rust, 2, { solid: false });
       cyl(tx + sx * 1.1, tz + sz * 1.1, 7.15, 7.5, .09, 6, C.met, 4, 0);
-      S.push([tx - 1.45, 0, tz - 1.45, tx + 1.45, 8.7, tz + 1.45]);
+      S.push([tx - 1.45, 0, tz - 1.45, tx + 1.45, 6, tz + 1.45]); // 다리 사이만 막음 (발판 밑까지) — 발판 위 보초의 눈 · 몸이 상자 안에 들지 않게 (안에서 쏜 광선은 늘 막힘)
       for (let k = 0; k < 6; k++) box(tx - .2, k * 1 + .5, tz + sz * 1.35 - .04, tx + .2, k * 1 + .56, tz + sz * 1.35 + .04, C.woodD, 3, { solid: false }); // 사다리 (장식)
       M.spots.push({ o: [tx + sx * 1.1, 7.75, tz + sz * 1.1], base: atan2(-tx, -tz), yaw: atan2(-tx, -tz), pit: -.32, I: 15, cs: cos(.11), dir: [0, -1, 0], hit: [tx, 0, tz], on: 1, t: rnd() * 9 });
     }
