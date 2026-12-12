@@ -7,13 +7,23 @@
 #
 # 읽는 시크릿: BUTLER_API_KEY
 # 읽는 변수:   ITCH_USER (itch.io 사용자 이름, 없으면 API 키로 알아냄) · ITCH_GAME (기본 second-korean-wars)
+#
+# 게임 고르기 (game): skw = 제 2차 한국전쟁 (기본 — 위 그대로) · tkw = 제 3차 한국전쟁
+#   tkw: 브라우저판은 저장소의 third/index.html 을 GitHub Pages 가 그대로 보여 준다 (https://korean568.github.io/SKW/third/).
+#        여기서는 소스(source/build.js --tkw)로 다시 빌드해 커밋된 third/index.html 과 내용이 같은지만 확인하고 (앱과 웹의 버전이 맞게)
+#        아티팩트 third-korean-wars-web 으로 올린다. itch.io 에는 올리지 않는다
 name: Web build (itch.io HTML5)
 
 on:
   workflow_dispatch:
     inputs:
+      game:
+        description: "게임 · Game (skw = 제 2차 한국전쟁 · tkw = 제 3차 한국전쟁)"
+        type: choice
+        options: [skw, tkw]
+        default: skw
       push_to_itch:
-        description: "BUTLER_API_KEY 시크릿이 있으면 itch.io (html5 채널)에도 올리기"
+        description: "BUTLER_API_KEY 시크릿이 있으면 itch.io (html5 채널)에도 올리기 (제 3차 한국전쟁은 올리지 않음)"
         type: boolean
         default: true
 
@@ -24,6 +34,8 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      SKW_GAME: ${{ inputs.game || 'skw' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -41,13 +53,16 @@ jobs:
         run: npm ci
 
       - name: Build web version (web/dist)
+        if: env.SKW_GAME != 'tkw'
         run: node web/scripts/build-web.js
 
       - name: Version
         id: v
+        if: env.SKW_GAME != 'tkw'
         run: echo "v=$(node -p "require('./desktop/package.json').skwLabel")" >> "$GITHUB_OUTPUT"
 
       - name: Collect files
+        if: env.SKW_GAME != 'tkw'
         run: |
           set -e
           mkdir -p out/html5
@@ -56,14 +71,36 @@ jobs:
           ls -l out out/html5
 
       - uses: actions/upload-artifact@v4
+        if: env.SKW_GAME != 'tkw'
         with:
           name: second-korean-wars-web
           if-no-files-found: error
           path: out/
 
+      # 제 3차 한국전쟁: 소스로 빌드 → 커밋된 third/index.html 과 같은 게임인지 (압축을 푼 내용으로 비교 — gzip 바이트는 기계마다 다를 수 있음)
+      - name: Build Third Korean Wars and check third/index.html
+        if: env.SKW_GAME == 'tkw'
+        run: |
+          set -e
+          NODE_PATH="$PWD/desktop/node_modules" node source/build.js "$RUNNER_TEMP/third.html" --tkw
+          node -e '
+            const fs = require("fs"), z = require("zlib");
+            const body = (f) => { const h = fs.readFileSync(f, "utf8"), m = h.match(/"(H4sI[A-Za-z0-9+\/=]+)"/); return m ? h.replace(m[1], "") + "\n" + z.gunzipSync(Buffer.from(m[1], "base64")) : h; };
+            process.exit(body(process.argv[1]) === body(process.argv[2]) ? 0 : 1);
+          ' "$RUNNER_TEMP/third.html" third/index.html || { echo "::error::third/index.html 이 소스와 다릅니다 — node source/build.js --tkw 후 커밋"; exit 1; }
+          echo "third/index.html = 소스 빌드 · 제 3차 한국전쟁 $(node -p "require('./source/tkw-version.json').label")"
+          mkdir -p out-tkw && cp third/index.html out-tkw/index.html && ls -l out-tkw
+
+      - uses: actions/upload-artifact@v4
+        if: env.SKW_GAME == 'tkw'
+        with:
+          name: third-korean-wars-web
+          if-no-files-found: error
+          path: out-tkw/
+
   itch:
     needs: build
-    if: ${{ inputs.push_to_itch }}
+    if: ${{ inputs.push_to_itch && inputs.game != 'tkw' }} # 제 3차 한국전쟁은 itch.io 에 올리지 않음
     runs-on: ubuntu-latest
     env:
       BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}

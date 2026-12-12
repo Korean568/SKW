@@ -17,6 +17,10 @@
  *  - 밖으로 나가는 링크는 시스템 브라우저로 열고, 앱 창은 다른 주소로 이동하지 못하게 막는다.
  *
  * 디버깅: 실행할 때 --devtools 를 붙이면 개발자 도구가 열린다.
+ *
+ * 제 3차 한국전쟁(Third Korean Wars) 앱도 이 파일 그대로 (dist.js --tkw): 앱 안 package.json 의 "game": "tkw" 를 보고
+ *   자동 업데이트 주소 third/update/ · 창 제목 'Third Korean Wars' · 보이는 번호 tkwLabel · 사용자 폴더 'Third Korean Wars' 를 고른다.
+ *   개발 중(묶기 전)에는 electron . --game=tkw. 주소는 SKW 와 같은 app://skw/ (저장소 · 사용자 폴더가 달라 서로 섞이지 않음)
  */
 'use strict';
 const { app, BrowserWindow, Menu, ipcMain, protocol, net, shell, session } = require('electron');
@@ -32,6 +36,7 @@ const ORIGIN = `${SCHEME}://${HOST}`;
 const START_URL = `${ORIGIN}/index.html`;
 const APP_DIR = path.join(__dirname, 'app');
 const DEVTOOLS = process.argv.includes('--devtools');
+let PKG = {}; try { PKG = require('./package.json'); } catch (e) { /* 없음 */ }
 
 // ── 게임 자동 업데이트 (게임 = index.html 한 파일, 앱 껍데기는 그대로) ──────────────────
 //  1) 켜질 때: 전에 받아 둔 게임이 앱에 든 것보다 새것이고 minShell 이 맞으면 그것을 띄운다 (파일 sha256 도 확인)
@@ -45,9 +50,14 @@ const DEVTOOLS = process.argv.includes('--devtools');
 //  시험용: --update-base=<주소>[,<주소>…] (여러 번 가능) · --no-update · --update-every=<초> · --user-data=<폴더>
 const argv = process.argv;
 const opt = (k) => { const a = argv.find((x) => x.startsWith(`--${k}=`)); return a ? a.slice(k.length + 3) : null; };
+const GAME = (!app.isPackaged && opt('game') === 'tkw') || PKG.game === 'tkw' ? 'tkw' : 'skw'; // 제 3차 한국전쟁 앱 = 앱 안 package.json 의 "game": "tkw" (dist.js --tkw) · 묶기 전 시험은 --game=tkw
 if (opt('user-data')) app.setPath('userData', path.resolve(opt('user-data'))); // 시험용: 버리는 사용자 폴더 (진짜 프로필을 건드리지 않게)
+else if (GAME === 'tkw') app.setPath('userData', path.join(app.getPath('appData'), 'Third Korean Wars')); // 제 3차 한국전쟁: 저장 · 받은 게임을 SKW 와 다른 폴더에 (묶은 앱은 productName 으로 이미 같은 곳)
 const UPDATE_ARGS = argv.filter((a) => a.startsWith('--update-base=')).flatMap((a) => a.slice(14).split(',')).filter(Boolean).map((b) => (b.endsWith('/') ? b : b + '/'));
-const UPDATE_BASES = UPDATE_ARGS.length ? UPDATE_ARGS : [
+const UPDATE_BASES = UPDATE_ARGS.length ? UPDATE_ARGS : GAME === 'tkw' ? [
+  'https://raw.githubusercontent.com/Korean568/SKW/main/third/update/',
+  'https://korean568.github.io/SKW/third/update/',
+] : [
   'https://raw.githubusercontent.com/Korean568/SKW/main/desktop/update/',
   'https://korean568.github.io/SKW/desktop/update/',
 ];
@@ -66,8 +76,7 @@ const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // 사람에게 보이는 번호(0.xx): 앱에 든 게임은 package.json 의 skwLabel, 받은 게임은 latest.json 의 label. 이상한 글자는 버린다
 const cleanLabel = (v) => (typeof v === 'string' && /^[0-9A-Za-z.+-]{1,24}$/.test(v) ? v : '');
-let pkgLabel = '';
-try { pkgLabel = cleanLabel(require('./package.json').skwLabel); } catch (e) { /* 없음 */ }
+const pkgLabel = cleanLabel(GAME === 'tkw' ? PKG.tkwLabel : PKG.skwLabel); // 제 3차 한국전쟁 앱은 tkwLabel (source/tkw-version.json 의 label)
 let game = { version: SHELL, label: pkgLabel, file: path.join(APP_DIR, 'index.html'), buf: null }; // 지금 띄우는 게임 (buf: 받은 게임은 메모리에서 — 디스크 파일이 바뀌어도 적용 전까지 그대로)
 let ready = null, started = false, busy = null, wake = null, T0 = Date.now(); // ready = 받아 두고 아직 안 띄운 새 게임 · started = 창을 띄웠나 · wake = 시작 대기 끝내기
 const gameDir = () => path.join(app.getPath('userData'), 'game');
@@ -254,7 +263,7 @@ if (!app.requestSingleInstanceLock()) {
   const createWindow = () => {
     started = true; // 이 뒤에 받은 게임은 바로 바꾸지 않고 'ready' (지금 적용 · 다음 실행)
     win = new BrowserWindow({
-      title: 'Second Korean Wars',
+      title: GAME === 'tkw' ? 'Third Korean Wars' : 'Second Korean Wars',
       width: 1280,
       height: 720,
       minWidth: 960,

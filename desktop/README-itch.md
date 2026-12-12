@@ -17,7 +17,8 @@ PC 판에서는 게임의 데스크톱 모드(일시정지 메뉴 · 게임 끄�
 | `scripts/make-icon.js` | 게임 탭 아이콘(SVG)을 `build/icon.png` (512×512) 로 변환 (아이콘을 바꿀 때만) |
 | `build/icon.png` | 앱 아이콘 (Windows .ico · macOS .icns 는 빌드 때 자동 생성) |
 | `itch/.itch.toml` | itch 앱의 "Play" 실행 설정 (빌드 때 앱 폴더 맨 위에 들어감) |
-| `app/`, `dist/`, `node_modules/` | 빌드 때 생기는 폴더 — 커밋하지 않음 (`.gitignore`) |
+| `scripts/tkw-builder.js` · `build/tkw/` · `itch/tkw/.itch.toml` | **제 3차 한국전쟁 앱** 용 (아래 **제 3차 한국전쟁 PC 앱**): electron-builder 설정 · 아이콘 · itch 실행 설정 |
+| `app/`, `dist/`, `dist-tkw/`, `node_modules/` | 빌드 때 생기는 폴더 — 커밋하지 않음 (`.gitignore`) |
 
 ## 1. 빌드하기
 
@@ -96,6 +97,40 @@ SHA-256 을 확인한 뒤 사용자 폴더에 저장하고 그 게임을 띄웁�
   1.6.0 부터의 앱은 "새 버전 0.xx 은 앱을 새로 받아야 합니다" 와 itch.io 버튼을 보여 줍니다. (1.6.0 의 껍데기 변경은 옛 앱과 맞으므로 `MIN_SHELL` 은 1.2.0 그대로)
 - 시험: `electron . --update-base=http://127.0.0.1:8799/` 로 다른 주소에서 받게 하고(쉼표로 여러 개), `--no-update` 로 확인을 끄고,
   `--update-every=<초>` 로 다시 확인 간격을, `--user-data=<폴더>` 로 버리는 사용자 폴더를 씁니다 (진짜 프로필을 건드리지 않게).
+
+## 제 3차 한국전쟁 PC 앱 (Third Korean Wars)
+
+같은 `desktop/` 폴더 · 같은 `main.js` · `preload.js` 로 **제 3차 한국전쟁** 앱도 묶습니다. `--tkw` (또는 환경 변수 `SKW_GAME=tkw`) 를 붙이면 됩니다.
+아무것도 안 붙이면 예전과 똑같이 제 2차 한국전쟁입니다 (`package.json` 은 고치지 않음).
+
+```bash
+cd desktop
+node scripts/dist.js --linux --tkw     # 또는 SKW_GAME=tkw npm run dist:linux → dist-tkw/ThirdKoreanWars.AppImage · ThirdKoreanWars.tar.gz
+node scripts/dist.js --win --tkw       # → dist-tkw/ThirdKoreanWars.exe (설치 없이 바로 실행) · ThirdKoreanWars-Windows.zip
+node scripts/dist.js --mac --tkw       # (Mac 에서) → dist-tkw/ThirdKoreanWars-Mac-AppleSilicon.zip · ThirdKoreanWars-Mac-Intel.zip
+node scripts/prepare-app.js --tkw && npx electron . --game=tkw   # 묶지 않고 바로 실행해 보기
+```
+
+| | 제 2차 한국전쟁 (기본) | 제 3차 한국전쟁 (`--tkw`) |
+|---|---|---|
+| 게임 빌드 | `source/build.js --story` | `source/build.js --tkw` (웹판 `third/index.html` 과 같은 게임, 오프닝 한 줄만 뺌) |
+| 앱 이름 · appId | Second Korean Wars · `com.secondkoreanwars.game` | Third Korean Wars · `com.thirdkoreanwars.game` (둘 다 깔아도 섞이지 않음) |
+| 실행 파일 | `Second Korean Wars.exe` · `.app` · `second-korean-wars` | `Third Korean Wars.exe` · `.app` · `third-korean-wars` |
+| 아이콘 | `build/icon.png` | `build/tkw/icon.png` (홈 화면의 밤의 북한 기지 + III 표지 — `node scripts/make-icon.js --tkw`) |
+| 버전 | `package.json` 의 `version` · `skwLabel` | `source/tkw-version.json` 의 `version` · `label` (웹 · PC · Android · iOS 공용) |
+| 자동 업데이트 | `desktop/update/` (`npm run publish-update`) | `third/update/` (`node scripts/publish-update.js --tkw`) |
+| 사용자 폴더 | `…/Second Korean Wars` | Windows `%APPDATA%\Third Korean Wars` · macOS `~/Library/Application Support/Third Korean Wars` · Linux `~/.config/Third Korean Wars` |
+| itch.io | 올림 | **올리지 않음** (제 3차 한국전쟁 itch.io 페이지가 없음 — Desktop builds 의 game=tkw 는 itch 단계를 건너뜀) |
+
+- 묶을 때 `scripts/tkw-builder.js` 가 `package.json` 의 `"build"` 를 복사해 위 칸만 바꾼 설정을 임시 파일로 만들어 `--config` 로 넘깁니다. 앱 안 `package.json` 에는 `"game": "tkw"` · `tkwLabel` 이 들어가고, `main.js` 가 그것을 보고 업데이트 주소 · 창 제목 · 사용자 폴더를 고릅니다.
+- **버전 규칙**: `label` 은 `1.00` 꼴, `version` 은 semver. 첫 앱 = 1.00 (1.0.0). 다음 릴리스 1.01 = 1.1.0, 같은 보이는 번호로 다시 내보낼 때는 끝 수만 (1.0.1). 내부 번호는 절대 내려가면 안 됩니다 (설치된 앱은 `version` 이 커질 때만 받음).
+  보이는 번호는 홈 화면 왼쪽 아래 `v1.00` 과 **온라인 방의 버전 표**(`tkw1:1.00`)에 쓰여, 앱과 브라우저판의 보이는 번호가 같아야 함께 놀 수 있습니다 (끝 수만 다른 1.0.0 · 1.0.1 은 같은 1.00 이라 함께).
+- **게임을 고쳤을 때**: ① 소스 고침 → ② `source/tkw-version.json` 올림 → ③ `node source/build.js --tkw` (웹판 `third/index.html`) → ④ `node scripts/publish-update.js --tkw` (`third/update/game.gz` · `latest.json`, `"game": "tkw"` · `minShell` 1.0.0) → ⑤ 커밋해서 main 에 푸시.
+  그러면 브라우저판과 PC · Android · iOS 앱이 모두 새 게임이 됩니다 (앱은 켜질 때 · 30분마다 받아서, 처음 화면 왼쪽 아래 **「새 버전 준비됨 · 지금 적용」**, 다음 실행 때는 저절로 — 게임 중 · 방 안에서는 바꾸지 않음). 앱을 다시 묶는 것은 `main.js` · `preload.js` 같은 껍데기를 바꿨을 때만.
+- `third/update/` 가 main 에 올라가기 전에는 앱의 `update.log` 에 `HTTP 404` 가 남고 앱에 든 게임으로 그대로 돕니다.
+- **GitHub Actions**: Desktop builds 를 **game = tkw** 로 실행 → 아티팩트 `third-korean-wars-win` · `-mac` · `-linux`. **release** 를 켜면 태그 `tkw-v1.0.0` · 이름 **Third Korean Wars 1.00** 의 Release 를 `make_latest: false` 로 만듭니다 —
+  **"최신(latest)" Release 는 언제나 제 2차 한국전쟁**이어야 합니다 (블로그 · GAMETOPIA 버튼이 `releases/latest/download/SecondKoreanWars.*` 를 씀). 마지막 단계 "Keep latest on Second Korean Wars" 가 한 번 더 확인해 되돌립니다.
+- F11 = 전체 화면 켜기 · 끄기 (앱은 전체 화면으로 시작), 처음 화면의 **게임 종료** 로 끄기.
 
 ## 2. itch.io 프로젝트 페이지 만들기 (직접 하셔야 합니다)
 

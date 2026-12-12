@@ -1,0 +1,19 @@
+# 제 3차 한국전쟁(Third Korean Wars) PC 앱의 itch.io 앱(itch app)용 실행 설정 — dist.js --tkw 가 Windows · Linux 앱 폴더 맨 위에 .itch.toml 로 넣는다.
+# (지금은 제 3차 한국전쟁을 itch.io 에 올리지 않는다 — 나중에 itch.io 페이지를 만들면 그대로 쓰인다. SKW 것은 ../.itch.toml)
+# 문서: https://itch.io/docs/itch/integrating/manifest.html
+
+[[actions]]
+name = "play"
+path = "Third Korean Wars.exe"
+platform = "windows"
+
+[[actions]]
+name = "play"
+path = "Third Korean Wars.app"
+platform = "osx"
+
+[[actions]]
+name = "play"
+path = "third-korean-wars"
+platform = "linux"
+args = ["--no-sandbox"]
