@@ -180,8 +180,11 @@ final class SelfTest {
     try { // 페이지가 받는 안전 영역 (게임의 --sl/--sr/--sb 가 쓰는 env(safe-area-inset-*)) — 앱 쪽 safeAreaInsets 와 같아야 함
       const sa = document.createElement('div');
       sa.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)';
-      document.body.appendChild(sa); const cs = getComputedStyle(sa);
-      r.safeAreaCss = { top: parseFloat(cs.paddingTop), right: parseFloat(cs.paddingRight), bottom: parseFloat(cs.paddingBottom), left: parseFloat(cs.paddingLeft) };
+      document.body.appendChild(sa);
+      const m = () => { const cs = getComputedStyle(sa); return { top: parseFloat(cs.paddingTop), right: parseFloat(cs.paddingRight), bottom: parseFloat(cs.paddingBottom), left: parseFloat(cs.paddingLeft) }; };
+      let q = m(), w = 0; // 켠 직후에는 WebKit 이 env() 를 아직 0 으로 줄 때가 있음 (창의 안전 영역은 이미 있는데) → 0 이 아닐 때까지 최대 3초 다시 잼
+      while (!(q.top || q.right || q.bottom || q.left) && w < 3000) { await wait(200); w += 200; q = m(); }
+      r.safeAreaCss = q; r.safeAreaWaitMs = w;
       sa.remove();
       r.viewportMeta = (document.querySelector('meta[name=viewport]') || {}).content || null;
     } catch (e) { r.safeAreaError = String(e); }

@@ -42,7 +42,7 @@ if (m) {
   // 안전 영역: 페이지가 받는 env(safe-area-inset-*) = 앱의 창 safeAreaInsets (노치 · Dynamic Island · 홈 표시줄 쪽 여백 — 게임의 --sl/--sr/--sb)
   const css = m.safeAreaCss || {}, win = n.safeAreaInsets || {};
   say(['top', 'left', 'bottom', 'right'].every((k) => near(css[k], win[k])) && (n.model !== 'iPhone' || (css.left > 0 && css.right > 0)) && /viewport-fit=cover/.test(m.viewportMeta || ''),
-    '앱: 페이지의 env(safe-area-inset-*) 가 창의 안전 영역과 같음' + (n.model === 'iPhone' ? ' (iPhone 가로: 좌우 > 0)' : ''), { css, window: win, web: n.webSafeAreaInsets, err: m.safeAreaError, meta: m.viewportMeta });
+    '앱: 페이지의 env(safe-area-inset-*) 가 창의 안전 영역과 같음' + (n.model === 'iPhone' ? ' (iPhone 가로: 좌우 > 0)' : ''), { css, waitMs: m.safeAreaWaitMs, window: win, web: n.webSafeAreaInsets, err: m.safeAreaError, meta: m.viewportMeta });
   say(m.shell === n.shellVersion && m.gameVersion === m.gVersion && m.label === m.gLabel && !!m.label, 'main: 다리의 번호 (앱 · 게임 · 보이는 번호)', { shell: m.shell, game: m.gameVersion, label: m.label, G: [m.gVersion, m.gLabel] });
   say(m.pauseHook === true, 'main: window.__skwIOS (일시정지 고리)', m.audio);
   const us = m.updateStatus || {}, uc = m.updateCheck || {};
