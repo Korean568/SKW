@@ -179,6 +179,7 @@ a.dl.big:hover{background:var(--gold2);border-color:#fff1c9}
 .wipbox::before{content:"";position:absolute;left:0;right:0;top:0;height:6px;background:repeating-linear-gradient(-45deg,var(--gold) 0 10px,#1a1408 10px 20px);background-size:28.28px 6px;animation:march 1.4s linear infinite}
 @keyframes march{to{background-position:28.28px 0}}
 .wipbox b{display:block;margin-top:4px;color:var(--gold2);font-size:16px}
+.wipbox.co{border-color:#4bd28a55;background:#08120c}.wipbox.co::before{display:none}.wipbox.co b{margin-top:0;color:#7fe3a8}
 .wipbox p{margin:4px 0 0;font-size:14px;color:var(--soft)}
 
 /* 받는 방법 */
@@ -337,9 +338,9 @@ footer p{margin:10px 0 0}
             <img src="img/tkw-heli.webp" width="960" height="540" loading="lazy" decoding="async" alt="헬기장 위에서 내려다본 밤의 기지" data-ta="alt:tkwShotAlt">
             <figcaption data-t="tkwCap">첫 임무: 밤의 북한 기지에 몰래 들어가기</figcaption>
           </figure>
-          <div class="wipbox">
-            <b data-t="wipH">온라인 함께 하기 — 만드는 중</b>
-            <p data-t="wipP">지금은 혼자 할 수 있어요. 친구와 함께 하는 온라인은 지금 만들고 있어요.</p>
+          <div class="wipbox co">
+            <b data-t="wipH">친구와 함께 하기 — 최대 4명</b>
+            <p data-t="wipP">멀티플레이 → 방 만들기를 누르면 방 코드가 나와요. 친구는 방 참가에 그 코드를 넣으면 돼요. 바로 진행을 누르면 혼자서도 할 수 있어요.</p>
           </div>
         </div>
       </div>
@@ -416,14 +417,14 @@ footer p{margin:10px 0 0}
       skwShot2: '무너진 도시의 착륙장과 헬기, 분대원들',
       tkwArtAlt: '제 3차 한국전쟁 게임 화면: 밤의 북한 기지와 헬기, 탐조등',
       tkwDesc: '통일된 한반도 · 후조선의 음모를 막아라. 제 2차 한국전쟁 다음 이야기예요.',
-      tkwTags: ['지금: 혼자 하기', '온라인 함께 하기: 만드는 중', '한국어 · English'],
+      tkwTags: ['혼자 하기', '친구와 함께 최대 4명', '한국어 · English'],
       tkwPlaySub: '설치 없이 · 지금 바로 할 수 있어요',
       appsH: '앱 받기',
       appsSoon: '앱은 준비 중이에요. 지금은 브라우저에서 바로 할 수 있어요!',
       tkwShotAlt: '헬기장 위에서 내려다본 밤의 기지',
       tkwCap: '첫 임무: 밤의 북한 기지에 몰래 들어가기',
-      wipH: '온라인 함께 하기 — 만드는 중',
-      wipP: '지금은 혼자 할 수 있어요. 친구와 함께 하는 온라인은 지금 만들고 있어요.',
+      wipH: '친구와 함께 하기 — 최대 4명',
+      wipP: '멀티플레이 → 방 만들기를 누르면 방 코드가 나와요. 친구는 방 참가에 그 코드를 넣으면 돼요. 바로 진행을 누르면 혼자서도 할 수 있어요.',
       helpH: '받는 방법',
       helpLead: '내 기기를 눌러서 열어 보세요. 파일 이름에는 버전이 없어요 (새 버전도 같은 이름).',
       mine: '내 기기',
@@ -521,14 +522,14 @@ footer p{margin:10px 0 0}
       skwShot2: 'A helicopter landing zone in a ruined city, with the squad',
       tkwArtAlt: 'Third Korean Wars gameplay: a North Korean base at night with a helicopter and searchlights',
       tkwDesc: 'A unified Korea · Stop the Later Joseon plot. The story after Second Korean Wars.',
-      tkwTags: ['Now: solo', 'Online co-op: in the works', 'Korean · English'],
+      tkwTags: ['Solo', 'Up to 4 friends online', 'Korean · English'],
       tkwPlaySub: 'No install · ready to play now',
       appsH: 'Get the app',
       appsSoon: 'The apps are coming soon. You can play in your browser right now!',
       tkwShotAlt: 'The base at night, seen from above the helipad',
       tkwCap: 'First mission: sneak into a North Korean base at night',
-      wipH: 'Online co-op — in the works',
-      wipP: 'You can play solo now. Online play with friends is being built right now.',
+      wipH: 'Play with friends — up to 4',
+      wipP: 'Multiplayer → Create Room gives you a room code. Your friends type it in Join Room. Press Play Now to play alone.',
       helpH: 'How to install',
       helpLead: 'Tap your device to open the steps. File names have no version number (new versions keep the same name).',
       mine: 'Your device',
@@ -747,7 +748,7 @@ footer p{margin:10px 0 0}
     $$('.lang button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.lang === lang)));
     $('#device-t').innerHTML = device === 'other' ? esc(t('deviceUnknown')) : fill(esc(t('deviceIs')).replace('&#60;b&#62;', '<b>').replace('&#60;/b&#62;', '</b>'), { d: esc(L().dev[device]) });
     $('#skw-tags').innerHTML = L().skwTags.map(s => '<li>' + esc(s) + '</li>').join('');
-    $('#tkw-tags').innerHTML = L().tkwTags.map((s, i) => '<li' + (i === 1 ? ' class="wip"' : '') + '>' + esc(s) + '</li>').join('');
+    $('#tkw-tags').innerHTML = L().tkwTags.map((s, i) => '<li>' + esc(s) + '</li>').join('');
     $('#skw-play').href = SITE + 'play/?lang=' + lang;
     $('#tkw-play').href = SITE + 'third/?lang=' + lang;
     renderDownloads();

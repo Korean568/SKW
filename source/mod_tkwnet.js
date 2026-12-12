@@ -384,7 +384,7 @@
 
   G.register('tkwnet', {
     init() {
-      G.css(`#tkl{position:absolute;inset:0;z-index:7;display:none;place-content:center;background:#05080cf2;pointer-events:auto;font-family:system-ui,'Malgun Gothic','Apple SD Gothic Neo',sans-serif;color:#e8edf2;padding:calc(12px + var(--st,0px)) calc(16px + var(--sr,0px)) calc(12px + var(--sb,0px)) calc(16px + var(--sl,0px));overflow-y:auto}
+      G.css(`#tkl{position:absolute;inset:0;z-index:7;display:none;place-content:center;background:#05080c;pointer-events:auto;font-family:system-ui,'Malgun Gothic','Apple SD Gothic Neo',sans-serif;color:#e8edf2;padding:calc(12px + var(--st,0px)) calc(16px + var(--sr,0px)) calc(12px + var(--sb,0px)) calc(16px + var(--sl,0px));overflow-y:auto}
 #tkl.v{display:grid}#tkl .pn{width:min(520px,92vw)}#tkl section{display:none}#tkl section.v{display:block}
 #tkl h1{margin:.05em 0 .25em;font:900 clamp(38px,7vw,64px)/1 ui-monospace,Consolas,monospace;letter-spacing:.2em;color:#fff;user-select:text}
 #tkl h2{margin:0 0 .45em;font:800 clamp(20px,2.4vw,30px)/1.3 system-ui,'Malgun Gothic',sans-serif;letter-spacing:.12em;word-break:keep-all}
