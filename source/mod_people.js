@@ -263,7 +263,7 @@ let r1=cross(dwy,N);let r2=cross(N,dwx);let dt=dot(dwx,r1);if(abs(dt)>1e-14){N=n
 let fr=ss(.03,.06,h.z);let aa=px*.7+.0002;let er=abs(m-.125)<.06;let ne=f32(!er); // er = 귀
 let o=i.ii*${NB}u;let XP=pal[o+18u];let ZP=pal[o+19u];let XE=ZP[3];let qt=g.qual.x;let fd=clamp(1.0-px*1500.0,0.0,1.0); // XE = 표정 (눈썹 올림 · 미간 · 미소 · 찡그림) · fd = 세부 페이드
 al=mix(al,al*vec3f(1.08,.86,.84),fr*gs((ax-.04)/.02,(h.y+.035-.005*XE.z)/.02)*(1.0+.12*fe+.4*max(XE.z,0.0))); // 볼 (미소: 올라가고 붉어짐)
-let bd=f32(fe<.5&&(kd!=3.0||sd>.5));
+let bd=f32(fe<.5&&(kd!=3.0||sd>.5)&&ZP[2].w<.5); // ZP[2].w = 모습 변형 (1 국정원 요원: 젊음 — 수염 자국 없음)
 al=mix(al,al*vec3f(.74,.78,.84),.3*fr*ss(-.04,-.075,h.y)*bd); // 수염 자국
 if(qt>2.5){al*=1.0-.3*bd*ss(.5,.72,n3(b*2600.0))*clamp(1.0-px*2500.0,0.0,1.0)*fr*ss(-.04,-.075,h.y)*ss(.012,.02,abs(h.y+.067)+ax*.3);} // 수염 점 (3+)
 if(qt>3.5){gl=mix(gl,.48,fr*min(ss(.012,.04,h.y)*ss(.05,.02,ax)+gs(h.x/.011,(h.y+.028)/.02),1.0));} // T 존 광택 (이마 · 코)
@@ -321,13 +321,14 @@ al*=1.0-.65*ss(.0013+aa,0.0,abs(ly))*lw;al*=1.0-.3*gs((ax-.024)/.0035,ly/.0035)*
  var mc=vec3f(.035,.01,.01);mc=mix(mc,vec3f(.45,.42,.37)*(1.0-.5*ss(.35,.5,abs(fract(tx)-.5)))*(1.0-.5*ss(.006,.02,ax)),ss(.62,.7,rl)*ss(.15,.3,mo)*ss(.021,.012,ax));
  mc=mix(mc,vec3f(.17,.05,.05),ss(.35,.15,rl)*ss(.016,.006,ax));
  al=mix(al,mc,mi);sk*=1.0-mi;ao*=1.0-.5*mi;gl=mix(gl,.5,mi);}
-if(kd<1.5){let st=ss(.0055+aa,.004,abs((h.z+.012)*.936+(h.y-.04)*.351))*step(h.y,.045)*step(.03,ax+step(h.y,-.085))*ne;al=mix(al,vec3f(.02),st);sk*=1.0-st;} // 헬멧 턱끈
+if(kd<1.5&&ZP[2].w<.5){let st=ss(.0055+aa,.004,abs((h.z+.012)*.936+(h.y-.04)*.351))*step(h.y,.045)*step(.03,ax+step(h.y,-.085))*ne;al=mix(al,vec3f(.02),st);sk*=1.0-st;} // 헬멧 턱끈
 if(kd==1.0){let mk=ss(-.008,-.013,h.y-ax*.12)*ss(-.03,-.012,h.z)*ne;al=mix(al,vec3f(.012),mk);sk*=1.0-mk;cf=mk;gl=mix(gl,.1,mk);} // 검은 마스크
 }}else if(m<3.5||m==8.0||m>14.5){ // 천 (모자 8 · 치마 15 · 권총집 16 포함)
 cf=1.0;gl=.08;let up=m<2.5;let jk=up||(m<3.5&&tor); // jk = 상의 (허리 아래 밑단까지)
 if(kd<1.5){ // 특전사 흑색 대테러복: 숯색 (형태가 읽히게 순흑 아님) · 은은한 광택 · 어깨끈 · 회색 태극기(오른팔) · 부대 마크(왼팔)
-al=vec3f(.042,.044,.05);gl=.3;cf=.35;
-if(up){if(b.y>1.385&&abs(abs(b.x)-.088)<.03){al=vec3f(.03,.031,.034);gl=.36;cf=.5;}
+al=vec3f(.042,.044,.05);gl=.3;cf=.35;let vr=pal[i.ii*${NB}u+19u][2].w; // vr 1 = 국정원 요원 김민수 (제 3차 한국전쟁)
+if(vr>.5){al=select(vec3f(.03,.031,.036),vec3f(.026,.034,.056),jk);gl=.2;cf=.6;if(jk&&b.y>1.44&&b.z>.02){al=vec3f(.02,.022,.03);} // 짙은 남색 겉옷 · 숯색 바지 · 깃
+}else if(up){if(b.y>1.385&&abs(abs(b.x)-.088)<.03){al=vec3f(.03,.031,.034);gl=.36;cf=.5;}
 let u=vec2f(b.z,b.y-1.3);
 if(abs(b.x)>.2&&abs(u.x)<.026&&abs(u.y)<.02-max(-u.y-.008,0.0)*.8*step(0.0,b.x)){al=vec3f(.075,.076,.078);cf=.4;
 if(b.x<0.0){if(length(u)<.0075){al=select(vec3f(.03),vec3f(.15),u.y+u.x*.6>0.0);}if(abs(abs(u.x)-.017)<.004&&abs(abs(u.y)-.011)<.004&&fract(b.y*500.0)>.4){al=vec3f(.02);}}
@@ -346,7 +347,7 @@ al=mix(al,vec3f(.25,.02,.02),step(1.478,b.y)*step(.03,b.z)*step(.012,abs(b.x)));
 let k=fract(sd*7.0);
 al=select(mix(vec3f(.03,.035,.05),vec3f(.12,.1,.08),fract(sd*13.0)),mix(mix(vec3f(.45,.47,.5),vec3f(.1,.16,.3),k),vec3f(.35,.12,.1),step(.75,k)*.8),up);
 }else if(kd<5.5){ // 인민군 장교 (4 남 · 5 여): 고급 모직 카키, 가죽 띠·멜빵, 붉은 깃 표지, 금빛 견장, 정모
-al=vec3f(.098,.102,.06);gl=.16;cf=.35;
+al=select(vec3f(.098,.102,.06),vec3f(.045,.046,.054),pal[i.ii*${NB}u+19u][2].w>1.5);gl=.16;cf=.35; // vr 2 = 후조선 장교 고선옥: 검은 모직 (붉은 깃 · 금빛 그대로)
 if(m==16.0){al=vec3f(.07,.033,.014);gl=.5;cf=.25;if(b.y>.988){al=vec3f(.02);gl=.6;} // 권총집 · 손잡이
  if(b.y>1.3){let sx=abs(b.x);al=vec3f(.4,.29,.07);gl=.75;cf=.15;if(abs(b.z)<.006){al=vec3f(.3,.03,.02);} // 견장: 금빛 바탕 · 붉은 줄 · 별 · 단추
   if(length(vec2f(sx-.13,abs(b.z)-.015))<.006||length(vec2f(sx-.095,b.z))<.006){al=vec3f(.62,.6,.55);}}}
@@ -684,7 +685,7 @@ return vec4f(fogAt(c,i.w),1.0);
   const o=(sl*NB+4)*16;for(let k=0;k<3;k++)j[51+k]=PAL[o+k]*0+PAL[o+4+k]*YC+PAL[o+8+k]*.012+PAL[o+12+k]; // 머리 중심 (피격 판정)
   const kd=KIND[P.kind]||0,fe=fem(P,kd);P._ok=1;
   // 머리쓰개: 6 고컷 헬멧 · 7 철모 · 8 정모(장교·병사, 인민 남자는 천 모자) · 9 머리카락. 부품 비트: 1 방탄판·무릎 · 2 치마 · 4 쪽머리 · 8 권총집
-  const hg=kd<2?6:kd===2?(K[3]>.35?7:8):kd===4||kd===5||(kd===6&&!fe&&K[1]>.6)?8:9,pm=(kd<3?1:0)|(kd===4||kd===5?8:0)|(kd===5?2:0)|(fe&&kd>2?4:0)|(P.loaded===0||P.loaded===false?0:16)|(P.scope?0:64);
+  const hg=P.hg||(kd<2?6:kd===2?(K[3]>.35?7:8):kd===4||kd===5||(kd===6&&!fe&&K[1]>.6)?8:9),pm=(P.pm!=null?P.pm&15:(kd<3?1:0)|(kd===4||kd===5?8:0)|(kd===5?2:0)|(fe&&kd>2?4:0))|(P.loaded===0||P.loaded===false?0:16)|(P.scope?0:64); // P.hg · P.pm (선택, 제 3차 한국전쟁): 머리쓰개 · 부품 비트(1·2·4·8) 덮어쓰기 — 없으면 예전 그대로
   PAL.set([kd,P._r,K[0],hg,a[30],P._g[0],P._g[1],a[31],P._W?1+(+!!P._fb):0,(K[1]-.4)*.012,.96+K[2]*.09,P.curl!=null?P.curl:P.gun||P._cp==='grip'?1:P._cp==='salute'?0:.2,fe,pm,+(kd===6&&fe&&K[1]>.55),P._cv||0],(sl*NB+18)*16);
  };
  const mk=(kind,o)=>{
@@ -822,7 +823,7 @@ return vec4f(fogAt(c,i.w),1.0);
      const P=list[i];if(!P||P.vis===false||n>=MAXP-1)continue;
      step(P,t,dt);solve(P,P._a,n);GL[0].push(n);
      const j=P._j,dc=H(j[0]-c.pos[0],j[1]-c.pos[1],j[2]-c.pos[2]);gpar(n,P.gun,P,0);
-     {const X=P._ex,o=(n*NB+19)*16;PAL[o+10]=X[4];PAL[o+12]=X[0];PAL[o+13]=X[1];PAL[o+14]=X[2];PAL[o+15]=X[3]; // 표정 → 19번 칸
+     {const X=P._ex,o=(n*NB+19)*16;PAL[o+10]=X[4];PAL[o+11]=+P.vr||0;PAL[o+12]=X[0];PAL[o+13]=X[1];PAL[o+14]=X[2];PAL[o+15]=X[3]; // 표정 → 19번 칸 · 11 = 모습 변형 P.vr (선택: 0 예전 그대로 · 1 국정원 요원 · 2 후조선 장교)
       const hx=j[51]-c.pos[0],hy=j[52]-c.pos[1],hz=j[53]-c.pos[2],dh=Math.max(H(hx,hy,hz),.05);HS[hn]=n;HP[hn]=hx*cf[0]+hy*cf[1]+hz*cf[2]>-.2?pk/dh:0;HQ[hn++]=P;}
      if(!P._hid)pushG(P.gun,n,lv>=1&&dc<6);n++;
     }
@@ -845,8 +846,8 @@ return vec4f(fogAt(c,i.w),1.0);
     }
     if(fo&&n<MAXP){ // 1인칭 (카메라 기준 좌표계) — 각 묶음의 마지막 칸
      const P=FP,z=V3.norm(V3.sub(c.target,c.pos)),x=V3.norm(V3.cross(c.up,z)),y=V3.cross(z,x);
-     P._W=new Float32Array([...x,0,...y,0,...z,0,...c.pos,1]);P.gun=F.gun;P.kind=F.kind||'rok';P.loaded=F.loaded;P.scope=F.scope;P._fb=(F.cl||0)>0&&(F.body||0)>0;P.curl=F.curl;fpose(P._a);
-     solve(P,P._a,n);GL[0].push(n);gpar(n,F.gun,F,0);
+     P._W=new Float32Array([...x,0,...y,0,...z,0,...c.pos,1]);P.gun=F.gun;P.kind=F.kind||'rok';P.loaded=F.loaded;P.scope=F.scope;P._fb=(F.cl||0)>0&&(F.body||0)>0;P.curl=F.curl;P.hg=F.hg;P.pm=F.pm;fpose(P._a); // 1인칭도 같은 덮어쓰기 (F.hg · F.pm · F.vr — 없으면 예전 그대로)
+     solve(P,P._a,n);GL[0].push(n);gpar(n,F.gun,F,0);PAL[(n*NB+19)*16+11]=+F.vr||0;
      if(!(P.gun==='knife'&&F.throw>=.5))pushG(P.gun,n,1);
      const M=gm(F.gun);fpn=n;if(F.scope&&M&&M.pt&&M.pt.mount)GL[1].push(n);n++;
     }
