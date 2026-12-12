@@ -1,0 +1,15 @@
+# Cloudflare Pages 응답 헤더 (출력 폴더 = hub). GitHub Pages 는 이 파일을 쓰지 않습니다.
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Frame-Options: SAMEORIGIN
+
+# 첫 화면: 짧게 기억 (새 글자 · 링크가 5분 안에 보이게)
+/
+  Cache-Control: public, max-age=300, must-revalidate
+/index.html
+  Cache-Control: public, max-age=300, must-revalidate
+
+# 그림: 하루 기억 · 그 뒤 일주일은 옛것을 보여 주며 새로 확인
+/img/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800

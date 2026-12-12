@@ -23,6 +23,23 @@ PC · Chrome/Edge 최신 버전 권장 (WebGPU 필요).
 
 스토리 게임의 판: **PC 앱**(Windows · macOS · Linux, `desktop/`) · **Android 앱**(`android/`) · **브라우저판**(`web/`) · **iPhone · iPad 앱**(`ios/`, iOS 26 이상 — 빌드와 Simulator 시험까지 됨. 서명 없는 IPA `SecondKoreanWars.ipa` 를 GitHub Releases · itch.io(`ios` 채널)에서 받아 AltStore · SideStore · Sideloadly 로 사이드로딩: `ios/README-ios.md` 3-1. App Store · TestFlight 는 Apple 개발자 계정이 생긴 뒤). 세 앱(PC · Android · iPhone/iPad)은 같은 게임 내용 자동 업데이트(`desktop/update/`)를 씁니다.
 
+## The Korean Wars (게임 고르기 · 받기 사이트 — `hub/`)
+제 2차 한국전쟁 · 제 3차 한국전쟁 가운데 하나를 골라 브라우저에서 바로 하거나 내 기기로 받는 사이트입니다. `hub/` 폴더(`index.html` 한 파일 + `img/` 그림 + `_headers`)가 전부이고 빌드가 없습니다. 한국어가 기본이고 오른쪽 위 버튼(또는 주소 뒤 `?lang=en`)으로 영어. main 에 올리면 GitHub Pages 의 https://korean568.github.io/SKW/hub/ 에도 그대로 나옵니다.
+
+**Cloudflare Pages 에 올리기** (처음 한 번 · Cloudflare 대시보드): **Workers & Pages** → **Create** → **Pages** → **Connect to Git** → GitHub 의 `Korean568/SKW` 를 고르고 아래처럼 넣은 뒤 **Save and Deploy**. 그 뒤로는 main 에 올릴 때마다 저절로 다시 배포됩니다 (주소는 `<프로젝트 이름>.pages.dev` · 내 도메인은 **Custom domains**).
+
+| 칸 | 값 |
+|---|---|
+| Production branch | `main` |
+| Framework preset | `None` |
+| Build command | (비워 둠) |
+| Build output directory | `hub` |
+
+- **받기 링크는 고칠 필요 없음**: 페이지가 열릴 때 GitHub API(`api.github.com/repos/Korean568/SKW/releases` — 로그인 없음 · 10분 기억)에서 이름이 `Second Korean Wars` 로 시작하는 가장 새 Release(초안 · 시험판 빼고)를 찾아 그 파일로 연결하고 버전(이름 끝의 번호)을 보여 줍니다. 방문한 기기(Windows · Mac · Linux · Android · iPhone/iPad)에 맞는 파일이 맨 위에 노랗게 나오고 나머지는 「다른 기기」. API 가 안 되면(한 시간 60번 제한 등) `desktop-v2.12.2`(1.12) 파일로 연결합니다 — 이 고정 링크는 `hub/index.html` 의 `SKW_STATIC`.
+- **제 3차 한국전쟁 앱**: 이름이 `Third Korean Wars` 로 시작하는 Release 에 `ThirdKoreanWars.exe` · `ThirdKoreanWars-Windows.zip` · `-Mac-AppleSilicon.zip` · `-Mac-Intel.zip` · `.AppImage` · `.tar.gz` · `.apk` · `.ipa` 가 올라오면 그 버튼이 저절로 켜집니다 (없는 것은 「준비 중」). 버전 표시도 그 Release 이름에서 (없으면 0.1).
+- 그림(`hub/img/`)은 예고편 장면과 제 3차 한국전쟁 홈 화면을 캡처한 것입니다. 게임 · 예고편 · 개인정보처리방침 · 지원 링크는 GitHub Pages 주소(https://korean568.github.io/SKW/…)를 그대로 쓰므로, 예고편 파일 이름을 바꾸면 이 사이트도 함께 고쳐야 합니다.
+- `hub/_headers` 는 Cloudflare 기억 시간 (첫 화면 5분 · 그림 하루) — GitHub Pages 는 쓰지 않습니다.
+
 ## Ship War 조작법
 | 키 | 동작 |
 |---|---|
