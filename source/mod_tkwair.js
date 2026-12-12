@@ -997,19 +997,19 @@ html.touch #tkap small{display:none}
     // 버튼: 플레어 · 폭탄창 · 투하
     const fP = kp('KeyF') || IN.tfl || bot && s.warn && s.fl > 0 && s.flT > 1.5, bP = kp('KeyB') || IN.tbay || bot && s.ph === 'run' && !s.bayW, rP = kp('Space') || kp('Enter') || IN.tdrop || IN.click && s.ph === 'run' || bot && s.ph === 'run' && s.aligned;
     IN.tfl = IN.tbay = IN.tdrop = IN.click = 0;
-    s.flT += dt;
+    s.flT += dt; const rn = s.ph === 'run' && !s.dn && !s.xf; // 폭탄창 · 투하: 멀티플레이 격추 · 실패 중에는 못 함 (혼자는 늘 s.ph === 'run')
     if (fP && ctl && s.fl > 0 && s.flT > 1) { s.fl--; s.flT = 0; sfx('launch', { gain: .5, rate: 1.7 }); for (let i = 0; i < 6; i++) FL.push({ p: M4.point(BM, [(i - 2.5) * 2.2, -1.2, -7]), v: add(mul(vel, .82), [(R() - .5) * 50, -18 - R() * 14, (R() - .5) * 50]), t: 0, pid: MY() }); NW && netFlare(s.p, vel); }
-    if (bP && s.ph === 'run') { s.bayW = !s.bayW; sfx('door', { gain: .6, rate: .8 }); if (s.bayW) alertT('폭탄창 열림', 1.6, 'g'); }
+    if (bP && rn) { s.bayW = !s.bayW; sfx('door', { gain: .6, rate: .8 }); if (s.bayW) alertT('폭탄창 열림', 1.6, 'g'); }
     s.bay = cl(s.bay + (s.bayW ? dt : -dt) / 1.6, 0, 1);
     // 조준: 폭탄이 떨어질 땅 위의 점
     const ip = impact(s), dI = hypot(ip[0] - T[0], ip[2] - T[2]), along = dot(sub(ip, T), [sin(s.yaw), 0, cos(s.yaw)]);
-    s.aligned = s.ph === 'run' && s.bay > .95 && dI < OKR;
-    if (s.ph === 'run' && s.bay > .95 && rP && s.aligned && NG()) { if (!s.ndw) { s.ndw = s.t; G.tkwNet.send('nd', { p: M4.point(BM, BAY), v: vel.slice() }); nlog('nd'); } } // 손님: 투하 요청 → 방장이 확인 (nb 이면 모두 투하 · nx 이면 거절)
-    else if (s.ph === 'run' && s.bay > .95 && rP && s.aligned) { // 투하
+    s.aligned = rn && s.bay > .95 && dI < OKR;
+    if (rn && s.bay > .95 && rP && s.aligned && NG()) { if (!s.ndw) { s.ndw = s.t; G.tkwNet.send('nd', { p: M4.point(BM, BAY), v: vel.slice() }); nlog('nd'); } } // 손님: 투하 요청 → 방장이 확인 (nb 이면 모두 투하 · nx 이면 거절)
+    else if (rn && s.bay > .95 && rP && s.aligned) { // 투하
       s.ph = 'drop'; s.pt = 0; s.bomb = { p: M4.point(BM, BAY), v: vel.slice() }; sfx('swap', { gain: .9, rate: .7 }); alertT('이탈하라!', 2.2, 'r p'); s.bayW = 0;
       if (NH()) { s.bomb.by = 0; G.tkwNet.bcast('nb', { pid: 0, p: s.bomb.p, v: s.bomb.v }); nlog('nb:0'); } // 방장 투하 → 모두
-    } else if (s.ph === 'run' && s.bay > .95 && rP) sfx('dry', { gain: .8 });
-    if (s.ph === 'run' && along > OKR + 60 && dT < 9000) { // 지나침 → 다시 접근
+    } else if (rn && s.bay > .95 && rP) sfx('dry', { gain: .8 });
+    if (s.ph === 'run' && !s.dn && along > OKR + 60 && dT < 9000) { // 지나침 → 다시 접근 (격추 중에는 친구 뒤를 따라가므로 아님)
       alertT('목표를 지나쳤다 · 다시 접근', 2.6, 'r'); s.fade = 1;
       const a = atan2(s.p[0] - T[0], s.p[2] - T[2]) + (R() - .5) * .3; s.p = [T[0] + sin(a) * 7400, 1650, T[2] + cos(a) * 7400]; s.yaw = atan2(T[0] - s.p[0], T[2] - s.p[2]); s.yr = 0; s.cp = null;
     }
@@ -1160,22 +1160,22 @@ html.touch #tkap small{display:none}
     else if (ctl && s.lockMax > .5 && (!s.al || s.al.t <= 0 || s.al.s === '대공포 조준!')) s.al = { s: '대공포 조준!', t: .05, cls: 'p' };
     alertHUD(s);
     // 안내 줄
-    let pr = '', key = '', go = 0;
-    if (s.ph === 'fly' && s.warn > 0 && s.fl > 0) { pr = '플레어'; key = '[F]'; go = 1; }
-    else if (s.ph === 'fly' && s.lockMax > .5) { pr = '움직여서 피하라'; key = '[W A S D]'; }
-    else if (s.ph === 'run' && s.bay < .95) { pr = '폭탄창 열기'; key = '[B]'; go = !s.bayW; }
-    else if (s.ph === 'run') { if (s.aligned) { pr = '투하'; key = '[Space]'; go = 1; } else { pr = '조준점을 목표에 맞춰라'; key = '[A D]'; } }
+    let pr = '', key = '', go = 0; const up = !s.dn && !s.xf; // 멀티플레이 격추 · 실패 중: 조작 안내 · 조준점 · 단추 없음 (혼자는 늘 참)
+    if (up && s.ph === 'fly' && s.warn > 0 && s.fl > 0) { pr = '플레어'; key = '[F]'; go = 1; }
+    else if (up && s.ph === 'fly' && s.lockMax > .5) { pr = '움직여서 피하라'; key = '[W A S D]'; }
+    else if (up && s.ph === 'run' && s.bay < .95) { pr = '폭탄창 열기'; key = '[B]'; go = !s.bayW; }
+    else if (up && s.ph === 'run') { if (s.aligned) { pr = '투하'; key = '[Space]'; go = 1; } else { pr = '조준점을 목표에 맞춰라'; key = '[A D]'; } }
     tx(ui.ps[0], pr); tx(ui.ps[1], key); ui.p.classList.toggle('go', !!go); shw(ui.p, !!pr);
     // 조준점 · 목표 표시 · 카운트다운
-    const run = s.ph === 'run';
+    const run = s.ph === 'run', rn = run && up;
     if (run || s.ph === 'fly' && dT < 12000) { const q = G.project([T[0], 30, T[2]]); shw(ui.G, q[2] > 0); ui.G.style.left = q[0] + 'px'; ui.G.style.top = q[1] + 'px'; } else shw(ui.G, false);
-    if (run && s.bay > .95) { const q = G.project(ip); shw(ui.R, q[2] > 0); ui.R.style.left = q[0] + 'px'; ui.R.style.top = q[1] + 'px'; ui.R.classList.toggle('go', !!s.aligned); } else shw(ui.R, false);
+    if (rn && s.bay > .95) { const q = G.project(ip); shw(ui.R, q[2] > 0); ui.R.style.left = q[0] + 'px'; ui.R.style.top = q[1] + 'px'; ui.R.classList.toggle('go', !!s.aligned); } else shw(ui.R, false);
     if (s.ph === 'drop' && s.bomb) { const b = s.bomb, tl = (b.v[1] + sqrt(max(0, b.v[1] * b.v[1] + 2 * GB * max(0, b.p[1] - BURST)))) / GB; tx(ui.C.children[1], ' ' + max(1, Math.ceil(tl)) + ' '); shw(ui.C, true); } else shw(ui.C, false);
     let i = 0;
     if (ctl) for (const m of PJ) if (m.k === 'sam' && !m.tg && !(m.pid > 0) && i < 3) mark(i++, m.p, 'ms', ''); // 멀티플레이 방장: 친구를 노리는 미사일은 표시하지 않음
     if (ctl && dT > 2500 && abs(wrapA(atan2(T[0] - s.p[0], T[2] - s.p[2]) - s.yaw)) > .5) mark(i++, [T[0], 0, T[2]], 'ag', '목표 방향');
     for (; i < ui.mk.length; i++) mark(i, null);
-    tbtn('fire', 0); tbtn('flare', ctl, s.warn > 0); tbtn('bay', run && s.bay < .95, run && !s.bayW); tbtn('drop', run && s.bay > .95, s.aligned);
+    tbtn('fire', 0); tbtn('flare', ctl && up, s.warn > 0); tbtn('bay', rn && s.bay < .95, rn && !s.bayW); tbtn('drop', rn && s.bay > .95, s.aligned);
   }
 
   /* ════ 멀티플레이 (o.net 이 있을 때만 · G.tkwNet = mod_tkwnet) ════

@@ -22,11 +22,11 @@
       const c = ui.card, hold = o.hold != null ? o.hold : 2.6;
       c.innerHTML = lines.map(([t, k]) => `<div class=${k || 's'}>${esc(t)}</div>`).join('') + (o.buttons ? '<nav>' + o.buttons.map((b, i) => `<button data-i=${i}>${esc(b[0])}</button>`).join('') + '</nav>' : '');
       c.className = 'v' + (o.cls ? ' ' + o.cls : ''); T.busy++;
-      requestAnimationFrame(() => c.classList.add('in'));
       let fin = 0, mt = 0;
+      requestAnimationFrame(() => fin || c.classList.add('in')); // 첫 프레임 전에 닫힌 카드 (멀티플레이: 방장의 다시 하기가 바로 옴) 는 다시 나타나지 않음
       const done = r => { if (fin) return; fin = 1; if (cardF === done) cardF = null; c.classList.remove('in'); try { o.out && o.out(r); } catch (e) { G.err('[tkw] card out ' + (e.stack || e)); } setTimeout(() => { if (!c.classList.contains('in')) c.className = ''; T.busy = Math.max(0, T.busy - 1); res(r); }, 650); };
       if (o.buttons) { c.querySelectorAll('nav button').forEach(b => b.onclick = () => done(+b.dataset.i)); fi = 0; focus(c.querySelectorAll('nav button')); try { document.pointerLockElement && document.exitPointerLock(); } catch (e) { } }
-      else if (!o.wait) setTimeout(() => done(-1), (hold + .7) * 1000); // wait: 버튼 없이 T.cardEnd() 까지 (손님의 기다리는 실패 카드)
+      else setTimeout(() => done(-1), (hold + .7) * 1000);
       if (o.mid) mt = setTimeout(o.mid, 700); // 완전히 까매진 뒤 (장면 바꾸기) · o.out(r) = 걷히기 시작할 때 (다음 장면 시작)
       done.mt = () => clearTimeout(mt); cardF = done;
     });
@@ -112,14 +112,16 @@
   const crOff = () => { if (!T.cr) return; T.cr = 0; crT && cancelAnimationFrame(crT); ui.cr.style.display = 'none'; }; // 크레딧을 조용히 닫음
   const LN = { base: cs => [['스토리 · 대한민국편', 'k'], ['북한 기지 : 고선옥을 찾아서', 'b'], ['플레이어 · 국정원 요원 · ' + cs, 's'], ['K5 권총 · 주먹 · 청산가리 주사기', 'x']],
     heli: cs => [['역할 변경', 'k'], ['제808특수임무대', 'b'], ['헬리콥터 탑승', 's'], [cs, 'x']], nuke: cs => [['역할 변경', 'k'], ['CIA 요원', 'b'], [cs, 'x']] };
+  let ngo = null; // 지금 장면 {seg, e 판, cp, st 구간 시작함, cd 카드 떠 있음, fail} — 구간을 시작하기 전에 온 다시 하기 · 카드 중에 온 실패는 카드를 닫지 않고 맞춤 (늦게 온 친구)
+  const gOut = (g, ok) => { g.cd = 0; if (!ok || !g.fail) return; const f = g.fail; g.fail = ''; T.netFail(f); }; // 카드가 걷힐 때: 카드 중에 온 실패를 이제 보임
   T.netGo = (seg, o = {}) => { // 장면 카드 → (까매지면) 앞 구간을 치우고 이 구간 시작 · 끝 = 끝 카드 → 크레딧
     const N = NET0(); if (!N || !LN[seg] && seg !== 'end') return;
     T.cardEnd(); crOff(); closeMenu(); N.ui.hide(); T.on = true; showHome(0); G.sfx.init(); T._baseDone = null;
-    const e0 = N.ep, ok = () => T.on && N.ep === e0 && N.play, net = { role: N.host ? 'host' : 'guest', pid: N.pid, slot: N.pid, late: !!o.late }, cs = N.cs(N.pid);
+    const g = ngo = { seg, e: N.ep, cp: o.cp, st: +(seg === 'end'), cd: +(seg !== 'end'), fail: '' }, ok = () => T.on && ngo === g && N.ep === g.e && N.play, net = { role: N.host ? 'host' : 'guest', pid: N.pid, slot: N.pid, late: !!o.late }, cs = N.cs(N.pid);
     if (seg === 'end') { card([['제 3차 한국전쟁', 'k'], ['끝', 'b']], { hold: 2.8, mid: () => { if (ok()) stopAll(); } }).then(() => { if (!ok()) return; T.on = false; credits(1); }); return; }
-    if (seg === 'base') { card(LN.base(cs), { hold: o.late ? 1.6 : 3.4, mid: () => { if (!ok()) return; airStop(); G.tkwBase && G.tkwBase.stop(); T.obj(''); baseStart(o.cp, net); } }).then(() => { if (ok()) lock(); }); return; }
+    if (seg === 'base') { card(LN.base(cs), { hold: o.late ? 1.6 : 3.4, mid: () => { if (!ok()) return; airStop(); G.tkwBase && G.tkwBase.stop(); T.obj(''); baseStart(g.cp, net); g.st = 1; }, out: () => gOut(g, ok()) }).then(() => { if (ok() && !T.busy) lock(); }); return; }
     let p = null;
-    card(LN[seg](cs), { hold: o.late ? 1.6 : 2.4, mid: () => { if (!ok()) return; G.tkwBase && G.tkwBase.stop(); airStop(); T.obj(''); }, out: () => { if (ok()) p = airGo(seg, net); } })
+    card(LN[seg](cs), { hold: o.late ? 1.6 : 2.4, mid: () => { if (!ok()) return; G.tkwBase && G.tkwBase.stop(); airStop(); T.obj(''); }, out: () => { const k = ok(); if (k) { p = airGo(seg, net); g.st = 1; } gOut(g, k); } })
       .then(async () => { if (!p) return; const r = await p, okS = () => T.on && N.play && N.seg === seg; if (!okS()) return; if (!r) await card([[seg === 'heli' ? '헬리콥터 구간' : '핵폭탄 구간', 'b'], ['준비 중', 's']], { hold: 1.6 }); if (okS() && N.host) N.next(seg === 'heli' ? 'nuke' : 'end'); }); // 끝: 같은 구간이면 (하늘 구간 다시 하기는 판(ep)을 바꾸지만 같은 구간)
   };
   async function netFailed() { // 방장: 모두 쓰러짐 → 손님에게 알리고 (기다리는 카드) 방장 카드 → 체크포인트에서 다시 (모두) · 방으로 돌아가기
@@ -134,13 +136,27 @@
       if (c === 0) { N.toRoom(); return; }
     }
   }
-  T.netFail = seg => { // 손님: 방장이 실패를 알림 → 버튼 없는 카드 (방장이 다시 하기를 누를 때까지)
-    const N = NET(); if (!N) return; N.up(); closeMenu();
-    if (seg === 'base') card([['임무 실패', 'b'], ['북한군에게 당했다', 's'], ['방장이 다시 시작하기를 기다리는 중', 'x']], { wait: true, cls: 'fail' });
+  async function gWait(N) { // 손님 (기지): 기다리는 실패 카드 — 방장의 다시 하기 · 방으로가 T.cardEnd 로 닫음 · 방 나가기 (확인)
+    const e0 = N.ep, still = () => NET() && N.ep === e0 && T.on;
+    for (;;) {
+      const r = await new Promise(res => card([['임무 실패', 'b'], ['북한군에게 당했다', 's'], ['방장이 다시 시작하기를 기다리는 중', 'x']], { buttons: [['방 나가기']], cls: 'fail', out: res }));
+      if (!still() || r < 0) return;
+      const c = await new Promise(res => { card([['방을 나갈까요?', 's']], { buttons: [['방 나가기'], ['돌아가기']], out: res }); fi = 1; focus(ui.card.querySelectorAll('nav button')); }); // 처음 고른 단추 = 돌아가기 (Enter 두 번에 나가지 않게)
+      if (!still() || c < 0) return;
+      if (c === 0) { N.leave(); return; }
+    }
+  }
+  T.netFail = seg => { // 손님: 방장이 실패를 알림 → 기지 = 기다리는 카드 (방 나가기 단추만) · 하늘 = 그 모듈의 카드
+    const N = NET(); if (!N) return; const g = ngo;
+    if (g && g.cd && T.on) { g.fail = seg; return; } // 장면 카드 중 (늦게 온 친구): 카드가 걷힐 때 보임 (카드를 겹치지 않음)
+    N.up(); closeMenu();
+    if (seg === 'base') gWait(N);
     else { const A = AIR(); A && A.net && A.net.fail && A.net.fail(); }
   };
   T.netRetry = (seg, cp) => { // 모두 (방장 포함): 체크포인트에서 다시
-    if (!NET()) return; T.cardEnd(); closeMenu();
+    const N = NET(); if (!N) return; const g = ngo; if (g) g.fail = '';
+    if (g && g.seg === seg && !g.st && T.on) { g.e = N.ep; if (cp) g.cp = cp; return; } // 늦게 온 카드가 아직 구간을 시작하기 전: 카드는 그대로 · 새 판(ep)으로 시작
+    T.cardEnd(); closeMenu();
     if (seg === 'base') { if (G.tkwBase && G.tkwBase.on) { G.tkwBase.retry(cp); lock(); } }
     else { const A = AIR(); A && A.on && A.retry && A.retry(); }
   };

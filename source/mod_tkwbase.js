@@ -553,7 +553,7 @@ html.touch #tbr small{display:none}html.touch #tbh{left:calc(72px + var(--sl));b
   /* ── 매 프레임 ── */
   G.register('tkwbase', {
     init() {
-      addEventListener('mousemove', e => { if ((B.on) && document.pointerLockElement === G.canvas) { mouse.dx += e.movementX; mouse.dy += e.movementY; } });
+      addEventListener('mousemove', e => { if (B.on && !G.paused && document.pointerLockElement === G.canvas) { mouse.dx += e.movementX; mouse.dy += e.movementY; } }); // 멈춘 동안 (멀티플레이 손님: 방장 멈춤 · 끊김 — 고정은 그대로) 모아 두지 않음 → 다시 움직일 때 시점이 튀지 않음
       wireNet();
     },
     update(dt) {

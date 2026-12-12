@@ -16,7 +16,7 @@
   const now = () => performance.now(), wrap = a => atan2(sin(a), cos(a)), esc = s => String(s).replace(/[&<>"]/g, c => '&#' + c.charCodeAt(0) + ';');
   const toast = t => G.tkw && G.tkw.toast && G.tkw.toast(t);
   const D = { tx: 0, rx: 0, snapMax: 0, inMax: 0, drop: 0, deny: [], late: 0 };
-  const TK = new Set(), lateQ = new Set(), RP = new Map(), BK = new Map(), BU = new Map(), TG = new Map(), AV = new Map();
+  const PT = new Map(), lateQ = new Set(), RP = new Map(), BK = new Map(), BU = new Map(), TG = new Map(), AV = new Map();
   let ep = 0, play = 0, seg = '', hostPaused = 0, hostLost = 0, selfLeave = 0, failShown = 0, twOK = 0, twW = null, mxR = MAX, badHv = '', seq = 0, hseq = 0, sseq = -1, invT = 0, avOn = 0, lastPz = 0, rpF = -1, known = null, lastSnap = null;
 
   /* ── 세션 저장 키 바꾸기 (이 페이지에서만: mod_net 의 'skw-net' → 'tkw-net') ── */
@@ -28,7 +28,8 @@
     const p = m.payload || {}, h = p.hello || {}, cid = p.connectionId;
     const no = w => { try { s.send(m.src, 'ANSWER', { connectionId: cid, deny: w, hv: TV, hp: TP }); } catch (e) { } D.deny.push(w); D.deny.length > 20 && D.deny.shift(); return false; };
     if (h.g !== TAG) return no('ver');
-    if (!TK.has(String(h.tok)) && G.net.peers().length + 1 >= MAX) return no('full'); // mod_net 은 새 사람을 첫 await 전에 넣음 → 동시에 와도 넘치지 않음
+    const tk = String(h.tok), re = [...PT].some(([pid, t]) => t === tk && G.net.peers().some(p => p.pid === pid)); // 다시 참가: 아직 방에 있는 (끊긴) 자기 자리일 때만 · 나간 뒤에는 새 사람처럼 셈
+    if (!re && G.net.peers().length + 1 >= MAX) return no('full'); // mod_net 은 새 사람을 첫 await 전에 넣음 → 동시에 와도 넘치지 않음
     return true;
   }
   if (G.net) {
@@ -279,7 +280,7 @@
   function room() { if (!G.net || G.net.state !== 'room') return; show('room'); roomUI(); }
   async function create() {
     if (!G.net || !G.net.ok()) return msg('nodev');
-    selfLeave = 0; busy(''); TK.clear(); lateQ.clear(); RP.clear(); BU.clear(); ep = 0; play = 0; seg = ''; failShown = 0;
+    selfLeave = 0; busy(''); PT.clear(); lateQ.clear(); RP.clear(); BU.clear(); ep = 0; play = 0; seg = ''; failShown = 0;
     try { await G.net.create(); } catch (e) { if (selfLeave || e && /^(re|leave)$/.test(e.why)) return; return msg(e && e.why || 'net'); }
     if (!isH()) return; G.net.setSnapper(snapper); room();
   }
@@ -328,7 +329,8 @@
   /* ── 방 사건 ── */
   function onClosed(why) {
     const inGame = !!(G.tkw && (G.tkw.on || G.tkw.cr));
-    play = 0; seg = ''; hostPaused = hostLost = 0; failShown = 0; lateQ.clear(); RP.clear(); TK.clear(); BU.clear(); known = null; up(); invT = 0; avOff();
+    play = 0; seg = ''; hostPaused = hostLost = 0; failShown = 0; lateQ.clear(); RP.clear(); PT.clear(); BU.clear(); known = null; up(); invT = 0; avOff();
+    if (!inGame) G.paused = false; // 손님: 방장 멈춤 · 끊김으로 prepare 가 켠 G.paused (크레딧 뒤 방 화면) → 끔 (게임 밖에서는 늘 거짓 · 게임 중이면 netClosed · 처음 화면이 끔)
     if (G.net) { G.net.setSnapper(null); G.net.setInputer(null); }
     if (twW) { const w = twW; twW = null; w(); }
     if (selfLeave || why === 're' || why === 'fail') { selfLeave = 0; return; }
@@ -346,8 +348,8 @@
     const N = G.net; if (!N) return;
     N.onSnap(onBin);
     N.on('room', R => { if (isG()) rosterDiff(R); roomUI(); chT = 0; });
-    N.on('join', (pid, m) => { if (!isH()) return; TK.add(String(m && m.tok)); N.send(pid, { t: 'tw', g: TAG, n: MAX }); toast(`${N.cs(pid)} 참가`); if (play) lateQ.add(pid); });
-    N.on('leave', (pid, why) => { if (!isH() || why === 'replace') return; toast(`${N.cs(pid)} ${why === 'lost' || why === 'timeout' || why === 'close' || why === 'failed' ? '연결 끊김' : '나감'}`); lateQ.delete(pid); RP.delete(pid); BU.delete(pid); const h = HOOK(seg); h && h.gone && play && h.gone(pid); });
+    N.on('join', (pid, m) => { if (!isH()) return; PT.set(pid, String(m && m.tok)); N.send(pid, { t: 'tw', g: TAG, n: MAX }); toast(`${N.cs(pid)} 참가`); if (play) lateQ.add(pid); });
+    N.on('leave', (pid, why) => { if (!isH() || why === 'replace') return; toast(`${N.cs(pid)} ${why === 'lost' || why === 'timeout' || why === 'close' || why === 'failed' ? '연결 끊김' : '나감'}`); lateQ.delete(pid); RP.delete(pid); BU.delete(pid); PT.delete(pid); const h = HOOK(seg); h && h.gone && play && h.gone(pid); });
     N.on('lost', pid => { if (isH()) toast(`${N.cs(pid)} 연결 끊김`); });
     N.on('late', q => { if (isH() && q) setTimeout(() => G.net && G.net.role === 'host' && G.net.admit(q.tok, true), 50); }); // 늦게 온 친구는 언제나 들여보냄 (MAX 까지 — 다시 보내는 OFFER 도 문을 지남)
     N.on('wait', () => { if (scr === 'busy') busy('이미 시작한 방이에요 · 곧 들어가요'); });
