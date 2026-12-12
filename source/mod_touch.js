@@ -79,7 +79,11 @@
     function ctx() {
       const d = G.desktop, s1 = G.story && G.story.S, f = G.fps;
       C.n = s1 && s1.on ? 1 : [2, 3, 4, 5].find(n => G['story' + n] && G['story' + n].on) || 0;
-      C.menu = d && d.menu || G.paused ? 1 : 0; C.move = C.look = 0; C.set = '';
+      C.menu = d && d.menu || G.paused ? 1 : 0; C.move = C.look = 0; C.set = ''; C.x = null;
+      if (!C.n && T.ext) { // 다른 게임(제 3차 한국전쟁)이 지금 장면을 알려 줌: T.ext() → {n, move, look, set, use} 또는 null (SKW 에는 없음)
+        let x = null; try { x = T.ext(); } catch (e) { G.err('[touch] ' + e); }
+        if (x && x.n) { C.n = x.n; C.x = x; if (!C.menu) { C.move = x.move ? 1 : 0; C.look = x.look ? 1 : 0; C.set = x.set || ''; } return C; }
+      }
       if (C.menu || !C.n) return C;
       if (C.n === 1) {
         if (f && f.on) { if (!f.bot && !f.S.dead) { C.move = C.look = 1; C.set = 'fps'; } }
@@ -101,11 +105,11 @@
 
     /* ── 버튼: [이름, 글자, 보이는 장면, 오른쪽, 아래(또는 t = 위), 크기] ── */
     const BTN = [
-      ['fire', '사격', 'fps s5 s5g s5k', 22, 48, 82], ['aim', '조준', 'fps s2 s4 s5 s5g', 116, 20, 62], ['reload', '장전', 'fps s2 s4 s5', 120, 92, 58], ['crouch', '앉기', 'fps s5', 26, 142, 58],
-      ['plate', '방탄', 'fps s5 s5g', 100, 162, 58], ['use', '줍기', 'fps s4 s5', 192, 74, 62], ['weapon', '무기', 'fps s2 s4 s5', 132, 't40', 52], ['scope', '스코프', 'fps s5', 188, 't40', 52],
+      ['fire', '사격', 'fps s5 s5g s5k tk', 22, 48, 82], ['aim', '조준', 'fps s2 s4 s5 s5g tk', 116, 20, 62], ['reload', '장전', 'fps s2 s4 s5 tk', 120, 92, 58], ['crouch', '앉기', 'fps s5 tk', 26, 142, 58], // tk = 제 3차 한국전쟁 걸어서 조작 (T.ext)
+      ['plate', '방탄', 'fps s5 s5g', 100, 162, 58], ['use', '줍기', 'fps s4 s5 tk', 192, 74, 62], ['weapon', '무기', 'fps s2 s4 s5 tk', 132, 't40', 52], ['scope', '스코프', 'fps s5', 188, 't40', 52],
       ['mode', '모드', 'fps s5', 244, 't40', 52], // 사격 모드 (B) — 스토리 2·4 는 방아쇠가 늘 잠김(쏠 수 없음) → 사격 · 모드 버튼 없음
       ['act', '사용', 's2', 26, 60, 78], ['stab', '단검', 's3f', 22, 48, 82], ['toss', '투척', 's3f', 118, 24, 64], ['grab', '줍기', 's3 s3f', 122, 100, 60],
-      ['jump', '점프', 'fps s2 s3 s3f s4 s5', 196, 150, 58], // 점프 (Space) — 걸어서 조작하는 장면만 · 오른쪽 무리의 왼쪽 위 (줍기 · 방탄 · 장전 · 스토리 4 의 옮긴 줍기와 겹치지 않음)
+      ['jump', '점프', 'fps s2 s3 s3f s4 s5 tk', 196, 150, 58], // 점프 (Space) — 걸어서 조작하는 장면만 · 오른쪽 무리의 왼쪽 위 (줍기 · 방탄 · 장전 · 스토리 4 의 옮긴 줍기와 겹치지 않음)
     ];
     const DOWN = { // 누를 때
       fire() { firing = 1; key('ShiftLeft', 0); mev('mousedown', { button: 0, buttons: 1 }); },
@@ -276,10 +280,11 @@
         if (C.set === 's2') cls('aim', 'v', fr); // 스토리 4 의 조준은 원래 있던 버튼 (늘 보임)
         if (C.set === 's4') cls('use', 'v', wk === 'KeyE');
         if (!fr && wpn.open) picker(0);
-      } else if (C.set !== 'fps' && C.set !== 's5' && wpn.open) picker(0);
+      } else if (C.set !== 'fps' && C.set !== 's5' && C.set !== 'tk' && wpn.open) picker(0);
       if (wpn.open && now() - wpn.t > 4000 && !wpn.on) picker(0);
       if (C.set === 's2') cls('act', 'v', shown($('s2p')) || wk === 'KeyE'); // E 버튼은 하나: 이야기의 E(문 · 끌기) 또는 바닥 총 줍기
       if (C.n === 3 && C.set) cls('grab', 'v', shown($('s3p')));
+      if (C.set === 'tk') { const x = C.x || {}; cls('use', 'v', x.use || wk === 'KeyE'); cls('reload', 'hl', wk === 'KeyR'); cls('fire', 'lk', x.lock || A && A.view.lock); } // 제 3차 한국전쟁: [E] 줍기 · 무전 (T.ext 의 use)
       cls('aim', 'on', tog.aim); cls('crouch', 'on', tog.crouch);
       cls('jump', 'dim', !G.foot); // 점프할 수 없을 때 (앉음 · 컷신이 끼어듦 · 끌기 …) 흐리게
     }

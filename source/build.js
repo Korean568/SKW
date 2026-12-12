@@ -2,16 +2,19 @@
 //   node build.js                     웹판(GitHub Pages) = Ship War(해상 반격 임무)만 → ../shipwar/index.html (저장소 루트 index.html 은 shipwar/ 로 넘기는 안내 쪽)
 //   node build.js <출력> --story      스토리 게임 (스토리 1~5 · 영어 지원) — PC판(desktop/)이 이걸로 빌드함. 스토리 게임은 itch.io 에서만 배포
 //   node build.js <출력> --naval      개발용: 스토리 + Ship War 모두 (?mode=naval 로 Ship War)
+//   node build.js [출력] --tkw        새 게임 제 3차 한국전쟁(Third Korean Wars) → ../third/index.html (웹: korean568.github.io/SKW/third/) — 위 빌드들의 모듈 목록은 그대로
 //   --readable 읽기 쉬운 빌드 (디버깅용) · --raw 자기해제 압축 없이 minify 만 · --stubs 없는 모듈을 stubs.js 로 채움 (개발용)
 // 기본 빌드는 minify 한 JS 를 gzip + base64 로 담고, 브라우저 내장 DecompressionStream 으로 풀어 실행하는 자기해제 방식 (외부 라이브러리 없음)
 const fs = require('fs'), path = require('path'), zlib = require('zlib'), D = __dirname;
-const out = process.argv[2] && !process.argv[2].startsWith('--') ? process.argv[2] : path.join(D, '..', 'shipwar', 'index.html'), stubs = process.argv.includes('--stubs'), readable = process.argv.includes('--readable'), raw = process.argv.includes('--raw');
+const tkw = process.argv.includes('--tkw'); // 제 3차 한국전쟁: 아래 TKW 목록만 (없는 모듈은 건너뜀 — mod_tkwair.js 는 다른 작업에서 옴)
+const out = process.argv[2] && !process.argv[2].startsWith('--') ? process.argv[2] : path.join(D, '..', tkw ? 'third' : 'shipwar', 'index.html'), stubs = process.argv.includes('--stubs'), readable = process.argv.includes('--readable'), raw = process.argv.includes('--raw');
 const story = process.argv.includes('--story'), both = process.argv.includes('--naval');
 const NAVAL = ['ocean', 'models', 'game', 'ennav'];
 const ALL = ['gpu', 'sky', 'post', 'ocean', 'mesh', 'models', 'fx', 'audio', 'i18n', 'logo', 'brand', 'game', 'people', 'guns', 'arms', 'hazard', 'cabin', 'fps', 'village', 'story2', 'palace', 'story3', 'ruins', 'story4', 'grounds', 'story5', 'story', 'credits', 'voice', 'desktop', 'touch', 'net', 'coop', 'lobby', 'en1', 'en2', 'en3', 'en4', 'en5', 'enui', 'enarms', 'ennav', 'ennet'];
 const SHARED = ['gpu', 'sky', 'post', 'mesh', 'fx', 'audio', 'i18n', 'enui']; // 언어 모듈은 웹판(Ship War)에도 들어감
-const MODS = both ? ALL : story ? ALL.filter(m => !NAVAL.includes(m)) : ALL.filter(m => SHARED.includes(m) || NAVAL.includes(m));
-const MODE = both ? null : story ? 'story' : 'naval';
+const TKW = ['gpu', 'sky', 'post', 'mesh', 'fx', 'audio', 'i18n', 'people', 'guns', 'arms', 'ruins', 'tkw', 'tkwmap', 'tkwbase', 'tkwair', 'touch', 'enui', 'enarms', 'entkw']; // 엔진 공용 모듈 + 제 3차 한국전쟁 모듈 (SKW 이야기 · 홈 · 크레딧 · 목소리 · 앱 설정은 넣지 않음)
+const MODS = tkw ? TKW : both ? ALL : story ? ALL.filter(m => !NAVAL.includes(m)) : ALL.filter(m => SHARED.includes(m) || NAVAL.includes(m));
+const MODE = tkw ? 'story' : both ? null : story ? 'story' : 'naval';
 const strip = s => s.replace(/^'use strict';\s*/, '').trimEnd();
 const read = f => strip(fs.readFileSync(path.join(D, f), 'utf8'));
 
@@ -73,11 +76,11 @@ function unpack(z) {
 
 let code = read('core.js'); const rep = [['core', Buffer.byteLength(code)]];
 if (MODE) code = code.replace(/G\.mode = new URLSearchParams[^;]*;/, `G.mode = '${MODE}';`);
-console.log(`  빌드: ${both ? '스토리 + Ship War (개발용)' : story ? '스토리 게임 (PC판)' : 'Ship War (웹판)'}`);
+console.log(`  빌드: ${tkw ? '제 3차 한국전쟁 (Third Korean Wars)' : both ? '스토리 + Ship War (개발용)' : story ? '스토리 게임 (PC판)' : 'Ship War (웹판)'}`);
 // 스토리 게임의 버전: 게임 안에 G.LABEL (사람에게 보이는 0.xx) · G.VERSION (내부 semver, 자동 업데이트 비교용) 을 넣는다
 //   → 어떤 껍데기(PC 옛 앱 · Android · 브라우저)로 띄워도 게임이 스스로 버전을 안다. 값은 desktop/package.json 의 skwLabel · version
 //   --label=0.13 으로 덮어쓰기. Ship War 웹판에는 넣지 않는다
-if (MODE !== 'naval') {
+if (MODE !== 'naval' && !tkw) { // 제 3차 한국전쟁은 SKW 앱 버전을 넣지 않음
   let pkg = {}; try { pkg = JSON.parse(fs.readFileSync(path.join(D, '..', 'desktop', 'package.json'), 'utf8')); } catch (e) { }
   const arg = process.argv.find(a => a.startsWith('--label=')), label = arg ? arg.slice(8) : pkg.skwLabel, ver = pkg.version;
   const ok = v => typeof v === 'string' && /^[0-9A-Za-z.+-]{1,24}$/.test(v);
@@ -98,6 +101,13 @@ if (MODE === 'naval') {
   const icon = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='#0b2140'/><rect y='20' width='32' height='12' fill='#1b4f7a'/><path d='M3 19h26l-3 5H6z' fill='#a7b2bd'/><rect x='13' y='13' width='7' height='6' fill='#c3ccd5'/><rect x='16' y='8' width='1.6' height='5' fill='#c3ccd5'/><rect x='6' y='16' width='5' height='3' fill='#c3ccd5'/><path d='M3 27c3-1.5 6 1.5 9 0s6 1.5 9 0 6 1.5 9 0' stroke='#8fc1e3' stroke-width='1.4' fill='none'/></svg>";
   html = html.replace(/<title>[^<]*<\/title>/, '<title>Ship War · Second Korean Wars</title>')
     .replace('src="clkky-opening.js"', 'src="../clkky-opening.js"')// shipwar/ 폴더 안 → 오프닝은 저장소 루트의 것
+    .replace(/<link rel="icon" href="[^"]*">/, () => '<link rel="icon" href="data:image/svg+xml,' + encodeURIComponent(icon) + '">');
+}
+// 제 3차 한국전쟁: 탭 제목 · 아이콘 · 오프닝(저장소 루트의 것, 게임 이름 tkw)
+if (tkw) {
+  const icon = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='#070b12'/><circle cx='16' cy='16' r='10.5' fill='none' stroke='#c9302c' stroke-width='2'/><path d='M16 3v7M16 22v7M3 16h7M22 16h7' stroke='#e8edf2' stroke-width='2'/><text x='16' y='20' font-family='Arial' font-weight='700' font-size='11' text-anchor='middle' fill='#e8edf2'>III</text></svg>";
+  html = html.replace(/<title>[^<]*<\/title>/, '<title>Third Korean Wars · 제 3차 한국전쟁</title>')
+    .replace('src="clkky-opening.js" data-game="skw"', 'src="../clkky-opening.js" data-game="tkw"')
     .replace(/<link rel="icon" href="[^"]*">/, () => '<link rel="icon" href="data:image/svg+xml,' + encodeURIComponent(icon) + '">');
 }
 const srcKB = Buffer.byteLength(code) / 1024; let rawKB = 0;

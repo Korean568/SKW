@@ -1,0 +1,311 @@
+'use strict';
+{ /* ═══ TKW — 제 3차 한국전쟁 (Third Korean Wars): 홈 · 멀티플레이 로비 · 설정 · 크레딧 · 일시정지 · 장면 카드 · 목표 HUD · 임무 진행 (G.tkw) ═══
+     대사 없음: 글자는 목표 · 장면 카드(장 제목 · 역할 이름) · HUD 이름 · 짧은 상태 알림뿐.
+     진행: 카드(북한 기지) → 'base' 국정원 요원 김민수 (G.tkwBase) → 카드(제808특수임무대) → G.tkwAir 'heli' → 카드(CIA 요원) → G.tkwAir 'nuke' → 끝 카드 → 크레딧 → 홈
+     G.tkwAir = { on, start(seg, {onDone, obj, lang}) → bool, stop() } (다른 작업): 없으면 '준비 중' 카드를 보이고 다음으로.
+     죽으면: 실패 카드 → 체크포인트에서 다시 · 처음 화면 */
+  const D = window.skwDesktop, app = !!(D && D.platform && !/^(web|ios)$/.test(D.platform)); // 게임 종료 버튼: PC 앱(데스크톱)만
+  const $ = id => document.getElementById(id), esc = s => String(s).replace(/[&<>"]/g, c => '&#' + c.charCodeAt(0) + ';');
+  const KEY = 'tkw-cfg', ls = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem(k) || 'null'); localStorage.setItem(k, JSON.stringify(v)); } catch (e) { return null; } };
+  const cfg = Object.assign({ q: '', vol: .8, sens: 1 }, ls(KEY) || {});
+  const touch = () => document.documentElement.classList.contains('touch');
+  const T = G.tkw = { on: false, seg: '', ver: '0.1', cfg, busy: 0 };
+  let ui = {}, menu = '', panel = 'home', fi = 0, held = 0, crT = null, home = true, homeT = 0;
+
+  /* ── 장면 카드: 검은 화면에 글자 (서서히 나타나고 사라짐) — lines: [[글자, 종류 'k' 작은 위 · 'b' 큰 제목 · 's' 아래]] ── */
+  function card(lines, o = {}) {
+    return new Promise(res => {
+      const c = ui.card, hold = o.hold != null ? o.hold : 2.6;
+      c.innerHTML = lines.map(([t, k]) => `<div class=${k || 's'}>${esc(t)}</div>`).join('') + (o.buttons ? '<nav>' + o.buttons.map((b, i) => `<button data-i=${i}>${esc(b[0])}</button>`).join('') + '</nav>' : '');
+      c.className = 'v' + (o.cls ? ' ' + o.cls : ''); T.busy++;
+      requestAnimationFrame(() => c.classList.add('in'));
+      const done = r => { c.classList.remove('in'); setTimeout(() => { if (!c.classList.contains('in')) c.className = ''; T.busy = Math.max(0, T.busy - 1); res(r); }, 650); };
+      if (o.buttons) { c.querySelectorAll('nav button').forEach(b => b.onclick = () => done(+b.dataset.i)); fi = 0; focus(c.querySelectorAll('nav button')); try { document.pointerLockElement && document.exitPointerLock(); } catch (e) { } }
+      else setTimeout(() => done(-1), (hold + .7) * 1000);
+      o.mid && setTimeout(o.mid, 700); // 완전히 까매진 뒤 (장면 바꾸기)
+    });
+  }
+  T.card = card;
+  /* ── 목표 HUD · 짧은 알림 ── */
+  T.obj = (t, sub) => {
+    const o = ui.obj; if (!o) return;
+    if (!t) { o.style.display = 'none'; o._t = ''; return; }
+    if (o._t !== t) { o._t = t; o.querySelector('p').textContent = t; o.classList.remove('nw'); void o.offsetWidth; o.classList.add('nw'); T.sub(''); }
+    if (sub != null) T.sub(sub); o.style.display = 'block';
+  };
+  T.sub = t => { const s = ui.obj && ui.obj.querySelector('small'); if (s && s._t !== t) { s._t = t; s.textContent = t; } }; // 목표 아래 작은 줄 (바뀔 때만)
+  T.note = (t, d = 2.6) => { const n = ui.note; if (!n) return; n.textContent = t; n.classList.add('v'); clearTimeout(n._t); n._t = setTimeout(() => n.classList.remove('v'), d * 1000); };
+
+  /* ── 진행 ── */
+  const AIR = () => G.tkwAir && typeof G.tkwAir.start === 'function' ? G.tkwAir : null;
+  function air(seg) { // G.tkwAir 구간 — 끝나면 resolve (없거나 시작 못 하면 '준비 중' 카드)
+    return new Promise(res => {
+      const A = AIR(); let ok = false;
+      if (A) try { T.seg = seg; ok = !!A.start(seg, { onDone: () => { T.seg = ''; res(1); }, obj: t => T.obj(t), lang: G.lang || 'ko' }); } catch (e) { G.err('[tkw] tkwAir.start ' + (e.stack || e)); ok = false; }
+      if (!ok) { T.seg = ''; card([[seg === 'heli' ? '헬리콥터 구간' : '핵폭탄 구간', 'b'], ['준비 중', 's']], { hold: 1.6 }).then(() => res(0)); }
+    });
+  }
+  async function run(from) {
+    T.on = true; showHome(0); G.sfx.init(); G.sfx.music('calm');
+    const at = s => ['base', 'heli', 'nuke'].indexOf(from) <= ['base', 'heli', 'nuke'].indexOf(s);
+    try {
+      if (at('base')) {
+        await card([['스토리 · 대한민국편', 'k'], ['북한 기지 : 고선옥을 찾아서', 'b'], ['플레이어 · 국정원 요원 김민수', 's'], ['K5 권총 · 주먹 · 청산가리 주사기', 'x']], { hold: 3.4, mid: () => baseStart() });
+        await new Promise(res => { T._baseDone = res; });
+        if (!T.on) return;
+      }
+      if (at('heli')) {
+        await card([['역할 변경', 'k'], ['제808특수임무대', 'b'], ['헬리콥터 탑승', 's']], { hold: 2.4, mid: () => { G.tkwBase && G.tkwBase.stop(); T.obj(''); } });
+        if (!T.on) return; await air('heli'); if (!T.on) return;
+      }
+      if (at('nuke')) {
+        await card([['역할 변경', 'k'], ['CIA 요원', 'b']], { hold: 2.4, mid: () => { G.tkwBase && G.tkwBase.stop(); T.obj(''); } });
+        if (!T.on) return; await air('nuke'); if (!T.on) return;
+      }
+      await card([['제 3차 한국전쟁', 'k'], ['끝', 'b']], { hold: 2.8, mid: () => { stopAll(); } });
+      if (!T.on) return;
+      T.on = false; credits(1);
+    } catch (e) { G.err('[tkw] run ' + (e.stack || e)); }
+  }
+  T.start = from => { if (T.on) return; run(from || 'base'); };
+  function baseStart(cp) {
+    const B = G.tkwBase; if (!B) { T._baseDone && T._baseDone(); return; }
+    T.seg = 'base';
+    B.start({ cp, obj: t => T.obj(t), note: (t, d) => T.note(t, d), onDone: () => { T.seg = ''; T._baseDone && T._baseDone(); }, onFail: failed });
+  }
+  async function failed() { // 'base' 에서 쓰러짐 → 실패 카드
+    const r = await card([['임무 실패', 'b'], ['북한군에게 당했다', 's']], { buttons: [['체크포인트에서 다시'], ['처음 화면으로']], cls: 'fail' });
+    if (r === 0) { G.tkwBase && G.tkwBase.retry(); lock(); } else toHome();
+  }
+  function stopAll() {
+    try { G.tkwBase && G.tkwBase.stop(); } catch (e) { G.err('[tkw] ' + e); }
+    try { const A = AIR(); A && A.on && A.stop(); } catch (e) { G.err('[tkw] tkwAir.stop ' + e); }
+    T.seg = ''; T.obj('');
+  }
+  function toHome() {
+    T.on = false; stopAll(); closeMenu(); G.paused = false; T._baseDone = null;
+    ui.card.className = ''; T.busy = 0; showHome(1);
+  }
+  T.home = toHome;
+  const lock = () => { if (!touch() && T.seg === 'base' && G.canvas.requestPointerLock) try { G.canvas.requestPointerLock(); } catch (e) { } };
+
+  /* ── 홈 ── */
+  function showHome(v) {
+    home = !!v; ui.ov.style.display = v ? '' : 'none';
+    if (v) { panel = 'home'; setPanel('home'); G.sfx.music && G.sfx.music('calm'); }
+    G.tkwBase && G.tkwBase.ambient && G.tkwBase.ambient(home);
+  }
+  function setPanel(p) {
+    panel = p; ui.ov.querySelectorAll('[data-p]').forEach(e => e.style.display = e.dataset.p === p ? '' : 'none');
+    fi = 0; focus(ui.ov.querySelectorAll(`[data-p=${p}] button:not([disabled])`));
+  }
+  function focus(L) { L = [...L]; L.forEach((b, i) => b.classList.toggle('f', i === fi)); return L; }
+  const curButtons = () => menu ? [...ui.menu.querySelectorAll('.pg:not([hidden]) button, .pg:not([hidden]) input')].filter(b => b.offsetParent) : ui.card.classList.contains('v') ? [...ui.card.querySelectorAll('nav button')] : home ? [...ui.ov.querySelectorAll(`[data-p=${panel}] button`)].filter(b => b.offsetParent) : [];
+  function toast(t) { const e = ui.toast; e.textContent = t; e.classList.add('v'); clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove('v'), 1800); }
+  function act(a) {
+    G.sfx.init();
+    if (a === 'mp') setPanel('mp');
+    else if (a === 'set') openMenu('set');
+    else if (a === 'cr') credits(0);
+    else if (a === 'quit') { try { D && D.quit ? D.quit() : window.close(); } catch (e) { } }
+    else if (a === 'mk' || a === 'jn') toast('준비 중');
+    else if (a === 'go') T.start('base');
+    else if (a === 'bk') setPanel('home');
+  }
+
+  /* ── 설정 · 일시정지 (같은 창: 쪽 'pause' · 'set') ── */
+  const QL = [['자동', ''], ['낮음', 'Low'], ['보통', 'Medium'], ['높음', 'High'], ['최고', 'Max']];
+  function openMenu(m) {
+    if (m === 'pause' && (!T.on || menu)) return;
+    const was = menu; menu = m; ui.menu.style.display = 'grid'; ui.menu.querySelectorAll('.pg').forEach(p => p.hidden = p.dataset.m !== m);
+    if (T.on && !was) { G.paused = true; G.sfx.duck && G.sfx.duck(1); }
+    try { document.pointerLockElement && document.exitPointerLock(); } catch (e) { }
+    syncSet(); fi = 0; focus(curButtons());
+  }
+  function closeMenu() { if (!menu) return; menu = ''; ui.menu.style.display = 'none'; if (T.on) { G.paused = held ? true : false; G.keys = {}; G.sfx.duck && G.sfx.duck(0); } }
+  function resume() { closeMenu(); lock(); }
+  function back() { if (menu === 'set' && T.on) openMenu('pause'); else if (menu === 'set') closeMenu(); else if (menu === 'pause') resume(); }
+  function syncSet() {
+    const r = ui.menu;
+    r.querySelectorAll('[data-q]').forEach(b => b.classList.toggle('on', (b.dataset.q || '') === (cfg.q || '')));
+    r.querySelector('[data-k=vol]').value = cfg.vol; r.querySelector('[data-k=vol]+output').textContent = Math.round(cfg.vol * 100) + '%';
+    r.querySelector('[data-k=sens]').value = cfg.sens; r.querySelector('[data-k=sens]+output').textContent = cfg.sens.toFixed(1) + 'x';
+    r.querySelectorAll('[data-l]').forEach(b => b.classList.toggle('on', b.dataset.l === (G.lang || 'ko')));
+  }
+  function applyCfg() { G.sfx.volume && G.sfx.volume(cfg.vol); ls(KEY, cfg); }
+  // mod_touch 가 쓰는 껍데기 (일시정지 버튼 · 세로 화면 멈춤 · 안드로이드 뒤로 가기)
+  G.desktop = {
+    get menu() { return menu; }, cfg, web: !app,
+    pause() { openMenu('pause'); }, resume, back, settings() { openMenu('set'); }, toTitle: toHome,
+    hold(v) { v = v ? 1 : 0; if (v === held) return; held = v; if (v && T.on) G.paused = true; else if (!v && T.on && !menu) { G.paused = false; G.keys = {}; } }, // 바뀔 때만 (mod_touch 가 자주 부름)
+    held: () => !!held,
+  };
+
+  /* ── 크레딧 (끝 · 홈에서) ── */
+  const CAST = [['김민수', '국정원 요원 · 김민철의 남동생', 1], ['고선옥', '후조선 장교 · 고혁명의 여동생'], ['김민철', '김민수의 형'], ['고혁명', '고선옥의 오빠'], ['북한군 병사들', '북한 기지'], ['제808특수임무대', ''], ['군사경찰 특수임무대 (SDT)', ''], ['경찰특공대 (SOU)', ''], ['CIA', ''], ['FBI', '']];
+  function credits(end) {
+    const c = ui.cr; showHome(0); G.sfx.init(); G.sfx.music('credits', 1.2);
+    c.querySelector('.in').innerHTML = `<div class=lg><b>THIRD</b><b>KOREAN WARS</b><small>제 3차 한국전쟁</small></div>`
+      + `<section><h3>개발사</h3><p class=n>CLKKY STUDIO</p></section>`
+      + `<section><h3>총괄</h3><h4>총괄 디렉터</h4><p class=n>조*준</p></section>`
+      + `<section><h3>프로그래밍 · 그래픽 · 사운드</h3><p class=n>Claude Code (Anthropic)</p></section>`
+      + `<section><h3>연출</h3><h4>스토리 기획</h4><p class=n>조*준</p></section>`
+      + `<section><h3>이야기</h3><p class=c>북한 기지 : 고선옥을 찾아서<span><i> · </i>대한민국편</span></p></section>`
+      + `<section><h3>등장인물</h3>${CAST.map(([n, r, pl]) => `<div class=r><b>${esc(n)}</b><small>${pl ? '<em>플레이어</em>' : ''}${r ? `<span>${esc(r)}</span>` : ''}</small></div>`).join('')}</section>`
+      + `<section><h3>등장 무기</h3><div class=w><span>K5 권총</span><span>주먹</span><span>청산가리 주사기</span><span>무전기</span></div></section>`
+      + `<section><h3>만든 방법</h3><p class=m>자체 제작 WebGPU 엔진</p><p class=m>모델 · 텍스처 · 음악 · 효과음은 모두 코드로 만들었습니다</p></section>`
+      + `<div class=ty><p>플레이해 주셔서 감사합니다</p><small>© 2026 CLKKY STUDIO</small></div>`;
+    c.style.display = 'block'; c.classList.remove('out'); const inr = c.querySelector('.in'); inr.style.transform = 'translateY(100vh)';
+    const t0 = performance.now(); crT && cancelAnimationFrame(crT);
+    const H = () => inr.scrollHeight + innerHeight * .5, dur = 52;
+    const step = () => {
+      const u = Math.min(1, (performance.now() - t0) / 1000 / dur), e = u < .9 ? u / .9 * .93 : .93 + .07 * (1 - (1 - (u - .9) / .1) ** 2);
+      inr.style.transform = `translateY(${innerHeight - e * H()}px)`;
+      if (u < 1 && c.style.display === 'block') crT = requestAnimationFrame(step); else if (u >= 1) setTimeout(closeCredits, 2500);
+    };
+    crT = requestAnimationFrame(step); T.cr = 1;
+  }
+  function closeCredits() { if (!T.cr) return; T.cr = 0; crT && cancelAnimationFrame(crT); ui.cr.style.display = 'none'; G.sfx.music('calm', 1.5); showHome(1); }
+  T.credits = credits;
+
+  /* ── 입력: 메뉴 키보드 · Esc · 포인터 고정 ── */
+  addEventListener('keydown', e => {
+    if (e.repeat && !/^Arrow/.test(e.code)) return;
+    const B = curButtons(), k = e.code;
+    if (T.cr) { if (k === 'Escape' || k === 'Enter' || k === 'Space') { e.preventDefault(); closeCredits(); } return; }
+    if (k === 'Escape') {
+      if (menu) { e.preventDefault(); back(); return; }
+      if (T.on && !T.busy) { e.preventDefault(); openMenu('pause'); return; }
+      if (home && panel !== 'home') { setPanel('home'); return; }
+      return;
+    }
+    if (!B.length || !(menu || home || ui.card.classList.contains('v'))) return;
+    if (T.on && !menu && !ui.card.classList.contains('v')) return;
+    if (k === 'ArrowDown' || k === 'ArrowUp') { e.preventDefault(); fi = (fi + (k === 'ArrowDown' ? 1 : B.length - 1)) % B.length; focus(B); }
+    else if (k === 'Enter' || k === 'NumpadEnter') { const b = B[fi]; if (b && b.tagName === 'BUTTON') { e.preventDefault(); b.click(); } }
+  });
+  document.addEventListener('pointerlockchange', () => { // 고정이 풀리면 (Esc · 창 전환) → 일시정지 (걸어서 조작하는 구간만)
+    if (!document.pointerLockElement && T.on && T.seg === 'base' && !menu && !T.busy && !touch() && G.tkwBase && G.tkwBase.live && G.tkwBase.live()) openMenu('pause');
+  });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && T.on && !menu && !touch()) openMenu('pause'); });
+  // 터치 (mod_touch): 지금 장면이 어떤 조작인지
+  const tExt = () => {
+    if (!T.on || T.busy || ui.card.classList.contains('v')) return T.on ? { n: 'tkw' } : null;
+    if (T.seg === 'base' && G.tkwBase && G.tkwBase.touch) return Object.assign({ n: 'tkw' }, G.tkwBase.touch());
+    const A = AIR(); if (A && A.on) return Object.assign({ n: 'tkw', look: 1 }, A.touch ? A.touch() : {});
+    return { n: 'tkw' };
+  };
+
+  /* ── 홈 배경: 밤의 기지 위를 천천히 도는 카메라 ── */
+  function homeCam(dt) {
+    homeT += dt; const M = G.tkwMap; if (!M) return;
+    M.on = true; M.alarm = 0; M.sweep(dt);
+    const a = homeT * .045 + 2.2, r = 74, c = G.cam;
+    c.pos = [Math.sin(a) * r, 26 + 4 * Math.sin(homeT * .11), Math.cos(a) * r - 4]; c.target = [Math.sin(a + .9) * 14, 2, Math.cos(a + .9) * 10 + 6]; c.up = [0, 1, 0]; c.fov = .9; c.near = .3;
+    G.shadowFocus = [0, 0, 0]; G.shadowRange = 80;
+  }
+
+  G.register('tkw', {
+    init() {
+      G.css(`#ov.tkh{position:absolute;inset:0;display:grid;grid-template-columns:minmax(0,1fr);align-content:center;padding:0 7vw;background:linear-gradient(90deg,#000c 0%,#0008 38%,#0000 70%);pointer-events:auto;font-family:system-ui,'Malgun Gothic','Apple SD Gothic Neo',sans-serif;color:#e8edf2}
+#ov.tkh .tt small{display:block;font:800 clamp(13px,1.5vw,20px)/1 system-ui;letter-spacing:.5em;color:#c9302c}
+#ov.tkh h1{margin:.12em 0 0;font:900 clamp(40px,6.4vw,104px)/.95 system-ui,'Malgun Gothic',sans-serif;letter-spacing:.02em;color:#f2f5f8;text-shadow:0 4px 30px #000}
+#ov.tkh h1 b{display:block;font-weight:900}#ov.tkh h1 b+b{color:#d8dde3}
+#ov.tkh .su{margin:.5em 0 0;font:700 clamp(15px,1.8vw,26px) system-ui,'Malgun Gothic',sans-serif;letter-spacing:.32em;color:#c9d2db}
+#ov.tkh .tg{margin:.9em 0 0;font-size:clamp(12px,1.05vw,15px);letter-spacing:.12em;color:#8796a6}
+#ov.tkh nav{display:grid;justify-items:start;gap:.35em;margin-top:2.2em}
+#ov.tkh nav button,#tkm button,#tkcard nav button{font:700 clamp(15px,1.45vw,21px) system-ui,'Malgun Gothic',sans-serif;letter-spacing:.14em;color:#dfe6ee;background:none;border:0;border-left:3px solid #fff0;padding:.45em 1.1em .45em .9em;cursor:pointer;text-align:left;transition:all .15s}
+#ov.tkh nav button:hover,#ov.tkh nav button.f,#tkm button.f,#tkm button:hover,#tkcard nav button.f,#tkcard nav button:hover{color:#fff;border-left-color:#c9302c;background:linear-gradient(90deg,#c9302c33,#0000);padding-left:1.3em}
+#ov.tkh nav button small{margin-left:.8em;font-size:.68em;letter-spacing:.08em;color:#8796a6}
+#ov.tkh nav .pri{color:#fff;background:linear-gradient(90deg,#c9302c55,#0000)}
+#ov.tkh .mp p{max-width:30em;margin:.4em 0 0;font-size:clamp(12px,1.1vw,15px);line-height:1.6;color:#9fb1c4}
+#ov.tkh h2{margin:1.2em 0 0;font:800 clamp(20px,2.2vw,32px) system-ui,'Malgun Gothic',sans-serif;letter-spacing:.2em}
+#ov.tkh .ver{position:absolute;left:7vw;bottom:14px;font:11px ui-monospace,monospace;color:#6b7a8a}
+#ov.tkh .k{margin-top:2.2em;font-size:12px;color:#6b7a8a;letter-spacing:.06em}
+#ov.tkh .lng{top:auto;bottom:14px;right:14px}
+#tkt{position:absolute;left:50%;bottom:14%;transform:translateX(-50%);padding:.5em 1.4em;border-radius:8px;background:#000c;border:1px solid #fff3;color:#fff;font:600 15px system-ui,'Malgun Gothic',sans-serif;opacity:0;transition:opacity .25s;pointer-events:none;z-index:9}#tkt.v{opacity:1}
+#tkcard{position:absolute;inset:0;z-index:8;display:none;place-content:center;justify-items:center;gap:.5em;background:#000;color:#e8edf2;text-align:center;opacity:0;transition:opacity .6s;pointer-events:auto;font-family:system-ui,'Malgun Gothic','Apple SD Gothic Neo',sans-serif;padding:0 6vw}
+#tkcard.v{display:grid}#tkcard.in{opacity:1}
+#tkcard .k{font:700 clamp(12px,1.3vw,17px) system-ui;letter-spacing:.45em;color:#c9302c}
+#tkcard .b{font:900 clamp(30px,5vw,72px)/1.1 system-ui,'Malgun Gothic',sans-serif;letter-spacing:.06em;word-break:keep-all}
+#tkcard .s{font:600 clamp(14px,1.7vw,22px) system-ui,'Malgun Gothic',sans-serif;letter-spacing:.2em;color:#b9c4cf}
+#tkcard .x{margin-top:1.2em;font:500 clamp(11px,1.1vw,14px) system-ui;letter-spacing:.18em;color:#7d8b99}
+#tkcard nav{display:grid;gap:.3em;margin-top:1.6em;justify-items:center}#tkcard.fail .b{color:#ff6b5c}
+#tko{position:absolute;left:calc(18px + var(--sl,0px));top:calc(16px + var(--st,0px));max-width:min(440px,46vw);display:none;padding:.55em .95em .6em;border-left:3px solid #c9302c;background:linear-gradient(90deg,#000b,#0000);color:#fff;font-family:system-ui,'Malgun Gothic',sans-serif;pointer-events:none}
+#tko b{display:block;font:800 11px system-ui;letter-spacing:.35em;color:#ff8a7a}#tko p{margin:.2em 0 0;font:700 clamp(13px,1.25vw,17px)/1.45 system-ui,'Malgun Gothic',sans-serif;word-break:keep-all}#tko small{display:block;margin-top:.25em;font:600 12px system-ui;color:#c9d2db;letter-spacing:.06em}#tko small:empty{display:none}
+#tko.nw{animation:tkon 1.2s}@keyframes tkon{0%{background:linear-gradient(90deg,#c9302ccc,#0000)}100%{background:linear-gradient(90deg,#000b,#0000)}}
+#tkn{position:absolute;left:50%;top:18%;transform:translateX(-50%);padding:.35em 1.1em;border-radius:6px;background:#000a;color:#fff;font:700 clamp(13px,1.3vw,17px) system-ui,'Malgun Gothic',sans-serif;letter-spacing:.06em;opacity:0;transition:opacity .3s;pointer-events:none;white-space:nowrap}#tkn.v{opacity:1}
+#tkm{position:absolute;inset:0;z-index:7;display:none;place-content:center;background:#000d;color:#e8edf2;pointer-events:auto;font-family:system-ui,'Malgun Gothic',sans-serif}
+#tkm .pg{min-width:min(560px,86vw)}#tkm h2{margin:0 0 .6em;font:800 clamp(24px,3vw,40px) system-ui,'Malgun Gothic',sans-serif;letter-spacing:.2em}
+#tkm .row{display:grid;grid-template-columns:8.5em 1fr;align-items:center;gap:.8em;margin:.55em 0;font-size:15px}#tkm .row>span{color:#9fb1c4;letter-spacing:.08em}
+#tkm .row div{display:flex;flex-wrap:wrap;gap:.35em;align-items:center}#tkm .row div button{font-size:14px;padding:.35em .9em;border:1px solid #fff3;border-radius:6px;letter-spacing:.06em}#tkm .row div button.on{background:#e8edf2;color:#0b0f14;border-color:#fff}
+#tkm input[type=range]{width:min(260px,40vw);accent-color:#c9302c}#tkm output{min-width:3.5em;color:#c9d2db;font:13px ui-monospace,monospace}
+#tkm .bk{margin-top:1.2em}
+#tkc{position:absolute;inset:0;z-index:8;display:none;overflow:hidden;background:#000;color:#e8edf2;text-align:center;pointer-events:auto;font-family:system-ui,'Malgun Gothic',sans-serif}
+#tkc .in{position:absolute;left:0;right:0;top:0;will-change:transform}#tkc .lg b{display:block;font:900 clamp(34px,5vw,70px)/1 system-ui;letter-spacing:.06em}#tkc .lg small{display:block;margin-top:.5em;font:700 18px system-ui,'Malgun Gothic',sans-serif;letter-spacing:.3em;color:#9fb1c4}
+#tkc section{margin:4.5em auto 0;max-width:640px}#tkc h3{margin:0 0 .9em;font:700 13px system-ui;letter-spacing:.45em;color:#c9302c}#tkc h4{margin:.9em 0 .2em;font:500 13px system-ui,'Malgun Gothic',sans-serif;color:#8796a6;letter-spacing:.1em}
+#tkc .n{margin:0;font:800 clamp(18px,2vw,26px) system-ui,'Malgun Gothic',sans-serif}#tkc .c{font:700 18px system-ui,'Malgun Gothic',sans-serif}#tkc .c span{display:block;font-size:14px;color:#9fb1c4}#tkc .c i{display:none}
+#tkc .r{margin:.7em 0}#tkc .r b{display:block;font:800 19px system-ui,'Malgun Gothic',sans-serif}#tkc .r small{display:block;color:#8796a6;font-size:13px}#tkc .r em{margin-right:.6em;font-style:normal;color:#ff8a7a}
+#tkc .w{display:flex;flex-wrap:wrap;justify-content:center;gap:.5em 1.2em;font:600 15px system-ui,'Malgun Gothic',sans-serif}#tkc .m{margin:.3em 0;color:#b9c4cf}
+#tkc .ty{margin:9em 0 6em}#tkc .ty p{font:800 24px system-ui,'Malgun Gothic',sans-serif}#tkc .ty small{color:#6b7a8a}
+#tkc .sk{position:absolute;right:16px;bottom:14px;padding:.5em 1.1em;border:1px solid #fff4;border-radius:7px;background:#0008;color:#c9d2db;font:600 13px system-ui,'Malgun Gothic',sans-serif;cursor:pointer;z-index:2}
+html.touch #ov.tkh{padding:calc(14px + var(--st)) calc(5vw + var(--sr)) calc(14px + var(--sb)) calc(6vw + var(--sl));align-content:safe center;overflow-y:auto;background:linear-gradient(90deg,#000d,#0009 55%,#0003)}
+html.touch #ov.tkh nav button{min-height:44px}html.touch #ov.tkh .lng{position:absolute;grid-column:auto;grid-row:auto;bottom:calc(10px + var(--sb));right:calc(12px + var(--sr))}
+html.touch #ov.tkh .tk{position:absolute;right:calc(14px + var(--sr));top:calc(54px + var(--st));grid-column:auto;grid-row:auto;max-width:22em;text-align:right;font-size:12px;line-height:1.6;color:#8796a6}
+html.touch #tkm button{min-height:44px}html.touch #ov.tkh .k{display:none}html.touch #tko{left:calc(66px + var(--sl,0px));max-width:min(400px,44vw)}@media(max-height:480px){#ov.tkh nav{margin-top:1em;gap:0}#ov.tkh .tg{display:none}#ov.tkh h1{font-size:clamp(30px,5vw,56px)}}`);
+      // 홈
+      ui.ov = G.el('div', { id: 'ov', className: 'tkh', innerHTML:
+        `<div data-p=home><div class=tt><small data-i18n-skip>CLKKY STUDIO</small><h1 data-i18n-skip><b>THIRD</b><b>KOREAN WARS</b></h1><p class=su>제 3차 한국전쟁</p><p class=tg>통일된 한반도 · 후조선의 음모를 막아라</p></div>`
+        + `<nav><button data-a=mp class=pri>멀티플레이</button><button data-a=set>설정</button><button data-a=cr>크레딧</button>${app ? '<button data-a=quit>게임 종료</button>' : ''}</nav><div class=k>↑ ↓ 고르기 · Enter 확인</div></div>`
+        + `<div data-p=mp class=mp style="display:none"><div class=tt><small data-i18n-skip>THIRD KOREAN WARS</small></div><h2>멀티플레이</h2><p>친구와 함께하는 방은 준비 중이에요. 바로 진행을 누르면 혼자서 시작해요.</p>`
+        + `<nav><button data-a=mk>방 만들기<small>준비 중</small></button><button data-a=jn>방 참가<small>준비 중</small></button><button data-a=go class=pri>바로 진행</button><button data-a=bk>◂ 뒤로</button></nav></div>`
+        + `<div class=ver data-i18n-skip>v${T.ver}</div>` });
+      ui.ov.addEventListener('click', e => { const b = e.target.closest('button[data-a]'); b && act(b.dataset.a); });
+      ui.toast = G.el('div', { id: 'tkt' });
+      // HUD
+      ui.obj = G.el('div', { id: 'tko', innerHTML: '<b>목표</b><p></p><small></small>' });
+      ui.note = G.el('div', { id: 'tkn' });
+      // 카드
+      ui.card = G.el('div', { id: 'tkcard' });
+      // 설정 · 일시정지
+      ui.menu = G.el('div', { id: 'tkm', innerHTML:
+        `<div class=pg data-m=pause hidden><h2>일시정지</h2><nav style="display:grid;justify-items:start"><button data-c=res>계속하기</button><button data-c=set>설정</button><button data-c=cp>체크포인트에서 다시</button><button data-c=home>처음 화면으로</button></nav></div>`
+        + `<div class=pg data-m=set hidden><h2>설정</h2>`
+        + `<div class=row><span>그래픽</span><div>${QL.map(([n, q]) => `<button data-q="${q}">${n}</button>`).join('')}</div></div>`
+        + `<div class=row><span>소리</span><div><input type=range min=0 max=1 step=.05 data-k=vol><output></output></div></div>`
+        + `<div class=row><span>${'마우스 감도'}</span><div><input type=range min=.3 max=3 step=.1 data-k=sens><output></output></div></div>`
+        + `<div class=row><span>언어</span><div data-i18n-skip><button data-l=ko>한국어</button><button data-l=en>English</button></div></div>`
+        + `<button class=bk data-c=back>◂ 뒤로</button></div>` });
+      ui.menu.addEventListener('click', e => {
+        const b = e.target.closest('button'); if (!b) return; G.sfx.init();
+        if (b.dataset.q != null) { cfg.q = b.dataset.q; G.gpu && G.gpu.pick ? G.gpu.pick(cfg.q) : G.setQuality(cfg.q || 'Medium', !!cfg.q); applyCfg(); syncSet(); return; }
+        if (b.dataset.l) { G.i18n && G.i18n.set(b.dataset.l); syncSet(); return; }
+        const c = b.dataset.c;
+        if (c === 'res') resume(); else if (c === 'set') openMenu('set'); else if (c === 'back') back(); else if (c === 'home') toHome();
+        else if (c === 'cp') { closeMenu(); if (T.seg === 'base' && G.tkwBase) { G.tkwBase.retry(); lock(); } }
+      });
+      ui.menu.addEventListener('input', e => { const k = e.target.dataset.k; if (!k) return; cfg[k] = +e.target.value; applyCfg(); syncSet(); });
+      if (touch()) { const s = ui.menu.querySelector('[data-k=sens]'); s && (s.closest('.row').firstChild.textContent = '시점 감도'); }
+      // 크레딧
+      ui.cr = G.el('div', { id: 'tkc', innerHTML: '<div class=in></div><button class=sk>건너뛰기 ▸</button>' });
+      ui.cr.querySelector('.sk').onclick = closeCredits; ui.cr.addEventListener('click', e => { if (e.target === ui.cr) closeCredits(); });
+      // 캔버스 클릭 = 포인터 고정 (걸어서 조작하는 구간)
+      G.canvas.addEventListener('click', () => { if (T.on && !menu && !T.busy) lock(); });
+      // 감도: 마우스 이동량에 곱함 (mod_desktop 이 없으므로 여기서)
+      for (const k of ['movementX', 'movementY']) {
+        const d = Object.getOwnPropertyDescriptor(MouseEvent.prototype, k);
+        if (d && d.get) Object.defineProperty(MouseEvent.prototype, k, { configurable: true, enumerable: d.enumerable, get() { return d.get.call(this) * cfg.sens; } });
+      }
+      if (G.touch) G.touch.ext = tExt;
+      if (cfg.q && G.gpu && G.gpu.pick) try { G.gpu.pick(cfg.q); } catch (e) { }
+      applyCfg(); showHome(1);
+      // 시험 · 개발: ?tkw=base|heli|nuke 바로 시작 · ?tkwcr 크레딧
+      const st = G.params.get('tkw'); if (st && /^(base|heli|nuke)$/.test(st)) setTimeout(() => T.start(st), 50);
+      if (G.params.has('tkwcr')) setTimeout(() => credits(0), 50);
+    },
+    update(dt) {
+      if (G.tkwMap) { if (home || T.cr) { homeCam(dt); G.tkwMap.night(); } else if (!T.seg || T.seg !== 'base') { const A = AIR(); if (!(A && A.on)) G.tkwMap.on = home; } }
+      if (G.sfx.listener) G.sfx.listener(G.cam.pos, V3.norm(V3.sub(G.cam.target, G.cam.pos)));
+    },
+  }, 'story');
+}
