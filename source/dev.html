@@ -21,6 +21,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#05080c;color:#cfe8f5;
 { const want = (G.params.get('mods') || '').split(',');
   for (const m of ['gpu', 'sky', 'post', 'ocean', 'mesh', 'models', 'fx', 'audio', 'i18n', 'logo', 'brand', 'game', 'people', 'guns', 'arms', 'hazard', 'cabin', 'fps', 'village', 'story2', 'palace', 'story3', 'ruins', 'story4', 'grounds', 'story5', 'story', 'credits', 'voice', 'desktop', 'touch', 'net', 'coop', 'lobby', 'en1', 'en2', 'en3', 'en4', 'en5', 'enui', 'enarms', 'ennav', 'ennet'])
     if (want.includes(m) || want.includes('all')) document.write('<script src="mod_' + m + '.js"><\/script>');
+  for (const m of want) if (/^(en)?tkw[a-z0-9]*$/.test(m)) document.write('<script src="mod_' + m + '.js"><\/script>'); // 제 3차 한국전쟁 모듈 (mod_tkw*.js · mod_entkw*.js): 위 목록 뒤에 ?mods= 에 적은 순서대로
   document.write('<script src="stubs.js"><\/script><script>G.boot()<\/script>'); }
 </script>
 </body>
