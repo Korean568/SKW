@@ -12,8 +12,9 @@
   const KEY = 'tkw-cfg', ls = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem(k) || 'null'); localStorage.setItem(k, JSON.stringify(v)); } catch (e) { return null; } };
   const cfg = Object.assign({ q: '', vol: .8, sens: 1 }, ls(KEY) || {});
   const touch = () => document.documentElement.classList.contains('touch');
-  const T = G.tkw = { on: false, seg: '', ver: '0.1', cfg, busy: 0 };
+  const T = G.tkw = { on: false, seg: '', ver: G.TKW_LABEL || 'dev', cfg, busy: 0 }; // ver = source/tkw-version.json 의 label (build.js 가 넣음 · 홈 왼쪽 아래 v1.00 · 온라인 버전 표) · 빌드 안 한 dev.html 은 'dev'
   let ui = {}, menu = '', panel = 'home', fi = 0, held = 0, crT = null, home = true, homeT = 0;
+  const UPD = D && D.update && typeof D.update.onStatus === 'function' ? D.update : null; let updR = false; // 앱 (PC · Android · iOS) 의 게임 자동 업데이트 (skwDesktop.update) · updR = 받아 둔 새 게임이 있음 → 홈에서만 '지금 적용'
 
   /* ── 장면 카드: 검은 화면에 글자 (서서히 나타나고 사라짐) — lines: [[글자, 종류 'k' 작은 위 · 'b' 큰 제목 · 's' 아래]] ── */
   let cardF = null; // 지금 떠 있는 카드를 닫는 함수 (T.cardEnd · 멀티플레이)
@@ -193,7 +194,9 @@
     else if (a === 'jn') NET0() ? NET0().ui.join() : toast('준비 중');
     else if (a === 'go') T.start('base');
     else if (a === 'bk') setPanel('home');
+    else if (a === 'upd') applyUpd();
   }
+  function applyUpd() { if (!UPD || T.on || T.cr || G.tkwNet && G.tkwNet.inRoom) return; try { Promise.resolve(UPD.apply()).then(ok => { if (!ok) updR = false; }, () => { updR = false; }); } catch (e) { updR = false; } } // 새 게임으로 다시 불러오기 — 홈 · 방 밖에서만 (게임 중 · 방 안에서는 절대 안 함)
 
   /* ── 설정 · 일시정지 (같은 창: 쪽 'pause' · 'set') ── */
   const QL = [['자동', ''], ['낮음', 'Low'], ['보통', 'Medium'], ['높음', 'High'], ['최고', 'Max']];
@@ -259,11 +262,13 @@
     G.sfx.music('calm', 1.5); showHome(1);
   }
   T.credits = credits; T.toast = toast; T.panel = setPanel;
+  G.lobby = { back() { if (G.tkwNet && G.tkwNet.ui && G.tkwNet.ui.back()) return true; if (menu || T.on) return false; if (T.cr) { closeCredits(); return true; } if (home && panel !== 'home') { setPanel('home'); return true; } return false; } }; // 안드로이드 뒤로 (mod_touch skwBack 이 먼저 물음): 로비 화면 → 멀티플레이 칸 → 홈 · 크레딧 = 건너뛰기 · 홈이면 false (앱이 종료 안내) — TKW 에는 mod_lobby 가 없음
 
   /* ── 입력: 메뉴 키보드 · Esc · 포인터 고정 ── */
   addEventListener('keydown', e => {
     if (e.repeat && !/^Arrow/.test(e.code)) return;
     const B = curButtons(), k = e.code;
+    if (k === 'F11' && app && D.setFullscreen && D.isFullscreen) { e.preventDefault(); try { D.isFullscreen().then(f => D.setFullscreen(!f)).catch(() => { }); } catch (x) { } return; } // PC 앱: 전체 화면 켜기 · 끄기 (앱은 전체 화면으로 시작)
     if (T.cr) { if (k === 'Escape' || k === 'Enter' || k === 'Space') { e.preventDefault(); closeCredits(); } return; }
     if (k === 'Escape') {
       if (menu) { e.preventDefault(); back(); return; }
@@ -316,6 +321,7 @@
 #ov.tkh .mp p{max-width:30em;margin:.4em 0 0;font-size:clamp(12px,1.1vw,15px);line-height:1.6;color:#9fb1c4}
 #ov.tkh h2{margin:1.2em 0 0;font:800 clamp(20px,2.2vw,32px) system-ui,'Malgun Gothic',sans-serif;letter-spacing:.2em}
 #ov.tkh .ver{position:absolute;left:7vw;bottom:14px;font:11px ui-monospace,monospace;color:#6b7a8a}
+#ov.tkh .upd{position:absolute;left:calc(7vw + 56px);bottom:8px;padding:.35em .9em;border:1px solid #c9302c;border-radius:6px;background:#1a0a0acc;color:#f2f5f8;font:600 12px system-ui,'Malgun Gothic',sans-serif;letter-spacing:.06em;cursor:pointer}#ov.tkh .upd:hover{background:#c9302c}html.touch #ov.tkh .upd{min-height:36px;bottom:calc(6px + var(--sb))}
 #ov.tkh .k{margin-top:2.2em;font-size:12px;color:#6b7a8a;letter-spacing:.06em}
 #ov.tkh .lng{top:auto;bottom:14px;right:14px}
 #tkt{position:absolute;left:50%;bottom:14%;transform:translateX(-50%);padding:.5em 1.4em;border-radius:8px;background:#000c;border:1px solid #fff3;color:#fff;font:600 15px system-ui,'Malgun Gothic',sans-serif;opacity:0;transition:opacity .25s;pointer-events:none;z-index:9}#tkt.v{opacity:1}
@@ -354,7 +360,7 @@ html.touch #tkm button{min-height:44px}html.touch #ov.tkh .k{display:none}html.t
         + `<nav><button data-a=mp class=pri>멀티플레이</button><button data-a=set>설정</button><button data-a=cr>크레딧</button>${app ? '<button data-a=quit>게임 종료</button>' : ''}</nav><div class=k>↑ ↓ 고르기 · Enter 확인</div></div>`
         + `<div data-p=mp class=mp style="display:none"><div class=tt><small data-i18n-skip>THIRD KOREAN WARS</small></div><h2>멀티플레이</h2><p>친구와 함께 방을 만들거나 참가해요. 바로 진행을 누르면 혼자서 시작해요.</p>${G.tkwNet ? `<p class=mx>최대 ${G.tkwNet.MAX}명 · 모두 같은 편</p>` : ''}`
         + `<nav><button data-a=mk>방 만들기</button><button data-a=jn>방 참가</button><button data-a=go class=pri>바로 진행</button><button data-a=bk>◂ 뒤로</button></nav></div>`
-        + `<div class=ver data-i18n-skip>v${T.ver}</div>` });
+        + `<div class=ver data-i18n-skip>v${T.ver}</div><button class=upd data-a=upd hidden>새 버전 준비됨 · 지금 적용</button>` });
       ui.ov.addEventListener('click', e => { const b = e.target.closest('button[data-a]'); b && act(b.dataset.a); });
       ui.toast = G.el('div', { id: 'tkt' });
       // HUD
@@ -397,12 +403,14 @@ html.touch #tkm button{min-height:44px}html.touch #ov.tkh .k{display:none}html.t
       }
       if (G.touch) G.touch.ext = tExt;
       if (cfg.q && G.gpu && G.gpu.pick) try { G.gpu.pick(cfg.q); } catch (e) { }
-      applyCfg(); showHome(1);
+      applyCfg(); showHome(1); ui.upd = ui.ov.querySelector('.upd');
+      if (UPD) try { UPD.onStatus(s => { updR = !!(s && s.state === 'ready'); }); Promise.resolve(UPD.status()).then(s => { if (!s) return; if (s.state === 'ready') updR = true; const v = s.applied && s.current && s.current.version; if (v && ls('tkw-upd-told') !== v) { ls('tkw-upd-told', v); setTimeout(() => toast('새 버전으로 업데이트했어요'), 1200); } }, () => { }); } catch (e) { } // 앱: 상태가 바뀔 때마다 · 이번 실행에 새 게임으로 바뀌었으면 한 번만 알림 (버전마다)
       // 시험 · 개발: ?tkw=base|heli|nuke 바로 시작 · ?tkwcr 크레딧
       const st = G.params.get('tkw'); if (st && /^(base|heli|nuke)$/.test(st)) setTimeout(() => T.start(st), 50);
       if (G.params.has('tkwcr')) setTimeout(() => credits(0), 50);
     },
     update(dt) {
+      if (ui.upd) { const h = !(updR && home && !T.on && !T.cr && !(G.tkwNet && G.tkwNet.inRoom)); if (ui.upd.hidden !== h) ui.upd.hidden = h; } // '지금 적용' 은 홈에서만 보임 (바뀔 때만 씀)
       if (G.tkwMap) { const A = AIR(); if (home || T.cr) { homeCam(dt); G.tkwMap.night(); } else if (A && A.on || T.seg !== 'base') G.tkwMap.on = false; } // 하늘 구간 · 구간 사이 카드: 기지 지도 끔
       if (G.sfx.listener) G.sfx.listener(G.cam.pos, V3.norm(V3.sub(G.cam.target, G.cam.pos)));
     },

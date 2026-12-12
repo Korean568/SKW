@@ -133,7 +133,7 @@ const SHOT = (process.env.TKW_SHOT || require('path').join(require('os').tmpdir(
       let V = await open('V', { q: '&netver=9.9.9', seed: 4 });
       await jn(V, code, [...L, V], false);
       await until([...L, V], V, () => G.tkwNet.ui.scr === 'msg', null, 150);
-      t = await scrTxt(V, 'msg'); chk(t.includes('버전이 달라 참가할 수 없어요') && t.includes('방장 0.1 · 내 게임 9.9.9'), `room: 다른 버전 거절 (${t.replace(/\s+/g, ' ')})`);
+      t = await scrTxt(V, 'msg'); chk(t.includes('버전이 달라 참가할 수 없어요') && t.includes('방장 dev · 내 게임 9.9.9'), `room: 다른 버전 거절 (${t.replace(/\s+/g, ' ')})`);
       await shot(V, 'lobby_msg_ko.png');
       await close(V); V = await open('V', { seed: 5 });
       await jn(V, code, [...L, V], false);

@@ -14,6 +14,7 @@ if (G.i18n) {
     '멀티플레이': 'Multiplayer', '설정': 'Settings', '크레딧': 'Credits', '게임 종료': 'Quit Game', '↑ ↓ 고르기 · Enter 확인': '↑ ↓ Select · Enter Confirm',
     '친구와 함께하는 방은 준비 중이에요. 바로 진행을 누르면 혼자서 시작해요.': 'Rooms with friends are coming soon. Press Play Now to start on your own.',
     '방 만들기': 'Create Room', '방 참가': 'Join Room', '준비 중': 'Coming soon', '바로 진행': 'Play Now', '◂ 뒤로': '◂ Back',
+    '새 버전 준비됨 · 지금 적용': 'New version ready · Apply now', '새 버전으로 업데이트했어요': 'Updated to the new version', // 앱 자동 업데이트 (홈)
     // 설정 · 일시정지
     '일시정지': 'Paused', '계속하기': 'Resume', '체크포인트에서 다시': 'Retry from Checkpoint', '처음 화면으로': 'Main Menu',
     '그래픽': 'Graphics', '자동': 'Auto', '낮음': 'Low', '보통': 'Medium', '높음': 'High', '최고': 'Max',

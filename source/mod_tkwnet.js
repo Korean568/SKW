@@ -8,7 +8,7 @@
      입력 (손님 → 방장, 50ms, ≤ 64 B): 0x55 · ep · seq · 장면 · 깃발 · 쏜 수 · 자리 · 방향 · x · 이동 · 꼬리(≤ 32 B, ienc · idec) */
   const { sin, cos, atan2, hypot, min, max, PI, round } = Math, TAU = PI * 2;
   const loc = /^(127\.0\.0\.1|localhost)$/.test(location.hostname);
-  const TP = 1, TV = String((loc && G.params.get('netver')) || (G.tkw && G.tkw.ver) || '0.1'), TAG = 'tkw1:' + TV;
+  const TP = 1, TV = String((loc && G.params.get('netver')) || (G.tkw && G.tkw.ver) || 'dev'), TAG = 'tkw1:' + TV;
   const MAX = Math.max(2, Math.min(4, +(loc && G.params.get('tkwmax')) || 4)); // tkwmax: 시험용 (mod_net 이 읽는 netmax 와 다름)
   const SEGC = { base: 1, heli: 2, nuke: 3, end: 4 }, SEGN = ['', 'base', 'heli', 'nuke', 'end'];
   const HOOK = s => s === 'base' ? G.tkwBase && G.tkwBase.net : (s === 'heli' || s === 'nuke') ? G.tkwAir && G.tkwAir.net : null;
