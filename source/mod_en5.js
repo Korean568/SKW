@@ -1,6 +1,6 @@
 'use strict';
 /* 영어 사전 (en5) — G.i18n.add({한국어:'English'}) — 스토리 5 · 주석궁 외부, 폐허가 된 서강시 : 복수 (mod_story5.js)
-   욕설은 다른 이야기처럼 별표로 가린다 (f*cking · b*stards · F*ck). '스토리 5' · '스토리 5 — 끝' · 제목은 mod_i18n.js 공용 사전에 있다. */
+   욕설은 다른 이야기처럼 별표로 가린다 (f**king · b*stards · F**k). '스토리 5' · '스토리 5 — 끝' · 제목은 mod_i18n.js 공용 사전에 있다. */
 {
   // 영어일 때만: 제목 카드의 긴 영어 제목이 한 줄에 들어가게
   G.css('html[lang=en] #s5t b{font-size:4.6vh;letter-spacing:.05em;padding:0 4vw}');
@@ -36,7 +36,7 @@
     '내 타고 온 직승기로 같이 가자우.':'Let us go together — in the chopper I came in.',
     '좋습니다. 가시죠.':"Good. Let's go.",
     '드디어 복수를 하는군!':'At last, we get our revenge!',
-    '그 tlqkfㅅㄲ들한테 미니건으로 갈겨버릴까? 아니면 단검으로 찔러버릴까?':'Should I hose those f*cking b*stards with the minigun? Or stick them with a knife?',
+    '그 t***fㅅㄲ들한테 미니건으로 갈겨버릴까? 아니면 단검으로 찔러버릴까?':'Should I hose those f**king b*stards with the minigun? Or stick them with a knife?',
     '어쨌든 드갑시다!':"Whatever — let's go in!",
     // 대사 — 주석궁 외부
     '저기 종간나ㅅㄲ들이다!!':'There they are, the sons of b*tches!!',
@@ -56,7 +56,7 @@
     '드가자!!':'Move in!!',
     '리옥선은 집무실에 있을 겁네다!':'Ri Ok-seon will be in her office!',
     '두개골을 으스러주마!!!':"I'll crush your skulls!!!",
-    'tlqkf!':'F*ck!',
+    't***f!':'F**k!',
     '탄약이 부족하다!':"I'm out of ammo!",
     '여기!':'Here!',
     '윽!':'Ugh!',

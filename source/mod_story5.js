@@ -22,7 +22,7 @@
     ['!','board',4.4],// (다들 헬리콥터에 탄다)
     ['@','heli'],['!','lift',.8],
     ['마스크 대령','드디어 복수를 하는군!'],
-    ['박창원','그 tlqkfㅅㄲ들한테 미니건으로 갈겨버릴까? 아니면 단검으로 찔러버릴까?'],
+    ['박창원','그 t***fㅅㄲ들한테 미니건으로 갈겨버릴까? 아니면 단검으로 찔러버릴까?'],
     ['신영호','어쨌든 드갑시다!'],
     ['!','enter',1.0],// (헬기가 주석궁 외부로 진입한다)
     ['#','주석궁 — 저녁'],['?','hover1'],
@@ -69,7 +69,7 @@
     ['!','okWalk',1.6],// (리옥선이 김민철 쪽으로 다가온다)
     ['!','koShoot',1.4],// (고혁명이 리옥선을 쏜다)
     ['!','koMiss',1.2],// (실패한다)
-    ['김민철','tlqkf!'],
+    ['김민철','t***f!'],
     ['!','koDie',2.4],// (고혁명이 사살당한다)
     ['김민철','탄약이 부족하다!','dry'],
     ['!','give',1.4],// 마스크 대령: (K7을 건내며)
@@ -1726,7 +1726,7 @@
   function say(l){
     const[w,s,a]=l,n=s.length;
     if(w==='#'){ui.ttl.textContent=s;ui.ttl.style.opacity=1;later(4.4,()=>ui.ttl.textContent===s&&(ui.ttl.style.opacity=0));S.nx=S.nxM=S.t + .8;return;}
-    const I=G.i18n,en=I&&I.lang==='en'&&!/[가-힣ㄱ-ㆎ]/.test(s)&&I.D&&I.D.get&&I.D.get(s);// 한글이 없는 대사(tlqkf!)는 사전이 건드리지 않으므로 여기서 영어로
+    const I=G.i18n,en=I&&I.lang==='en'&&!/[가-힣ㄱ-ㆎ]/.test(s)&&I.D&&I.D.get&&I.D.get(s);// 한글이 없는 대사(t***f!)는 사전이 건드리지 않으므로 여기서 영어로
     ui.dl.innerHTML=`<b style="color:${COL[w]||'#fff'}">${w}</b>${en||s}`;showDl(1);D.lines.push([w,s]);
     S.spk=who[w]||null;S.line=w;S.lineEnd=S.t + 1.3 + n*.078;S.nx=S.lineEnd + .5;S.nxM=S.t;
     G.voice&&G.voice.say('s5:' + (S.i - 1),s,S);// 녹음된 목소리 (mod_voice): 있으면 lineEnd · nx 를 목소리 끝(+.25 초)까지 늘림

@@ -3,8 +3,8 @@
   "1": {
    "file": "mod_story.js",
    "len": 66,
-   "raw": "73ec0a5a5662099f47ab7e955648ad7b8c12114ffaf38153287017cd670526a3",
-   "json": "98a1a9f83c536c5d189fb0c278d965f690c04132841e0964e54542bd06dac9bb"
+   "raw": "2393da819e0a2d3f6ad6717f868ad158f04902a2a56dfe59ceaa3bb24ffdc39b",
+   "json": "c478b69878a224d4a0edb4945c81e233b426faeacd4afe56d8f7c813f3a50f89"
   },
   "2": {
    "file": "mod_story2.js",
@@ -27,8 +27,8 @@
   "5": {
    "file": "mod_story5.js",
    "len": 88,
-   "raw": "f37194f8436332ad93529c55080d6d4d03dc02d2abede3acdfe647c2bceb853b",
-   "json": "340a39a4f1e5f56f2a6dd1d46d6771b0b4af470a4d65a5a3a32ba4ea2750b640"
+   "raw": "b062bdafe69e3028e78f90b25d3afb27acd2f574fcb4cae36a4feb7d4419a4f8",
+   "json": "2e050f8f97f941d1244e65c0fcdacb809e5182d0f7e7349e5f10c1d15013c140"
   }
  },
  "consts": {
@@ -36,7 +36,7 @@
   "mod_story3.js:ME": "4c9294029aee709bab6e40cd2bae18f3bcebf5298533f048993b9e6a3424112a",
   "mod_story4.js:NARR": "972782b834f073a0bac82455cbb9c9b52a22e54ec0df053f9956fc4f52c73349"
  },
- "voice": "030f6bc7d7f9d093b6ff420ee017b65490b3d1819eab4dbf820f1e9163fad8ec",
+ "voice": "521a0331cafc5eb05f7c9d5fa7295ebacc0bed21360fa09e22f3e3d122fb4c88",
  "counts": {
   "mod_arms.js": {
    "say": 4,

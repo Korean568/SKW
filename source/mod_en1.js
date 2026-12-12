@@ -40,7 +40,7 @@ if(G.i18n){
     '야 그래도 이륙한지 20분 밖에 안 지났으니 괜찮을 거야!':'Hey, we’re only twenty minutes out. We’ll be fine!',
     '이게 무슨 소리야?':'What was that noise?',
     '모르겠습니다!':'No idea, sir!',
-    '아 tlqkf 환장하겠네!!':'Ah, f*ck! I’m losing my mind!!',
+    '아 t***f 환장하겠네!!':'Ah, f**k! I’m losing my mind!!',
     '이런 젠장!':'Damn it!',
     '속보입니다. 일주일전, 리충성이라는 인민군이 김준호 국무위원장을 살해했습니다. 이것으로 인해 대한민국 공격이 우려되며...':
       'Breaking news. One week ago, a KPA soldier named Ri Chung-seong assassinated Chairman Kim Jun-ho. Fears are now growing of an attack on the Republic of Korea...',
@@ -48,14 +48,14 @@ if(G.i18n){
     '옙!':'Sir!',
     '김전부는?':'Where’s Kim Jeon-bu?',
     '전사했습니다..':'He’s gone, sir... KIA.',
-    '이런 tlqkf! 벌써 뒤졌어?':'F*ck! He’s dead already?',
+    '이런 t***f! 벌써 뒤졌어?':'F**k! He’s dead already?',
     '저기 북한ㅅㄲ들이다!':'There! North Korean b*stards!',
     '저 🐶ㅅㄲ들!! 복수할거다!!':'You 🐶 b*stards!! I’ll make you pay!!',
     '돌격!!':'Charge!!',
     '죽어라!!':'Die!!',
     '돌격하라!!':'All of you, charge!!',
-    '저 tlqkf놈들의 두개골을 박살내주마!!!':'I’ll smash those f*ckers’ skulls in!!!',
-    '뒤져라 이 🐶씹ㅅㄲ들아!!':'Drop dead, you 🐶 motherf*ckers!!',
+    '저 t***f놈들의 두개골을 박살내주마!!!':'I’ll smash those f**kers’ skulls in!!!',
+    '뒤져라 이 🐶씹ㅅㄲ들아!!':'Drop dead, you 🐶 motherf**kers!!',
     '뒤져!!!':'Die!!!',
 
     /* ── 좌석 화면 뉴스 (캔버스, G.tr) ── */
