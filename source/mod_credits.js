@@ -45,7 +45,7 @@
   // 제공 로고: 보내 준 그림 그대로 (mod_brand 의 PNG) · 그림이 없으면 이름 글자
   const give=([r,n,k])=>{const L=G.logo&&G.logo[k];return `<h4>${esc(r)}</h4>`+(L?`<img class="pv ${k}" src="${L.src}" alt="${esc(L.alt||n)}" width=${L.w} height=${L.h} draggable=false>`:`<p class=n>${esc(n)}</p>`);};
   const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#' + c.charCodeAt(0) + ';');
-  const who=([n,st,pl,note,e])=>`<div class="r${e?' e'+e:''}"><b>${esc(n)}</b><small>${pl?'<em>플레이어</em>':''}<span>스토리 ${st}</span>${note?`<i>${esc(note)}</i>`:''}</small></div>`;
+  const who=([n,st,pl,note,e])=>`<div class="r${e?' end'+e:''}"><b>${esc(n)}</b><small>${pl?'<em>플레이어</em>':''}<span>스토리 ${st}</span>${note?`<i>${esc(note)}</i>`:''}</small></div>`;
   const chap=c=>{const i=c.lastIndexOf(' · ');return i<0?`<p class=c>${esc(c)}</p>`:`<p class=c>${esc(c.slice(0,i))}<span><i> · </i>${esc(c.slice(i + 3))}</span></p>`;};// 편 이름(대한민국편 …)은 아랫줄 — 글자(textContent)는 장 넘김 카드 · 이어하기 줄과 같음 (G.story.CH)
   const role=L=>L.map(([r,n])=>`<h4>${esc(r)}</h4><p class=n>${esc(n)}</p>`).join('');// 역할(작은 글자) · 이름(큰 글자)
   const voice=([r,n])=>`<div class=v><small>${esc(r)}</small><b>${esc(n)}</b></div>`;
@@ -116,7 +116,7 @@
 #cr h4{margin:2.4em 0 1.1em;font:600 max(11px,min(.92vw,1.6vh)) system-ui;letter-spacing:.3em;margin-right:-.3em;color:#7f93a8;text-transform:uppercase}#cr h3+h4{margin-top:0}html.cred #perf,html.cred #tcp{visibility:hidden}/* 크레딧 동안 그래픽 알약 · 터치 일시정지 버튼도 숨김 (건너뛰기 버튼이 있음 · Android 뒤로 가기는 그대로 일시정지) */
 #cr .n{margin:.15em 0;font:700 max(20px,min(2.7vw,4.6vh))/1.2 system-ui;letter-spacing:.05em;color:#fff}
 #cr .c{margin:.9em 0;font:500 max(14px,min(1.55vw,2.6vh))/1.4 system-ui;color:#eef3f8}#cr .c span{display:block;margin-top:.1em;font-size:.7em;font-weight:600;letter-spacing:.16em;color:#9fb1c4}#cr .c i{display:none}
-#cr .r{margin:0 0 1.05em}#cr.bad .r.eg,#cr:not(.bad) .r.eb{display:none}#cr .r b{display:block;font:700 max(16px,min(1.95vw,3.2vh))/1.25 system-ui;letter-spacing:.04em;color:#fff}
+#cr .r{margin:0 0 1.05em}#cr.bad .r.endg,#cr:not(.bad) .r.endb{display:none}#cr .r b{display:block;font:700 max(16px,min(1.95vw,3.2vh))/1.25 system-ui;letter-spacing:.04em;color:#fff}
 #cr .r small{display:block;margin-top:.3em;font:400 max(11px,min(1.02vw,1.75vh)) system-ui;letter-spacing:.1em;color:#9fb1c4}#cr .r small span+span:before{content:' · '}#cr .r small i{display:block;margin-top:.15em;font-style:normal;opacity:.85}
 #cr .r em{display:inline-block;margin-right:.7em;padding:0 .5em;font-style:normal;font-weight:700;letter-spacing:.08em;color:#0b0f14;background:#dfe8f2;border-radius:3px;text-shadow:none}
 #cr .w{display:flex;flex-wrap:wrap;justify-content:center;gap:.7em 1.8em;font:600 max(14px,min(1.45vw,2.4vh)) system-ui;letter-spacing:.05em;color:#eef3f8}
