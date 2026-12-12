@@ -120,7 +120,7 @@
     if (seg === 'base') { card(LN.base(cs), { hold: o.late ? 1.6 : 3.4, mid: () => { if (!ok()) return; airStop(); G.tkwBase && G.tkwBase.stop(); T.obj(''); baseStart(o.cp, net); } }).then(() => { if (ok()) lock(); }); return; }
     let p = null;
     card(LN[seg](cs), { hold: o.late ? 1.6 : 2.4, mid: () => { if (!ok()) return; G.tkwBase && G.tkwBase.stop(); airStop(); T.obj(''); }, out: () => { if (ok()) p = airGo(seg, net); } })
-      .then(async () => { if (!p) return; const r = await p; if (!ok()) return; if (!r) await card([[seg === 'heli' ? '헬리콥터 구간' : '핵폭탄 구간', 'b'], ['준비 중', 's']], { hold: 1.6 }); if (ok() && N.host) N.next(seg === 'heli' ? 'nuke' : 'end'); });
+      .then(async () => { if (!p) return; const r = await p, okS = () => T.on && N.play && N.seg === seg; if (!okS()) return; if (!r) await card([[seg === 'heli' ? '헬리콥터 구간' : '핵폭탄 구간', 'b'], ['준비 중', 's']], { hold: 1.6 }); if (okS() && N.host) N.next(seg === 'heli' ? 'nuke' : 'end'); }); // 끝: 같은 구간이면 (하늘 구간 다시 하기는 판(ep)을 바꾸지만 같은 구간)
   };
   async function netFailed() { // 방장: 모두 쓰러짐 → 손님에게 알리고 (기다리는 카드) 방장 카드 → 체크포인트에서 다시 (모두) · 방으로 돌아가기
     const N = NET(); if (!N || !N.host || !T.on || T.seg !== 'base') return;

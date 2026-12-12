@@ -6,6 +6,7 @@
      retry() 구간을 조작 시작부터 다시 (껍데기 일시정지 메뉴) · live() 조작 중인지 · touch() mod_touch 에 줄 장면 ({move:0, look:0} — 터치는 #tkaT 가 받음) · 일시정지(G.paused) 동안 지속음을 끔
    혼자 시험: source/dev.html?mods=gpu,sky,post,mesh,fx,audio,i18n,people,touch,tkwair,entkwair&tkwair=heli   (&tkwair=nuke · &q=LOW · &lang=en · &touch)
      혼자 시험에서는 heli 가 끝나면 nuke 로 이어짐 (제 3차 한국전쟁 빌드 안 = G.tkw 가 있으면 ?tkwair 는 무시 — 진행은 껍데기 mod_tkw 가 함). 시험 도구: G.tkwAir.dbg (S 상태 · jump(단계) · bot 자동 조종 · sim(초) 그리기 없이 빨리 돌리기)
+   멀티플레이: o.net = { role, pid, slot, late } 일 때만 (mod_tkw 의 netGo) → G.tkwAir.net 훅 (mod_tkwnet 이 부름) · 아래 '멀티플레이' 묶음. o.net 이 없으면 혼자 진행 그대로 (멀티플레이 갈래는 하나도 돌지 않음)
    꼭 필요: mesh (G.addMesh · G.draw — 단단한 모양은 모두 공용 메시 파이프라인, 구름 · 빛무리 · 날개 흐림은 이 모듈의 반투명 덩이 파이프라인 하나). 있으면 씀: sky · post · fx · audio · people (요원 · 대원) · touch · i18n */
 {
   const { sin, cos, abs, hypot, PI, min, max, atan2, sqrt, floor, exp, pow, sign, asin } = Math;
@@ -443,7 +444,7 @@ fn nz(p: vec2f) -> f32 { return textureSampleLevel(noiseTex, linSamp, p / 256.0,
   };
 
   /* ════ 상태 ════ */
-  let S = null, O = null, built = { h: 0, n: 0 }, SV = null, dev = 0, R = G.rng(1), noDraw = 0, pzd = false;
+  let S = null, O = null, built = { h: 0, n: 0 }, SV = null, dev = 0, R = G.rng(1), noDraw = 0, pzd = false, NW = null; // NW: 멀티플레이 {role, pid, slot, late} (null = 혼자)
   const E = [], PJ = [], FL = [], PPL = [], LP = new Set(); // 적 · 날아가는 것(로켓 · 미사일 · 폭탄) · 플레어 · 내가 넣은 사람 · 켠 지속음
   const touch = () => !!(G.touch && G.touch.on) || G.params.has('touch') || (() => { try { return matchMedia('(pointer:coarse)').matches && navigator.maxTouchPoints > 0; } catch (e) { return false; } })();
   const sfx = (n, o) => { try { return G.sfx && G.sfx.play(n, o || {}); } catch (e) { return null; } };
@@ -501,7 +502,7 @@ html.touch #tkap small{display:none}
     ui = { r, t: q('#tkat0'), o: q('#tkao'), d: q('#tkad'), k: q('#tkak'), h: q('#tkah'), ht: q('#tkat'), f: q('#tkaf'), R: q('#tkaR'), G: q('#tkaG'), x: q('#tkax'), m: q('#tkam'), a: q('#tkaa'), p: q('#tkap'), C: q('#tkaC'), l: q('#tkal'), v: q('#tkav'), w: q('#tkaw'), b: q('#tkab'), c: q('#tkac'), mk: [] };
     ui.ds = ui.d.children; ui.ts = ui.t.children; ui.cs = ui.c.children; ui.ps = ui.p.children;
     for (let i = 0; i < 9; i++) { const e = G.el('div', { className: 'tkmk', innerHTML: '<i></i><span></span>' }, r); ui.mk.push(e); }
-    ui.cs[2].onclick = e => { e.stopPropagation(); S && S.retry && S.retry(); };
+    ui.cs[2].onclick = e => { e.stopPropagation(); const f = S && (S.rbtn || S.retry); f && f(); }; // rbtn: 멀티플레이 방장의 실패 카드 (모두 다시)
     if (touch()) mkTouch();
   };
   const rmUI = () => { ui && ui.r.remove(); ui && ui.T && ui.T.remove(); ui = null; };
@@ -595,11 +596,13 @@ html.touch #tkap small{display:none}
       if (seg === 'nuke' && !built.n) { built.n = 1; buildNuke(); }
     } catch (e) { G.err('[tkwair] build ' + (e.stack || e)); return false; }
     O = Object.assign({ onDone() { }, obj() { }, lang: G.lang || 'ko' }, o || {});
+    NW = O.net && G.tkwNet ? O.net : null; // 멀티플레이 (없으면 혼자)
     SV = { env: Object.assign({}, G.env), fov: G.cam.fov, near: G.cam.near, up: G.cam.up.slice(), sf: G.shadowFocus, sr: G.shadowRange };
     A.on = true; A.seg = seg; R = G.rng(seg === 'heli' ? 808 : 1945);
     mkUI(); listen();
     for (const k in IN) IN[k] = 0;
-    (seg === 'heli' ? heliInit : nukeInit)(0);
+    (seg === 'heli' ? heliInit : nukeInit)(NW && NW.late ? 1 : 0); // 늦게 온 친구: 조작 시작부터 (무적 3초)
+    if (NW) NW.late = false;
     return true;
   }
   function stop() {
@@ -611,7 +614,7 @@ html.touch #tkap small{display:none}
     for (const n of [...LP]) loop(n, 0); rotorOff(); try { G.sfx && G.sfx.music('off'); } catch (e) { }
     E.length = PJ.length = FL.length = 0; PFn = PN = 0; rmUI();
     if (SV) { G.setEnv(SV.env); for (const k of ['cloudBase', 'cloudTop']) if (!(k in SV.env)) delete G.env[k]; Object.assign(G.cam, { fov: SV.fov, near: SV.near, up: SV.up }); G.shadowFocus = SV.sf; G.shadowRange = SV.sr; SV = null; }
-    S = null;
+    S = null; NW = null;
   }
   const finish = () => { if (!S || S.done) return; S.done = 1; try { O.onDone(); } catch (e) { G.err('[tkwair] onDone ' + (e.stack || e)); } };
   const setObj = t => { try { O.obj(t); } catch (e) { G.err('[tkwair] obj ' + e); } };
@@ -649,6 +652,7 @@ html.touch #tkap small{display:none}
     if (retry) setObj('북한 헬리콥터나 중국 헬리콥터를 발견하면 공격하며 국정원 요원한테 가라');
     for (const e of ui.mk) shw(e, false);
     shw(ui.f, false); shw(ui.ht, true); tx(ui.h.lastChild, '헬기 내구도'); tx(ui.ds[0], '국정원 요원까지');
+    if (NW) netHeli(retry);
   }
   const heliPose = (s, dt) => { // 경로 따라 · 기울기 · 흔들림 → s.HM
     const t = s.t, p = s.p, bob = [sin(t * 1.3) * .25, sin(t * 1.7 + 1) * .35, 0];
@@ -667,7 +671,7 @@ html.touch #tkap small{display:none}
     const d = ED[k], s = S, right = R() < .3, th = right ? PI - L(.35, .8, R()) : L(.25, 1.05, R()), r = L(1050, 1350, R());
     const p = add(s.p, yw2(s.yaw, [cos(th) * r, L(50, 140, R()), sin(th) * r]));
     p[1] = max(p[1], gh(p[0], p[2]) + 60);
-    const e = { k, d, p, v: [0, 0, 0], yaw: atan2(s.p[0] - p[0], s.p[2] - p[2]), pit: 0, roll: 0, hp: d.hp, st: 'in', t: 0, t2: 0, fT: 2 + R() * 2, rT: 4 + R() * 4, bn: 0, bt: 0, rot: R() * 6, trot: 0, hit: 0, sm: 0 };
+    const e = { k, d, p, v: [0, 0, 0], yaw: atan2(s.p[0] - p[0], s.p[2] - p[2]), pit: 0, roll: 0, hp: d.hp, st: 'in', t: 0, t2: 0, fT: 2 + R() * 2, rT: 4 + R() * 4, bn: 0, bt: 0, rot: R() * 6, trot: 0, hit: 0, sm: 0, id: s.eid = ((s.eid | 0) + 1) & 255 };
     station(e); E.push(e);
   }
   function station(e) { // 왼쪽 문이 볼 수 있는 자리 고르기 (다른 적과 각도를 벌림)
@@ -681,28 +685,32 @@ html.touch #tkap small{display:none}
   }
   const hurt = (dm, kind) => {
     const s = S; if (s.ph !== 'fly' || G.params.has('god')) return;
+    if (NW && (s.dn || s.xf || G.tkwNet.invOn)) return; // 멀티플레이: 격추된 동안 · 실패 뒤 · 무적 3초에는 맞지 않음
     s.hp -= dm; s.dmgV = min(1, s.dmgV + .25 + dm * .03); shake(s, .15 + dm * .03); sfx(kind === 'rk' ? 'boom' : 'mode', { gain: kind === 'rk' ? .6 : .7, rate: .8 + R() * .4 });
+    if (s.hp <= 0 && NW) { downH(s); return; } // 멀티플레이: 10초 뒤 편대 자리로 (구간은 계속)
     if (s.hp <= 0) { s.hp = 0; s.ph = 'dead'; s.pt = 0; IN.fire = 0; loop('m134f', 0); sfx('crash', { gain: 1 }); mus('off'); s.amb = []; loop('engine', 0); }
   };
   const live = e => e.st === 'in' || e.st === 'atk';
   function heliUpd(dt) {
     const s = S; s.t += dt; s.pt += dt;
     const al = E.filter(live).length;
-    if (s.ph === 'intro' || s.ph === 'fly') { // 진행: 이륙 → 순항 (적이 있으면 느리게, 착륙장 앞에서 기다림)
+    if (NH()) s.tl = tlist(s); // 방장: 적이 노릴 수 있는 헬기 (이 프레임)
+    if (!NG() && (s.ph === 'intro' || s.ph === 'fly')) { // 진행: 이륙 → 순항 (적이 있으면 느리게, 착륙장 앞에서 기다림) — 손님은 방장 사진대로 (gLead)
       s.lift = min(1, s.lift + dt / 3);
       let tv = s.lift < .7 ? 0 : 40; if (al || s.q.length) tv = 18;
       if (s.z > ZE - 560 && (al || s.q.length || s.wi < WV.length)) tv = 0;
       s.spd = ease(s.spd, tv, .6, dt); s.z += s.spd * dt;
       if (s.ph === 'intro' && s.t > 4.6) { s.ph = 'fly'; s.pt = 0; setObj('북한 헬리콥터나 중국 헬리콥터를 발견하면 공격하며 국정원 요원한테 가라'); s.fade = 1; }
-      while (s.wi < WV.length && s.z >= WV[s.wi].z) { const w = WV[s.wi++]; w.k.forEach((k, i) => s.q.push([s.t + 1 + i * 1.3, k])); alertT(w.t, 2.8, 'r p'); s.wave = 1; mus('combat'); }
-      while (s.q.length && s.t >= s.q[0][0]) spawn(s.q.shift()[1]);
-      if (s.wave && !al && !s.q.length) { s.wave = 0; s.hp = min(100, s.hp + 20); alertT('응급 수리 +20', 2.2, 'g'); mus('calm'); }
+      while (s.wi < WV.length && s.z >= WV[s.wi].z) { const w = WV[s.wi++]; w.k.forEach((k, i) => s.q.push([s.t + 1 + i * 1.3, k])); alertT(w.t, 2.8, 'r p'); s.wave = 1; mus('combat'); NH() && netWave(s, w); }
+      while (s.q.length && s.t >= s.q[0][0] && !(NH() && E.filter(live).length >= 12)) spawn(s.q.shift()[1]); // 멀티플레이: 한 번에 12대까지
+      if (s.wave && !al && !s.q.length) { s.wave = 0; s.hp = min(100, s.hp + 20); alertT('응급 수리 +20', 2.2, 'g'); mus('calm'); NH() && G.tkwNet.bcast('aw', { k: 'rep' }); }
       if (s.ph === 'fly' && s.wi >= WV.length && !al && !s.q.length && s.z >= ZE - 560) { s.ph = 'land'; s.pt = 0; s.l0 = s.p.slice(); s.y0 = s.yaw; alertT('착륙 중', 2.5, 'g'); }
     }
-    if (s.ph === 'land' || s.ph === 'board' || s.ph === 'lift') landUpd(s, dt); else heliPose(s, dt);
+    if (NG()) gLead(s, dt); else if (s.ph === 'land' || s.ph === 'board' || s.ph === 'lift') landUpd(s, dt); else heliPose(s, dt);
+    if (NW) netHeliTick(s, dt); // 멀티플레이: 실패 판정 (방장) · 착륙하면 격추된 사람도 돌아옴
     const M = s.HM, hv = mul(sub(s.p, s.pp || s.p), 1 / max(dt, 1e-3)); s.pp = s.p.slice(); s.v = hv;
     // 조준
-    const ctl = s.ph === 'fly';
+    const ctl = s.ph === 'fly' && !s.dn && !s.xf; // dn · xf: 멀티플레이 격추 · 실패 (혼자는 늘 없음)
     if (ctl) {
       const k = .0021 * (1 - s.zm * .5) * (touch() ? .75 : 1);
       s.ay -= IN.dx * k; s.ap -= IN.dy * k;
@@ -717,15 +725,17 @@ html.touch #tkap small{display:none}
     // 사격
     const want = ctl && (IN.fire || IN.tf || keyHeld('Space') || A.dbg.bot && s.botF) && !s.oh;
     s.spin = cl(s.spin + (want ? dt / .3 : -dt / 1.2), 0, 1);
-    const firing = want && s.spin > .85;
+    const firing = want && s.spin > .85; s.firing = firing;
     if (firing) { s.fa += dt * 42; s.heat += dt * .3; while (s.fa >= 1) { s.fa--; shoot(s, dw, hu, piv, eye); } } else { s.fa = 0; s.heat -= dt * (s.oh ? .4 : .33); }
     s.heat = cl(s.heat, 0, 1); if (s.heat >= 1) { s.oh = 1; sfx('dry'); } if (s.oh && s.heat < .3) s.oh = 0;
     if (s.spin > .01) loop('m134s', 1, { rate: s.spin, gain: .55 }); else if (LP.has('m134s')) loop('m134s', 0);
     if (firing) loop('m134f', 1, { gain: .85 }); else if (LP.has('m134f')) loop('m134f', 0, { fade: .04 });
     // 적 · 로켓
-    for (const e of E) enemyUpd(e, dt, s);
+    for (const e of E) NG() ? puppetUpd(e, dt, s) : enemyUpd(e, dt, s);
     for (let i = E.length - 1; i >= 0; i--) if (E[i].st === 'gone') E.splice(i, 1);
-    rocketsUpd(dt, s);
+    NG() ? gRockets(dt, s) : rocketsUpd(dt, s);
+    if (NG()) flushHits(s); // 손님 명중 → 방장 (ah)
+    if (s.xf && s.rbtn && (kp('Enter') || kp('Space'))) { s.rbtn(); return; } // 멀티플레이 방장 실패 카드: 모두 다시
     // 죽음 · 다시
     if (s.ph === 'dead') {
       if (s.pt < 3) { G.fx && G.fx.trail(M4.point(M, [.6, 2.3, -2.7]), add(hv, [0, 2, 0]), 'fire', dt); shake(s, .5); }
@@ -733,7 +743,7 @@ html.touch #tkap small{display:none}
       if (s.pt > 2.6 && !s.card) { s.card = 1; card('헬기가 격추되었다', '', 1); }
       if (s.card && (kp('Enter') || kp('Space'))) s.retry();
     }
-    if (s.ph === 'done' && s.pt > 2.6) finish();
+    if (s.ph === 'done' && s.pt > 2.6 && !NG()) finish(); // 멀티플레이: 끝은 방장만 (손님은 방장의 다음 장면을 기다림)
     // 카메라
     s.shk = max(0, (s.shk || 0) - dt * 1.4); const sk = s.shk * s.shk;
     const jit = [(R() - .5) * sk * .12, (R() - .5) * sk * .12, (R() - .5) * sk * .12];
@@ -755,10 +765,13 @@ html.touch #tkap small{display:none}
     // 그리기
     s.rot += dt * 2 * PI * 2.6; s.trot += dt * 2 * PI * 9;
     draw('tka_land', ID);
-    draw('tka_kh', M); s.ph === 'intro' && draw('tka_kr', M4.mul(M, M4.trs(HUB, s.rot))); draw('tka_ktr', M4.mul(M, M4.trs(TRH, 0, s.trot)));
-    const GM = frame(piv, dw, hu); draw('tka_g', GM); s.ga = (s.ga || 0) + s.spin * dt * 70; draw('tka_gb', M4.mul(GM, M4.trs([0, 0, .1], 0, 0, s.ga)));
-    const rx0 = rot(M, [1, 0, 0]), rz0 = rot(M, [0, 0, 1]);
-    puff(M4.point(M, add(HUB, [0, .06, 0])), 7.8, 3, [.05, .05, .05], .22, null, 0, rx0, rz0);
+    if (!s.dn) { // 멀티플레이 격추 중에는 내 헬기를 그리지 않음
+      draw('tka_kh', M); s.ph === 'intro' && draw('tka_kr', M4.mul(M, M4.trs(HUB, s.rot))); draw('tka_ktr', M4.mul(M, M4.trs(TRH, 0, s.trot)));
+      const GM = frame(piv, dw, hu); draw('tka_g', GM); s.ga = (s.ga || 0) + s.spin * dt * 70; draw('tka_gb', M4.mul(GM, M4.trs([0, 0, .1], 0, 0, s.ga)));
+      const rx0 = rot(M, [1, 0, 0]), rz0 = rot(M, [0, 0, 1]);
+      puff(M4.point(M, add(HUB, [0, .06, 0])), 7.8, 3, [.05, .05, .05], .22, null, 0, rx0, rz0);
+    }
+    if (NW) matesHeli(s, dt); // 친구 헬기 (편대 자리)
     if (!G.people) { const ap = s.agP; draw('tka_man', M4.trs(ap, s.agY != null ? s.agY : -PI / 2)); }
     smokeLZ(s, dt);
     heliHUD(s, dw, eye);
@@ -786,7 +799,8 @@ html.touch #tkap small{display:none}
     }
     if (hit) {
       const hp = add(mz, mul(d, ht));
-      if (live(hit)) { hit.hp -= 3.4; hit.hit = 1; s.hm = 1; if (hit.hp <= 0) kill(hit); }
+      if (live(hit) && NG()) { hit.hit = 1; s.hm = 1; s.hq.set(hit.id, (s.hq.get(hit.id) || 0) + 1); } // 손님: 명중을 모아 방장에게 (방장이 피해 · 격추를 정함)
+      else if (live(hit)) { hit.hp -= 3.4; hit.hit = 1; s.hm = 1; if (hit.hp <= 0) kill(hit); }
       if (s.n % 3 === 0) G.fx && G.fx.burst('hit', hp, { size: .9, dir: mul(d, -1) });
       if (s.n % 5 === 0) sfx('hit', { gain: .22 });
     } else if (s.n % 4 === 0) {
@@ -796,11 +810,12 @@ html.touch #tkap small{display:none}
     if (s.n % 2 === 0) G.fx && G.fx.burst('muzzle', mz, { size: .05, dir: d });
     if (G.time > (s.lt || 0)) { s.lt = G.time + .05; G.addLight(mz, [1, .75, .42], 2.6, 4, .06); }
   }
-  function kill(e) {
+  function kill(e, by) { // by: 멀티플레이에서 맞힌 사람 (방장 0)
     const s = S; e.st = 'down'; e.t = 0; e.sp = (R() < .5 ? -1 : 1) * (1.8 + R() * 1.6); s.kills++; alertT('격추!', 1.2, 'g');
     sfx('boomf', { pos: e.p, gain: 1.2 });
     if (R() < .3) { e.st = 'boom'; G.fx && (G.fx.burst('explosion', e.p, { size: 1.5 }), G.fx.burst('flash', e.p, { size: 1 })); sfx('boom', { pos: e.p, gain: 1.3 }); G.addLight(e.p, [1, .6, .3], 60, 300, .8); e.t = 0; }
     else G.fx && G.fx.burst('explosion', e.p, { size: .5 });
+    if (NH()) { G.tkwNet.bcast('ak', { id: e.id, by: by | 0, b: e.st === 'boom' ? 1 : 0 }); nlog(`ak:${e.id}:${by | 0}`); } // 모든 화면에 같은 격추
   }
   function enemyUpd(e, dt, s) {
     e.t += dt; e.hit = max(0, e.hit - dt * 6); e.rot += dt * 2 * PI * 2.4; e.trot += dt * 2 * PI * 8;
@@ -813,24 +828,25 @@ html.touch #tkap small{display:none}
       if (e.st === 'in' && dist < 160) e.st = 'atk';
       let vd = add(s.v, mul(to, .55)); const rv = sub(vd, s.v), l = hypot(...rv); if (l > vmax) vd = add(s.v, mul(rv, vmax / l));
       e.v = L3(e.v, vd, min(1, dt * .9)); e.p = add(e.p, mul(e.v, dt)); e.p[1] = max(e.p[1], gh(e.p[0], e.p[2]) + 35);
-      const toH = sub(s.p, e.p), dh = hypot(...toH), sp = hypot(e.v[0], e.v[2]);
+      const T0 = NH() ? etg(e, s, dt) : null, hp0 = T0 ? T0.p : s.p; // 멀티플레이 방장: 노리는 헬기 (가장 가까운 · 없으면 쏘지 않음) · 혼자 = 내 헬기
+      const toH = sub(hp0, e.p), dh = hypot(...toH), sp = hypot(e.v[0], e.v[2]);
       const fy = e.st === 'atk' && d.atk && dh < 900 ? atan2(toH[0], toH[2]) : sp > 6 ? atan2(e.v[0], e.v[2]) : e.yaw;
       e.yaw += wrapA(fy - e.yaw) * min(1, dt * 1.4);
       const fw = [sin(e.yaw), 0, cos(e.yaw)], fr = [cos(e.yaw), 0, -sin(e.yaw)], vf = dot(sub(e.v, s.v), fw) + dot(s.v, fw) * .3, vl = dot(e.v, fr);
       e.pit = ease(e.pit, cl(-vf * .004 - .03, -.32, .2), 2, dt); e.roll = ease(e.roll, cl(-vl * .012, -.5, .5), 2, dt);
       // 쏘기: 공격형 = 기수 기관포 연사 + 로켓 둘 · 수송형 = 옆문 기관총
       const EM = M4.trs(e.p, e.yaw, e.pit, e.roll), ang = acosC(dot(nrm(toH), rot(EM, [0, 0, 1])));
-      if (s.ph === 'fly' && e.st === 'atk' && dh < 800) {
+      if (s.ph === 'fly' && e.st === 'atk' && dh < 800 && (T0 || !NH())) {
         if ((e.fT -= dt) < 0 && !e.bn && (!d.atk || ang < .4)) { e.bn = d.atk ? 9 : 7; e.bt = 0; e.fT = 2.8 + R() * 1.8; sfx('r762', { pos: e.p, gain: .5 }); }
         if (e.bn && (e.bt -= dt) < 0) {
-          e.bt = .09; e.bn--; const o = M4.point(EM, d.atk ? d.gun : [d.gun[0] * (e.roll > 0 ? -1 : 1), d.gun[1], d.gun[2]]), aim = add(s.p, [(R() - .5) * 9, (R() - .5) * 5 + .8, (R() - .5) * 9]);
+          e.bt = .09; e.bn--; const o = M4.point(EM, d.atk ? d.gun : [d.gun[0] * (e.roll > 0 ? -1 : 1), d.gun[1], d.gun[2]]), aim = add(hp0, [(R() - .5) * 9, (R() - .5) * 5 + .8, (R() - .5) * 9]);
           G.fx && G.fx.tracer(o, nrm(sub(aim, o)), 650);
-          if (R() < (d.atk ? .17 : .1)) hurt(2, 'g');
+          if (R() < (d.atk ? .17 : .1)) T0 ? hitT(T0.pid, 2, 'gn') : hurt(2, 'g');
         }
         if (d.atk && (e.rT -= dt) < 0 && dh > 200 && dh < 900 && ang < .3) { e.rT = 8 + R() * 4; e.rk = 2; e.rkt = 0; }
         if (e.rk && (e.rkt -= dt) < 0) {
-          e.rkt = .3; const o = M4.point(EM, d.rk[e.rk-- % 2]), lead = add(s.p, mul(s.v, dh / 170)), aim = add(lead, [(R() - .5) * 16, (R() - .5) * 8 + .6, (R() - .5) * 16]);
-          PJ.push({ k: 'rk', p: o, v: add(mul(nrm(sub(aim, o)), 170), mul(e.v, .5)), t: 0 }); sfx('rpgl', { pos: o, gain: .6 });
+          e.rkt = .3; const o = M4.point(EM, d.rk[e.rk-- % 2]), lead = add(hp0, mul(s.v, dh / 170)), aim = add(lead, [(R() - .5) * 16, (R() - .5) * 8 + .6, (R() - .5) * 16]);
+          PJ.push({ k: 'rk', p: o, v: add(mul(nrm(sub(aim, o)), 170), mul(e.v, .5)), t: 0, id: s.rid = ((s.rid | 0) + 1) & 255, tg: T0 ? T0.pid : 0 }); sfx('rpgl', { pos: o, gain: .6 });
         }
       }
       if (e.hp < d.hp * .5) G.fx && G.fx.trail(M4.point(EM, [0, 1.8, -2]), e.v, 'missile', dt * .5);
@@ -854,12 +870,12 @@ html.touch #tkap small{display:none}
     for (let i = PJ.length - 1; i >= 0; i--) {
       const r = PJ[i]; if (r.k !== 'rk') continue;
       r.t += dt; r.p = add(r.p, mul(r.v, dt)); G.fx && G.fx.trail(r.p, r.v, 'missile', dt);
-      const hc = add(s.p, rot(s.HM, [0, .8, 0])), dh = dst(r.p, hc);
+      const tq = NH() && r.tg ? s.tl.find(c => c.pid === r.tg) : null, hc = tq ? add(tq.p, [0, .8, 0]) : add(s.p, rot(s.HM, [0, .8, 0])), dh = dst(r.p, hc); // 멀티플레이: 노린 친구 헬기
       let boom = 0;
-      if (dh < 5 && s.ph === 'fly') { hurt(7, 'rk'); boom = 1; }
+      if (dh < 5 && s.ph === 'fly') { tq ? hitT(tq.pid, 7, 'rk') : hurt(7, 'rk'); boom = 1; }
       else if (r.t > 8 || r.p[1] < gh(r.p[0], r.p[2])) boom = 1;
       if (boom) { G.fx && G.fx.burst('explosion', r.p, { size: .45 }); sfx('boom', { pos: r.p, gain: .5 }); PJ.splice(i, 1); continue; }
-      if (dh < 60 && !r.wh) { r.wh = 1; sfx('incoming', { gain: .35, rate: 1.6 }); }
+      if (dh < 60 && !r.wh && !tq) { r.wh = 1; sfx('incoming', { gain: .35, rate: 1.6 }); }
       draw('tka_rk', M4.fromDir(r.p, nrm(r.v)));
     }
   }
@@ -901,7 +917,7 @@ html.touch #tkap small{display:none}
     title('제808특수임무대', '새 주둔지 · 헬기 출격', '제 3차 한국전쟁', s.ph === 'intro' && s.t > .4 && s.t < 4.2 ? 1 : 0);
     const fly = s.ph === 'fly' || s.ph === 'dead';
     s.fade = ease(s.fade || 0, s.ph === 'dead' ? sm(1.2, 2.6, s.pt) : 0, s.ph === 'dead' ? 30 : 2.2, G.dt || .016); opa(ui.b, s.fade);
-    for (const e of [ui.d, ui.k, ui.h, ui.ht]) shw(e, s.ph !== 'intro' && s.ph !== 'done'); shw(ui.x, s.ph === 'fly');
+    for (const e of [ui.d, ui.k, ui.h, ui.ht]) shw(e, s.ph !== 'intro' && s.ph !== 'done'); shw(ui.x, s.ph === 'fly' && !s.dn);
     shw(ui.o, dev && fly); tx(ui.o, S.obj || '');
     const ap = s.ag ? s.ag.p : s.agP, dd = hypot(ap[0] - s.p[0], ap[2] - s.p[2]);
     tx(ui.ds[1], dd >= 1000 ? (dd / 1000).toFixed(1) : (dd | 0) + ''); tx(ui.ds[2], dd >= 1000 ? 'km' : 'm');
@@ -946,23 +962,26 @@ html.touch #tkap small{display:none}
     if (retry) setObj('중국에 핵폭탄을 떨구어 항복하게 하라');
     for (const e of ui.mk) shw(e, false);
     shw(ui.ht, false); shw(ui.k, false); shw(ui.x, false); tx(ui.h.lastChild, '폭격기 내구도'); tx(ui.ds[0], '목표까지'); tx(ui.f.firstChild, '플레어');
+    if (NW) netNuke(retry);
   }
   const hurtB = (dm) => {
     const s = S; if (!(s.ph === 'fly' || s.ph === 'run') || G.params.has('god')) return;
+    if (NW && (s.dn || s.xf || G.tkwNet.invOn)) return; // 멀티플레이: 격추된 동안 · 실패 뒤 · 무적 3초
     s.hp -= dm; s.dmgV = min(1, s.dmgV + .3 + dm * .02); shake(s, .3 + dm * .02); sfx('boom', { gain: .5 + dm * .02, rate: .7 });
+    if (s.hp <= 0 && NW) { downN(s); return; } // 멀티플레이: 친구 뒤를 따라가다 10초 뒤 다시 출격
     if (s.hp <= 0) { s.hp = 0; s.ph = 'dead'; s.pt = 0; sfx('crash', { gain: 1.2 }); mus('off'); s.amb = [['wind', { rate: 1.4, gain: .4 }]]; loop('engine', 0); }
   };
   function nukeUpd(dt) {
     const s = S; s.t += dt; s.pt += dt;
-    const ctl = s.ph === 'fly' || s.ph === 'run', bot = A.dbg.bot;
+    const ctl = (s.ph === 'fly' || s.ph === 'run') && !s.dn && !s.xf, bot = A.dbg.bot, aw = NW && G.tkwNet.away; // aw: 멀티플레이 손님이 메뉴를 연 동안 (곧게 날기)
     let sx = 0, sy = 0;
-    if (ctl) {
+    if (ctl && !aw) {
       sx = (keyHeld('KeyD', 'ArrowRight') ? 1 : 0) - (keyHeld('KeyA', 'ArrowLeft') ? 1 : 0) + IN.jx; sy = (keyHeld('KeyW', 'ArrowUp') ? 1 : 0) - (keyHeld('KeyS', 'ArrowDown') ? 1 : 0) - IN.jy;
       sx = cl(sx, -1, 1); sy = cl(sy, -1, 1);
     }
     const fw = [sin(s.yaw), 0, cos(s.yaw)], toT = sub(T, s.p), dT = hypot(toT[0], toT[2]), tyaw = atan2(toT[0], toT[2]), off = wrapA(tyaw - s.yaw);
     if (bot && ctl) { sx = cl(-off * 3, -1, 1); sy = s.p[1] < 1550 ? .6 : s.p[1] > 1850 ? -.6 : (s.t % 6 < 3 ? .5 : -.5); }
-    if (ctl && !sx && abs(off) > .9) sx = cl(-off, -1, 1) * .5; // 길 잃지 않게: 목표에서 많이 벗어나면 살짝 돌려 줌
+    if (ctl && !sx && abs(off) > .9 && !aw) sx = cl(-off, -1, 1) * .5; // 길 잃지 않게: 목표에서 많이 벗어나면 살짝 돌려 줌
     if (s.ph === 'intro' && s.t > 4.4) { s.ph = 'fly'; s.pt = 0; setObj('중국에 핵폭탄을 떨구어 항복하게 하라'); s.fade = 1; mus('combat'); }
     if (s.ph === 'fly' && dT < 7800) { s.ph = 'run'; s.pt = 0; alertT('폭탄창 열기', 2.4, 'p'); }
     // 비행
@@ -972,34 +991,38 @@ html.touch #tkap small{display:none}
     s.yr = ease(s.yr, yrT, 2, dt); s.yaw += s.yr * dt; s.vy = ease(s.vy, vyT, 1.5, dt); s.spd = ease(s.spd, spT, .5, dt);
     s.p = add(s.p, add(mul([sin(s.yaw), 0, cos(s.yaw)], s.spd * dt), [0, s.vy * dt, 0]));
     if (ctl) s.p[1] = cl(s.p[1], 1150, 2300);
+    if (NW) netNukeTick(s, dt); // 멀티플레이: 격추 중 친구 뒤 · 늦게 온 자리 · 실패 판정 (방장)
     s.roll = ease(s.roll, cl(-s.yr * 3.4, -.75, .75) + (s.ph === 'dead' ? s.pt * .6 : 0), 2.5, dt); s.pitch = ease(s.pitch, s.vy * .006, 2, dt);
     s.BM = M4.trs(s.p, s.yaw, s.pitch, s.roll); const BM = s.BM, vel = [sin(s.yaw) * s.spd, s.vy, cos(s.yaw) * s.spd];
     // 버튼: 플레어 · 폭탄창 · 투하
     const fP = kp('KeyF') || IN.tfl || bot && s.warn && s.fl > 0 && s.flT > 1.5, bP = kp('KeyB') || IN.tbay || bot && s.ph === 'run' && !s.bayW, rP = kp('Space') || kp('Enter') || IN.tdrop || IN.click && s.ph === 'run' || bot && s.ph === 'run' && s.aligned;
     IN.tfl = IN.tbay = IN.tdrop = IN.click = 0;
     s.flT += dt;
-    if (fP && ctl && s.fl > 0 && s.flT > 1) { s.fl--; s.flT = 0; sfx('launch', { gain: .5, rate: 1.7 }); for (let i = 0; i < 6; i++) FL.push({ p: M4.point(BM, [(i - 2.5) * 2.2, -1.2, -7]), v: add(mul(vel, .82), [(R() - .5) * 50, -18 - R() * 14, (R() - .5) * 50]), t: 0 }); }
+    if (fP && ctl && s.fl > 0 && s.flT > 1) { s.fl--; s.flT = 0; sfx('launch', { gain: .5, rate: 1.7 }); for (let i = 0; i < 6; i++) FL.push({ p: M4.point(BM, [(i - 2.5) * 2.2, -1.2, -7]), v: add(mul(vel, .82), [(R() - .5) * 50, -18 - R() * 14, (R() - .5) * 50]), t: 0, pid: MY() }); NW && netFlare(s.p, vel); }
     if (bP && s.ph === 'run') { s.bayW = !s.bayW; sfx('door', { gain: .6, rate: .8 }); if (s.bayW) alertT('폭탄창 열림', 1.6, 'g'); }
     s.bay = cl(s.bay + (s.bayW ? dt : -dt) / 1.6, 0, 1);
     // 조준: 폭탄이 떨어질 땅 위의 점
     const ip = impact(s), dI = hypot(ip[0] - T[0], ip[2] - T[2]), along = dot(sub(ip, T), [sin(s.yaw), 0, cos(s.yaw)]);
     s.aligned = s.ph === 'run' && s.bay > .95 && dI < OKR;
-    if (s.ph === 'run' && s.bay > .95 && rP && s.aligned) { // 투하
+    if (s.ph === 'run' && s.bay > .95 && rP && s.aligned && NG()) { if (!s.ndw) { s.ndw = s.t; G.tkwNet.send('nd', { p: M4.point(BM, BAY), v: vel.slice() }); nlog('nd'); } } // 손님: 투하 요청 → 방장이 확인 (nb 이면 모두 투하 · nx 이면 거절)
+    else if (s.ph === 'run' && s.bay > .95 && rP && s.aligned) { // 투하
       s.ph = 'drop'; s.pt = 0; s.bomb = { p: M4.point(BM, BAY), v: vel.slice() }; sfx('swap', { gain: .9, rate: .7 }); alertT('이탈하라!', 2.2, 'r p'); s.bayW = 0;
+      if (NH()) { s.bomb.by = 0; G.tkwNet.bcast('nb', { pid: 0, p: s.bomb.p, v: s.bomb.v }); nlog('nb:0'); } // 방장 투하 → 모두
     } else if (s.ph === 'run' && s.bay > .95 && rP) sfx('dry', { gain: .8 });
     if (s.ph === 'run' && along > OKR + 60 && dT < 9000) { // 지나침 → 다시 접근
       alertT('목표를 지나쳤다 · 다시 접근', 2.6, 'r'); s.fade = 1;
       const a = atan2(s.p[0] - T[0], s.p[2] - T[2]) + (R() - .5) * .3; s.p = [T[0] + sin(a) * 7400, 1650, T[2] + cos(a) * 7400]; s.yaw = atan2(T[0] - s.p[0], T[2] - s.p[2]); s.yr = 0; s.cp = null;
     }
-    threats(s, dt, vel);
+    NH() ? threatsN(s, dt, vel) : NG() ? gThreats(s, dt, vel) : threats(s, dt, vel); // 멀티플레이: 방장이 과녁마다 · 손님은 방장 사진대로
     flaresUpd(dt);
     // 폭탄 · 폭발
     if (s.bomb && s.ph === 'drop') {
       const b = s.bomb; b.v[1] -= GB * dt; b.v = mul(b.v, 1 - .015 * dt); b.p = add(b.p, mul(b.v, dt));
-      if (b.p[1] <= BURST) { s.ph = 'boom'; s.pt = 0; s.bp = b.p.slice(); s.shockD = 0; boomStart(s); }
+      if (b.p[1] <= BURST) { s.ph = 'boom'; s.pt = 0; s.bp = b.p.slice(); s.shockD = 0; boomStart(s); NH() && G.tkwNet.bcast('nbm', { bp: s.bp }); } // 방장 폭발 → 아직인 화면도 같이
     }
     if (s.ph === 'boom' || s.ph === 'done') boomUpd(s, dt);
-    if (s.ph === 'done' && s.pt > .1) finish();
+    if (s.ph === 'done' && s.pt > .1 && !NG()) finish(); // 멀티플레이: 끝은 방장만
+    if (s.xf && s.rbtn && (kp('Enter') || kp('Space'))) { s.rbtn(); return; } // 멀티플레이 방장 실패 카드: 모두 다시
     if (s.ph === 'dead') {
       if (s.pt < 4) { G.fx && G.fx.trail(M4.point(BM, [3, 0, -6]), vel, 'fire', dt); shake(s, .4); }
       if (s.pt > 2.4 && !s.card) { s.card = 1; card('폭격기가 격추되었다', '', 1); }
@@ -1027,11 +1050,15 @@ html.touch #tkap small{display:none}
     G.shadowFocus = nearBase ? T.slice() : s.p.slice(); G.shadowRange = nearBase ? 950 : 45;
     // 그리기
     draw('tka_base', ID);
-    draw('tka_bmb', BM); const ph = s.bay * 1.6; draw('tka_bdl', M4.mul(BM, M4.trs([2.3, -1.25, 0], 0, 0, ph))); draw('tka_bdr', M4.mul(BM, M4.trs([-2.3, -1.25, 0], 0, 0, -ph)));
-    if (!s.bomb) draw('tka_bomb', M4.mul(BM, M4.trs(BAY))); else if (s.ph === 'drop') draw('tka_bomb', M4.fromDir(s.bomb.p, nrm(s.bomb.v)));
+    if (!s.dn) { // 멀티플레이 격추 중에는 내 폭격기를 그리지 않음
+      draw('tka_bmb', BM); const ph = s.bay * 1.6; draw('tka_bdl', M4.mul(BM, M4.trs([2.3, -1.25, 0], 0, 0, ph))); draw('tka_bdr', M4.mul(BM, M4.trs([-2.3, -1.25, 0], 0, 0, -ph)));
+      if (!s.bomb || s.bomb.by != null && s.bomb.by !== MY()) draw('tka_bomb', M4.mul(BM, M4.trs(BAY))); // 친구가 떨군 폭탄이면 내 폭탄은 그대로
+    }
+    if (s.bomb && s.ph === 'drop') draw('tka_bomb', M4.fromDir(s.bomb.p, nrm(s.bomb.v)));
+    if (NW) matesNuke(s, dt); // 친구 폭격기
     for (const t of s.sites) if (dst(t.p, s.p) < 9000) draw('tka_aa', M4.trs(t.p, atan2(s.p[0] - t.p[0], s.p[2] - t.p[2])));
     for (const t of s.sams) if (dst(t.p, s.p) < 12000) draw('tka_sl', M4.trs(t.p, atan2(s.p[0] - t.p[0], s.p[2] - t.p[2])));
-    if (s.hp < 60 && s.ph !== 'boom' && s.ph !== 'done') G.fx && G.fx.trail(M4.point(BM, [-6, .4, -5]), vel, 'jet', dt);
+    if (s.hp < 60 && s.ph !== 'boom' && s.ph !== 'done' && !s.dn) G.fx && G.fx.trail(M4.point(BM, [-6, .4, -5]), vel, 'jet', dt);
     nukeHUD(s, ip, dT);
   }
   const impact = s => { // 지금 놓으면 폭탄이 터질 곳 (공중 폭발 BURST m) 아래의 땅 점
@@ -1145,35 +1172,441 @@ html.touch #tkap small{display:none}
     if (run && s.bay > .95) { const q = G.project(ip); shw(ui.R, q[2] > 0); ui.R.style.left = q[0] + 'px'; ui.R.style.top = q[1] + 'px'; ui.R.classList.toggle('go', !!s.aligned); } else shw(ui.R, false);
     if (s.ph === 'drop' && s.bomb) { const b = s.bomb, tl = (b.v[1] + sqrt(max(0, b.v[1] * b.v[1] + 2 * GB * max(0, b.p[1] - BURST)))) / GB; tx(ui.C.children[1], ' ' + max(1, Math.ceil(tl)) + ' '); shw(ui.C, true); } else shw(ui.C, false);
     let i = 0;
-    if (ctl) for (const m of PJ) if (m.k === 'sam' && !m.tg && i < 3) mark(i++, m.p, 'ms', '');
+    if (ctl) for (const m of PJ) if (m.k === 'sam' && !m.tg && !(m.pid > 0) && i < 3) mark(i++, m.p, 'ms', ''); // 멀티플레이 방장: 친구를 노리는 미사일은 표시하지 않음
     if (ctl && dT > 2500 && abs(wrapA(atan2(T[0] - s.p[0], T[2] - s.p[2]) - s.yaw)) > .5) mark(i++, [T[0], 0, T[2]], 'ag', '목표 방향');
     for (; i < ui.mk.length; i++) mark(i, null);
     tbtn('fire', 0); tbtn('flare', ctl, s.warn > 0); tbtn('bay', run && s.bay < .95, run && !s.bayW); tbtn('drop', run && s.bay > .95, s.aligned);
+  }
+
+  /* ════ 멀티플레이 (o.net 이 있을 때만 · G.tkwNet = mod_tkwnet) ════
+     헬기: 방장 헬기 = 편대장 (진행 · 적 헬기 · 로켓 · 착륙 · 탑승 · 끝) · 친구 헬기 = 편대 자리 (모든 화면이 편대장 상태로 같은 식 계산: 땅 → 하늘 → 착륙장 위 맴돌기)
+           손님 명중 → ah (방장 확인: 양동이 · 거리 · 살아 있음) → 격추 ak (모든 화면 같은 효과 · '격추!') · 피해 tdm (gn 기관총 · rk 로켓) · 격추 → 10초 뒤 편대 자리 (무적 3초) · 모두 격추 1.7초 = 실패
+     폭격기: 각자 날기 (자리마다 출발점) · 대공포 · 미사일 = 방장 (과녁마다 · 피해 tdm fk · sm) · 플레어 nf (방장이 미끼로 씀 · 모두에게 보임) · 투하 요청 nd → 방장 확인 → 모두 투하 nb · 폭발 맞춤 nbm
+           격추 → 살아 있는 친구 뒤를 따라가다 10초 뒤 다시 출격 · 누가 투하하면 격추된 사람도 돌아옴 · 끝 (finish → 다음 장면) 은 방장만
+     사진 (G.tkwAir.net.enc · dec): 헬기 = 단계 · 진행 · 요원 25 B + 적 (≤ 30 × 20 B) + 로켓 (≤ 8 × 16 B) / 폭격기 = 폭탄 31 B + 대공포 조준 13 × 2 B + 미사일 (≤ 6 × 17 B) · 입력 꼬리 = 폭격기만 8 B (선회 · 오르내림 · 속도) */
+  const NLOG = [], nlog = t => { NLOG.push(t); NLOG.length > 80 && NLOG.shift(); }; // 시험용 기록 (G.tkwAir.dbg.log)
+  const NH = () => !!NW && NW.role === 'host', NG = () => !!NW && NW.role === 'guest', MY = () => NW ? NW.pid | 0 : 0;
+  const u8 = v => max(0, min(255, Math.round(+v || 0))), i8 = v => max(-127, min(127, Math.round(+v || 0))) & 255, s8 = b => b << 24 >> 24, i16 = v => max(-32767, min(32767, Math.round(+v || 0)));
+  const ea = a => i8(wrapA(a) / PI * 127), da = b => s8(b) / 127 * PI; // 각도 1 바이트
+  const ok3 = a => Array.isArray(a) && a.length === 3 && a.every(x => typeof x === 'number' && Number.isFinite(x) && abs(x) < 1e6) ? a.slice() : null;
+  const PHS = ['intro', 'fly', 'land', 'board', 'lift', 'done'], EST = ['in', 'atk', 'down', 'wreck', 'boom'], EK = ['nka', 'nkt', 'cna', 'cnt'];
+  const okS = sg => A.on && !!NW && !!S && S.seg === sg && G.tkwNet.seg === sg;
+  const hitT = (pid, dm, k) => { if (!pid) S.seg === 'heli' ? hurt(dm, k) : hurtB(dm); else G.tkwNet.to(pid, 'tdm', { dm, k }); }; // 방장: 피해 (나 = 바로 · 친구 = tdm)
+  function failH(s) { // 방장: 모두 격추 → 손님에게 알림 (기다리는 카드) · 내 카드에 '다시 하기' (모두 이 구간 처음부터)
+    const N = G.tkwNet; s.xf = 1; s.card = 1; IN.fire = IN.tf = 0; N.fail(s.seg); N.up(); nlog('fail');
+    s.rbtn = () => { if (S === s && s.xf) N.retry(s.seg); };
+    card('임무 실패', s.seg === 'heli' ? '헬기가 격추되었다' : '폭격기가 격추되었다', 1);
+  }
+  const anyUp = s => !s.dn || G.tkwNet.mates().some(m => m.inSeg && !m.down && !m.away); // 아직 싸우는 사람이 있나
+
+  /* ── 헬기: 편대 ── */
+  const WOG = [[0, 0, 0], [-22, 0, -16], [-44, 0, -4], [-22, 0, -38]]; // 땅 위 자리 (편대장 기준 오른쪽 · 뒤 — 격납고 · 안테나 · 컨테이너와 떨어짐)
+  const wog = k => WOG[k] || [-22 - 22 * ((k - 4) % 2), 0, -60 - 22 * ((k - 4) >> 1)], wof = k => [-38 * k, 6 * k, -34 * k], woh = k => [LZ[0] - 30 * k, LZ[1] + 62 + 6 * k, LZ[2] - 10 - 28 * k];
+  function wingP(k, Ld) { // 편대 자리 k (0 = 편대장 = 방장) 의 세계 위치 · Ld = 편대장 {p, yaw, ph, pt}
+    if (!k) return Ld.p.slice();
+    const u = sm(Z0 + 10, Z0 + 300, Ld.p[2]), p = add(Ld.p, yw2(Ld.yaw, L3(wog(k), wof(k), u)));
+    if (Ld.ph === 'land' || Ld.ph === 'board' || Ld.ph === 'lift' || Ld.ph === 'done') { const h = woh(k), v = Ld.ph === 'land' ? sm(0, 10, Ld.pt) : 1; p[0] = L(p[0], h[0], v); p[1] = L(p[1], h[1], v); p[2] = L(p[2], h[2], v); } // 착륙장 옆 하늘에서 맴돎
+    p[1] = max(p[1], gh(p[0], p[2]) + 1.12 + 24 * u); return p;
+  }
+  function tlist(s) { // 방장: 적이 노릴 수 있는 헬기 (나 · 친구 — 격추 · 자리 비움 · 무적은 빼고)
+    const N = G.tkwNet, Lt = []; if (s.xf) return Lt;
+    if (!s.dn && !N.invOn) Lt.push({ pid: 0, p: s.p });
+    for (const m of N.mates()) if (m.inSeg && !m.down && !m.away && !m.inv) Lt.push({ pid: m.pid, p: wingP(m.pid, s) });
+    return Lt;
+  }
+  function etg(e, s, dt) { // 방장: 이 적이 노리는 헬기 (1초마다 가장 가까운 것을 다시 고름 · force = 시험)
+    if (s.force != null) return e.tq = s.tl.find(x => x.pid === s.force) || null;
+    let c = e.tq && s.tl.find(x => x.pid === e.tq.pid);
+    if (!c || (e.tqT = (e.tqT || 0) - dt) < 0) { e.tqT = 1; let bd = 1e9; c = null; for (const x of s.tl) { const d = dst(x.p, e.p); if (d < bd) { bd = d; c = x; } } }
+    return e.tq = c || null;
+  }
+  function netWave(s, w) { // 방장: 친구가 있으면 적도 더 (한 사람당 한 대 · 그 물결의 종류를 돌아가며)
+    const n = G.tkwNet.mates().filter(m => m.inSeg).length;
+    for (let j = 0; j < n; j++) s.q.push([s.t + 1 + (w.k.length + j) * 1.3, w.k[j % w.k.length]]);
+    G.tkwNet.bcast('aw', { k: 'wave', w: WV.indexOf(w) });
+  }
+  function netHeli(retry) { // 헬기 멀티플레이 상태 (처음 · 다시 하기 · 늦게 참가)
+    const s = S; Object.assign(s, { dn: 0, xf: 0, fT: 0, hq: new Map(), hqT: 0, mq: {}, tl: [], LM: new Float32Array(16), L: { p: [PADX, FZ[0][3] + 1.12, Z0], yaw: 0, pitch: 0, roll: 0, ph: s.ph, pt: 0 }, nph: null, nhc: null, nb: 0 });
+    s.LM.set(M4.trs(s.L.p));
+    if (NG()) { s.p = wingP(MY(), s.L); s.HM = M4.trs(s.p); s.HP.set(s.HM); }
+    if (retry) { G.tkwNet.up(); G.tkwNet.inv(3); }
+    nlog(`init:heli:${retry ? 1 : 0}`);
+  }
+  function netHeliTick(s, dt) { // 매 프레임: 착륙하면 격추된 사람도 돌아옴 · 대원은 내 헬기와 함께 숨김 · 방장 실패 판정
+    if (s.dn && s.ph !== 'fly') { s.dn = 0; s.hp = 100; G.tkwNet.up(); nlog('up'); }
+    for (const P of PPL) if (P !== s.ag) P.vis = !s.dn;
+    if (!NH()) return;
+    if (s.ph !== 'fly' || s.xf) { s.fT = 0; return; }
+    s.fT = anyUp(s) ? 0 : s.fT + dt; if (s.fT > 1.7) failH(s);
+  }
+  function downH(s) { // 내 헬기 격추 → 알림 → 10초 뒤 편대 자리로 (무적 3초)
+    s.hp = 0; s.dn = 1; s.spin = 0; IN.fire = IN.tf = 0; loop('m134f', 0); loop('m134s', 0); shake(s, .8);
+    G.fx && (G.fx.burst('explosion', s.p, { size: 1.4 }), G.fx.burst('flash', s.p, { size: .8 })); sfx('crash', { gain: 1 }); nlog('down');
+    G.tkwNet.down(10, 'heli', () => { if (S !== s || !A.on || !s.dn) return; s.dn = 0; s.hp = 100; s.dmgV = 0; G.tkwNet.inv(3); nlog('up'); });
+  }
+  function gLead(s, dt) { // 손님: 편대장 = 사진 속 방장 헬기 (보간) · 단계 = 장면 내용 → 내 헬기 = 내 편대 자리 (진행 · AI 없음)
+    const N = G.tkwNet, m = N.mate(0), Ld = s.L;
+    if (m && m.inSeg) { const q = dst(m.p, m.raw) > 200 ? m.raw : m.p; Ld.p = [q[0], q[1], q[2]]; Ld.yaw = m.yaw; Ld.pitch = m.pit; Ld.roll = s8(m.x[0]) / 100; }
+    if (s.nph && s.nph !== s.ph) {
+      const o = s.ph; s.ph = s.nph; s.pt = 0;
+      if (o === 'intro' && s.ph === 'fly') { setObj('북한 헬리콥터나 중국 헬리콥터를 발견하면 공격하며 국정원 요원한테 가라'); s.fade = 1; }
+      if (s.ph === 'land') alertT('착륙 중', 2.5, 'g');
+      if (s.ph === 'board') G.fx && G.fx.burst('smoke', add(LZ, [0, 1, 0]), { size: 1.2 });
+    }
+    if (s.nhc != null) s.pt = max(0, s.npt + (N.rt() - s.nhc) / 1000);
+    Ld.ph = s.ph; Ld.pt = s.pt; s.lift = cl((Ld.p[1] - FZ[0][3] - 1.12) / 30, 0, 1);
+    const p = wingP(MY(), Ld); s.p = p; s.yaw = Ld.yaw; s.pitch = Ld.pitch; s.roll = Ld.roll;
+    s.HM = M4.trs(p, s.yaw, s.pitch + sin(s.t * .9) * .012, s.roll + sin(s.t * 1.1) * .015); s.HP.set(s.HM); s.LM.set(M4.trs(Ld.p, Ld.yaw, Ld.pitch, Ld.roll));
+    const ag = s.ag; // 요원: 방장 사진대로 달려가 방장 헬기에 탐
+    if (s.nb && !s.boarded) { s.boarded = 1; alertT('국정원 요원 김민수 탑승', 2.5, 'g'); sfx('door', { gain: .5 }); if (ag) Object.assign(ag, { M: s.LM, p: SEAT[2].slice(), yaw: PI / 2, pose: 'sit', look: null }); else s.agP = [0, -999, 0]; }
+    if (!s.boarded && s.nag) {
+      if (ag) { const to = sub(s.nag, ag.p); to[1] = 0; const l = hypot(...to); if (l > 8) ag.p = s.nag.slice(); else { ag.p = add(ag.p, mul(sub(s.nag, ag.p), min(1, dt * 8))); } ag.pose = l > .1 ? 'run' : 'stand'; if (l > .1) ag.yaw = atan2(to[0], to[2]); }
+      else s.agP = s.nag.slice();
+    }
+    if ((s.ph === 'lift' && s.pt > 1.2 || s.ph === 'done') && !s.card) { s.card = 1; card('국정원 요원 김민수 탑승', '작전 성공', 0); }
+  }
+  function matesHeli(s, dt) { // 친구 헬기 · 총 · 예광탄 · 꼬리표 (편대 자리 · 격추된 친구는 폭발 뒤 그리지 않음)
+    const N = G.tkwNet, Ld = NG() ? s.L : s;
+    for (const m of N.mates()) {
+      const k = m.pid, q = s.mq[k] || (s.mq[k] = { sh: m.shots, dn: m.down, ga: 0, st: 0 });
+      if (!m.inSeg) { q.sh = m.shots; N.tag(k, null); continue; }
+      const p = wingP(k, Ld);
+      if (m.down && !q.dn) { G.fx && (G.fx.burst('explosion', p, { size: 1.4 }), G.fx.burst('flash', p, { size: .8 })); sfx('boom', { pos: p, gain: 1 }); }
+      q.dn = m.down; if (m.down) { q.sh = m.shots; N.tag(k, null); continue; }
+      const M = M4.trs(p, Ld.yaw, (Ld.pitch || 0) + sin(s.t * .9 + k) * .012, (Ld.roll || 0) + sin(s.t * 1.1 + k) * .015);
+      draw('tka_kh', M); draw('tka_kr', M4.mul(M, M4.trs(HUB, s.rot + k))); draw('tka_ktr', M4.mul(M, M4.trs(TRH, 0, s.trot + k)));
+      puff(M4.point(M, add(HUB, [0, .06, 0])), 7.8, 3, [.05, .05, .05], .22, null, 0, rot(M, [1, 0, 0]), rot(M, [0, 0, 1]));
+      const ay = s8(m.x[2]) / 100, ap = s8(m.x[3]) / 100, dw = rot(M, [cos(ap) * cos(ay), sin(ap), cos(ap) * sin(ay)]), piv = M4.point(M, PIV), GM = frame(piv, dw, rot(M, UP));
+      draw('tka_g', GM); if (m.fire) q.ga += dt * 70; draw('tka_gb', M4.mul(GM, M4.trs([0, 0, .1], 0, 0, q.ga)));
+      const ds = (m.shots - q.sh) & 255; q.sh = m.shots;
+      if (ds > 0 && ds < 128 && G.fx) { // 친구가 쏜 만큼 예광탄 · 총구 불빛 · 소리
+        const mz = add(piv, mul(dw, .74)); for (let i = 0; i < min(3, Math.ceil(ds / 3)); i++) G.fx.tracer(mz, nrm(add(dw, [(R() - .5) * .02, (R() - .5) * .02, (R() - .5) * .02])), 900, .01);
+        G.fx.burst('muzzle', mz, { size: .05, dir: dw }); G.addLight(mz, [1, .75, .42], 2.6, 4, .06); if ((q.st -= dt) < 0) { q.st = .25; sfx('r762', { pos: mz, gain: .35, rate: 1.4 }); }
+      }
+      N.tag(k, add(p, [0, 4.2, 0]));
+    }
+  }
+  function kfx(e, big) { // 격추 효과 (손님 · ak 또는 사진의 상태 바뀜 중 먼저 온 것)
+    e.kfx = 1; sfx('boomf', { pos: e.p, gain: 1.2 });
+    if (big) { G.fx && (G.fx.burst('explosion', e.p, { size: 1.5 }), G.fx.burst('flash', e.p, { size: 1 })); sfx('boom', { pos: e.p, gain: 1.3 }); G.addLight(e.p, [1, .6, .3], 60, 300, .8); }
+    else G.fx && G.fx.burst('explosion', e.p, { size: .5 });
+  }
+  function puppetUpd(e, dt, s) { // 손님: 사진대로 움직이는 적 (AI 없음) · 상태가 바뀌면 같은 효과 · 쏘는 모습 (피해는 방장이 tdm 으로)
+    e.t += dt; e.hit = max(0, e.hit - dt * 6); e.rot += dt * 2 * PI * 2.4; e.trot += dt * 2 * PI * 8;
+    const o = e.o, p0 = e.p; if (e.ib.at(G.tkwNet.rt(), o)) { e.p = [o[0], o[1], o[2]]; e.yaw = o[3]; e.pit = o[4]; e.roll = o[5]; }
+    e.v = L3(e.v, mul(sub(e.p, p0), 1 / max(dt, 1e-3)), min(1, dt * 6));
+    if (e.nst !== e.st) {
+      if ((e.nst === 'down' || e.nst === 'boom') && !e.kfx) kfx(e, e.nst === 'boom');
+      if (e.nst === 'wreck' && e.st === 'down') { G.fx && G.fx.burst('explosion', e.p, { size: 1.9 }); sfx('boom', { pos: e.p, gain: 1.4 }); G.addLight(add(e.p, [0, 6, 0]), [1, .55, .25], 80, 400, 1); }
+      e.st = e.nst; e.t = 0;
+    }
+    if (e.st === 'gone' || e.st === 'boom') return;
+    const d = e.d, EM = M4.trs(e.p, e.yaw, e.pit, e.roll);
+    if (live(e)) {
+      if (e.fire && e.tg < 10 && s.ph === 'fly') {
+        if (!e.f0) { e.f0 = 1; e.bt = 0; sfx('r762', { pos: e.p, gain: .5 }); }
+        if ((e.bt -= dt) < 0) { e.bt = .09; const g = M4.point(EM, d.atk ? d.gun : [d.gun[0] * (e.roll > 0 ? -1 : 1), d.gun[1], d.gun[2]]), tp = e.tg === MY() ? s.p : wingP(e.tg, s.L); G.fx && G.fx.tracer(g, nrm(sub(add(tp, [(R() - .5) * 9, (R() - .5) * 5 + .8, (R() - .5) * 9]), g)), 650); }
+      } else e.f0 = 0;
+      if (e.hpp < 50) G.fx && G.fx.trail(M4.point(EM, [0, 1.8, -2]), e.v, 'missile', dt * .5);
+    } else if (e.st === 'down') G.fx && G.fx.trail(e.p, e.v, 'fire', dt);
+    else if (e.st === 'wreck' && e.t < (G.Q.level ? 6 : 3)) G.fx && G.fx.trail(e.p, [0, 1, 0], 'fire', dt);
+    const ht = [1 + e.hit * .6, 1 + e.hit * .4, 1 + e.hit * .3, e.st === 'wreck' ? .55 : e.st === 'down' ? .35 : 0];
+    draw(d.m, EM, ht);
+    if (e.st !== 'wreck') { draw(d.r, M4.mul(EM, M4.trs(d.hub, e.rot)), ht); draw(d.t, M4.mul(EM, M4.trs(d.th, 0, e.trot)), ht); if (dst(e.p, G.cam.pos) < 1400) puff(M4.point(EM, d.hub), d.R, 3, [.05, .05, .05], .2, null, 0, rot(EM, [1, 0, 0]), rot(EM, [0, 0, 1])); }
+  }
+  function gRockets(dt, s) { // 손님: 사진대로 날아가는 로켓 (사진에서 사라지면 폭발 · 피해는 방장이 tdm 으로)
+    for (let i = PJ.length - 1; i >= 0; i--) {
+      const r = PJ[i]; if (r.k !== 'rk') continue;
+      const p0 = r.p; if (r.ib.at(G.tkwNet.rt(), r.o)) r.p = [r.o[0], r.o[1], r.o[2]];
+      const dv = sub(r.p, p0); if (hypot(...dv) > .05) r.v = mul(dv, 1 / max(dt, 1e-3));
+      if (r.gone) { G.fx && G.fx.burst('explosion', r.p, { size: .45 }); sfx('boom', { pos: r.p, gain: .5 }); PJ.splice(i, 1); continue; }
+      G.fx && G.fx.trail(r.p, r.v, 'missile', dt);
+      if (dst(r.p, s.p) < 60 && !r.wh) { r.wh = 1; sfx('incoming', { gain: .35, rate: 1.6 }); }
+      draw('tka_rk', M4.fromDir(r.p, nrm(r.v)));
+    }
+  }
+  function flushHits(s) { // 손님: 모은 명중 → 방장 (0.1초마다 · 적마다 8발까지 · 12대까지)
+    if (!s.hq.size || s.t - s.hqT < .1) return; s.hqT = s.t;
+    G.tkwNet.send('ah', { L: [...s.hq].slice(0, 12).map(([id, n]) => [id, min(8, n)]) }); s.hq.clear();
+  }
+  function selfHeli(r) {
+    const s = S; r.p[0] = s.p[0]; r.p[1] = s.p[1]; r.p[2] = s.p[2]; r.yaw = s.yaw; r.pit = s.pitch || 0;
+    r.f = (s.dn ? 1 : 0) | (s.firing && !s.dn ? 4 : 0) | (s.zm > .5 ? 8 : 0) | 64;
+    r.x[0] = i8((s.roll || 0) * 100); r.x[1] = u8(s.hp); r.x[2] = i8(s.ay * 100); r.x[3] = i8(s.ap * 100); r.x[4] = (s.n | 0) & 255; r.x[5] = s.dn ? 1 : s.ph === 'fly' || s.ph === 'intro' ? 0 : 2;
+    r.sh = (s.n | 0) & 0xffff;
+  }
+  function encHeli(v, o) { // 방장 사진: 단계 · 진행 · 요원 · 적 · 로켓
+    const s = S, ap = s.ag ? s.ag.p : s.agP;
+    v.setUint8(o, max(0, PHS.indexOf(s.ph))); v.setUint8(o + 1, s.xf ? 1 : 0); v.setFloat32(o + 2, s.pt, true); v.setFloat32(o + 6, s.z, true);
+    v.setUint8(o + 10, s.wi); v.setUint8(o + 11, min(255, s.kills)); v.setUint8(o + 12, s.boarded ? 1 : 0); for (let k = 0; k < 3; k++) v.setFloat32(o + 13 + k * 4, ap[k], true); o += 25;
+    const EL = [...E.filter(e => e.st !== 'wreck' && e.st !== 'gone'), ...E.filter(e => e.st === 'wreck')].slice(0, 30); v.setUint8(o++, EL.length);
+    for (const e of EL) {
+      v.setUint8(o, e.id & 255); v.setUint8(o + 1, max(0, EK.indexOf(e.k))); v.setUint8(o + 2, max(0, EST.indexOf(e.st))); for (let k = 0; k < 3; k++) v.setFloat32(o + 3 + k * 4, e.p[k], true);
+      v.setUint8(o + 15, ea(e.yaw)); v.setUint8(o + 16, i8(e.pit * 100)); v.setUint8(o + 17, ea(e.roll)); v.setUint8(o + 18, u8(e.hp / e.d.hp * 100)); v.setUint8(o + 19, (e.tq ? e.tq.pid & 127 : 127) | (e.bn && e.tq && live(e) ? 128 : 0)); o += 20;
+    }
+    const RK = PJ.filter(r => r.k === 'rk' && r.id != null).slice(-8); v.setUint8(o++, RK.length);
+    for (const r of RK) { v.setUint8(o, r.id & 255); for (let k = 0; k < 3; k++) v.setFloat32(o + 1 + k * 4, r.p[k], true); const d = nrm(r.v); for (let k = 0; k < 3; k++) v.setUint8(o + 13 + k, i8(d[k] * 127)); o += 16; }
+    return o;
+  }
+  function decHeli(v, o, n, hc) { // 손님: 방장 사진 → 단계 · 진행 · 요원 · 적 인형 · 로켓 인형
+    const s = S; if (o + 25 > n) return;
+    s.nph = PHS[v.getUint8(o)] || 'fly'; s.npt = v.getFloat32(o + 2, true); s.nhc = hc; s.z = v.getFloat32(o + 6, true); s.wi = v.getUint8(o + 10); s.kills = v.getUint8(o + 11); s.nb = v.getUint8(o + 12);
+    const ag = ok3([v.getFloat32(o + 13, true), v.getFloat32(o + 17, true), v.getFloat32(o + 21, true)]); if (ag) s.nag = ag; o += 25;
+    if (!Number.isFinite(s.npt)) s.npt = 0;
+    const g = s.dg = (s.dg | 0) + 1, ne = o < n ? v.getUint8(o++) : 0;
+    for (let i = 0; i < ne && o + 20 <= n; i++, o += 20) {
+      const id = v.getUint8(o), k = EK[v.getUint8(o + 1)], st = EST[v.getUint8(o + 2)], p = ok3([v.getFloat32(o + 3, true), v.getFloat32(o + 7, true), v.getFloat32(o + 11, true)]); if (!k || !st || !p) continue;
+      let e = E.find(x => x.id === id && x.nst !== 'gone'); if (e && e.k !== k) { e.nst = 'gone'; e = null; }
+      if (!e) { e = { id, k, d: ED[k], p: p.slice(), v: [0, 0, 0], yaw: da(v.getUint8(o + 15)), pit: 0, roll: 0, st, nst: st, t: 0, rot: R() * 6, trot: 0, hit: 0, ib: G.tkwNet.ib(6, [3, 5]), o: new Float32Array(6), kfx: !(st === 'in' || st === 'atk'), bt: 0, hpp: 100, tg: 127, fire: 0 }; E.push(e); }
+      e.ib.push(hc, [p[0], p[1], p[2], da(v.getUint8(o + 15)), s8(v.getUint8(o + 16)) / 100, da(v.getUint8(o + 17))]);
+      const tb = v.getUint8(o + 19); e.nst = st; e.hpp = v.getUint8(o + 18); e.tg = tb & 127; e.fire = tb >> 7; e.g = g;
+    }
+    for (const e of E) if (e.g !== g) e.nst = 'gone';
+    const nr = o < n ? v.getUint8(o++) : 0;
+    for (let i = 0; i < nr && o + 16 <= n; i++, o += 16) {
+      const id = v.getUint8(o), p = ok3([v.getFloat32(o + 1, true), v.getFloat32(o + 5, true), v.getFloat32(o + 9, true)]), d = [s8(v.getUint8(o + 13)), s8(v.getUint8(o + 14)), s8(v.getUint8(o + 15))]; if (!p) continue;
+      let r = PJ.find(x => x.k === 'rk' && x.id === id && !x.gone);
+      if (!r) { r = { k: 'rk', id, p: p.slice(), v: mul(hypot(...d) > 10 ? nrm(d) : [0, 0, 1], 170), ib: G.tkwNet.ib(3), o: new Float32Array(3) }; PJ.push(r); sfx('rpgl', { pos: p, gain: .6 }); }
+      r.ib.push(hc, p); r.g = g;
+    }
+    for (const r of PJ) if (r.k === 'rk' && r.g !== g) r.gone = 1;
+  }
+
+  /* ── 폭격기 ── */
+  function netNuke(retry) { // 폭격기 멀티플레이 상태 (처음 · 다시 하기 · 늦게 참가) · 자리마다 출발점 (오른쪽 뒤)
+    const s = S; Object.assign(s, { dn: 0, xf: 0, fT: 0, ti: {}, ft: {}, fkT: {}, mq: {}, ndw: 0, nsite: null, lp: NG() && NW.late ? 1 : 0 });
+    const k = MY(); if (k) s.p = add(s.p, yw2(s.yaw, [-220 * k, -35 * k, -260 * k]));
+    if (retry) { G.tkwNet.up(); G.tkwNet.inv(3); }
+    nlog(`init:nuke:${retry ? 1 : 0}`);
+  }
+  function netNukeTick(s, dt) { // 매 프레임: 늦게 온 자리 · 격추 중 친구 뒤 · 투하 요청 기다림 · 방장 실패 판정
+    const N = G.tkwNet;
+    if (s.lp) { const m = N.mate(0); if (m && m.inSeg) { s.lp = 0; s.p = add(m.p, yw2(m.yaw, [-220 * MY(), -35, -300])); s.yaw = m.yaw; s.yr = 0; s.cp = null; nlog('late:place'); } }
+    if (s.dn) { const c = N.mates().find(m => m.inSeg && !m.down); if (c) { s.p = add(c.p, yw2(c.yaw, [0, 40, -260])); s.yaw = c.yaw; s.yr = 0; s.vy = 0; } }
+    if (s.ndw && s.t - s.ndw > 2) s.ndw = 0; // 답이 없으면 다시 누를 수 있게
+    if (!NH() || s.bomb || s.xf) { s.fT = 0; return; }
+    s.fT = anyUp(s) ? 0 : s.fT + dt; if (s.fT > 1.7) failH(s);
+  }
+  function downN(s) { // 내 폭격기 격추 → 친구 뒤를 따라감 (보이지 않음) → 10초 뒤 다시 출격 (무적 3초)
+    s.hp = 0; s.dn = 1; s.bayW = 0; shake(s, .8); G.fx && (G.fx.burst('explosion', s.p, { size: 2 }), G.fx.burst('flash', s.p, { size: 1 })); sfx('crash', { gain: 1.2 }); nlog('down');
+    G.tkwNet.down(10, 'nuke', () => { if (S !== s || !A.on || !s.dn) return; s.dn = 0; s.hp = 100; s.dmgV = 0; s.fl = max(s.fl, 4); G.tkwNet.inv(3); nlog('up'); });
+  }
+  function dropN(by, p, v) { // 누군가 투하 (방장이 확인함) → 모든 화면: 폭탄이 떨어지고 모두 이탈 · 격추된 사람도 돌아옴
+    const s = S; if (!s || s.seg !== 'nuke' || s.bomb) return;
+    s.bomb = { p: p.slice(), v: v.slice(), by }; s.ph = 'drop'; s.pt = 0; s.bayW = 0; s.ndw = 0; sfx('swap', { gain: .9, rate: .7 }); alertT('이탈하라!', 2.2, 'r p'); nlog(`nb:${by}`);
+    if (s.dn) { s.dn = 0; s.hp = 100; G.tkwNet.up(); }
+  }
+  function burstN(s, bp) { if (!s.bomb || s.bp) return; s.bomb.p = bp.slice(); s.ph = 'boom'; s.pt = 0; s.bp = bp.slice(); s.shockD = 0; boomStart(s); nlog('nbm'); } // 방장 폭발에 맞춤
+  function netFlare(p, v) { const N = G.tkwNet; if (NG()) N.send('nf', { p: p.slice(), v: v.slice() }); else if (NH()) N.bcast('nf', { pid: 0, p: p.slice(), v: v.slice() }); } // 내 플레어 → 방장 (손님) · 모두 (방장)
+  function flareFx(pid, p, v) { // 친구 플레어 (모두 보임 · 방장은 미사일 미끼로도 씀)
+    sfx('launch', { pos: p, gain: .4, rate: 1.7 });
+    for (let i = 0; i < 6; i++) FL.push({ p: add(p, [(i - 2.5) * 2.2, -1.2, 0]), v: add(mul(v, .82), [(R() - .5) * 50, -18 - R() * 14, (R() - .5) * 50]), t: 0, pid });
+  }
+  function threatsN(s, dt, vel) { // 방장: 대공포 · 미사일 — 과녁 = 나 + 친구 (조종 중 · 격추 · 자리 비움 · 무적은 빼고) · 피해 = 나 바로 · 친구 tdm
+    const N = G.tkwNet, C = [];
+    if (!s.xf && (s.ph === 'fly' || s.ph === 'run') && !s.dn && !N.invOn) C.push({ pid: 0, p: s.p, v: vel, run: s.ph === 'run', man: abs(s.yr) > .06 || abs(s.vy) > 10, flT: s.flT });
+    if (!s.xf) for (const m of N.mates()) {
+      if (!m.inSeg || m.down || m.away || m.inv || !(m.f & 8)) continue; const q = s.ti[m.pid] || {}, sp = q.spd || 235, v = [sin(m.yaw) * sp, q.vy || 0, cos(m.yaw) * sp];
+      C.push({ pid: m.pid, p: add(m.p, mul(v, .1)), v, run: !!(m.f & 16), man: abs(q.yr || 0) > .06 || abs(q.vy || 0) > 10, flT: G.time - (s.ft[m.pid] ?? -99) }); // 사진은 0.1초 늦음 → 앞당김
+    }
+    let lm = 0, fired = 0;
+    for (const t of s.sites) {
+      const inR = x => dst(t.p, x.p) < (t.base ? 3600 : 3300) && (!t.base || x.run);
+      let c = t.tq != null ? C.find(x => x.pid === t.tq) : null;
+      if (!c || !inR(c)) { let bd = 1e9, b = null; for (const x of C) if (inR(x)) { const d = dst(t.p, x.p); if (d < bd) { bd = d; b = x; } } if ((b ? b.pid : null) !== t.tq) t.lock = 0; c = b; t.tq = b ? b.pid : null; } // 과녁이 바뀌면 조준을 처음부터
+      t.lock = cl(t.lock + (c ? (c.man ? -.5 : .14) : -.5) * dt, 0, 1); if (!c) continue; if (!c.pid) lm = max(lm, t.lock);
+      const d = dst(t.p, c.p), err = 60 + 260 * (1 - t.lock), tfl = d / 900, aim = add(add(c.p, mul(c.v, tfl)), [(R() - .5) * err, (R() - .5) * err * .6, (R() - .5) * err]);
+      if ((t.ft -= dt) < 0 && fired < 3) { t.ft = .085; fired++; const o = add(t.p, [0, 2, 0]); G.fx && G.fx.tracer(o, nrm(sub(aim, o)), 900); }
+      if ((t.bt -= dt) < 0) {
+        t.bt = .7 + R() * .4; const bp = add(add(c.p, mul(c.v, .1)), [(R() - .5) * err * 1.4, (R() - .5) * err * .8, (R() - .5) * err * 1.4]);
+        G.fx && (G.fx.burst('flash', bp, { size: .5 }), G.fx.burst('smoke', bp, { size: .8 })); sfx('boomf', { pos: bp, gain: .7 });
+        if (dst(bp, c.p) < 38 && G.time > (s.fkT[c.pid] || 0)) { s.fkT[c.pid] = G.time + .9; hitT(c.pid, 3, 'fk'); } // 대공포 피해는 사람마다 0.9초에 한 번까지
+      }
+    }
+    s.lockMax = lm;
+    for (const m of s.sams) { // 발사: 가장 가까운 '아직 먼 길' 과녁
+      if (m.used >= m.n) continue; let c = null, bd = 5600; for (const x of C) if (!x.run) { const d = dst(m.p, x.p); if (d < bd) { bd = d; c = x; } }
+      if (!c || (m.t -= dt) >= 0) continue;
+      m.used++; m.t = 4; const o = add(m.p, [0, 4, 0]); PJ.push({ k: 'sam', p: o, v: [0, 160, 0], t: 0, tg: null, ld: 1e9, pid: c.pid, id: s.mid = ((s.mid | 0) + 1) & 255 }); sfx('launch', { pos: o, gain: 1.2 }); G.fx && G.fx.burst('launch', o, { size: .8 }); nlog(`sam:${c.pid}`);
+    }
+    s.warn = 0;
+    for (let i = PJ.length - 1; i >= 0; i--) {
+      const m = PJ[i]; if (m.k !== 'sam') continue;
+      m.t += dt; const c = C.find(x => x.pid === m.pid) || null;
+      if (!c && !m.tg) { m.tg = { p: (m.lp || add(m.p, mul(m.v, 2))).slice(), v: [0, -20, 0], t: 0 }; m.t = max(m.t, 21); } // 과녁이 사라짐 (격추 · 나감 · 무적) → 마지막 자리로
+      if (c) m.lp = c.p.slice();
+      const tgt = m.tg ? m.tg.p : c.p, tv = m.tg ? m.tg.v : c.v, d = dst(m.p, tgt);
+      if (!m.tg && c.flT < 1.5 && dst(m.p, c.p) < 6200 && R() < .92) { for (let j = FL.length - 1; j >= 0; j--) if ((FL[j].pid | 0) === c.pid) { m.tg = FL[j]; nlog(`decoy:${c.pid}`); break; } } // 그 사람의 플레어에 속음
+      if (!m.tg && !c.pid) s.warn = max(s.warn, 1 - d / 9000);
+      const sp = min(580, 160 + m.t * 220), tgo = d / max(sp, 1), aim = add(tgt, mul(tv, min(tgo, 6))), want = nrm(sub(aim, m.p)), cur = nrm(m.v);
+      const ang = acosC(dot(cur, want)), mx = (m.t < 1.2 ? 2.5 : 1.15) * dt, nd = ang > mx ? nrm(add(mul(cur, sin(ang - mx)), mul(want, sin(mx)))) : want;
+      m.v = mul(nd, sp); m.p = add(m.p, mul(m.v, dt)); G.fx && G.fx.trail(m.p, m.v, 'missile', dt);
+      let boom = 0;
+      if (d < 30) { boom = 1; if (!m.tg) hitT(c.pid, 22, 'sm'); }
+      else if (m.t > 24 || d > m.ld + 5 && d < 600) { boom = 1; if (!m.tg && dst(m.p, c.p) < 70) hitT(c.pid, 10, 'sm'); }
+      m.ld = min(m.ld, d);
+      if (m.tg && m.tg.t > 3.4) { m.tg = { p: m.tg.p.slice(), v: [0, -20, 0], t: 0 }; m.t = max(m.t, 21); }
+      if (boom) { G.fx && G.fx.burst('flash', m.p, { size: 1 }); sfx('boomf', { pos: m.p, gain: 1 }); PJ.splice(i, 1); continue; }
+      draw('tka_msl', M4.fromDir(m.p, cur));
+    }
+    if (s.warn > 0 && (s.warnT -= dt) < 0) { s.warnT = .32 + (1 - s.warn) * .5; sfx('lock', { gain: .5 }); }
+  }
+  function gThreats(s, dt, vel) { // 손님: 방장이 정한 대공포 (나를 노리는 것만 쏘는 모습 · 피해는 tdm) · 미사일 인형 · 경보 (나를 노리는 것만)
+    const ctl = (s.ph === 'fly' || s.ph === 'run') && !s.dn && !s.xf, me = MY(); let lm = 0, fired = 0;
+    for (let i = 0; i < s.sites.length; i++) {
+      const t = s.sites[i], q = s.nsite && s.nsite[i]; if (!q) continue; t.lock = q[0] / 255; if (q[1] !== me || !ctl) continue; lm = max(lm, t.lock);
+      const d = dst(t.p, s.p), err = 60 + 260 * (1 - t.lock), aim = add(add(s.p, mul(vel, d / 900)), [(R() - .5) * err, (R() - .5) * err * .6, (R() - .5) * err]);
+      if ((t.ft -= dt) < 0 && fired < 3) { t.ft = .085; fired++; const o = add(t.p, [0, 2, 0]); G.fx && G.fx.tracer(o, nrm(sub(aim, o)), 900); }
+      if ((t.bt -= dt) < 0) { t.bt = .7 + R() * .4; const bp = add(add(s.p, mul(vel, .1)), [(R() - .5) * err * 1.4, (R() - .5) * err * .8, (R() - .5) * err * 1.4]); G.fx && (G.fx.burst('flash', bp, { size: .5 }), G.fx.burst('smoke', bp, { size: .8 })); sfx('boomf', { pos: bp, gain: .7 }); }
+    }
+    s.lockMax = lm; s.warn = 0;
+    for (let i = PJ.length - 1; i >= 0; i--) {
+      const m = PJ[i]; if (m.k !== 'sam') continue;
+      const p0 = m.p; if (m.ib.at(G.tkwNet.rt(), m.o)) m.p = [m.o[0], m.o[1], m.o[2]];
+      const dv = sub(m.p, p0); if (hypot(...dv) > .05) m.v = mul(dv, 1 / max(dt, 1e-3));
+      if (m.gone) { G.fx && G.fx.burst('flash', m.p, { size: 1 }); sfx('boomf', { pos: m.p, gain: 1 }); PJ.splice(i, 1); continue; }
+      m.tg = m.npid === me && !m.dec ? null : 1; // HUD 표시 · 경보는 나를 노리는 (속지 않은) 미사일만
+      if (!m.tg && ctl) s.warn = max(s.warn, 1 - dst(m.p, s.p) / 9000);
+      G.fx && G.fx.trail(m.p, m.v, 'missile', dt); draw('tka_msl', M4.fromDir(m.p, nrm(m.v)));
+    }
+    if (s.warn > 0 && (s.warnT -= dt) < 0) { s.warnT = .32 + (1 - s.warn) * .5; sfx('lock', { gain: .5 }); }
+  }
+  function matesNuke(s, dt) { // 친구 폭격기 · 폭탄창 · 폭탄 · 꼬리표 (격추된 친구는 폭발 뒤 그리지 않음)
+    const N = G.tkwNet;
+    for (const m of N.mates()) {
+      const q = s.mq[m.pid] || (s.mq[m.pid] = { dn: m.down });
+      if (!m.inSeg) { N.tag(m.pid, null); continue; }
+      if (m.down && !q.dn) { G.fx && (G.fx.burst('explosion', m.p, { size: 2 }), G.fx.burst('flash', m.p, { size: 1 })); sfx('boom', { pos: m.p, gain: 1.2 }); }
+      q.dn = m.down; if (m.down || dst(m.p, s.p) > 16000) { N.tag(m.pid, null); continue; }
+      const BM = M4.trs(m.p, m.yaw, m.pit, s8(m.x[0]) / 100), ph = m.x[2] / 255 * 1.6;
+      draw('tka_bmb', BM); draw('tka_bdl', M4.mul(BM, M4.trs([2.3, -1.25, 0], 0, 0, ph))); draw('tka_bdr', M4.mul(BM, M4.trs([-2.3, -1.25, 0], 0, 0, -ph)));
+      if (!s.bomb || s.bomb.by !== m.pid) draw('tka_bomb', M4.mul(BM, M4.trs(BAY)));
+      if (m.x[1] < 60 && s.ph !== 'boom' && s.ph !== 'done') G.fx && G.fx.trail(M4.point(BM, [-6, .4, -5]), [sin(m.yaw) * 235, 0, cos(m.yaw) * 235], 'jet', dt);
+      N.tag(m.pid, add(m.p, [0, 9, 0]));
+    }
+  }
+  function selfNuke(r) {
+    const s = S, ctl = (s.ph === 'fly' || s.ph === 'run') && !s.dn; r.p[0] = s.p[0]; r.p[1] = s.p[1]; r.p[2] = s.p[2]; r.yaw = s.yaw; r.pit = s.pitch;
+    r.f = (s.dn ? 1 : 0) | (ctl ? 8 : 0) | (s.ph === 'run' ? 16 : 0) | 64;
+    r.x[0] = i8(s.roll * 100); r.x[1] = u8(s.hp); r.x[2] = u8(s.bay * 255); r.x[3] = u8(s.spd / 4); r.x[4] = i8(s.vy); r.x[5] = u8(s.fl);
+  }
+  function encNuke(v, o) { // 방장 사진: 폭탄 · 대공포 조준 (조준 · 과녁) · 미사일
+    const s = S, b = s.bomb; v.setUint8(o, b ? s.bp ? 2 : 1 : 0); v.setUint8(o + 1, b && b.by != null ? b.by : 255); v.setUint8(o + 2, s.xf ? 1 : 0);
+    for (let k = 0; k < 3; k++) { v.setFloat32(o + 3 + k * 4, b ? b.p[k] : 0, true); v.setFloat32(o + 15 + k * 4, b ? b.v[k] : 0, true); }
+    v.setFloat32(o + 27, s.btm || 0, true); o += 31;
+    for (const t of s.sites) { v.setUint8(o++, u8(t.lock * 255)); v.setUint8(o++, t.tq != null ? t.tq : 255); }
+    const MS = PJ.filter(m => m.k === 'sam').slice(-6); v.setUint8(o++, MS.length);
+    for (const m of MS) { v.setUint8(o, m.id | 0); v.setUint8(o + 1, (m.pid != null && m.pid >= 0 ? m.pid & 127 : 127) | (m.tg ? 128 : 0)); for (let k = 0; k < 3; k++) v.setFloat32(o + 2 + k * 4, m.p[k], true); const d = nrm(m.v); for (let k = 0; k < 3; k++) v.setUint8(o + 14 + k, i8(d[k] * 127)); o += 17; }
+    return o;
+  }
+  function decNuke(v, o, n, hc) { // 손님: 방장 사진 → 폭탄 (투하 · 폭발 알림을 놓쳤으면 여기서) · 대공포 조준 · 미사일 인형
+    const s = S; if (o + 31 > n) return;
+    const bs = v.getUint8(o), by = v.getUint8(o + 1), bp = ok3([v.getFloat32(o + 3, true), v.getFloat32(o + 7, true), v.getFloat32(o + 11, true)]), bv = ok3([v.getFloat32(o + 15, true), v.getFloat32(o + 19, true), v.getFloat32(o + 23, true)]); o += 31;
+    if (bs && !s.bomb && bp && bv) dropN(by === 255 ? 0 : by, bp, bv);
+    if (bs === 2 && bp) burstN(s, bp);
+    s.nsite = []; for (let i = 0; i < 13 && o + 2 <= n; i++, o += 2) s.nsite.push([v.getUint8(o), v.getUint8(o + 1)]);
+    const g = s.dg = (s.dg | 0) + 1, nm = o < n ? v.getUint8(o++) : 0;
+    for (let i = 0; i < nm && o + 17 <= n; i++, o += 17) {
+      const id = v.getUint8(o), tb = v.getUint8(o + 1), p = ok3([v.getFloat32(o + 2, true), v.getFloat32(o + 6, true), v.getFloat32(o + 10, true)]); if (!p) continue;
+      let m = PJ.find(x => x.k === 'sam' && x.id === id && !x.gone);
+      if (!m) { const d = [s8(v.getUint8(o + 14)), s8(v.getUint8(o + 15)), s8(v.getUint8(o + 16))]; m = { k: 'sam', id, p: p.slice(), v: mul(hypot(...d) > 10 ? nrm(d) : [0, 1, 0], 300), ib: G.tkwNet.ib(3), o: new Float32Array(3) }; PJ.push(m); sfx('launch', { pos: p, gain: .8 }); }
+      m.ib.push(hc, p); m.npid = tb & 127; m.dec = tb >> 7; m.g = g;
+    }
+    for (const m of PJ) if (m.k === 'sam' && m.g !== g) m.gone = 1;
+  }
+
+  /* ── 훅 (mod_tkwnet 이 부름) · 메시지 ── */
+  A.net = {
+    live: () => A.on && !!NW && !!S && S.seg === G.tkwNet.seg, // 이 구간이 지금 멀티플레이 장면인지
+    joinable() { const s = S; if (!A.on || !NW || !s || s.xf || s.seg !== G.tkwNet.seg) return false; return s.seg === 'heli' ? /^(intro|fly|land|board)$/.test(s.ph) : !s.bomb; }, // 늦게 온 친구를 넣을 수 있나
+    self(r) { (S.seg === 'heli' ? selfHeli : selfNuke)(r); },
+    enc(v, o) { return S.seg === 'heli' ? encHeli(v, o) : encNuke(v, o); },
+    dec(v, o, n, hc) { if (NG() && A.net.live()) (S.seg === 'heli' ? decHeli : decNuke)(v, o, n, hc); },
+    ienc(v, o) { const s = S; if (s.seg !== 'nuke') return o; v.setInt16(o, i16(s.yr * 1000), true); v.setInt16(o + 2, i16(s.vy * 10), true); v.setUint16(o + 4, max(0, min(65535, Math.round(s.spd * 10))), true); v.setUint8(o + 6, s.flT < 1.5 ? 1 : 0); v.setUint8(o + 7, 0); return o + 8; },
+    idec(v, o, e, pid) { if (!NH() || !A.net.live() || S.seg !== 'nuke' || e - o < 8) return; S.ti[pid] = { yr: v.getInt16(o, true) / 1000, vy: v.getInt16(o + 2, true) / 10, spd: v.getUint16(o + 4, true) / 10 }; },
+    late(pid) { nlog(`late:${pid}`); },
+    gone(pid) { // 방장: 친구가 나감 → 그 사람을 노리던 것을 풀어 줌
+      const s = S; if (!s) return; nlog(`gone:${pid}`);
+      for (const q of PJ) { if (q.k === 'rk' && q.tg === pid) q.tg = -1; if (q.k === 'sam' && q.pid === pid) q.pid = -1; }
+      for (const e of E) if (e.tq && e.tq.pid === pid) e.tq = null;
+      if (s.sites) for (const t of s.sites) if (t.tq === pid) { t.tq = null; t.lock = 0; }
+    },
+    hurt(dm, k) { if (!S || !NW) return; nlog(`tdm:${k}:${dm}`); S.seg === 'heli' ? hurt(dm, k) : hurtB(dm); },
+    fail() { const s = S; if (!s || !NW) return; s.xf = 1; s.card = 1; IN.fire = IN.tf = 0; nlog('fail'); card('임무 실패', '방장이 다시 시작하기를 기다리는 중', 0); }, // 손님: 방장이 다시 하기를 누를 때까지
+  };
+  function wireNet() { // 메시지 (방장이 받음: ah · nf · nd / 손님이 받음: ak · aw · nf · nb · nx · nbm) — 다른 판(ep) · 진행 중이 아니면 G.tkwNet.on 이 버림
+    const N = G.tkwNet; if (!N || typeof N.on !== 'function') return;
+    const who = pid => { const m = N.mate(pid); return m && m.inSeg && !m.down ? m : null; };
+    N.on('ah', (m, pid) => { // 손님 명중 (적마다 몇 발) → 양동이 · 거리 · 살아 있는지 확인 → 피해 · 격추
+      if (!okS('heli') || !NH() || !m || !Array.isArray(m.L) || m.L.length > 12) return; const s = S, q = who(pid); if (!q || s.ph !== 'fly' || s.xf) return;
+      const wp = wingP(pid, s);
+      for (const it of m.L) {
+        if (!Array.isArray(it) || it.length !== 2 || !Number.isInteger(it[0]) || !Number.isInteger(it[1]) || it[1] < 1 || it[1] > 8) continue;
+        const e = E.find(x => x.id === it[0]); if (!e || !live(e) || dst(e.p, wp) > 1000) { nlog(`ah-no:${it[0]}:${pid}`); continue; }
+        let k = 0; while (k < it[1] && N.rate(pid, 'hit')) k++; if (!k) break;
+        e.hp -= 3.4 * k; e.hit = 1; if (e.hp <= 0) kill(e, pid);
+      }
+    });
+    N.on('ak', m => { // 격추 (방장이 정함) → 같은 효과 · '격추!'
+      if (!okS('heli') || !NG() || !m) return; const e = E.find(x => x.id === m.id); nlog(`ak:${m.id}:${m.by | 0}`);
+      if (e && !e.kfx) kfx(e, !!m.b); alertT('격추!', 1.2, 'g');
+    });
+    N.on('aw', m => { // 물결 경보 · 응급 수리
+      if (!okS('heli') || !NG() || !m) return; const s = S;
+      if (m.k === 'wave' && WV[m.w]) { alertT(WV[m.w].t, 2.8, 'r p'); mus('combat'); }
+      if (m.k === 'rep') { if (!s.dn) s.hp = min(100, s.hp + 20); alertT('응급 수리 +20', 2.2, 'g'); mus('calm'); }
+    });
+    N.on('nf', (m, pid) => { // 플레어: 손님 → 방장 (미끼 · 모두에게 전함) · 방장 → 손님 (보이기)
+      if (!okS('nuke') || !m) return; const p = ok3(m.p), v = ok3(m.v); if (!p || !v) return;
+      if (NH()) { const q = who(pid); if (!q || !N.rate(pid, 'act') || dst(p, q.raw) > 300) return; S.ft[pid] = G.time; flareFx(pid, p, v); N.bcast('nf', { pid, p, v }, pid); nlog(`nf:${pid}`); }
+      else if (Number.isInteger(m.pid) && m.pid !== MY()) flareFx(m.pid, p, v);
+    });
+    N.on('nd', (m, pid) => { // 손님 투하 요청 → 확인 (폭탄 하나 · 자리 · 속도 · 떨어질 곳) → 모두 투하 nb · 거절 nx
+      if (!okS('nuke') || !NH() || !m || !N.rate(pid, 'act')) return; const s = S, q = who(pid), p = ok3(m.p), v = ok3(m.v);
+      let why = s.bomb ? 'bomb' : s.xf ? 'fail' : !q ? 'who' : !p || !v ? 'bad' : dst(p, q.raw) > 300 ? 'far' : hypot(...v) > 500 ? 'fast' : '';
+      if (!why) { const h = max(1, p[1] - BURST), tf = (v[1] + sqrt(v[1] * v[1] + 2 * GB * h)) / GB; if (hypot(p[0] + v[0] * tf - T[0], p[2] + v[2] * tf - T[2]) > OKR + 60) why = 'miss'; }
+      if (why) { N.to(pid, 'nx', { why }); nlog(`nx:${pid}:${why}`); return; }
+      dropN(pid, p, v); N.bcast('nb', { pid, p, v });
+    });
+    N.on('nb', m => { if (!okS('nuke') || !NG() || !m) return; const p = ok3(m.p), v = ok3(m.v); if (p && v) dropN(m.pid | 0, p, v); });
+    N.on('nx', m => { if (!okS('nuke') || !NG() || S.bomb) return; S.ndw = 0; sfx('dry', { gain: .8 }); nlog(`nx:${m && m.why}`); });
+    N.on('nbm', m => { if (!okS('nuke') || !NG() || !m) return; const bp = ok3(m.bp); if (bp) burstN(S, bp); });
   }
 
   /* ════ 모듈 훅 ════ */
   function common() {
     if ((S.ambT = (S.ambT || 0) - G.dt) < 0) { S.ambT = .5; for (const [n, o] of S.amb || []) loop(n, 1, o); if (S.mus) try { G.sfx && G.sfx.music(S.mus); } catch (e) { } } // 지속음 · 음악: 소리는 첫 입력 뒤에야 켜지므로 0.5초마다 다시 켬
     for (const k of ['Enter', 'Space', 'KeyF', 'KeyB']) PK[k] = G.keys[k];
-    if (S && S.seg === 'heli') { tbtn('fire', S.ph === 'fly'); for (const a of ['flare', 'bay', 'drop']) tbtn(a, 0); }
+    if (S && S.seg === 'heli') { tbtn('fire', S.ph === 'fly' && !S.dn && !S.xf); for (const a of ['flare', 'bay', 'drop']) tbtn(a, 0); }
     if (S && S.card && ui && IN.tap && touch() && S.ph === 'dead' && S.retry) S.retry(); // 격추 카드: 새로 누른 터치만 '다시 하기' (누르고 있던 사격 버튼은 아님)
+    else if (S && S.xf && S.rbtn && ui && IN.tap && touch()) S.rbtn(); // 멀티플레이 방장 실패 카드: 모두 다시
     IN.tap = 0;
   }
   const run1 = dt => { if (!A.on || !S) return; (S.seg === 'heli' ? heliUpd : nukeUpd)(dt); common(); };
   A.dbg = {
-    bot: 0, get S() { return S; }, E, PJ,
+    bot: 0, get S() { return S; }, E, PJ, FL,
     jump(ph) { // 시험: 단계 건너뛰기
-      const s = S; if (!s) return; s.hp = 100; s.card = 0; s.fade = 0; shw(ui.c, false); opa(ui.b, 0);
+      const s = S; if (!s) return; s.hp = 100; s.card = 0; s.fade = 0; shw(ui.c, false); opa(ui.b, 0); if (s.dn) { s.dn = 0; G.tkwNet.up(); }
       if (s.seg === 'heli') { if (ph === 'land') { s.ph = 'fly'; s.t = max(s.t, 5); s.lift = 1; s.wi = WV.length; s.q.length = 0; E.length = 0; s.z = ZE - 770; s.spd = 0; s.fade = 0; } }
       else if (ph === 'run') { s.ph = 'run'; s.t = max(s.t, 5); s.p = [0, 1650, -7600]; s.yaw = 0; s.cp = null; s.fade = 0; }
-      else if (ph === 'boom') { s.ph = 'boom'; s.t = max(s.t, 5); s.pt = 0; s.bomb = { p: [0, BURST, 0], v: [0, 0, 0] }; s.bp = [0, BURST, 0]; s.p = [600, 1900, -3200]; s.yaw = PI; s.cp = null; boomStart(s); }
+      else if (ph === 'boom') { s.ph = 'boom'; s.t = max(s.t, 5); s.pt = 0; s.bomb = { p: [0, BURST, 0], v: [0, 0, 0] }; s.bp = [0, BURST, 0]; s.p = [600, 1900, -3200]; s.yaw = PI; s.cp = null; boomStart(s); if (NH()) { s.bomb.by = 0; G.tkwNet.bcast('nb', { pid: 0, p: s.bomb.p, v: s.bomb.v }); G.tkwNet.bcast('nbm', { bp: s.bp }); } }
     },
     sim(sec, dt = .05) { noDraw = 1; try { for (let t = 0; t < sec && A.on && S; t += dt) { G.time += dt; G.dt = dt; G.lights.length = 0; PFn = 0; run1(dt); } } finally { noDraw = 0; } return S && { ph: S.ph, hp: S.hp, z: S.z, kills: S.kills, done: S.done }; },
     aim(ay, ap) { if (S) { S.ay = ay; S.ap = ap; } },
-    spawn(k) { if (S && S.seg === 'heli' && ED[k]) { spawn(k); return E[E.length - 1]; } },
+    spawn(k) { if (S && S.seg === 'heli' && ED[k] && !NG()) { spawn(k); return E[E.length - 1]; } },
     look: null,
+    /* 멀티플레이 시험 */
+    log: () => NLOG.slice(), ids: () => E.filter(live).map(e => e.id), fire(v) { IN.fire = v ? 1 : 0; }, flare() { IN.tfl = 1; }, drop() { IN.tdrop = 1; },
+    aimAt(id) { const s = S, e = E.find(x => x.id === id); if (!s || !e) return 0; const d = irot(s.HM, nrm(sub(e.p, M4.point(s.HM, EYE)))); s.ay = atan2(d[2], d[0]); s.ap = asin(cl(d[1], -1, 1)); return max(1, dst(e.p, s.p)); }, // 겨눔 → 거리
+    slot(pid) { const s = S; return s && s.seg === 'heli' ? wingP(pid, NG() ? s.L : s) : null; }, force(pid) { if (S) S.force = pid; }, // force: 방장의 적이 이 사람만 노림 (-1 = 아무도 · null = 보통)
+    align() { const s = S; if (!s || s.seg !== 'nuke') return; Object.assign(s, { ph: 'run', p: [0, 1650, -2990], yaw: 0, yr: 0, vy: 0, spd: 235, bay: 1, bayW: 1, cp: null }); }, // 폭격 조준이 맞는 자리
+    sam(pid, d = 2500) { // 방장: pid 에게 미사일 하나 (뒤로 d m 떨어진 곳에서)
+      const s = S; if (!s || s.seg !== 'nuke' || !NH()) return 0; const c = pid ? G.tkwNet.mate(pid) : { p: s.p, yaw: s.yaw }; if (!c) return 0;
+      const p = add(c.p, yw2(c.yaw, [0, -40, -d])); PJ.push({ k: 'sam', p, v: mul(nrm(sub(c.p, p)), 420), t: 1.2, tg: null, ld: 1e9, pid, id: s.mid = ((s.mid | 0) + 1) & 255 }); nlog(`sam:${pid}`); return 1;
+    },
   };
   G.register('tkwair', {
+    init() { wireNet(); },
     onQuality(Q) {
       if (!G.dev) return;
       if (!pmod) { pmod = G.shader(PUFF, 'tkw-puff'); pbuf = G.dev.createBuffer({ size: PMAX * 80, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST }); }

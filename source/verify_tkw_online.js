@@ -6,6 +6,10 @@
 /* base: 같이 시작 · 북한군 맞춤 (손님은 AI 없음) · 친구 모습 · 꼬리표 · 총알이 친구를 지나감 · 손님 처치 · 주먹 기절 · 주사기 (받음 · 거절) · 시야 · 경보 · 피해 (tdm) · */
 /*       총소리 경보 · 정보 · 쓰러짐 → 10초 뒤 친구 곁 · 방장 혼자 쓰러짐 · 탈출 (모두 6 m) · 무전 (누구나) → 헬기 · 실패 → 체크포인트 · 일시정지 · 늦게 참가 · 방장이 나감 */
 /* flow: 헬기 → 핵 → 끝 카드 → 크레딧 → 방 화면 (손님은 먼저 기다림) → 다시 시작 */
+/* heli: 편대 자리 · 꼬리표 · 손님 문짝 총 (터치) → 방장 판정 (ak) · 친구 총 모습 · 피해 (gn · rk) · 쓰러짐 → 10초 뒤 자리 · 모두 쓰러짐 → 실패 카드 (방장만 단추) · */
+/*       다시 하기 (방장) → 모두 · 늦게 참가 (자리) · 착륙 → 탑승 → 모두 성공 → 핵 */
+/* nuke: 폭격기 편대 · 꼬리표 · 터치 플레어 단추 · 쓰러짐 → 친구 뒤 · 모두 쓰러짐 → 다시 하기 (방장) · 늦게 참가 (방장 뒤) · 미사일 경고 → 플레어 → 미끼 · */
+/*       플레어 없으면 피해 (sm) · 손님 투하 → 모두 같은 폭탄 (by) → 폭발 → 중국 항복 → 크레딧 → 끝 */
 /* 모든 구간 끝: 메시지 ≤ 1100 B · 사진 ≤ 1100 B · 입력 ≤ 64 B · 오류 없음 · 영어 화면에 한글 없음 (한국어 단추 빼고) · localStorage 그대로 */
 const { chromium } = require('playwright');
 const SIG = process.env.SKW_SIG;
@@ -396,9 +400,170 @@ const SHOT = (process.env.TKW_SHOT || require('path').join(require('os').tmpdir(
       await ends(L, 'flow'); await close(...L);
     }
 
-    /* ───────── heli · nuke (레인 B) ───────── */
-    if (want('heli')) { } // 레인 B
-    if (want('nuke')) { } // 레인 B
+    /* ───────── heli · nuke (레인 B) 공통: 새 방 (H · A ko · B en 터치 844×390) → 시작 → 기지 → 하늘 구간 ───────── */
+    const roomAir = async () => {
+      const H = await open('H'), A = await open('A', { seed: 2 }), B = await open('B', { lang: 'en', seed: 3, q: '&touch', vw: { width: 844, height: 390 } }), L = [H, A, B];
+      const code = await mk(H, L); await jn(A, code, L); await jn(B, code, L);
+      await until(L, H, () => document.querySelectorAll('#tkl section[data-s=room] li').length === 3, null, 100);
+      return { H, A, B, L, code };
+    };
+    const AS = p => ev(p, () => { const S = G.tkwAir.dbg.S; return S ? { seg: S.seg, ph: S.ph, hp: Math.round(S.hp), dn: !!S.dn, xf: !!S.xf, p: S.p.slice(), card: !!S.card, n: S.n | 0, bomb: S.bomb ? S.bomb.by : null } : null; });
+    const tkac = p => ev(p, () => { const c = document.querySelector('#tkac'); return c && getComputedStyle(c).display !== 'none' ? { t: c.innerText.replace(/\s+/g, ' ').trim(), btn: getComputedStyle(c.querySelector('button')).display !== 'none' } : null; });
+    const alog = p => ev(p, () => G.tkwAir.dbg.log().join(','));
+    const d3 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+    const tdmSpy = p => ev(p, () => { window.__tdm = []; const N = G.tkwAir.net; if (!N.__h) { N.__h = N.hurt; N.hurt = (d, k) => { __tdm.push(k + ':' + d); return N.__h(d, k); }; } return 1; }); // 받은 피해 (tdm) 기록
+    const airGo = async (H, L, seg) => { await ev(H, s => G.tkwNet.dbg.go(s), seg); return untilAll(L, s => G.tkw.seg === s && G.tkwAir.on && G.tkwAir.net.live() && !G.tkw.busy, seg, 300, 2); };
+    const allDown = async (H, L, pids) => { // 모두 격추 → 방장 실패 카드 (다시 하기) · 손님 기다리는 카드
+      await ev(H, q => { G.tkwNet.dbg.hurtP(G.net.pid, 500, 'gn'); for (const p of q) G.tkwNet.dbg.hurtP(p, 500, 'gn'); }, pids);
+      return until(L, H, () => G.tkwAir.dbg.S.xf, null, 80);
+    };
+
+    if (want('heli')) {
+      const { H, A, B, L, code } = await roomAir();
+      chk((await startBase(H, L, B)).ok, 'heli: 시작 → 모두 기지');
+      const [pa, pb] = [await pid(A), await pid(B)];
+      chk(await airGo(H, L, 'heli'), 'heli: go(heli) → 모두 헬기 (멀티플레이 갈래 · net.live)');
+      /* 편대 자리 (모든 화면이 같은 식) · 친구 헬기 꼬리표 */
+      await tick(L, 4, 1); await freeze(H, [A, B]);
+      const sA = await AS(A), sH = await ev(H, q => [G.tkwAir.dbg.slot(q), G.tkwAir.dbg.S.p.slice(), G.tkwAir.dbg.S.ph], pa), sB = await AS(B), sHB = await ev(H, q => G.tkwAir.dbg.slot(q), pb);
+      const dA = d3(sA.p, sH[0]), dB = d3(sB.p, sHB), gap = d3(sH[0], sH[1]);
+      chk(dA < 5 && dB < 5 && gap > 15, `heli: A · B 헬기 = 방장이 계산한 편대 자리 (A ${dA.toFixed(2)} m · B ${dB.toFixed(2)} m · 편대장과 ${gap.toFixed(1)} m · ${sH[2]})`);
+      chk(await until(L, H, q => G.tkwNet.dbg.state().tags.sort().join() === q, [pa, pb].sort().join(), 20), `heli: H 꼬리표 = A · B 헬기 (${await ev(H, () => G.tkwNet.dbg.state().tags.join())})`);
+      chk(await until(L, H, () => G.tkwAir.dbg.S.ph === 'fly', null, 200, 2) && await untilAll([A, B], () => G.tkwAir.dbg.S.ph === 'fly', null, 40), 'heli: 이륙 → 모두 fly (손님 단계 = 방장 사진)');
+      await tick(L, 6, 1); await render(B, 2);
+      const tb = await ev(B, () => [...document.querySelectorAll('#tkg div')].filter(d => d.style.display !== 'none').map(d => d.innerText).join('|'));
+      chk(/Alpha/.test(tb) && /Bravo/.test(tb), `heli: B 꼬리표 Alpha · Bravo (${tb})`);
+      const tf = await ev(B, () => { const b = document.querySelector('#tkaT [data-a=fire]'); return !!b && b.classList.contains('v'); });
+      chk(tf, 'heli: B 터치 사격 단추 보임');
+      await enScan(B, '헬기'); await shot(B, 'air_heli_touch_en.png'); await render(A, 2); await shot(A, 'air_heli_ko.png');
+      /* 터치 사격 → 방장 화면에 B 의 총 (쏜 수) */
+      const n0 = await ev(H, q => G.tkwNet.mate(q).shots, pb);
+      await ev(B, () => { const b = document.querySelector('#tkaT [data-a=fire]'), r = b.getBoundingClientRect(); b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 7, clientX: r.x + r.width / 2, clientY: r.y + r.height / 2 })); return 1; });
+      await tick(L, 14, 1);
+      const nB = await AS(B), n1 = await ev(H, q => G.tkwNet.mate(q).shots, pb);
+      await ev(B, () => { const b = document.querySelector('#tkaT [data-a=fire]'); b.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 7 })); return 1; });
+      chk(nB.n > 0 && n1 !== n0, `heli: B 터치 사격 → B 쏨 (${nB.n}) · H 가 B 총을 봄 (쏜 수 ${n0} → ${n1})`);
+      /* 방장 적 → 손님 인형 (AI 없음) · A 명중 → 방장 격추 판정 → 모두 ak by=A */
+      await ev(H, () => G.tkwAir.dbg.force(-1)); // 적이 쏘지 않게 (이 검사 동안)
+      const id = await ev(H, () => G.tkwAir.dbg.spawn('nkt').id);
+      chk(await until(L, A, q => G.tkwAir.dbg.ids().includes(q), id, 40) && await ev(A, () => G.tkwAir.dbg.E.every(e => e.ib && !e.sta)), `heli: 방장 적 ${id} → A 인형 (AI 없음)`);
+      let killed = false, fireSeen = false;
+      for (let i = 0; i < 400 && !killed; i++) {
+        await ev(A, q => { const d = G.tkwAir.dbg.aimAt(q); G.tkwAir.dbg.fire(d && d < 850); return d; }, id); await tick(L, 1, 1);
+        const r = await ev(H, ([q, a]) => [!G.tkwAir.dbg.ids().includes(q), !!(G.tkwNet.mate(a) || {}).fire], [id, pa]); killed = r[0]; fireSeen = fireSeen || r[1];
+      }
+      await ev(A, () => G.tkwAir.dbg.fire(0)); await tick(L, 4, 1);
+      const lk = await Promise.all(L.map(alog));
+      chk(killed && lk.every(s => s.includes(`ak:${id}:${pa}`)), `heli: A 사격 → 방장 격추 → 모두 ak by=A (${killed} · ${lk.map(s => s.split(',').filter(x => x.startsWith('ak')).join(' ')).join(' | ')})`);
+      chk(fireSeen, 'heli: H 가 A 사격을 봄 (mate.fire)');
+      const hn = await ev(H, () => G.tkwAir.dbg.log().filter(x => x.startsWith('ah-no')).length); chk(hn === 0, `heli: 거절된 명중 없음 (${hn})`);
+      /* 적이 A 를 노림 → tdm (gn · rk) */
+      await until(L, A, () => !G.tkwAir.dbg.S.dn && !G.tkwNet.invOn, null, 260);
+      await tdmSpy(A); await ev(H, q => { G.tkwAir.dbg.force(q); G.tkwAir.dbg.spawn('nka'); G.tkwAir.dbg.spawn('cna'); }, pa);
+      const hit = await until(L, A, () => window.__tdm.length && G.tkwAir.dbg.S.hp < 100 ? __tdm.join() : 0, null, 600, 1);
+      chk(hit && /^(gn|rk):/.test(hit), `heli: 적이 A 를 노림 → tdm gn · rk → 체력 줆 (${hit} · ${(await AS(A)).hp})`);
+      await ev(H, () => G.tkwAir.dbg.force(-1));
+      /* 격추 → 알림 → 10초 뒤 편대 자리 (무적 3초) */
+      await until(L, A, () => !G.tkwAir.dbg.S.dn && !G.tkwNet.invOn, null, 260);
+      await ev(H, q => G.tkwNet.dbg.hurtP(q, 500, 'gn'), pa);
+      chk(await until(L, A, () => G.tkwAir.dbg.S.dn && G.tkwNet.dbg.state().down, null, 30), 'heli: A 격추 (dn) · 알림');
+      const dt0 = await ev(A, () => document.querySelector('#tkd').innerText.replace(/\s+/g, ' '));
+      chk(/헬기가 격추되었다/.test(dt0) && /초 뒤 다시 합류/.test(dt0), `heli: A 알림 (${dt0})`);
+      chk(await until(L, H, q => { const m = G.tkwNet.mate(q); return m && m.down && !G.tkwNet.dbg.state().tags.includes(q); }, pa, 30), 'heli: H 화면 A 격추 (mate.down · 헬기 · 꼬리표 없음)');
+      chk(await until(L, A, () => !G.tkwAir.dbg.S.dn && G.tkwAir.dbg.S.hp === 100 && G.tkwNet.invOn, null, 260, 1), 'heli: 10초 뒤 A 다시 합류 (체력 100 · 무적 3초)');
+      await freeze(H, [A, B]);
+      const rj = d3((await AS(A)).p, await ev(H, q => G.tkwAir.dbg.slot(q), pa)); chk(rj < 5, `heli: 다시 합류 = 편대 자리 (${rj.toFixed(2)} m)`);
+      /* 모두 격추 → 실패 (방장 카드 + 다시 하기 · 손님 기다림) → 다시 하기 (방장만) */
+      await until(L, A, () => !G.tkwNet.invOn, null, 80);
+      chk(await allDown(H, L, [pa, pb]), 'heli: 모두 격추 1.7초 → 방장 실패');
+      const cH = await tkac(H); chk(!!cH && /임무 실패/.test(cH.t) && /헬기가 격추되었다/.test(cH.t) && cH.btn, `heli: H 카드 '임무 실패 · 헬기가 격추되었다' + 다시 하기 (${JSON.stringify(cH)})`);
+      chk(await untilAll([A, B], () => G.tkwAir.dbg.S.xf, null, 40), 'heli: 손님 실패 카드');
+      const cA = await tkac(A), cB = await tkac(B);
+      chk(!!cA && /방장이 다시 시작하기를 기다리는 중/.test(cA.t) && !cA.btn, `heli: A 카드 '방장이 다시 시작하기를 기다리는 중' (단추 없음) (${JSON.stringify(cA)})`);
+      chk(!!cB && /Mission Failed/.test(cB.t) && /Waiting for the host to restart/.test(cB.t) && !cB.btn, `heli: B 카드 영어 (${JSON.stringify(cB)})`);
+      await enScan(B, '헬기 실패'); await shot(B, 'air_heli_fail_en.png'); await shot(H, 'air_heli_fail_ko.png');
+      const ep0 = await ev(H, () => G.tkwNet.ep);
+      await click(H, '#tkac button');
+      chk(await untilAll(L, e => G.tkwNet.ep !== e && G.tkwAir.dbg.S.ph === 'fly' && !G.tkwAir.dbg.S.xf && !G.tkwAir.dbg.S.dn && G.tkwAir.dbg.S.hp === 100 && getComputedStyle(document.querySelector('#tkac')).display === 'none', ep0, 60), 'heli: H 다시 하기 → 모두 헬기 처음부터 (fly · 체력 100 · 카드 닫힘)');
+      /* 늦게 참가 → 내 편대 자리 */
+      const C = await open('C', { seed: 7 }), L4 = [H, A, B, C];
+      await jn(C, code, L4, false);
+      chk(await until(L4, C, () => G.tkw.seg === 'heli' && G.tkwAir.on && G.tkwAir.net.live() && !G.tkw.busy, null, 300), 'heli: C 늦게 참가 → 헬기');
+      const pc = await pid(C);
+      await tick(L4, 6, 1); await freeze(H, [A, B, C]);
+      const dC = d3((await AS(C)).p, await ev(H, q => G.tkwAir.dbg.slot(q), pc)), lt = await alog(H);
+      chk(dC < 5 && lt.includes(`late:${pc}`), `heli: C 편대 자리 (${dC.toFixed(2)} m · late:${pc})`);
+      /* 착륙 → 맴돌기 · 탑승 → 모두 작전 성공 → 모두 핵 */
+      await ev(H, () => G.tkwAir.dbg.jump('land'));
+      chk(await untilAll(L4, () => /^(board|lift|done)$/.test(G.tkwAir.dbg.S.ph), null, 500, 2), 'heli: 방장 착륙 → 모두 탑승 단계');
+      await freeze(H, [A, B, C]);
+      const hv = await AS(A), hs = await ev(H, q => G.tkwAir.dbg.slot(q), pa);
+      chk(d3(hv.p, hs) < 5 && hv.p[1] > 30 + (await ev(H, () => G.tkwAir.dbg.S.p[1])), `heli: A 는 착륙장 옆 하늘에서 맴돎 (${d3(hv.p, hs).toFixed(2)} m)`);
+      chk(await untilAll(L4, () => { const c = document.querySelector('#tkac'); return getComputedStyle(c).display !== 'none' && /작전 성공|Mission Success/.test(c.innerText) && G.tkwAir.dbg.S.boarded; }, null, 300, 2), 'heli: 모두 요원 탑승 · 작전 성공 카드');
+      await shot(B, 'air_heli_ok_en.png'); await enScan(B, '헬기 성공');
+      chk(await untilAll(L4, () => G.tkw.seg === 'nuke' && G.tkwAir.on, null, 600, 3), 'heli: 방장 끝 → 모두 핵');
+      await ends(L4, 'heli'); await close(...L4);
+    }
+
+    if (want('nuke')) {
+      const { H, A, B, L, code } = await roomAir();
+      chk((await startBase(H, L, B)).ok, 'nuke: 시작 → 모두 기지');
+      const [pa, pb] = [await pid(A), await pid(B)];
+      chk(await airGo(H, L, 'nuke'), 'nuke: go(nuke) → 모두 핵 (멀티플레이 갈래 · net.live)');
+      chk(await untilAll(L, () => G.tkwAir.dbg.S.ph === 'fly', null, 200, 2), 'nuke: 모두 조종 시작 (fly)');
+      const st = await Promise.all(L.map(AS)), sep = Math.min(d3(st[0].p, st[1].p), d3(st[0].p, st[2].p), d3(st[1].p, st[2].p));
+      chk(sep > 200, `nuke: 자리마다 출발점 (가장 가까운 두 대 ${sep.toFixed(0)} m)`);
+      chk(await until(L, H, q => G.tkwNet.dbg.state().tags.sort().join() === q, [pa, pb].sort().join(), 30), `nuke: H 꼬리표 = A · B 폭격기 (${await ev(H, () => G.tkwNet.dbg.state().tags.join())})`);
+      const tfl = await ev(B, () => { const b = document.querySelector('#tkaT [data-a=flare]'); return !!b && b.classList.contains('v'); });
+      chk(tfl, 'nuke: B 터치 플레어 단추 보임');
+      await tick(L, 4, 1); await render(B, 2); await shot(B, 'air_nuke_touch_en.png'); await enScan(B, '핵');
+      /* B 격추 → 알림 → 친구 뒤를 따라감 */
+      await ev(H, q => G.tkwNet.dbg.hurtP(q, 500, 'fk'), pb);
+      chk(await until(L, B, () => G.tkwAir.dbg.S.dn && G.tkwNet.dbg.state().down, null, 30), 'nuke: B 격추 (dn) · 알림');
+      const dtB = await ev(B, () => document.querySelector('#tkd').innerText.replace(/\s+/g, ' '));
+      chk(/shot down/i.test(dtB), `nuke: B 알림 영어 (${dtB})`); await enScan(B, '핵 격추');
+      await tick(L, 4, 1);
+      const rd = await ev(B, () => { const S = G.tkwAir.dbg.S; return Math.min(...G.tkwNet.mates().filter(m => m.inSeg && !m.down).map(m => Math.hypot(m.p[0] - S.p[0], m.p[1] - S.p[1], m.p[2] - S.p[2]))); });
+      chk(rd > 200 && rd < 330, `nuke: B 는 친구 뒤를 따라감 (${rd.toFixed(0)} m)`);
+      /* 모두 격추 → 실패 → 다시 하기 */
+      chk(await allDown(H, L, [pa]), 'nuke: 모두 격추 1.7초 → 방장 실패');
+      const cH = await tkac(H); chk(!!cH && /임무 실패/.test(cH.t) && /폭격기가 격추되었다/.test(cH.t) && cH.btn, `nuke: H 카드 '임무 실패 · 폭격기가 격추되었다' + 다시 하기 (${JSON.stringify(cH)})`);
+      chk(await untilAll([A, B], () => G.tkwAir.dbg.S.xf && !G.tkwNet.dbg.state().down, null, 40), 'nuke: 손님 실패 카드 (알림 닫힘)');
+      const cB = await tkac(B); chk(!!cB && /Waiting for the host to restart/.test(cB.t) && !cB.btn, `nuke: B 카드 영어 (${JSON.stringify(cB)})`);
+      const ep0 = await ev(H, () => G.tkwNet.ep);
+      await ev(H, () => { G.keys.Enter = true; return 1; }); await step(H, 1); await ev(H, () => { G.keys.Enter = false; return 1; });
+      chk(await untilAll(L, e => G.tkwNet.ep !== e && G.tkwAir.dbg.S.ph === 'fly' && !G.tkwAir.dbg.S.xf && !G.tkwAir.dbg.S.dn && getComputedStyle(document.querySelector('#tkac')).display === 'none', ep0, 60), 'nuke: H Enter (다시 하기) → 모두 폭격기 처음부터');
+      /* 늦게 참가 → 방장 뒤 폭격기 */
+      const C = await open('C', { seed: 7 }), L4 = [H, A, B, C];
+      await jn(C, code, L4, false);
+      chk(await until(L4, C, () => G.tkw.seg === 'nuke' && G.tkwAir.on && G.tkwAir.net.live() && !G.tkw.busy, null, 300), 'nuke: C 늦게 참가 → 핵');
+      chk(await until(L4, C, () => G.tkwAir.dbg.log().includes('late:place'), null, 60), 'nuke: C 방장 뒤에 자리 잡음');
+      const dHC = await ev(C, () => { const m = G.tkwNet.mate(0), S = G.tkwAir.dbg.S; return Math.hypot(m.p[0] - S.p[0], m.p[2] - S.p[2]); });
+      chk(dHC < 1200, `nuke: C 폭격기가 방장 가까이 (${dHC.toFixed(0)} m)`);
+      /* 미사일 → A · 플레어 → 속음 · 플레어 없으면 → 맞음 (sm) */
+      await until(L4, A, () => !G.tkwNet.invOn, null, 80); await tdmSpy(A);
+      await ev(H, q => G.tkwAir.dbg.sam(q, 2500), pa);
+      chk(await until(L4, A, () => G.tkwAir.dbg.PJ.some(m => m.k === 'sam' && m.npid === G.net.pid && !m.dec) && G.tkwAir.dbg.S.warn > 0, null, 40), 'nuke: 방장 미사일 → A 를 노림 (A 경보)');
+      await ev(A, () => G.tkwAir.dbg.flare());
+      chk(await until(L4, H, q => G.tkwAir.dbg.log().includes(`decoy:${q}`), pa, 40), 'nuke: A 플레어 → 방장 미사일이 속음 (decoy)');
+      chk(await until(L4, A, () => G.tkwAir.dbg.PJ.filter(m => m.k === 'sam').every(m => m.dec || m.npid !== G.net.pid), null, 20), 'nuke: A 경보 꺼짐 (속은 미사일)');
+      chk(await until(L4, B, q => G.tkwAir.dbg.FL.some(f => f.pid === q), pa, 20), 'nuke: B 화면에 A 플레어');
+      await tick(L4, 40, 1); await ev(A, () => { window.__tdm.length = 0; });
+      await ev(H, q => G.tkwAir.dbg.sam(q, 1500), pa);
+      const sm = await until(L4, A, () => window.__tdm.find(x => /^sm:/.test(x)) || 0, null, 200);
+      chk(/^sm:(22|10)$/.test(sm || ''), `nuke: 플레어 없이 → 미사일 명중 tdm sm (${sm} · 체력 ${(await AS(A)).hp})`);
+      /* A 조준 · 투하 → 방장 확인 → 모두 투하 (by=A) → 폭발 → 중국 항복 → 끝 → 크레딧 */
+      chk(await ev(H, () => G.tkwAir.net.joinable()), 'nuke: 투하 전 늦게 참가 가능');
+      await ev(A, () => G.tkwAir.dbg.align()); await tick(L4, 3, 1);
+      await ev(A, () => G.tkwAir.dbg.drop());
+      chk(await untilAll(L4, q => { const S = G.tkwAir.dbg.S; return S.ph === 'drop' && S.bomb && S.bomb.by === q; }, pa, 40), `nuke: A 투하 → 방장 확인 → 모두 투하 by=A (${await alog(H)})`);
+      chk(!(await ev(H, () => G.tkwAir.net.joinable())), 'nuke: 투하 뒤 늦게 참가 없음');
+      chk(await untilAll(L4, () => /^(boom|done)$/.test(G.tkwAir.dbg.S.ph), null, 400, 4), 'nuke: 모두 폭발');
+      chk(await untilAll(L4, () => { const c = document.querySelector('#tkac'); return getComputedStyle(c).display !== 'none' && /중국 항복|China Surrenders/.test(c.innerText); }, null, 400, 4), 'nuke: 모두 중국 항복 카드');
+      await shot(B, 'air_nuke_ok_en.png'); await enScan(B, '핵 성공');
+      chk(await untilAll(L4, () => G.tkw.cr === 1, null, 900, 4), 'nuke: 방장 끝 → 끝 카드 → 모두 크레딧');
+      await ends(L4, 'nuke'); await close(...L4);
+    }
   } catch (e) { bad++; console.log('FAIL 예외 ' + (e.stack || e)); }
   for (const p of live) { try { await p.ctx.close(); } catch (e) { } }
   await b.close(); hs.close();
