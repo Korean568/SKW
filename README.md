@@ -35,7 +35,14 @@ PC · Chrome/Edge 최신 버전 권장 (WebGPU 필요).
 | Build command | (비워 둠) |
 | Build output directory | `hub` |
 
-- **받기 링크는 고칠 필요 없음**: 페이지가 열릴 때 GitHub API(`api.github.com/repos/Korean568/SKW/releases` — 로그인 없음 · 10분 기억)에서 이름이 `Second Korean Wars` 로 시작하는 가장 새 Release(초안 · 시험판 빼고)를 찾아 그 파일로 연결하고 버전(이름 끝의 번호)을 보여 줍니다. 방문한 기기(Windows · Mac · Linux · Android · iPhone/iPad)에 맞는 파일이 맨 위에 노랗게 나오고 나머지는 「다른 기기」. API 가 안 되면(한 시간 60번 제한 등) `desktop-v2.12.2`(1.12) 파일로 연결합니다 — 이 고정 링크는 `hub/index.html` 의 `SKW_STATIC`.
+**배포 횟수 아끼기** (만든 뒤 한 번 · 프로젝트의 **Settings** → **Build**): main 에는 게임 · CI · 자동 업데이트 커밋이 아주 자주 올라오는데, 그대로 두면 `hub/` 가 안 바뀌어도 올릴 때마다 다시 배포되어 무료 플랜의 한 달 빌드 수(500번)를 써 버립니다.
+
+| 칸 | 값 |
+|---|---|
+| Build watch paths → Include paths | `hub/*` (`hub/` 안의 파일이 바뀐 커밋만 배포) |
+| Branch control → Preview branch | `None` (main 말고 다른 브랜치는 미리보기 배포 안 함) |
+
+- **받기 링크는 고칠 필요 없음**: 페이지가 열릴 때 GitHub API(`api.github.com/repos/Korean568/SKW/releases` — 로그인 없음 · 10분 기억)에서 이름이 `Second Korean Wars` 로 시작하는 가장 새 Release(초안 · 시험판 빼고 · 100개씩 3쪽까지 찾음)를 찾아 다 올라간 파일로 연결하고 (아직 올리는 중인 파일은 바로 앞 Release 것) 버전(이름 끝의 번호)을 보여 줍니다. 방문한 기기(Windows · Mac · Linux · Android · iPhone/iPad)에 맞는 파일이 맨 위에 노랗게 나오고 나머지는 「다른 기기」 (Mac 의 칩을 알 수 없으면 — Safari 등 — Apple 실리콘 · 인텔을 똑같이 보여 줌). API 가 안 되면(한 시간 60번 제한 등) `desktop-v2.12.2`(1.12) 파일로 연결합니다 — 이 고정 링크는 `hub/index.html` 의 `SKW_STATIC`.
 - **제 3차 한국전쟁 앱**: 이름이 `Third Korean Wars` 로 시작하는 Release 에 `ThirdKoreanWars.exe` · `ThirdKoreanWars-Windows.zip` · `-Mac-AppleSilicon.zip` · `-Mac-Intel.zip` · `.AppImage` · `.tar.gz` · `.apk` · `.ipa` 가 올라오면 그 버튼이 저절로 켜집니다 (없는 것은 「준비 중」). 버전 표시도 그 Release 이름에서 (없으면 0.1).
 - 그림(`hub/img/`)은 예고편 장면과 제 3차 한국전쟁 홈 화면을 캡처한 것입니다. 게임 · 예고편 · 개인정보처리방침 · 지원 링크는 GitHub Pages 주소(https://korean568.github.io/SKW/…)를 그대로 쓰므로, 예고편 파일 이름을 바꾸면 이 사이트도 함께 고쳐야 합니다.
 - `hub/_headers` 는 Cloudflare 기억 시간 (첫 화면 5분 · 그림 하루) — GitHub Pages 는 쓰지 않습니다.
