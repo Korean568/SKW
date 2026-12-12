@@ -1,0 +1,407 @@
+/* 제 3차 한국전쟁 (TKW) 멀티플레이 검증 — 방장 H + 손님 A (ko) · B (en) · V (다른 버전 → 다시 열기) · S (SKW 페이지) · C (늦게 참가) · 로컬 PeerJS 신호 서버 */
+/*   cd source && flock <잠금> env SKW_SIG=<peer · express 를 설치한 폴더 (저장소 밖)> NODE_PATH=$(npm root -g) [TKW_SHOT=<사진 폴더>] node verify_tkw_online.js [solo|room|base|flow|heli|nuke] (인자 없으면 전부) */
+/*   신호 서버 준비 (한 번): mkdir -p <폴더> && cd <폴더> && npm init -y && npm i peer@1.0.2 express */
+/* solo: 혼자 하는 TKW 는 연결을 하나도 만들지 않음 (WebSocket · RTCPeerConnection 0 · G.net 'off' · #tkl 숨김 · 세션 저장 없음) + 혼자 끝까지 (기지 → 헬기 → 핵 → 끝 → 크레딧 → 처음 화면) */
+/* room: 방 만들기 · 참가 · 영어 손님 로비 · 다른 버전 거절 · 가득 참 (최대 4명은 TKW 문) · SKW 방과 섞이지 않음 · 내보내기 · 나가기 · 방장이 닫음 */
+/* base: 같이 시작 · 북한군 맞춤 (손님은 AI 없음) · 친구 모습 · 꼬리표 · 총알이 친구를 지나감 · 손님 처치 · 주먹 기절 · 주사기 (받음 · 거절) · 시야 · 경보 · 피해 (tdm) · */
+/*       총소리 경보 · 정보 · 쓰러짐 → 10초 뒤 친구 곁 · 방장 혼자 쓰러짐 · 탈출 (모두 6 m) · 무전 (누구나) → 헬기 · 실패 → 체크포인트 · 일시정지 · 늦게 참가 · 방장이 나감 */
+/* flow: 헬기 → 핵 → 끝 카드 → 크레딧 → 방 화면 (손님은 먼저 기다림) → 다시 시작 */
+/* 모든 구간 끝: 메시지 ≤ 1100 B · 사진 ≤ 1100 B · 입력 ≤ 64 B · 오류 없음 · 영어 화면에 한글 없음 (한국어 단추 빼고) · localStorage 그대로 */
+const { chromium } = require('playwright');
+const SIG = process.env.SKW_SIG;
+if (!SIG) { console.log('SKW_SIG 가 없습니다 (peer · express 를 설치한 폴더 — 저장소 밖)'); process.exit(2); }
+const { ExpressPeerServer } = require(SIG + '/node_modules/peer'), express = require(SIG + '/node_modules/express'), http = require('http');
+const FLAGS = ['--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--autoplay-policy=no-user-gesture-required', '--allow-loopback-in-peer-connection'];
+const STEP = `{const dt=.05;G.time+=dt;G.dt=G.paused?0:dt;G.frame++;G.lights.length=0;if(!G.paused)for(const m of G.order)m.update&&m.update(dt);for(const k of ['people','tkwbase','tkwair','tkwnet'])G.mods[k]&&G.mods[k].prepare&&G.mods[k].prepare();}`;
+const TMODS = 'gpu,sky,post,mesh,fx,audio,i18n,people,guns,arms,ruins,touch,enui,enarms,net,tkw,tkwmap,tkwbase,tkwair,tkwnet,entkw,entkwair,entkwnet';
+const only = process.argv.slice(2).filter(a => !a.startsWith('--')), want = k => !only.length || only.includes(k);
+const SPY = seed => `(()=>{let s=${seed};const nx=()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};Math.random=nx;
+  window.__n={ws:0,pc:0,dc:0,big:0,tx:0};const W=window.WebSocket;window.WebSocket=class extends W{constructor(...a){super(...a);__n.ws++;}send(x){const n=typeof x==='string'?new TextEncoder().encode(x).length:x.byteLength;n>1100&&__n.big++;return super.send(x);}};
+  const P=window.RTCPeerConnection;if(P)window.RTCPeerConnection=class extends P{constructor(...a){super(...a);__n.pc++;}};
+  const D=window.RTCDataChannel;if(D){const o=D.prototype.send;D.prototype.send=function(x){const n=typeof x==='string'?new TextEncoder().encode(x).length:x.byteLength;__n.tx++;n>__n.dc&&(__n.dc=n);n>1100&&__n.big++;return o.call(this,x);};}})()`;
+const SHOT = (process.env.TKW_SHOT || require('path').join(require('os').tmpdir(), 'tkw_online')) + '/'; try { require('fs').mkdirSync(SHOT, { recursive: true }); } catch (e) { } // 화면 사진 폴더 (TKW_SHOT · 저장소 밖)
+
+(async () => {
+  const t0 = Date.now();
+  let bad = 0; const chk = (ok, m) => { if (!ok) bad++; console.log((ok ? 'PASS ' : 'FAIL ') + m); };
+  const app = express(), hs = http.createServer(app); app.use('/', ExpressPeerServer(hs, { path: '/' }));
+  await new Promise(r => hs.listen(0, '127.0.0.1', r)); const SP = hs.address().port;
+  const PORT = await require('./srv.js')();
+  const b = await chromium.launch({ args: FLAGS });
+  const ev = (p, f, a) => p.evaluate(f, a);
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  let live = [];
+  const open = async (name, o = {}) => {
+    const vw = o.vw || { width: 1280, height: 720 }, c = await b.newContext({ deviceScaleFactor: 1, viewport: vw }), p = await c.newPage(); p.logs = []; p.nm = name; p.ctx = c;
+    p.on('console', m => m.type() === 'error' && p.logs.push(m.text())); p.on('pageerror', e => p.logs.push('PE ' + e.message));
+    await p.addInitScript(SPY(o.seed || 1));
+    const q = `?step&desktop&q=LOW&lang=${o.lang || 'ko'}${o.sig === false ? '' : `&netsig=ws://127.0.0.1:${SP}/peerjs&netice=none`}&mods=${o.mods || TMODS}${o.q || ''}`;
+    await p.goto(`http://127.0.0.1:${PORT}/source/dev.html${q}`);
+    await p.waitForFunction(() => window.G && (G.ready || G.dead), null, { timeout: 180000 });
+    await p.evaluate('window.__st=()=>' + STEP);
+    p.ls0 = await ev(p, () => JSON.stringify(Object.assign({}, localStorage)));
+    live.push(p); return p;
+  };
+  const close = async (...L) => { for (const p of L) { if (!p) continue; live = live.filter(x => x !== p); try { await p.ctx.close(); } catch (e) { } } };
+  const step = (p, n = 1) => p.evaluate(n => { for (let i = 0; i < n; i++) __st(); }, n);
+  const tick = async (L, k = 1, n = 1, ms = 60) => { for (let i = 0; i < k; i++) { for (const p of L) await step(p, n); await sleep(ms); } };
+  const until = async (L, p, f, a, lim = 200, n = 1) => { for (let i = 0; i < lim; i++) { const v = await ev(p, f, a); if (v) return v; await tick(L, 1, n); } return ev(p, f, a); };
+  const untilAll = async (L, f, a, lim = 200, n = 1) => { for (let i = 0; i < lim; i++) { const v = await Promise.all(L.map(p => ev(p, f, a))); if (v.every(Boolean)) return true; await tick(L, 1, n); } return false; };
+  const errs = async p => [...p.logs, ...(await ev(p, () => (G.errors || []).map(String)))].filter(s => !/favicon|WebGPU|GPU|Autoplay|AudioContext/i.test(s));
+  const hangul = p => ev(p, () => { const t = document.body.innerText.replace(/한국어/g, ''); const m = t.match(/[^\n]*[가-힣][^\n]*/g); return m ? m.slice(0, 4) : null; });
+  const enScan = async (p, where) => { const h = await hangul(p); chk(!h, `영어 화면에 한글 없음 (${where})${h ? ' ' + JSON.stringify(h) : ''}`); };
+  const shot = async (p, f) => { try { await p.screenshot({ path: SHOT + f }); } catch (e) { } };
+  const render = (p, n = 1) => p.evaluate(n => G.test.run(n, .05).then(() => 1), n);
+  /* 화면 조작 */
+  const panelMp = p => ev(p, () => { document.querySelector('#ov [data-p=home] [data-a=mp]').click(); return 1; });
+  const click = (p, sel) => ev(p, s => { const e = document.querySelector(s); if (!e) return 0; e.click(); return 1; }, sel);
+  const mk = async (p, L) => { await panelMp(p); await click(p, '#ov [data-p=mp] [data-a=mk]'); return until(L, p, () => G.net.state === 'room' && G.net.role === 'host' && G.tkwNet.ui.scr === 'room' && G.net.code, null, 200); };
+  const jn = async (p, code, L, wait = true) => {
+    await panelMp(p); await click(p, '#ov [data-p=mp] [data-a=jn]');
+    await ev(p, c => { const i = document.querySelector('#tklc'); i.value = c; i.dispatchEvent(new Event('input')); document.querySelector('#tkl [data-a=jgo]').click(); return 1; }, code);
+    return wait ? until(L, p, () => G.net.state === 'room' && G.tkwNet.ui.scr === 'room', null, 200) : 1;
+  };
+  const scrTxt = (p, s) => ev(p, s => { const e = document.querySelector(`#tkl section[data-s=${s}]`); return e && e.classList.contains('v') ? e.innerText : ''; }, s);
+  const roster = p => ev(p, () => [...document.querySelectorAll('#tkl section[data-s=room] li')].map(l => l.innerText.replace(/\s+/g, ' ').trim()));
+  const pid = p => ev(p, () => G.net.pid);
+  const ends = async (L, tag) => { // 구간 끝 공통 검사
+    for (const p of L) {
+      const r = await ev(p, () => ({ big: __n.big, sm: G.tkwNet ? G.tkwNet.D.snapMax : 0, im: G.tkwNet ? G.tkwNet.D.inMax : 0, ls: JSON.stringify(Object.assign({}, localStorage)) }));
+      chk(r.big === 0, `${tag} ${p.nm}: 1100 B 넘는 메시지 없음 (${r.big})`);
+      chk(r.sm <= 1100 && r.im <= 64, `${tag} ${p.nm}: 사진 ≤ 1100 B · 입력 ≤ 64 B (${r.sm} · ${r.im})`);
+      chk(r.ls === p.ls0, `${tag} ${p.nm}: localStorage 그대로`);
+      const e = await errs(p); chk(!e.length, `${tag} ${p.nm}: 오류 없음${e.length ? ' ' + JSON.stringify(e.slice(0, 3)) : ''}`);
+    }
+  };
+  const cardTxt = p => ev(p, () => { const c = document.querySelector('#tkcard'); return c && c.classList.contains('v') ? { t: c.innerText.replace(/\s+/g, ' ').trim(), n: c.querySelectorAll('nav button').length } : null; });
+
+  try {
+    /* ───────── solo ───────── */
+    if (want('solo')) {
+      const P = await open('P', { sig: false });
+      await panelMp(P); await click(P, '#ov [data-p=mp] [data-a=go]');
+      const ok = await until([P], P, () => G.tkwBase.on && G.tkwBase.live() && !G.tkw.busy, null, 200, 2); // 카드가 걷힐 때까지 (그 전에 끝내면 혼자 진행이 기다리지 않음)
+      chk(ok, 'solo: 멀티플레이 → 바로 진행 → 기지 시작');
+      const r = await ev(P, () => ({ ws: __n.ws, pc: __n.pc, st: G.net.state, tkl: getComputedStyle(document.querySelector('#tkl')).display, ss: Object.keys(sessionStorage), on: G.tkwNet.inRoom, net: G.tkwBase.dbg.state().net }));
+      chk(r.ws === 0 && r.pc === 0 && r.st === 'off', `solo: 연결 없음 (ws ${r.ws} · pc ${r.pc} · ${r.st})`);
+      chk(r.tkl === 'none' && !r.on && r.net === '', `solo: #tkl 숨김 · G.tkwNet.on 거짓 · 기지는 혼자 (${r.tkl})`);
+      chk(!r.ss.includes('tkw-net') && !r.ss.includes('skw-net'), `solo: 세션 저장 없음 (${JSON.stringify(r.ss)})`);
+      await ev(P, () => { G.tkwBase.dbg.all(); const X = G.tkwMap.EXTRACT; G.tkwBase.dbg.tp(X[0], X[2]); });
+      chk(await until([P], P, () => G.tkwBase.S.phase === 'radio', null, 60), 'solo: 정보 5개 → 탈출 → 무전');
+      for (let i = 0; i < 5; i++) { await ev(P, i => G.tkwBase.dbg.call(i), i); await tick([P], 8, 4, 20); }
+      if (process.env.DBG) console.log(JSON.stringify(await ev(P, () => [G.tkwBase.dbg.state(), G.tkw.seg, document.querySelector('#tkcard').innerText])));
+      chk(await until([P], P, () => G.tkw.seg === 'heli' && G.tkwAir.on, null, 200, 2), 'solo: 다섯 부대 호출 → 헬기 구간');
+      if (process.env.DBG) console.log(JSON.stringify(await ev(P, () => [G.tkwBase.dbg.state(), G.tkw.seg, G.tkwAir.on, document.querySelector('#tkcard').innerText, G.errors])));
+      await ev(P, () => G.tkwAir.dbg.jump('land'));
+      chk(await until([P], P, () => G.tkw.seg === 'nuke' && G.tkwAir.on, null, 600, 4), 'solo: 착륙 → 핵 구간');
+      await ev(P, () => G.tkwAir.dbg.jump('boom'));
+      chk(await until([P], P, () => G.tkw.cr === 1, null, 900, 4), 'solo: 핵 → 끝 카드 → 크레딧');
+      await click(P, '#tkc .sk');
+      chk(await until([P], P, () => !G.tkw.cr && getComputedStyle(document.querySelector('#ov')).display !== 'none', null, 50), 'solo: 크레딧 건너뛰기 → 처음 화면');
+      const r2 = await ev(P, () => ({ ws: __n.ws, pc: __n.pc }));
+      chk(r2.ws === 0 && r2.pc === 0, 'solo: 끝까지 연결 없음');
+      await ends([P], 'solo'); await close(P);
+    }
+
+    /* ───────── room ───────── */
+    if (want('room')) {
+      const H = await open('H', { q: '&tkwmax=3' }), A = await open('A', { seed: 2 }), B = await open('B', { lang: 'en', seed: 3 });
+      let L = [H, A, B];
+      const code = await mk(H, L);
+      chk(/^[0-9A-Z]{6}$/.test(code || ''), `room: 방 만들기 → 코드 6자리 (${code})`);
+      let t = await scrTxt(H, 'room'), ro = await roster(H);
+      chk(ro.length === 1 && /알파/.test(ro[0]) && /방장/.test(ro[0]) && /나/.test(ro[0]), `room: 참가자 알파 [방장][나] (${JSON.stringify(ro)})`);
+      chk(t.includes('최대 3명 · 모두 같은 편'), 'room: 최대 3명 · 모두 같은 편');
+      await shot(H, 'lobby_room_ko.png');
+      chk(!!(await jn(A, code, L)), 'room: A 참가 → 방 화면');
+      chk(await until(L, H, () => document.querySelectorAll('#tkl section[data-s=room] li').length === 2, null, 100), 'room: H 참가자 2명');
+      ro = await roster(A); chk(ro.length === 2 && /알파/.test(ro[0]) && /브라보/.test(ro[1]), `room: A 참가자 알파 · 브라보 (${JSON.stringify(ro)})`);
+      chk(!!(await jn(B, code, L)), 'room: B (영어) 참가');
+      await until(L, B, () => document.querySelectorAll('#tkl section[data-s=room] li').length === 3, null, 100);
+      t = await ev(B, () => document.querySelector('#tkl').innerText);
+      chk(['Room Code', 'Alpha', 'Bravo', 'Charlie', 'Host', 'Me'].every(w => t.includes(w)), `room: B 로비 영어 (${t.replace(/\s+/g, ' ').slice(0, 160)})`);
+      await enScan(B, '로비'); await shot(B, 'lobby_room_en.png');
+      const ss = await Promise.all([H, A].map(p => ev(p, () => Object.keys(sessionStorage)))); // 실제 키 (getItem 은 바꾼 이름으로 감)
+      chk(ss.every(x => x.includes('tkw-net') && !x.includes('skw-net')), `room: 세션 저장 tkw-net 만 (${JSON.stringify(ss)})`);
+      /* 다른 버전 · 가득 참 */
+      let V = await open('V', { q: '&netver=9.9.9', seed: 4 });
+      await jn(V, code, [...L, V], false);
+      await until([...L, V], V, () => G.tkwNet.ui.scr === 'msg', null, 150);
+      t = await scrTxt(V, 'msg'); chk(t.includes('버전이 달라 참가할 수 없어요') && t.includes('방장 0.1 · 내 게임 9.9.9'), `room: 다른 버전 거절 (${t.replace(/\s+/g, ' ')})`);
+      await shot(V, 'lobby_msg_ko.png');
+      await close(V); V = await open('V', { seed: 5 });
+      await jn(V, code, [...L, V], false);
+      await until([...L, V], V, () => G.tkwNet.ui.scr === 'msg', null, 150);
+      t = await scrTxt(V, 'msg'); chk(t.includes('방이 가득 찼어요 (최대 4명)'), `room: 가득 참 (${t.replace(/\s+/g, ' ')})`);
+      /* SKW 와 섞이지 않음 */
+      const S = await open('S', { mods: 'gpu,sky,post,mesh,fx,audio,i18n,net', seed: 6 });
+      const sc = await ev(S, () => G.net.create().then(r => G.net.code, e => 'E' + (e && e.why)));
+      chk(/^[0-9A-Z]{6}$/.test(sc), `room: SKW 페이지 방 (${sc})`);
+      await ev(V, () => { document.querySelector('#tkl [data-a=ok]').click(); });
+      await jn(V, sc, [...L, V, S], false);
+      await until([...L, V, S], V, () => G.tkwNet.ui.scr === 'msg', null, 250);
+      t = await scrTxt(V, 'msg'); chk(t.includes('방을 찾을 수 없어요'), `room: TKW 페이지 → SKW 방 = 방을 찾을 수 없어요 (${t.replace(/\s+/g, ' ')})`);
+      await ev(S, () => G.net.leave('leave'));
+      const sj = await ev(S, c => G.net.join(c).then(() => 'ok', e => e && e.why), code);
+      chk(sj === 'nf', `room: SKW 페이지 → TKW 방 = nf (${sj})`);
+      await close(V, S);
+      /* 내보내기 · 나가기 · 닫기 */
+      const pb = await pid(B);
+      await ev(H, q => { const b = document.querySelector(`#tkl li button[data-p="${q}"]`); b && b.click(); }, pb);
+      await until(L, B, () => G.tkwNet.ui.scr === 'msg', null, 150);
+      t = await scrTxt(B, 'msg'); const bs = await ev(B, () => G.net.state);
+      chk(t.includes('You were removed from the room') && bs === 'off', `room: 내보내기 → B 'You were removed from the room' · off (${t.replace(/\s+/g, ' ')} · ${bs})`);
+      await enScan(B, '내보내짐'); await shot(B, 'lobby_msg_en.png');
+      await ev(H, () => { window.__toasts = []; const t = document.querySelector('#tkt'); new MutationObserver(() => __toasts.push(t.textContent)).observe(t, { childList: true, characterData: true, subtree: true }); });
+      await click(A, '#tkl section[data-s=room] [data-a=leave]'); await click(A, '#tkl section[data-s=cf] [data-a=yes]');
+      chk(await until(L, H, () => document.querySelectorAll('#tkl section[data-s=room] li').length === 1, null, 150), 'room: A 나가기 → H 참가자 줄어듦');
+      const ts = await ev(H, () => __toasts.join('|')); chk(/브라보 나감/.test(ts), `room: H 알림 '브라보 나감' (${ts})`);
+      chk(!!(await jn(A, code, L)), 'room: A 다시 참가');
+      await click(H, '#tkl section[data-s=room] [data-a=leave]'); await click(H, '#tkl section[data-s=cf] [data-a=yes]');
+      await until(L, A, () => G.tkwNet.ui.scr === 'msg', null, 150);
+      t = await scrTxt(A, 'msg'); chk(t.includes('방장이 방을 닫았어요'), `room: 방장 나가기 → A '방장이 방을 닫았어요' (${t.replace(/\s+/g, ' ')})`);
+      /* 참가 화면 모습 (ko · en · 터치) */
+      await ev(A, () => document.querySelector('#tkl [data-a=ok]').click()); await panelMp(A); await click(A, '#ov [data-p=mp] [data-a=jn]'); await shot(A, 'lobby_join_ko.png');
+      await ev(B, () => document.querySelector('#tkl [data-a=ok]').click()); await panelMp(B); await click(B, '#ov [data-p=mp] [data-a=jn]'); await shot(B, 'lobby_join_en.png'); await enScan(B, '참가 화면');
+      await ends(L, 'room'); await close(...L);
+    }
+
+    /* ───────── base · flow 공통: 새 방 (H · A · B) → 시작 → 모두 기지 ───────── */
+    const room3 = async () => {
+      const H = await open('H'), A = await open('A', { seed: 2 }), B = await open('B', { lang: 'en', seed: 3 }), L = [H, A, B];
+      const code = await mk(H, L); await jn(A, code, L); await jn(B, code, L);
+      await until(L, H, () => document.querySelectorAll('#tkl section[data-s=room] li').length === 3, null, 100);
+      return { H, A, B, L, code };
+    };
+    const startBase = async (H, L, B) => {
+      await click(H, '#tkl section[data-s=room] [data-a=start]');
+      let bc = '';
+      for (let i = 0; i < 80 && !bc; i++) { const c = await cardTxt(B); if (c && /Player/.test(c.t)) bc = c.t; await tick(L, 1, 1); }
+      const ok = await untilAll(L, () => G.tkw.seg === 'base' && G.tkwBase.on && G.tkwBase.live() && !G.tkw.busy, null, 250);
+      return { ok, bc };
+    };
+    const POS = ([i, d]) => { const e = G.tkwBase.dbg.E()[i], P = e.P, y = e.tw >= 0 ? P.yaw : e.hy, p = [P.p[0] + Math.sin(y) * d, 0, P.p[2] + Math.cos(y) * d]; return [p, Math.atan2(P.p[0] - p[0], P.p[2] - p[2])]; }; // 보초 i 의 앞(+d) · 뒤(-d) 자리 · 그쪽을 보는 방향
+    const placeAt = (p, [q, y]) => ev(p, ([q, y]) => { G.tkwBase.dbg.place(q, y); return 1; }, [q, y]);
+    const safe = (p, k) => ev(p, k => { const S = G.tkwMap.START; G.tkwBase.dbg.place([S.p[0] - 1.6 * k, 0, S.p[2] + .8 * k], S.yaw); return 1; }, k); // 숲속 시작점 (북한군과 멀리)
+    const calm = H => ev(H, () => { if (G.tkwBase.S.alarm) G.tkwBase.dbg.calm(); for (const e of G.tkwBase.dbg.E()) if (e.st === 'alert' || e.st === 'body' || e.st === 'sus') { e.st = e.mode === 'route' || e.mode === 'pp' ? 'patrol' : 'post'; e.sus = 0; e.path = null; } return 1; });
+    const freeze = async (H, G2) => { await step(H, 1); await sleep(300); for (const g of G2) await step(g, 3); }; // 방장 멈춤 → 사진이 손님에게 닿음
+    const gpos = p => ev(p, () => G.tkwBase.dbg.E().map(e => e.P.p.slice()));
+
+    if (want('base')) {
+      let { H, A, B, L, code } = await room3();
+      const r0 = await startBase(H, L, B);
+      chk(r0.ok, 'base: 시작 → 카드 → 세 페이지 모두 기지');
+      chk(r0.bc.includes('Player · NIS Agent · Charlie'), `base: B 카드 'Player · NIS Agent · Charlie' (${r0.bc})`);
+      const [pa, pb] = [await pid(A), await pid(B)];
+      await tick(L, 30, 2);
+      /* 북한군 맞춤 · 손님 AI 없음 */
+      await freeze(H, [A, B]);
+      const [gh, ga] = [await gpos(H), await gpos(A)], dmax = Math.max(...gh.map((q, i) => Math.hypot(q[0] - ga[i][0], q[2] - ga[i][2])));
+      chk(dmax < .5, `base: 북한군 자리 A = H (가장 큰 차이 ${dmax.toFixed(3)} m)`);
+      const ck0 = await ev(A, () => G.tkwBase.dbg.E().map(e => e.ck)); await tick(L, 10, 2);
+      const ck1 = await ev(A, () => G.tkwBase.dbg.E().map(e => e.ck));
+      chk(JSON.stringify(ck0) === JSON.stringify(ck1), 'base: 손님 북한군은 think 를 돌지 않음 (ck 그대로)');
+      /* 친구 모습 · 꼬리표 */
+      const av = await Promise.all(L.map(p => ev(p, () => G.tkwNet.av.list.length)));
+      chk(av.every(n => n === 2), `base: 친구 모습 2명씩 (${av})`);
+      const th = await ev(H, () => G.tkwNet.dbg.state().tags.map(q => G.tkwNet.cs(q)).sort().join());
+      chk(th === '브라보,찰리', `base: H 꼬리표 브라보 · 찰리 (${th})`);
+      await safe(H, 0); await safe(A, 2); await safe(B, 5); await tick(L, 8, 2);
+      await ev(B, () => { const M = G.tkwNet.mates(), c = [0, 1, 2].map(k => M.reduce((s, m) => s + m.p[k], 0) / M.length), me = G.tkwBase.dbg.me; me.yaw = Math.atan2(c[0] - me.p[0], c[2] - me.p[2]); me.pit = -.05; });
+      await tick(L, 4, 1); await render(B, 2); // 화면 위치 (G.project) 는 그린 뒤에 맞음
+      const tb = await ev(B, () => [...document.querySelectorAll('#tkg div')].filter(d => d.style.display !== 'none').map(d => d.innerText).join('|'));
+      chk(/Alpha/.test(tb) && /Bravo/.test(tb), `base: B 꼬리표 Alpha · Bravo (${tb})`);
+      await shot(B, 'game_tags_en.png'); await enScan(B, '기지');
+      /* 주먹 기절 (보초 0 뒤 · 못 봄) */
+      await placeAt(A, await ev(H, POS, [0, -1.2])); await tick(L, 6, 1);
+      await ev(H, q => G.tkwBase.dbg.see(0, q, false), pa); await calm(H);
+      const pu = await ev(A, () => { G.arms.dbg.sel(2); G.tkwBase.dbg.aimAt(0, 'body'); return G.arms.dbg.punch(); });
+      chk(await until(L, H, () => G.tkwBase.dbg.E()[0].st === 'ko', null, 30), `base: 주먹 → 보초 0 기절 (H st ${await ev(H, () => G.tkwBase.dbg.E()[0].st)} · 주먹 ${pu})`);
+      await ev(H, q => G.tkwBase.dbg.see(0, q, null), pa);
+      /* 주사기 받음 (보초 1 뒤) */
+      await calm(H); await placeAt(A, await ev(H, POS, [1, -1.2])); await tick(L, 6, 1);
+      const s0 = await ev(A, () => G.arms.inv.ut.syr), sr = await ev(A, () => G.tkwBase.dbg.syr(1));
+      chk(await until(L, H, () => G.tkwBase.dbg.E()[1].st === 'dead', null, 30), `base: 주사기 → 보초 1 처치 (${sr})`);
+      await tick(L, 3, 1);
+      const lgA = await ev(A, () => G.tkwBase.dbg.log().join()), s1 = await ev(A, () => G.arms.inv.ut.syr);
+      chk(lgA.includes(`bk:1:syr:${pa}`) && s1 === s0 - 1, `base: bk how=syr by=A · 주사기 ${s0} → ${s1}`);
+      /* 주사기 거절 (방장이 A 를 보게 함 · A 사진은 한 틱 늦음) */
+      await calm(H); await placeAt(A, await ev(H, POS, [11, -1.2])); await tick(L, 6, 1);
+      await ev(H, q => G.tkwBase.dbg.see(11, q, true), pa);
+      const [r1, s2] = await ev(A, () => [G.tkwBase.dbg.syr(11), G.arms.inv.ut.syr]); // 같은 틱에 (bn 이 오기 전)
+      await sleep(250);
+      const s3 = await ev(A, () => G.arms.inv.ut.syr), lg2 = await ev(A, () => G.tkwBase.dbg.log().join()), nt = await ev(A, () => document.querySelector('#tkn').textContent);
+      chk(r1 === 'syr' && s2 === s1 - 1 && s3 === s1 && lg2.includes('bn:syr') && nt.includes('눈치채지 못한 적에게만 쓸 수 있다'), `base: 주사기 거절 → bn → 돌려받음 (${r1} ${s1}→${s2}→${s3} · ${nt})`);
+      chk(await ev(H, () => G.tkwBase.dbg.E()[11].st !== 'dead'), 'base: 거절한 보초는 살아 있음');
+      await ev(H, q => G.tkwBase.dbg.see(11, q, null), pa); await calm(H);
+      /* 총알이 친구 모습을 지나감: H → (A) → 보초 9 */
+      const [p9] = await ev(H, POS, [9, -6]), [m9] = await ev(H, POS, [9, -3]);
+      await placeAt(H, [p9, await ev(H, () => G.tkwBase.dbg.E()[9].hy)]); await placeAt(A, [m9, 0]); await safe(B, 5);
+      chk(await until(L, H, q => { const P = G.tkwNet.av.list.find(x => x._av === q); return P && Math.hypot(P.p[0] - G.tkwBase.dbg.E()[9].P.p[0], P.p[2] - G.tkwBase.dbg.E()[9].P.p[2]) < 3.5; }, pa, 60), 'base: H 에서 A 모습이 보초 9 앞');
+      const sh9 = await ev(H, () => { G.arms.dbg.sel(1); let k = 0, w = []; for (let i = 0; i < 3 && G.tkwBase.dbg.E()[9].st !== 'dead'; i++) { G.arms.st.ads = 1; G.arms.st.spr = 0; G.tkwBase.dbg.aimAt(9, 'head'); const c = G.cam, d = V3.norm(V3.sub(c.target, c.pos)), r = G.people.ray(c.pos, d); w.push(r ? (r.P === G.tkwBase.dbg.E()[9].P ? 'g9' : r.P._av != null ? 'av' : 'x') + ':' + r.part + ':' + r.t.toFixed(2) : '-', G.tkwMap.solid(c.pos, d, 20).toFixed(2), G.arms.cur); k += G.arms.dbg.fire(1); } return k + ' ' + w.join(','); });
+      const st9 = await ev(H, () => [G.tkwBase.dbg.E()[9].st, G.tkwBase.S.hp]);
+      chk(/^\d+ g9:/.test(sh9) && !/av:/.test(sh9) && (st9[0] === 'dead' || st9[0] === 'alert'), `base: H 사격이 A 모습을 지나 보초 9 를 맞힘 (${st9} · ${sh9})`);
+      /* 손님 처치 (보초 11 뒤에서 머리 — 앞에서는 겨눈 총 · 팔이 머리를 가림) */
+      await calm(H); await safe(H, 0); await placeAt(A, await ev(H, POS, [11, -5])); await tick(L, 8, 1);
+      const sa = await ev(A, () => { G.arms.dbg.sel(1); const w = []; for (let i = 0; i < 3 && !G.tkwBase.dbg.log().some(x => x.startsWith('bk:11:')); i++) { G.arms.st.ads = 1; G.arms.st.spr = 0; G.tkwBase.dbg.aimAt(11, 'head'); const c = G.cam, d = V3.norm(V3.sub(c.target, c.pos)), r = G.people.ray(c.pos, d); w.push(r ? (r.P === G.tkwBase.dbg.E()[11].P ? 'g11' : 'x') + ':' + r.part : '-'); G.arms.dbg.fire(1); } return w.join(); });
+      chk(await until(L, H, () => G.tkwBase.dbg.E()[11].st === 'dead', null, 10), `base: A 머리 사격 → H 보초 11 처치 (0.5초 안 · ${sa} · H ${await ev(H, () => G.tkwBase.dbg.log().slice(-4).join() + ' drop ' + G.tkwNet.D.drop + ' ' + G.tkwBase.dbg.E()[11].st)} · A ${await ev(A, () => G.arms.cur + ' ' + JSON.stringify(G.arms.D.kw || {}))})`);
+      await tick(L, 4, 1);
+      const pz = await Promise.all([A, B].map(p => ev(p, () => [G.tkwBase.dbg.E()[11].P.pose, G.tkwBase.dbg.log().join()])));
+      chk(pz.every(x => x[0] === 'dead' && x[1].includes(`bk:11:dead:${pa}`)), `base: A · B 인형 쓰러짐 · bk by=A (${JSON.stringify(pz.map(x => x[0]))})`);
+      /* 시야 · 경보 · 피해 */
+      await calm(H); await safe(H, 0); await safe(B, 5);
+      await ev(A, () => { window.__tdm = []; const h = G.tkwBase.net.hurt; G.tkwBase.net.hurt = (d, k) => { __tdm.push(k); return h(d, k); }; });
+      await placeAt(A, await ev(H, POS, [5, 4])); await tick(L, 4, 1);
+      const sv = await until(L, H, q => { const e = G.tkwBase.dbg.E()[5]; return e.sv & 1 << q && e.tg === q ? 1 : 0; }, pa, 80);
+      chk(!!sv, 'base: 보초 5 가 A 를 봄 (sv 에 A · tg = A)');
+      chk(await until(L, H, () => G.tkwBase.S.alarm === 1, null, 120), 'base: 경보');
+      chk(await untilAll([A, B], () => G.tkwBase.S.alarm === 1, null, 20), 'base: A · B 사진 경보');
+      const hit = await until(L, A, () => window.__tdm.length && G.tkwBase.S.hp < 100 ? __tdm.join() : 0, null, 300, 2);
+      chk(hit && /^g/.test(hit), `base: 보초가 쏨 → A tdm k=g · 체력 줆 (${hit} · ${await ev(A, () => Math.round(G.tkwBase.S.hp))})`);
+      await safe(A, 2); await calm(H); await tick(L, 4, 1);
+      /* 총소리 경보 (A 가 하늘로 쏨) */
+      chk(await ev(H, () => G.tkwBase.S.alarm === 0), 'base: 경보 해제됨');
+      await placeAt(A, await ev(H, POS, [11, -20])); await tick(L, 6, 1);
+      await ev(A, () => { G.arms.dbg.sel(1); const me = G.tkwBase.dbg.me; me.pit = 1.2; const c = G.cam, e = [me.p[0], me.p[1] + 1.62, me.p[2]]; c.pos = e; c.target = [e[0], e[1] + 5, e[2] + .5]; return G.arms.dbg.fire(1); });
+      chk(await until(L, H, () => G.tkwBase.S.alarm === 1, null, 20), 'base: A 총소리 → H 경보');
+      await safe(A, 2); await calm(H); await tick(L, 3, 1);
+      /* 정보 */
+      const it = await ev(H, () => { const i = G.tkwMap.items.find(q => !q.got); return { k: i.k, p: i.p }; }), n0 = await Promise.all([A, B].map(p => ev(p, () => G.tkwBase.S.intel.length)));
+      await placeAt(A, [[it.p[0] + .8, 0, it.p[2]], -Math.PI / 2]); await tick(L, 6, 1);
+      await ev(A, k => G.tkwBase.dbg.takeK(k), it.k);
+      chk(await until(L, H, k => G.tkwMap.items.find(q => q.k === k).got, it.k, 20), 'base: A [E] → H 정보 획득');
+      await tick(L, 3, 1);
+      const ni = await Promise.all([A, B].map(p => ev(p, () => [G.tkwBase.S.intel.length, document.querySelector('#tkn').textContent])));
+      chk(ni[0][0] === n0[0] + 1 && ni[1][0] === n0[1] + 1 && /중요정보 획득/.test(ni[0][1]) && /Intel/i.test(ni[1][1]), `base: A · B 정보 +1 · 알림 (${JSON.stringify(ni)})`);
+      await enScan(B, '정보 알림');
+      await safe(A, 2); await calm(H);
+      /* 손님 쓰러짐 → 10초 뒤 친구 곁 (B 도 같이 — 영어 알림) */
+      await tick(L, 2, 1);
+      await ev(H, ([a, b]) => { G.tkwNet.dbg.hurtP(a, 999); G.tkwNet.dbg.hurtP(b, 999); }, [pa, pb]);
+      await tick(L, 3, 1);
+      const dn = await ev(A, () => document.querySelector('#tkd').innerText.replace(/\s+/g, ' '));
+      chk(/쓰러졌다/.test(dn) && /10초 뒤 친구 곁에서 다시/.test(dn), `base: A 쓰러짐 알림 (${dn})`);
+      const dnb = await ev(B, () => document.querySelector('#tkd').innerText.replace(/\s+/g, ' '));
+      chk(/You are down/.test(dnb), `base: B 쓰러짐 알림 영어 (${dnb})`); await enScan(B, '쓰러짐');
+      await render(A); await shot(A, 'game_down_ko.png');
+      chk(await ev(H, () => !G.tkwNet.failShown && G.tkwBase.S.dead === 0), 'base: 방장이 서 있으면 실패 아님');
+      let inv = 0; const fA = () => ev(H, q => { const m = G.tkwNet.mate(q); return m ? m.f : 0; }, pa);
+      for (let i = 0; i < 70; i++) { await tick(L, 1, 3, 40); if (await fA() & 32) inv++; } // 10.5초 (게임 시계)
+      const rv = await ev(A, () => { const S = G.tkwBase.S, me = G.tkwBase.dbg.me, d = Math.min(...G.tkwNet.mates().map(m => Math.hypot(m.raw[0] - me.p[0], m.raw[2] - me.p[2]))); return { dead: S.dead, hp: Math.round(S.hp), d: +d.toFixed(2) }; });
+      chk(rv.dead === 0 && rv.hp === 100 && rv.d < 3, `base: A 10초 뒤 친구 곁에서 다시 (${JSON.stringify(rv)})`);
+      let fe = 32; for (let i = 0; i < 40 && fe; i++) { await tick(L, 1, 3, 40); fe = await fA() & 32; if (fe) inv++; } // 무적 3초가 끝날 때까지
+      chk(inv >= 1 && fe === 0, `base: H 에서 A 무적 비트 32 잠깐 → 꺼짐 (보임 ${inv}번)`);
+      /* 방장 혼자 쓰러짐 → 실패 아님 · 10초 뒤 다시 */
+      await safe(H, 0); await safe(A, 2); await safe(B, 5); await tick(L, 2, 1);
+      await ev(H, () => G.tkwBase.dbg.hurt(999));
+      chk(await ev(H, () => !!G.tkwBase.S.dead), 'base: 방장 쓰러짐');
+      await tick(L, 50, 2, 40);
+      chk(await ev(H, () => !G.tkwNet.failShown && !document.querySelector('#tkcard').classList.contains('v')), 'base: 손님이 서 있으면 실패 카드 없음');
+      chk(await until(L, H, () => G.tkwBase.S.dead === 0 && Math.round(G.tkwBase.S.hp) === 100, null, 60, 3), 'base: 방장 10초 뒤 다시');
+      /* 탈출 (모두 6 m 안) */
+      await ev(H, () => { for (const e of G.tkwBase.dbg.E()) { e.st = 'dead'; e.P.dead = true; } G.tkwBase.dbg.calm(); G.tkwBase.dbg.all(); const X = G.tkwMap.EXTRACT; G.tkwBase.dbg.place([X[0], 0, X[2]], 0); }); // 북한군을 치움 (탈출 · 무전만 봄)
+      await tick(L, 12, 2);
+      const ex = await ev(H, () => [G.tkwBase.S.phase, document.querySelector('#tko small').textContent, document.querySelector('#tkn').textContent]);
+      chk(ex[0] === 'escape' && ex[1] === '탈출 지점까지 0 m · 1/3명' && ex[2] === '모두 탈출 지점에 모여야 해요', `base: 혼자 탈출 지점 → 기다림 (${JSON.stringify(ex)})`);
+      const exb = await ev(B, () => document.querySelector('#tko small').textContent); chk(/^Extraction point: \d+ m · 1\/3$/.test(exb), `base: B 탈출 줄 영어 (${exb})`);
+      for (const [p, k] of [[A, 1], [B, 2]]) await ev(p, k => { const X = G.tkwMap.EXTRACT; G.tkwBase.dbg.place([X[0] + k, 0, X[2]], 0); }, k);
+      chk(await untilAll(L, () => G.tkwBase.S.phase === 'radio', null, 60), 'base: 모두 모임 → 세 페이지 무전');
+      /* 무전: A · B · H · A · B */
+      let rr = true;
+      for (const [p, i] of [[A, 0], [B, 1], [H, 2], [A, 3], [B, 4]]) { await until(L, p, i => G.tkwBase.S.rc < 0 && !G.tkwBase.S.radio[i], i, 40); await ev(p, i => G.tkwBase.dbg.callR(i), i); rr = rr && !!(await until(L, H, i => G.tkwBase.S.radio[i] === 2, i, 60, 2)); } // 부르는 쪽 사진이 '호출 중 없음' 일 때
+      chk(rr, 'base: 누구나 무전 (A · B · H · A · B)');
+      const rb = await until(L, B, () => G.tkwBase.S.radio.join() === '2,2,2,2,2' && document.querySelectorAll('#tbr button.ok').length === 5, null, 20); chk(!!rb, `base: B 무전 단추 사진대로 (${await ev(B, () => G.tkwBase.S.radio.join())})`);
+      chk(await untilAll(L, () => G.tkw.seg === 'heli', null, 250, 2), 'base: 호출 완료 → 모두 헬기 구간');
+      /* 실패 → 체크포인트에서 다시 */
+      await ev(H, () => G.tkwNet.dbg.go('base'));
+      chk(await untilAll(L, () => G.tkw.seg === 'base' && G.tkwBase.live() && !G.tkw.busy, null, 250), 'base: go(base) → 모두 기지');
+      await tick(L, 35, 2);
+      const ep0 = await ev(H, () => G.tkwNet.ep);
+      await ev(H, () => G.tkwBase.dbg.fail());
+      chk(await until(L, H, () => document.querySelector('#tkcard nav button') ? 1 : 0, null, 80), 'base: 모두 쓰러짐 → 방장 실패 카드');
+      const fc = await Promise.all(L.map(p => cardTxt(p)));
+      chk(fc[0] && fc[0].n === 2, `base: 방장 카드 단추 2개 (${JSON.stringify(fc[0])})`);
+      chk(fc[1] && fc[1].n === 0 && fc[1].t.includes('방장이 다시 시작하기를 기다리는 중'), `base: A 기다리는 카드 (${JSON.stringify(fc[1])})`);
+      chk(fc[2] && fc[2].n === 0 && fc[2].t.includes('Waiting for the host to restart'), `base: B 기다리는 카드 영어 (${JSON.stringify(fc[2])})`);
+      await enScan(B, '실패 카드');
+      await click(H, '#tkcard nav button[data-i="0"]');
+      chk(await untilAll(L, () => !document.querySelector('#tkcard').classList.contains('v') && G.tkwBase.live(), null, 80), 'base: 체크포인트에서 다시 → 카드 닫힘 · 모두 다시');
+      const ep1 = await Promise.all(L.map(p => ev(p, () => G.tkwNet.ep)));
+      chk(ep1.every(e => e === ((ep0 + 1) & 255)), `base: ep +1 (${ep0} → ${ep1})`);
+      const dcp = await Promise.all(L.map(p => ev(p, () => { const c = G.tkwBase.cp(), me = G.tkwBase.dbg.me; return +Math.hypot(me.p[0] - c.p[0], me.p[2] - c.p[2]).toFixed(2); })));
+      chk(dcp.every(d => d < 4), `base: 모두 체크포인트 4 m 안 (${dcp})`);
+      /* 일시정지 */
+      await tick(L, 5, 1);
+      await ev(A, () => G.desktop.pause());
+      chk(await until(L, H, q => { const m = G.tkwNet.mate(q); return m && m.away; }, pa, 10), 'base: A 일시정지 → H 에서 A 자리 비움 (0.5초 안)');
+      const tH0 = await ev(H, () => G.tkwBase.S.t); await tick(L, 5, 1);
+      const pa0 = await ev(A, () => [G.paused, G.tkwBase.S.t]), tH1 = await ev(H, () => G.tkwBase.S.t);
+      chk(pa0[0] === false && tH1 > tH0, `base: A 세계는 그대로 · H 시간 흐름 (${pa0[0]} · ${tH0.toFixed(2)} → ${tH1.toFixed(2)})`);
+      await ev(A, () => G.desktop.resume()); await tick(L, 3, 1);
+      await ev(H, () => G.desktop.pause()); await tick(L, 4, 1);
+      const pzA = await Promise.all([A, B].map(p => ev(p, () => [G.paused, G.tkwBase.S.t, document.querySelector('#tkw').innerText])));
+      await tick(L, 5, 1);
+      const pzB = await Promise.all([A, B].map(p => ev(p, () => G.tkwBase.S.t)));
+      chk(pzA.every(x => x[0] === true) && pzB.every((t, i) => t === pzA[i][1]), `base: H 일시정지 → A · B 멈춤 (${JSON.stringify(pzA.map(x => x[0]))})`);
+      chk(pzA[0][2].includes('방장이 일시정지했어요') && pzA[1][2].includes('The host paused the game'), `base: #tkw 방장이 일시정지했어요 (${pzA.map(x => x[2]).join(' | ')})`);
+      await render(A); await shot(A, 'game_hostpaused_ko.png'); await enScan(B, '방장 일시정지');
+      await ev(H, () => G.desktop.resume()); await tick(L, 4, 1);
+      const rs = await Promise.all(L.map(p => ev(p, () => G.paused)));
+      chk(rs.every(x => x === false), `base: H 다시 → 모두 다시 (${rs})`);
+      await render(H); await shot(H, 'game_chips_ko.png');
+      /* 늦게 참가 */
+      const C = await open('C', { seed: 7 }); L = [H, A, B, C];
+      await ev(C, () => { window.__busy = []; const w = document.querySelector('#tkl section[data-s=busy] .w'); new MutationObserver(() => __busy.push(w.textContent)).observe(w, { childList: true, characterData: true, subtree: true }); });
+      await jn(C, code, L, false);
+      chk(await until(L, C, () => G.tkw.seg === 'base' && G.tkwBase.live() && !G.tkw.busy, null, 300), 'base: C 늦게 참가 → 기지');
+      const cb = await ev(C, () => __busy.join('|')); chk(cb.includes('이미 시작한 방이에요 · 곧 들어가요'), `base: C 기다림 줄 (${cb})`);
+      const pc = await pid(C);
+      const cn = await ev(C, () => { const me = G.tkwBase.dbg.me; return +Math.min(...G.tkwNet.mates().map(m => Math.hypot(m.raw[0] - me.p[0], m.raw[2] - me.p[2]))).toFixed(2); });
+      chk(cn < 3, `base: C 친구 곁 (${cn} m)`);
+      let ci = 0; for (let i = 0; i < 40; i++) { const f = await ev(H, q => { const m = G.tkwNet.mate(q); return m ? m.f : 0; }, pc); if (f & 32) ci++; else if (ci) break; await tick(L, 1, 2, 40); }
+      chk(ci >= 1, `base: H 에서 C 무적 비트 32 (${ci}번)`);
+      await freeze(H, [C]);
+      const [gh2, gc2] = [await gpos(H), await gpos(C)], dm2 = Math.max(...gh2.map((q, i) => Math.hypot(q[0] - gc2[i][0], q[2] - gc2[i][2])));
+      chk(dm2 < .5, `base: C 북한군 인형 = H (${dm2.toFixed(3)} m)`);
+      chk(await ev(H, () => G.tkwNet.D.late) === 1, 'base: D.late = 1');
+      await ends(L, 'base');
+      /* 방장이 나감 */
+      await ev(H, () => G.tkwNet.leave());
+      const G3 = [A, B, C];
+      chk(await untilAll(G3, () => { const c = document.querySelector('#tkcard'); return c.classList.contains('v') && /방이 닫혔어요|The room was closed/.test(c.innerText) && /방장이 나갔어요|The host left/.test(c.innerText); }, null, 150), 'base: 방장 나감 → 손님 카드 방이 닫혔어요 · 방장이 나갔어요');
+      for (const p of G3) await click(p, '#tkcard nav button');
+      chk(await untilAll(G3, () => G.net.state === 'off' && getComputedStyle(document.querySelector('#ov [data-p=mp]')).display !== 'none', null, 60), 'base: 확인 → 멀티플레이 화면 · off');
+      await enScan(B, '방 닫힘');
+      await close(...L);
+    }
+
+    /* ───────── flow ───────── */
+    if (want('flow')) {
+      const { H, A, B, L } = await room3();
+      chk((await startBase(H, L, B)).ok, 'flow: 시작 → 모두 기지');
+      await ev(H, () => G.tkwNet.dbg.go('heli'));
+      chk(await untilAll(L, () => G.tkw.seg === 'heli' && G.tkwAir.on, null, 250, 2), 'flow: go(heli) → 모두 헬기');
+      await enScan(B, '헬기');
+      await ev(H, () => G.tkwAir.dbg.jump('land'));
+      chk(await untilAll(L, () => G.tkw.seg === 'nuke' && G.tkwAir.on, null, 600, 3), 'flow: 방장 착륙 → 모두 핵');
+      await enScan(B, '핵');
+      await ev(H, () => G.tkwAir.dbg.jump('boom'));
+      chk(await untilAll(L, () => G.tkw.cr === 1, null, 900, 3), 'flow: 방장 핵 → 끝 카드 → 모두 크레딧');
+      await click(A, '#tkc .sk');
+      chk(await until(L, A, () => G.tkwNet.ui.scr === 'room' && /방장이 시작하기를 기다리는 중/.test(document.querySelector('#tkl section[data-s=room] .wt').innerText), null, 60), 'flow: A 크레딧 건너뛰기 → 방 화면 (방장이 시작하기를 기다리는 중)');
+      await click(H, '#tkc .sk');
+      chk(await untilAll(L, () => !G.tkw.cr && G.tkwNet.ui.scr === 'room' && G.net.room.st === 'lobby', null, 100), 'flow: H 건너뛰기 → tback → 모두 방 화면 · lobby');
+      await enScan(B, '방 화면 (돌아옴)');
+      chk((await startBase(H, L, B)).ok, 'flow: 다시 시작 → 모두 기지');
+      await ends(L, 'flow'); await close(...L);
+    }
+
+    /* ───────── heli · nuke (레인 B) ───────── */
+    if (want('heli')) { } // 레인 B
+    if (want('nuke')) { } // 레인 B
+  } catch (e) { bad++; console.log('FAIL 예외 ' + (e.stack || e)); }
+  for (const p of live) { try { await p.ctx.close(); } catch (e) { } }
+  await b.close(); hs.close();
+  console.log(`${bad ? 'FAIL' : 'PASS'} 전체 (${bad} 실패 · ${((Date.now() - t0) / 1000).toFixed(0)}초)`);
+  process.exit(bad ? 1 : 0);
+})();

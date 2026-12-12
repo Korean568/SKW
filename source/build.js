@@ -12,7 +12,7 @@ const story = process.argv.includes('--story'), both = process.argv.includes('--
 const NAVAL = ['ocean', 'models', 'game', 'ennav'];
 const ALL = ['gpu', 'sky', 'post', 'ocean', 'mesh', 'models', 'fx', 'audio', 'i18n', 'logo', 'brand', 'game', 'people', 'guns', 'arms', 'hazard', 'cabin', 'fps', 'village', 'story2', 'palace', 'story3', 'ruins', 'story4', 'grounds', 'story5', 'story', 'credits', 'voice', 'desktop', 'touch', 'net', 'coop', 'lobby', 'en1', 'en2', 'en3', 'en4', 'en5', 'enui', 'enarms', 'ennav', 'ennet'];
 const SHARED = ['gpu', 'sky', 'post', 'mesh', 'fx', 'audio', 'i18n', 'enui']; // 언어 모듈은 웹판(Ship War)에도 들어감
-const TKW = ['gpu', 'sky', 'post', 'mesh', 'fx', 'audio', 'i18n', 'people', 'guns', 'arms', 'ruins', 'tkw', 'tkwmap', 'tkwbase', 'tkwair', 'touch', 'enui', 'enarms', 'entkw', 'entkwair']; // 엔진 공용 모듈 + 제 3차 한국전쟁 모듈 (SKW 이야기 · 홈 · 크레딧 · 목소리 · 앱 설정은 넣지 않음) · tkwair 는 tkw · tkwbase 뒤 (하늘 구간 카메라가 이김) · entkwair 는 entkw 뒤
+const TKW = ['gpu', 'sky', 'post', 'mesh', 'fx', 'audio', 'i18n', 'people', 'guns', 'arms', 'ruins', 'net', 'tkw', 'tkwmap', 'tkwbase', 'tkwair', 'tkwnet', 'touch', 'enui', 'enarms', 'entkw', 'entkwair', 'entkwnet']; // 엔진 공용 모듈 + 제 3차 한국전쟁 모듈 (SKW 이야기 · 홈 · 크레딧 · 목소리 · 앱 설정은 넣지 않음) · tkwair 는 tkw · tkwbase 뒤 (하늘 구간 카메라가 이김) · net (SKW 연결 그대로) → tkwnet (신호 번호 tkw3- · 방 · 장면 맞춤) · entkwair 는 entkw 뒤
 const MODS = tkw ? TKW : both ? ALL : story ? ALL.filter(m => !NAVAL.includes(m)) : ALL.filter(m => SHARED.includes(m) || NAVAL.includes(m));
 const MODE = tkw ? 'story' : both ? null : story ? 'story' : 'naval';
 const strip = s => s.replace(/^'use strict';\s*/, '').trimEnd();
