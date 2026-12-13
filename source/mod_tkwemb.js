@@ -25,12 +25,17 @@
   let box = null, P = [], log = [], shown = [0, 0, 0, 0, 0], t0 = 0;
   const slots = () => { const r = $('tbr'); return r ? [...r.querySelectorAll('.tke-s i')] : []; };
   const setS = (i, c) => { const s = slots()[i]; if (s && s.className !== c) s.className = c; };
-  function lay(p) { // 무전기 창 왼쪽 · 세로 가운데 (목표 상자 아래로)
-    const r = $('tbr'), R = r && r.offsetParent ? r.getBoundingClientRect() : null, o = $('tko'), ob = o && o.offsetParent ? o.getBoundingClientRect().bottom : 0;
-    const w = p.offsetWidth, h = p.offsetHeight, gap = Math.max(12, Math.min(40, innerWidth * .03));
-    const x = R ? R.left - gap - w : (innerWidth - w) / 2; let y = R ? R.top + R.height / 2 - h / 2 : (innerHeight - h) / 2;
-    y = Math.min(Math.max(y, ob + 12), innerHeight - h - 8);
-    p.style.left = Math.max(8, x) + 'px'; p.style.top = Math.max(8, y) + 'px';
+  const BX = id => { const e = $(id); return e && e.offsetParent ? e.getBoundingClientRect() : null; };
+  function lay(p) { // 무전기 창 왼쪽 · 세로 가운데 (목표 상자 아래로) · 조준점 #tbx (데스크톱) 둘레 40 px 를 가리면 무전기 창 아래 → 위 → 조준점 왼쪽 → 아래 중 다른 HUD 와 안 겹치는 첫 자리
+    const R = BX('tbr'), O = BX('tko'), X = BX('tbx'), W = innerWidth, H = innerHeight, w = p.offsetWidth, h = p.offsetHeight, gap = Math.max(12, Math.min(40, W * .03)), top = (O ? O.bottom : 0) + 12;
+    let x = Math.max(8, R ? R.left - gap - w : (W - w) / 2), y = Math.min(Math.max(R ? R.top + R.height / 2 - h / 2 : (H - h) / 2, top), H - h - 8);
+    if (X) {
+      const k = 40, cx = X.left + X.width / 2, cy = X.top + X.height / 2, hit = (a, c) => a < cx + k && a + w > cx - k && c < cy + k && c + h > cy - k;
+      const hud = [R, O, BX('tbh')], ov = (a, c) => hud.some(b => b && a < b.right && b.left < a + w && c < b.bottom && b.top < c + h);
+      const C = R ? [[R.left + R.width / 2 - w / 2, R.bottom + 12], [R.left + R.width / 2 - w / 2, R.top - 12 - h]] : [];
+      if (hit(x, y)) for (const [a, c] of [...C, [cx - k - w, y], [x, cy + k]]) if (a >= 8 && a + w <= W - 8 && c >= 8 && c + h <= H - 8 && !hit(a, c) && !ov(a, c)) { x = a; y = c; break; }
+    }
+    p.style.left = x + 'px'; p.style.top = Math.max(8, y) + 'px';
   }
   function show(i, ok) { // 크게 나타남 (ok: 이미 응답 — 부르는 중을 못 본 손님)
     const u = units[i]; if (!u) return null;
@@ -49,14 +54,14 @@
   function drop(p) { p.tm.forEach(clearTimeout); p.remove(); P = P.filter(q => q !== p); }
   E.radio = {
     reset() { // 무전 단계 시작 (체크포인트에서 다시 · 늦게 참가도): 칸을 만들고 모두 흐리게
-      E.radio.off(); t0 = performance.now();
+      E.radio.off(); t0 = performance.now(); log = []; shown = [0, 0, 0, 0, 0]; // dbg 기록도 무전 단계마다 새로
       const r = $('tbr'), h = r && r.querySelector('h4'); if (!h) return;
       if (!h.querySelector('.tke-s')) { h.classList.add('tke'); G.el('span', { className: 'tke-s', innerHTML: units.map(u => `<i>${E.img(u)}</i>`).join('') }, h); }
       slots().forEach((s, k) => { s.className = ''; const m = s.querySelector('img'); m && (m.alt = alt(units[k])); });
     },
     call(i) { // 부르는 중
       if (!units[i] || P.some(p => p.u === i)) return;
-      for (const p of P) if (p.classList.contains('ok')) fly(p); // 앞 부대가 아직 ✓ 이면 바로 칸으로
+      for (const p of P) fly(p); // 앞 부대는 이미 응답함 (호출은 한 번에 하나) — 아직 ✓ 이거나 손님 사진에서 응답이 이 호출보다 늦게 와도 바로 칸으로 (두 알림이 겹치지 않게)
       setS(i, 'ing'); show(i, 0);
     },
     ok(i) { // 응답 → 잠깐 ✓ → 칸으로
@@ -70,7 +75,7 @@
       p.classList.add('ok'); const m = p.querySelector('small'); m.textContent = tr('✓ 응답'); p.tm.push(setTimeout(() => fly(p), 380));
     },
     off() { for (const p of P.slice()) drop(p); },
-    dbg: () => ({ shown: shown.slice(), slots: slots().map(s => s.className), on: P.map(p => units[p.u]), log: log.slice(), alt: slots().map(s => (s.querySelector('img') || {}).alt || '') }),
+    dbg: () => ({ shown: shown.slice(), slots: slots().map(s => s.className), on: P.map(p => units[p.u]), fly: P.filter(p => p.fl).map(p => units[p.u]), box: P.map(p => [p.offsetLeft, p.offsetTop, p.offsetLeft + p.offsetWidth, p.offsetTop + p.offsetHeight]), log: log.slice(), alt: slots().map(s => (s.querySelector('img') || {}).alt || '') }),
   };
 
   G.register('tkwemb', {
@@ -99,7 +104,7 @@
 #tkc .tke-u{display:flex;flex-wrap:wrap;justify-content:center;gap:1.1em 1.4em;margin:1.8em auto 0}
 #tkc .tke-u span{display:grid;justify-items:center;align-content:start;gap:.5em;width:7.2em}#tkc .tke-u img{width:58px;height:58px;object-fit:contain}
 #tkc .tke-u b{font:700 13px/1.35 system-ui,'Malgun Gothic',sans-serif;color:#c9d2db;word-break:keep-all}
-html.touch #tke .p{width:clamp(130px,18vw,200px)}@media(max-height:480px){#tke i{width:78px;height:78px}#tke b{font-size:13px}#tkc .tke-u img{width:46px;height:46px}}`);
+html.touch #tke .p{width:clamp(130px,18vw,200px)}@media(max-height:480px){#tke i{width:78px;height:78px}#tke b{font-size:13px}#tbr .tke-s{margin:-3px 0}#tbr .tke-s i{width:22px;height:22px}#tbr .tke-s img{width:18px;height:18px}#tkc .tke-u img{width:46px;height:46px}}`);
       if (G.i18n && G.i18n.onChange) G.i18n.onChange(() => document.querySelectorAll('img[data-emb]').forEach(m => { m.alt = alt(m.dataset.emb); })); // 언어를 바꾸면 alt 도
     },
   }, 'story');
