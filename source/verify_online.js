@@ -93,6 +93,8 @@ const SLOTS_T = () => {// 칸 규칙: 진짜 바닥 줍기 (drops.add → grab) 
     pages.push(p); return p;
   };
   const ev = (p, f, a) => p.evaluate(f, a);
+  const ffSet = async (L, f) => { if (!RLY) return; await sleep(500); for (let k = 0; k < 60; k++) { const t = await Promise.all(L.map(p => ev(p, f))); if (t.every(x => Math.abs(x - t[0]) < 2.5)) return; for (const p of L.slice(1)) await step(p, 1); } };// NET_RELAY=1: 빨리 감기 뒤 (시험은 실제 시간보다 몇 배 빨리 돌림 · 우회 사진은 15묶음/초) 방장은 멈춘 채 손님 시계가 따라올 때까지
+  const netIn = async p => { if (!RLY) return; const e = Date.now() + 30000; while (Date.now() < e && !(await ev(p, () => G.net.state === 'room'))) await sleep(100); };// NET_RELAY=1: 늦게 온 손님이 우회로 방에 들 때까지 (직접 연결 7초를 기다림) 게임 시간을 멈춰 둠 — 방장 장면이 그 사이에 지나가지 않게
   const step = (p, n) => p.evaluate(n => { for (let i = 0; i < n; i++) __st(); }, n);
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const errs = async p => [...p.logs, ...(await ev(p, () => (G.errors || []).map(String)))].filter(s => !/favicon|WebGPU|GPU|Autoplay|AudioContext/i.test(s));
@@ -356,7 +358,7 @@ const SLOTS_T = () => {// 칸 규칙: 진짜 바닥 줍기 (drops.add → grab) 
     const lb = await until(() => ev(H, () => !![...document.querySelectorAll('#nlt button')].find(b => b.textContent === '들어오게 하기')), 15000);
     const cw = await ev(C, () => document.getElementById('nl').innerText);
     say(lb && /이미 시작한 방입니다/.test(cw), '늦게 참가: 방장에게 참가 요청 · 손님은 기다림 ' + cw.replace(/\n+/g, ' / ').slice(0, 120));
-    await ev(H, () => [...document.querySelectorAll('#nlt button')].find(b => b.textContent === '들어오게 하기').click());
+    await ev(H, () => [...document.querySelectorAll('#nlt button')].find(b => b.textContent === '들어오게 하기').click()); await netIn(C);
     let lj = null; for (let i = 0; i < 300 && !lj; i++) { await round(4); await step(C, 4); await sleep(4); lj = await ev(C, () => G.fps.on && G.coop.play && G.story.S.on && { seg: G.fps.seg, said: G.voice && G.voice.D ? G.voice.D.said.length : -1, nl: G.lobby.scr, beat: G.story.S.beat }); }
     for (let i = 0; i < 20; i++) { await round(4); await step(C, 4); await sleep(4); }
     let ci = null; for (let i = 0; i < 40; i++) { ci = await Promise.all([H, C].map(p => ev(p, () => G.fps.E().filter(e => !e.P.dead).map(e => e.nid).sort((a, b) => a - b).join()))); if (ci[0] === ci[1]) break; await round(2); await step(C, 2); await sleep(30); }// 방금 나온 적은 다음 사진에서 같아짐
@@ -428,6 +430,7 @@ const SLOTS_T = () => {// 칸 규칙: 진짜 바닥 줍기 (drops.add → grab) 
     await ev(H, () => { G.keys.Space = true; });
     for (let r = 0; r < 60; r++) { await round(4); const i = await all(() => G.story2.S.i); mx = Math.max(mx, i[0]); if (i[1] > i[0] || i[2] > i[0]) gate = 0; }
     await ev(H, () => { G.keys.Space = false; });
+    await ffSet(P3, () => G.story2.S.t);
     const ti = await all(() => [G.story2.S.i, +G.story2.S.t.toFixed(1)]);
     say(gate && mx >= 5 && ti.every(x => Math.abs(x[1] - ti[0][1]) < 3), 's2 대사 줄 막기 · 빨리 감기 맞춤: 손님 ≤ 방장 (줄 · 시계) ' + JSON.stringify(ti));
     const av = await all(() => [...G.coop.D.AV.values()].map(P => P._k + ':' + (P.vis ? 1 : 0)).join());
@@ -465,7 +468,7 @@ const SLOTS_T = () => {// 칸 규칙: 진짜 바닥 줍기 (drops.add → grab) 
     const C = await open('', 64);
     await C.click('#ov .mt'); await C.click('#nl [data-a=join]'); await C.fill('#nl input', code); await C.click('#nl [data-a=go]');
     const lb = await until(() => ev(H, () => !![...document.querySelectorAll('#nlt button')].find(b => b.textContent === '들어오게 하기')), 15000);
-    lb && await ev(H, () => [...document.querySelectorAll('#nlt button')].find(b => b.textContent === '들어오게 하기').click());
+    lb && await ev(H, () => [...document.querySelectorAll('#nlt button')].find(b => b.textContent === '들어오게 하기').click()); await netIn(C);
     const P4 = [H, A, B, C];
     const lj = await until(() => ev(C, () => G.story2.on && G.coop.sn === 2 && G.story2.S.beat === 'gather' && G.story2.S.g === 'gather' && G.lobby.scr === '' && [G.story2.S.beat, G.story2.S.i]), 20000, 4, P4);
     await round(6, P4);
@@ -603,6 +606,7 @@ const SLOTS_T = () => {// 칸 규칙: 진짜 바닥 줍기 (drops.add → grab) 
     await ev(H, () => { G.keys.Space = true; });
     for (let r = 0; r < 60; r++) { await round(4); const i = await all(() => G.story3.S.i); mx = Math.max(mx, i[0]); if (i[1] > i[0] || i[2] > i[0]) gate = 0; }
     await ev(H, () => { G.keys.Space = false; });
+    await ffSet(P3, () => G.story3.S.t);
     const ti = await all(() => [G.story3.S.i, +G.story3.S.t.toFixed(1)]);
     say(gate && mx >= 5 && ti.every(x => Math.abs(x[1] - ti[0][1]) < 3), 's3 대사 줄 막기 · 빨리 감기 맞춤: 손님 ≤ 방장 (줄 · 시계) ' + JSON.stringify(ti));
     const av = await all(() => [...G.coop.D.AV.values()].map(P => P._k + ':' + (P.vis ? 1 : 0)).join());
@@ -941,6 +945,7 @@ const SLOTS_T = () => {// 칸 규칙: 진짜 바닥 줍기 (drops.add → grab) 
     await ev(H, () => { G.keys.Tab = true; });
     for (let r = 0; r < 60; r++) { await round(4); const i = await all(() => G.story4.S.i); mx = Math.max(mx, i[0]); if (i[1] > i[0] || i[2] > i[0]) gate = 0; }
     await ev(H, () => { G.keys.Tab = false; });
+    await ffSet(P3, () => G.story4.S.t);
     const ti = await all(() => [G.story4.S.i, +G.story4.S.t.toFixed(1), G.story4.S.beat]);
     say(gate && mx >= 5 && ti.every(x => Math.abs(x[1] - ti[0][1]) < 3), 's4 대사 줄 막기 · 빨리 감기 맞춤: 손님 ≤ 방장 (줄 · 시계) ' + JSON.stringify(ti));
     await ev(H, () => G.coop.test.jump('approach'));
@@ -964,7 +969,7 @@ const SLOTS_T = () => {// 칸 규칙: 진짜 바닥 줍기 (drops.add → grab) 
     const C = await open('', 74);
     await C.click('#ov .mt'); await C.click('#nl [data-a=join]'); await C.fill('#nl input', code); await C.click('#nl [data-a=go]');
     const lb = await until(() => ev(H, () => !![...document.querySelectorAll('#nlt button')].find(b => b.textContent === '들어오게 하기')), 15000);
-    lb && await ev(H, () => [...document.querySelectorAll('#nlt button')].find(b => b.textContent === '들어오게 하기').click());
+    lb && await ev(H, () => [...document.querySelectorAll('#nlt button')].find(b => b.textContent === '들어오게 하기').click()); await netIn(C);
     const P4 = [H, A, B, C];
     const lj = await until(() => ev(C, () => G.story4.on && G.coop.sn === 4 && G.story4.S.beat === 'talk' && G.lobby.scr === '' && [G.story4.S.beat, G.story4.S.i]), 20000, 4, P4);
     await round(6, P4);
@@ -1146,6 +1151,7 @@ const SLOTS_T = () => {// 칸 규칙: 진짜 바닥 줍기 (drops.add → grab) 
     await ev(H, () => { G.keys.Space = true; });
     for (let r = 0; r < 60; r++) { await round(4); const i = await all(() => G.story5.S.i); mx = Math.max(mx, i[0]); if (i[1] > i[0] || i[2] > i[0]) gate = 0; }
     await ev(H, () => { G.keys.Space = false; });
+    await ffSet(P3, () => G.story5.S.t);
     const ti = await all(() => [G.story5.S.i, +G.story5.S.t.toFixed(1), G.story5.S.beat]);
     say(gate && mx >= 5 && ti.every(x => Math.abs(x[1] - ti[0][1]) < 3), 's5 대사 줄 막기 · 빨리 감기 맞춤: 손님 ≤ 방장 (줄 · 시계) ' + JSON.stringify(ti));
     const av = await all(() => [...G.coop.D.AV.values()].map(P => P._k + ':' + (P.vis ? 1 : 0)).join());
@@ -1167,7 +1173,7 @@ const SLOTS_T = () => {// 칸 규칙: 진짜 바닥 줍기 (drops.add → grab) 
     const C = await open('', 74);
     await C.click('#ov .mt'); await C.click('#nl [data-a=join]'); await C.fill('#nl input', code); await C.click('#nl [data-a=go]');
     const lb = await until(() => ev(H, () => !![...document.querySelectorAll('#nlt button')].find(b => b.textContent === '들어오게 하기')), 15000);
-    lb && await ev(H, () => [...document.querySelectorAll('#nlt button')].find(b => b.textContent === '들어오게 하기').click());
+    lb && await ev(H, () => [...document.querySelectorAll('#nlt button')].find(b => b.textContent === '들어오게 하기').click()); await netIn(C);
     const P4 = [H, A, B, C];
     const lj = await until(() => ev(C, () => G.story5.on && G.coop.sn === 5 && G.story5.S.beat === 'b2' && G.lobby.scr === '' && [G.story5.S.beat, G.story5.S.i]), 20000, 4, P4);
     await round(6, P4);
