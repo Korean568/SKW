@@ -8,7 +8,7 @@
   const NETOK=()=>!!(G.net&&G.net.ok&&G.net.ok());
   const C=()=>G.coop,N=()=>G.net;
   const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
-  let ui={},scr='',dscr='',sel=0,note='',note2='',waitTxt='',rjOK=0,rkey='',lostAt=0,hT=0,pk='',ver1='',conf=null;
+  let ui={},scr='',dscr='',sel=0,note='',note2='',note3='',waitTxt='',rjOK=0,rkey='',lostAt=0,hT=0,pk='',ver1='',conf=null;
   const ov=()=>document.getElementById('ov');
   const keyOf=e=>e?[e.tagName,e.dataset.a||'',e.dataset.p||'',e.dataset.v||''].join('|'):'';
   const selKey=()=>keyOf(items()[sel]);
@@ -22,13 +22,13 @@
       const L=n.last(),rj=L&&L.role==='guest'&&L.code&&Date.now()-(L.at||0)<120000;rjOK=rj?L.code:'';
       h.push('<h2>온라인</h2><p>친구와 함께 캠페인 · 최대 10명 · 모두 같은 편</p>');
       h.push('<div class=bt><button class=p data-a=create>방 만들기</button><button data-a=join>방 참가</button>' + (rj?`<button data-a=rejoin>다시 참가</button>`:'') + '<button data-a=back>돌아가기</button></div>');
-      h.push(`<p class=er>${esc(note)}</p><p class=er2>${esc(note2)}</p>`);
+      h.push(`<p class=er>${esc(note)}</p><p class=er2>${esc(note2)}</p>${note3?`<p class=dg data-i18n-skip>${esc(note3)}</p>`:''}`);
     }
     else if(scr==='join'){
       h.push('<h2>방 참가</h2><p>참가할 방 코드</p>');
       h.push('<div class=bt><input data-i18n-skip maxlength=6 autocapitalize=characters autocomplete=off spellcheck=false inputmode=text aria-label="방 코드"></div>');
       h.push('<div class=bt><button class=p data-a=go>참가</button><button data-a=back>돌아가기</button></div>');
-      h.push(`<p class=er>${esc(note)}</p><p class=er2>${esc(note2)}</p>`);
+      h.push(`<p class=er>${esc(note)}</p><p class=er2>${esc(note2)}</p>${note3?`<p class=dg data-i18n-skip>${esc(note3)}</p>`:''}`);
     }
     else if(scr==='busy'){
       h.push(`<h2>온라인</h2><p>${esc(waitTxt||'연결 중…')}</p><div class=bt><button data-a=leave>나가기</button></div>`);
@@ -59,7 +59,7 @@
     const k=JSON.stringify([R,kc,host,[...(RP?RP.values():[])].map(r=>r.pid + ':' + !!r.away)]);if(k===rkey) return;rkey=k;const k0=conf?'':selKey();
     u.innerHTML=R.map(r=>{
       const me=r.pid===n.pid,aw=RP&&RP.get(r.pid)&&RP.get(r.pid).away,s=r.st==='conn'?'연결 중…':r.st==='lost'?'연결 끊김':aw?'자리 비움':'';
-      return `<li><b>${esc(r.cs)}</b>${r.pid===0?'<em>방장</em>':''}${me?'<em>나</em>':''}${s?`<s>${esc(s)}</s>`:''}${r.pid&&r.rtt?`<s data-i18n-skip>${r.rtt|0} ms</s>`:''}${kc[r.pid]?`<s>${esc('사살 ' + kc[r.pid])}</s>`:''}${host&&r.pid?`<button data-a=kick data-p=${r.pid}>내보내기</button>`:''}</li>`;
+      return `<li><b>${esc(r.cs)}</b>${r.pid===0?'<em>방장</em>':''}${me?'<em>나</em>':''}${r.rl?'<em class=rl>우회</em>':''}${s?`<s>${esc(s)}</s>`:''}${r.pid&&r.rtt?`<s data-i18n-skip>${r.rtt|0} ms</s>`:''}${kc[r.pid]?`<s>${esc('사살 ' + kc[r.pid])}</s>`:''}${host&&r.pid?`<button data-a=kick data-p=${r.pid}>내보내기</button>`:''}</li>`;
     }).join('');
     u.querySelectorAll('button').forEach(b=>{b.tabIndex=-1;b.onclick=()=>act('kick',b);});
     const st=ui.nl.querySelector('[data-a=start]');st&&(st.disabled=R.filter(r=>r.st==='ok').length<2&&!G.params.has('step'));
@@ -71,8 +71,8 @@
   function act(a,b){
     G.sfx&&G.sfx.play&&G.sfx.play('click');
     const n=N();
-    if(a==='create'){note=note2='';waitTxt='연결 중…';show('busy');n.create().then(()=>{waitTxt='';show('room');},e=>{if(scr!=='busy') return;fail(e);});return;}
-    if(a==='join'){note=note2='';show('join');return;}
+    if(a==='create'){note=note2=note3='';waitTxt='연결 중…';show('busy');n.create().then(()=>{waitTxt='';show('room');},e=>{if(scr!=='busy') return;fail(e);});return;}
+    if(a==='join'){note=note2=note3='';show('join');return;}
     if(a==='rejoin'){go(rjOK);return;}
     if(a==='go'){const i=ui.nl.querySelector('input');go(i?i.value:'');return;}
     if(a==='back'){back();return;}
@@ -85,15 +85,18 @@
   }
   function go(code){
     try {G.sfx&&G.sfx.init&&G.sfx.init();} catch (e){}// 손님의 소리는 이 누름으로 켬 (시작 신호는 나중에 옴)
-    note=note2='';waitTxt='연결 중…';show('busy');
+    note=note2=note3='';waitTxt='연결 중…';show('busy');
     N().join(code).then(()=>{waitTxt='';show('room');},e=>{if(scr!=='busy'&&scr!=='join') return;fail(e);});
   }
   function fail(e){
     const w=e&&e.why;
     if(w==='leave'||w==='re') return;
-    const T={nf:'방을 찾을 수 없습니다',code:'방을 찾을 수 없습니다',full:'방이 가득 찼습니다 (최대 10명)',kicked:'내보내졌습니다',kick:'내보내졌습니다',declined:'방장이 참가를 거절했습니다',nodev:'이 기기에서는 온라인을 쓸 수 없습니다',ver:'버전이 달라 참가할 수 없습니다',closed:'방장이 방을 닫았습니다'};
+    const T={nf:'방을 찾을 수 없습니다',code:'방을 찾을 수 없습니다',full:'방이 가득 찼습니다 (최대 10명)',kicked:'내보내졌습니다',kick:'내보내졌습니다',declined:'방장이 참가를 거절했습니다',nodev:'이 기기에서는 온라인을 쓸 수 없습니다',ver:'버전이 달라 참가할 수 없습니다',closed:'방장이 방을 닫았습니다',
+      sig:'신호 서버에 닿지 않습니다',noans:'방장 게임이 응답하지 않습니다',both:'직접 연결과 우회 연결 모두 실패했습니다'};// sig · noans · both: mod_net 이 알려 준 막힌 곳
+    const T2={sig:'학교 · 회사 인터넷이 막았을 수 있습니다 · 다른 인터넷(휴대폰 핫스팟 등)으로 해 보세요',noans:'방장이 게임을 켜 두었는지 확인한 뒤 다시 참가하세요',both:'잠시 뒤 다시 하거나, 한 사람이 다른 인터넷(휴대폰 핫스팟 등)으로 바꿔 보세요'};
     note=T[w]||'연결하지 못했습니다';
-    note2=w==='ver'?`방장 ${e.hv||'?'} · 내 게임 ${e.v||N().ver()} · 둘 다 최신 버전으로 업데이트한 뒤 다시 참가하세요`:T[w]?'':'네트워크가 막혀 있거나 신호 서버에 닿지 않습니다';
+    note2=w==='ver'?`방장 ${e.hv||'?'} · 내 게임 ${e.v||N().ver()} · 둘 다 최신 버전으로 업데이트한 뒤 다시 참가하세요`:T2[w]||(T[w]?'':'네트워크가 막혀 있거나 신호 서버에 닿지 않습니다');
+    note3=e&&e.dg&&(T2[w]||w==='nf'||!T[w])?e.dg:'';// 진단 줄 (화면을 찍어 보낼 수 있게 · 영어로 바꾸지 않음)
     show(w==='nf'||w==='code'?'join':'menu');
   }
   function copy(s){
@@ -131,7 +134,7 @@
     ui.h.classList.remove('on');unconf();lostAt=0;waitTxt='';lateClear();
     if(why==='fail'||why==='re') return;// 참가 실패 (join 의 거절이 알림)
     if(why==='leave'&&wasPlay){show('');return;}// 스스로 나감 (게임 중) → 처음 화면 (mod_coop 이 이미 돌려 보냄)
-    note=why==='close'?'방장이 방을 닫았습니다':why==='kick'?'내보내졌습니다':why==='lost'?'방장과 연결이 끊겼습니다':'';note2='';
+    note=why==='close'?'방장이 방을 닫았습니다':why==='kick'?'내보내졌습니다':why==='lost'?'방장과 연결이 끊겼습니다':'';note2=note3='';
     if(scr||wasPlay||note) show('menu');
   }
   const LT=new Map();// 참가 요청 알림 (임시 값 → 알림)
@@ -141,7 +144,7 @@
   function back(){
     if(conf){unconf();return true;}
     if(!scr) return false;
-    if(scr==='join'){note=note2='';show('menu');return true;}
+    if(scr==='join'){note=note2=note3='';show('menu');return true;}
     if(scr==='menu'){show('');const o=ov();o&&(o.style.display='grid');return true;}
     if(scr==='busy'){N().state!=='off'?N().leave('leave'):show('menu');scr==='busy'&&show('menu');return true;}
     if(scr==='room'){N().role==='host'&&(N().room.roster||[]).length>1?confirm(true,()=>N().leave('leave')):N().leave('leave');return true;}
@@ -149,7 +152,7 @@
   }
   function open(){
     if(!NETOK()) return false;
-    note=note2='';const n=N();show(n.state==='room'?'room':n.state==='off'?'menu':'busy');return true;
+    note=note2=note3='';const n=N();show(n.state==='room'?'room':n.state==='off'?'menu':'busy');return true;
   }
 
   /* ── 키보드 ── */
@@ -189,7 +192,7 @@
     init(){
       G.css(`#nl{position:absolute;inset:0;z-index:12;display:none;align-content:safe center;justify-items:start;padding:max(12px,var(--st,0px)) 7vw max(12px,var(--sb,0px));box-sizing:border-box;overflow-y:auto;background:radial-gradient(min(520px,50vw) min(420px,62vh) at 100% 0,#000a,#0009 35%,#0006 58%,#0003 80%,#0000),linear-gradient(90deg,#000e,#0009 50%,#0003 85%);pointer-events:auto;color:#dfe8f2;font-family:system-ui,'Malgun Gothic',sans-serif}
 #nl.on{display:grid}#nl h2{margin:0 0 .25em;font:800 min(5vw,8.5vh)/1 system-ui;letter-spacing:.05em;color:#fff}
-#nl p{margin:.25em 0;color:#9fb1c4;font-size:clamp(13px,1.3vw,17px);letter-spacing:.04em}#nl p.er{color:#ffb4a0;min-height:1.2em;margin-top:.6em}#nl p.er2{color:#cbd6e2;font-size:clamp(12px,1.1vw,15px)}#nl p.dv b{color:#fff}
+#nl p{margin:.25em 0;color:#9fb1c4;font-size:clamp(13px,1.3vw,17px);letter-spacing:.04em}#nl p.er{color:#ffb4a0;min-height:1.2em;margin-top:.6em}#nl p.er2{color:#cbd6e2;font-size:clamp(12px,1.1vw,15px)}#nl p.dv b{color:#fff}#nl p.dg{font:12px ui-monospace,Menlo,monospace;color:#8fa3b8;letter-spacing:.04em;margin-top:.5em}
 #nl .bt{display:flex;flex-wrap:wrap;align-items:center;gap:.6em;margin:.8em 0 .3em}#nl .df span{color:#9fb1c4;margin-right:.3em;font-size:clamp(13px,1.3vw,17px)}
 #nl button,#nlc button,#nlh button,#nlt button{min-height:44px;box-sizing:border-box;padding:.45em 1.4em;font:700 clamp(15px,1.5vw,20px) system-ui;letter-spacing:.1em;color:#fff;background:#0b1017b0;border:1px solid #fff7;border-radius:8px;cursor:pointer}
 #nl button.p,#nlc button.p,#nl .df button.on{background:#fff;color:#111;border-color:#fff}#nl button:disabled{opacity:.35;cursor:default}
@@ -197,7 +200,7 @@
 #nl .cd{font:800 clamp(40px,7vw,88px)/1.05 ui-monospace,Menlo,monospace;letter-spacing:.16em;color:#ffd27a}
 #nl input{font:800 clamp(28px,4vw,48px) ui-monospace,Menlo,monospace;letter-spacing:.3em;width:7.6em;max-width:80vw;padding:.15em .35em;background:#000b;color:#fff;border:1px solid #fff8;border-radius:8px;text-transform:uppercase;-webkit-user-select:text;user-select:text;outline:0}
 #nl ul{list-style:none;margin:.3em 0;padding:0;width:min(34em,86vw)}#nl li{display:flex;flex-wrap:wrap;align-items:center;gap:.6em;min-height:40px;padding:.2em 0;border-bottom:1px solid #fff2;font-size:clamp(14px,1.4vw,18px)}
-#nl li b{min-width:5.6em;color:#fff}#nl li em{font-style:normal;font-size:.72em;padding:.1em .5em;border:1px solid #fff6;border-radius:4px;color:#ffd27a}#nl li s{text-decoration:none;color:#9fb1c4;font-size:.82em}
+#nl li b{min-width:5.6em;color:#fff}#nl li em{font-style:normal;font-size:.72em;padding:.1em .5em;border:1px solid #fff6;border-radius:4px;color:#ffd27a}#nl li em.rl{color:#9fd0ff;border-color:#9fd0ff88}#nl li s{text-decoration:none;color:#9fb1c4;font-size:.82em}
 #nl li button{min-height:36px;padding:.15em .8em;font-size:13px;margin-left:auto;letter-spacing:.04em}
 #nl .ft{position:fixed;right:2vw;bottom:2vh;font:11px ui-monospace,monospace;letter-spacing:.06em;color:#9fb1c4;opacity:.75}
 #nlp{position:absolute;left:14px;top:10px;z-index:7;display:none;flex-direction:column;gap:2px;font:700 12px system-ui,sans-serif;color:#fff;text-shadow:0 1px 3px #000;pointer-events:none}

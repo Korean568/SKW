@@ -1,6 +1,6 @@
 'use strict';
 /* 영어 사전 (ennet · 1.07 온라인) — G.i18n.add({한국어:'English'}) · G.i18n.re
-   로비 (mod_lobby) · 게임 중 알림 · 호출 부호 (mod_net) · 쓰러짐 카드 · 집결지 (mod_fps · mod_coop) · 설정 (mod_desktop) */
+   로비 (mod_lobby) · 게임 중 알림 · 호출 부호 (mod_net) · 쓰러짐 카드 · 집결지 (mod_fps · mod_coop) · 설정 (mod_desktop) · 막힌 곳 · 우회 꼬리표 (2.12.3) */
 {
   if (G.i18n) {
     const CS = { '알파': 'Alpha', '브라보': 'Bravo', '찰리': 'Charlie', '델타': 'Delta', '에코': 'Echo', '폭스트롯': 'Foxtrot', '골프': 'Golf', '호텔': 'Hotel', '인디아': 'India', '줄리엣': 'Juliet' };
@@ -25,6 +25,13 @@
       '연결하지 못했습니다': 'Could not connect', '네트워크가 막혀 있거나 신호 서버에 닿지 않습니다': 'The network may be blocking it, or the signaling server is unreachable',
       '이 기기에서는 온라인을 쓸 수 없습니다': 'Online is not available on this device',
       '방장이 방을 닫았습니다': 'The host closed the room', '방장과 연결이 끊겼습니다': 'Lost connection to the host',
+      /* ── 2.12.3: 어디서 막혔는지 · 우회 연결 ── */
+      '신호 서버에 닿지 않습니다': "Can't reach the signaling server",
+      '학교 · 회사 인터넷이 막았을 수 있습니다 · 다른 인터넷(휴대폰 핫스팟 등)으로 해 보세요': 'A school or office network may be blocking it · Try another connection (such as a phone hotspot)',
+      '방장 게임이 응답하지 않습니다': "The host's game is not answering", '방장이 게임을 켜 두었는지 확인한 뒤 다시 참가하세요': 'Make sure the host still has the game open, then join again',
+      '직접 연결과 우회 연결 모두 실패했습니다': 'Both the direct and the relay connection failed',
+      '잠시 뒤 다시 하거나, 한 사람이 다른 인터넷(휴대폰 핫스팟 등)으로 바꿔 보세요': 'Try again in a moment, or have one player switch to another connection (such as a phone hotspot)',
+      '우회': 'Relay',
       /* ── 게임 중 ── */
       '방장이 일시정지했습니다': 'The host paused the game', '방장을 기다리는 중': 'Waiting for the host',
       '자리 비움': 'Away', '연결 끊김': 'Disconnected',
