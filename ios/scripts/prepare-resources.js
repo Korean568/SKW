@@ -18,6 +18,13 @@
  *
  * 빌드에 필요한 esbuild 는 desktop/node_modules 에서 찾는다:  cd desktop && ELECTRON_SKIP_BINARY_DOWNLOAD=1 npm ci
  * require('./prepare-resources.js') 는 빌드하지 않고 { checkShim, buildNumber } 만 내준다.
+ *
+ * 제 3차 한국전쟁 (Third Korean Wars) 앱 (ios/project-tkw.yml):  node ios/scripts/prepare-resources.js --tkw   (또는 환경 변수 SKW_GAME=tkw)
+ *   1) source/build.js --tkw (build-story.js 의 game 'tkw', 오프닝 없음) → ios/TKW/Game/index.html
+ *      ios/TKW/Game/version.json { version, label, game: "tkw" } → 앱이 third/update/ 에서 업데이트를 받는다 (Updater.tkwBases)
+ *   3) 아이콘 ← desktop/build/tkw/icon-1024.png (make-icon.js --tkw) → ios/TKW/Resources/Assets.xcassets/AppIcon.appiconset/
+ *   4) ios/TKW/Config/Version.xcconfig — 번호는 source/tkw-version.json (label → MARKETING_VERSION, version → SKW_SHELL_VERSION · 1.0.0 → 10000)
+ *   다리 스크립트(ios/SKW/Web/ios-shim.js)는 같은 것. 그다음  cd ios && xcodegen generate --spec project-tkw.yml
  */
 'use strict';
 const fs = require('fs');
@@ -25,9 +32,9 @@ const path = require('path');
 
 const IOS = path.join(__dirname, '..');
 const REPO = path.join(IOS, '..');
-const GAME = path.join(IOS, 'SKW', 'Game');
+const GAME_SKW = path.join(IOS, 'SKW', 'Game');
 const SHIM = path.join(IOS, 'SKW', 'Web', 'ios-shim.js');
-const XCCONFIG = path.join(IOS, 'Config', 'Version.xcconfig');
+const XCCONFIG_SKW = path.join(IOS, 'Config', 'Version.xcconfig');
 const SLOTS = ['__SKW_VERSION__', '__SKW_LABEL__', '__SKW_SHELL__', '__SKW_UPDATE__'];
 
 function checkShim(file = SHIM) {
@@ -59,13 +66,20 @@ if (require.main === module) {
     .some((d) => fs.existsSync(path.join(d, 'esbuild', 'package.json')));
   if (!hasEsbuild) die('esbuild 가 없습니다. 먼저 실행하세요:\n    cd desktop && ELECTRON_SKIP_BINARY_DOWNLOAD=1 npm ci');
 
+  // 어느 게임: --tkw · SKW_GAME=tkw → 제 3차 한국전쟁 (ios/TKW/ · project-tkw.yml), 아니면 제 2차 한국전쟁 (예전 그대로)
+  const game = require(path.join(REPO, 'desktop', 'scripts', 'version.js')).game();
+  const tkw = game === 'tkw';
+  const GAME = tkw ? path.join(IOS, 'TKW', 'Game') : GAME_SKW;
+  const XCCONFIG = tkw ? path.join(IOS, 'TKW', 'Config', 'Version.xcconfig') : XCCONFIG_SKW;
+
   // 2) 다리 스크립트 (빌드보다 먼저 — 빨리 실패)
   let shim;
   try { shim = checkShim(); } catch (e) { die(e.message); }
 
   // 1) 스토리 게임 빌드 (오프닝 <script> 는 build-story 가 뺀다)
   let r;
-  try { r = require(path.join(REPO, 'desktop', 'scripts', 'build-story.js'))(); } catch (e) { die(e.message); }
+  try { r = require(path.join(REPO, 'desktop', 'scripts', 'build-story.js'))({ game }); } catch (e) { die(e.message); }
+  if (r.game !== game) die(`빌드한 게임(${r.game})이 고른 게임(${game})과 다릅니다`);
   const { html, version, label } = r;
   if (!/<head[^>]*>/i.test(html)) die('게임 HTML 에 <head> 가 없습니다');
   if (!/<meta\s+name=["']?viewport["']?[^>]*viewport-fit=cover/i.test(html)) die('게임의 viewport 에 viewport-fit=cover 가 없습니다 (source/template.html)');
@@ -75,26 +89,28 @@ if (require.main === module) {
   fs.rmSync(GAME, { recursive: true, force: true });
   fs.mkdirSync(GAME, { recursive: true });
   fs.writeFileSync(path.join(GAME, 'index.html'), html);
-  fs.writeFileSync(path.join(GAME, 'version.json'), JSON.stringify({ version, label }) + '\n');
+  fs.writeFileSync(path.join(GAME, 'version.json'), JSON.stringify(tkw ? { version, label, game } : { version, label }) + '\n'); // 제 2차 한국전쟁은 예전 그대로 { version, label }
 
   // 3) 아이콘
-  const { makeIcon, OUT } = require('./make-icon.js');
+  const icons = require('./make-icon.js');
+  const OUT = tkw ? icons.TKW_OUT : icons.OUT;
   let png;
-  try { png = makeIcon(); } catch (e) { die('아이콘: ' + e.message); }
+  try { png = tkw ? icons.makeTkwIcon() : icons.makeIcon(); } catch (e) { die('아이콘: ' + e.message); }
   fs.mkdirSync(path.dirname(OUT), { recursive: true });
   fs.writeFileSync(OUT, png);
 
   // 4) 버전
   fs.mkdirSync(path.dirname(XCCONFIG), { recursive: true });
   fs.writeFileSync(XCCONFIG, [
-    '// prepare-resources.js 가 만든 파일 (저장소에 없음) — desktop/package.json 의 버전',
+    tkw ? '// prepare-resources.js --tkw 가 만든 파일 (저장소에 없음) — source/tkw-version.json 의 버전 (제 3차 한국전쟁)'
+      : '// prepare-resources.js 가 만든 파일 (저장소에 없음) — desktop/package.json 의 버전',
     `MARKETING_VERSION = ${label}`,
     `CURRENT_PROJECT_VERSION = ${build}`,
     `SKW_SHELL_VERSION = ${version}`,
     '',
   ].join('\n'));
 
-  console.log(`[prepare-resources] 스토리 게임 ${label} (내부 ${version}) → ios/SKW/Game/index.html (${(Buffer.byteLength(html) / 1024).toFixed(0)} KB · 오프닝 <script> ${r.openingRemoved}줄 뺌)` +
+  console.log(`[prepare-resources] ${tkw ? '제 3차 한국전쟁 (Third Korean Wars)' : '스토리 게임'} ${label} (내부 ${version}) → ${path.relative(REPO, path.join(GAME, 'index.html'))} (${(Buffer.byteLength(html) / 1024).toFixed(0)} KB · 오프닝 <script> ${r.openingRemoved}줄 뺌)` +
     ` + version.json · ios-shim.js ${shim.length} B 확인 · 아이콘 1024x1024 (${(png.length / 1024).toFixed(0)} KB)` +
-    ` · Version.xcconfig: ${label} (${build}) 앱 ${version}`);
+    ` · ${tkw ? 'TKW/Config/' : ''}Version.xcconfig: ${label} (${build}) 앱 ${version}`);
 }

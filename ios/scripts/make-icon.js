@@ -7,6 +7,11 @@
  * 같은 모양으로 만든다: 하늘색 세로 그라데이션 위에 그림을 가운데, 그림의 바깥 반지름이 캔버스의 FIT 만큼.
  * 모서리는 iOS 가 둥글게 자른다. 외부 라이브러리 없이 Node 만 쓴다 (PNG 읽기 · 쓰기는 zlib).
  * prepare-resources.js 가 빌드할 때마다 부른다 (만든 PNG 는 저장소에 넣지 않음).
+ *
+ * 제 3차 한국전쟁 앱 (ios/project-tkw.yml):  node ios/scripts/make-icon.js --tkw [출력.png]
+ *   (기본: ios/TKW/Resources/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png)
+ *   desktop/build/tkw/icon-1024.png (PC · Android 스토어와 같은 불투명 완성 아이콘 — desktop/scripts/make-icon.js --tkw 가 만듦)를
+ *   그대로 RGB 로 (알파가 있으면 밤하늘 색 #070b12 위에 합침). 크기는 1024x1024 여야 한다.
  */
 'use strict';
 const fs = require('fs');
@@ -17,6 +22,9 @@ const IOS = path.join(__dirname, '..');
 const REPO = path.join(IOS, '..');
 const SRC = path.join(REPO, 'desktop', 'build', 'icon.png');
 const OUT = path.join(IOS, 'SKW', 'Resources', 'Assets.xcassets', 'AppIcon.appiconset', 'AppIcon-1024.png');
+const TKW_SRC = path.join(REPO, 'desktop', 'build', 'tkw', 'icon-1024.png');
+const TKW_OUT = path.join(IOS, 'TKW', 'Resources', 'Assets.xcassets', 'AppIcon.appiconset', 'AppIcon-1024.png');
+const TKW_BG = [7, 11, 18]; // #070b12 (제 3차 한국전쟁 홈 화면 · 아이콘 바탕)
 const SIZE = 1024;
 const TOP = [38, 84, 122], BOTTOM = [150, 190, 214]; // make-icons.py 와 같은 색
 const FIT = 0.38;                                     // 그림 반지름 / 캔버스 (Android 스토어 아이콘 0.37 · 옛 아이콘 0.40 사이)
@@ -116,11 +124,25 @@ function makeIcon(src = SRC, size = SIZE) {
   return writePng(size, size, out);
 }
 
-module.exports = { makeIcon, readPng, writePng, OUT };
+// 제 3차 한국전쟁: 완성 아이콘을 알파 없는 RGB PNG 로 (App Store 는 투명한 아이콘을 받지 않는다)
+function makeTkwIcon(src = TKW_SRC, size = SIZE) {
+  const { w, h, rgba } = readPng(fs.readFileSync(src));
+  if (w !== size || h !== size) throw new Error(`${path.relative(REPO, src)} 은 ${size}x${size} 여야 합니다 (${w}x${h})`);
+  const out = Buffer.alloc(size * size * 3);
+  for (let k = 0; k < size * size; k++) {
+    const a = rgba[k * 4 + 3] / 255;
+    for (let c = 0; c < 3; c++) out[k * 3 + c] = Math.round(rgba[k * 4 + c] * a + TKW_BG[c] * (1 - a));
+  }
+  return writePng(size, size, out);
+}
+
+module.exports = { makeIcon, makeTkwIcon, readPng, writePng, OUT, TKW_OUT };
 
 if (require.main === module) {
-  const out = process.argv[2] ? path.resolve(process.argv[2]) : OUT;
-  const png = makeIcon();
+  const tkw = process.argv.includes('--tkw');
+  const arg = process.argv.slice(2).find((a) => !a.startsWith('--'));
+  const out = arg ? path.resolve(arg) : tkw ? TKW_OUT : OUT;
+  const png = tkw ? makeTkwIcon() : makeIcon();
   fs.mkdirSync(path.dirname(out), { recursive: true });
   fs.writeFileSync(out, png);
   const chk = readPng(png);

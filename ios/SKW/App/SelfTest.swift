@@ -15,6 +15,8 @@ import WebKit
 ///                                      피드에 이 가지보다 새 게임이 있어도 이 가지에서 빌드한 게임을 시험하려고)
 ///
 /// 게임이 뜨면(G.ready 또는 G.dead) 페이지 안에서 확인할 것을 모아 JSON 한 줄로 stdout 에 "SKW-SELFTEST {…}" 로 찍고 같은 내용을 파일로도 쓴다.
+/// 제 3차 한국전쟁 앱(ios/project-tkw.yml)도 같은 시험: 번호는 G.VERSION · G.LABEL 대신 G.TKW_VERSION · G.TKW_LABEL, 그리고 G.tkw 가 있을 때만
+/// 홈 화면 값(tkwVer · tkwQuit · tkwHome · tkwSetOpened)을 더 모은다 — 제 2차 한국전쟁의 결과 JSON 은 예전과 같다.
 final class SelfTest {
     let name: String
     let write: String?
@@ -189,7 +191,7 @@ final class SelfTest {
       r.viewportMeta = (document.querySelector('meta[name=viewport]') || {}).content || null;
     } catch (e) { r.safeAreaError = String(e); }
     r.platform = D ? D.platform : null; r.shell = D ? D.version : null; r.gameVersion = D ? D.gameVersion : null; r.label = D ? D.label : null;
-    r.gVersion = G ? G.VERSION : null; r.gLabel = G ? G.LABEL : null;
+    r.gVersion = G ? (G.VERSION !== undefined ? G.VERSION : G.TKW_VERSION) : null; r.gLabel = G ? (G.LABEL !== undefined ? G.LABEL : G.TKW_LABEL) : null;
     r.hasUpdate = !!(D && D.update); r.touch = !!(G && G.touch && G.touch.on); r.lang = G && G.i18n ? G.i18n.lang : null;
     r.tier = G && G.Q ? G.Q.name : null; r.gpuName = G && G.gpuInfo ? G.gpuInfo.name : null;
     r.pauseHook = !!window.__skwIOS; r.audio = window.__skwIOS ? window.__skwIOS.audio() : null;
@@ -203,6 +205,7 @@ final class SelfTest {
     try {
       if (G && G.desktop && document.getElementById('ov')) {
         G.desktop.settings('title'); await wait(400);
+        if (G.tkw) r.tkwSetOpened = G.desktop.menu === 'set';
         const row = document.querySelector('#dk [data-k=up]');
         r.versionRow = row ? { shown: !!row.offsetParent, version: row.querySelector('output').textContent, text: row.querySelector('.us').textContent,
           buttons: [...row.querySelectorAll('button')].filter(b => b.offsetParent).map(b => b.textContent) } : null;
@@ -214,6 +217,11 @@ final class SelfTest {
         r.menuClosed = !G.desktop.menu;
       }
     } catch (e) { r.settingsError = String(e); }
+    if (G && G.tkw) { // 제 3차 한국전쟁: 홈 왼쪽 아래 번호 · 홈 버튼 ('게임 종료' 는 iOS 에 없어야 함)
+      const v = document.querySelector('#ov.tkh .ver'); r.tkwVer = v ? v.textContent : null;
+      r.tkwQuit = !!document.querySelector('#ov [data-a=quit]');
+      r.tkwHome = [...document.querySelectorAll('#ov.tkh nav button')].map(b => b.textContent);
+    }
     const K = 'skw-selftest-nonce';
     try { r.lsBefore = localStorage.getItem(K); if (write) { localStorage.setItem(K, write); r.lsWritten = write; } r.lsKeys = Object.keys(localStorage).sort(); }
     catch (e) { r.lsError = String(e); }

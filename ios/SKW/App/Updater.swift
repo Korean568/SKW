@@ -19,10 +19,17 @@ import Foundation
 ///        error: 짧은 이유|null, at: 마지막으로 끝난 확인 시각(ms), applied: 켤 때 새로 받은 게임으로 바꿨는가, seq: 확인 번호, shell }
 ///
 /// UIKit 을 쓰지 않는다 → 시험(SKWTests)이 이 파일을 그대로 컴파일해 가짜 서버(URLProtocol)로 시험한다.
+///
+/// 제 3차 한국전쟁 앱 (ios/project-tkw.yml · Game/version.json 의 "game": "tkw"): 같은 규칙 · 같은 코드, 받는 곳만 tkwBases
+///   (third/update/latest.json + game.gz — desktop/scripts/publish-update.js --tkw 가 만듦. 제 2차 한국전쟁의 게임을 받지 않는다)
 final class Updater {
     static let bases = [
         "https://raw.githubusercontent.com/Korean568/SKW/main/desktop/update/",
         "https://korean568.github.io/SKW/desktop/update/",
+    ]
+    static let tkwBases = [
+        "https://raw.githubusercontent.com/Korean568/SKW/main/third/update/",
+        "https://korean568.github.io/SKW/third/update/",
     ]
     static let maxJSON = 64 * 1024, maxGz = 16 << 20, maxHTML = 32 << 20 // 게임은 1~2 MB
     static let logLines = 200

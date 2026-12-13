@@ -23,22 +23,38 @@
 # 버전: Artifacts 안의 IPA 이름 · itch.io 버전 = desktop/package.json 의 skwLabel (보이는 번호, 예 0.17), Release 태그 = version (내부 번호, 예 1.7.0)
 #       GitHub Release · itch.io 에 올리는 이름에는 버전이 없다 (PC판 · Android 와 같게, 0.17 부터): SecondKoreanWars.ipa
 #
+#
+# 게임 고르기 (game): skw = 제 2차 한국전쟁 (기본 — 예전과 똑같음) · tkw = 제 3차 한국전쟁 (Third Korean Wars)
+#   tkw: 모든 단계가 환경 변수 SKW_GAME=tkw 를 본다 → prepare-resources.js 가 제 3차 게임 · 아이콘 · 버전을 ios/TKW/ 에 넣고
+#        XcodeGen 이 ios/project-tkw.yml 로 다른 앱(ThirdKoreanWars.xcodeproj · 번들 ID com.thirdkoreanwars.game · 이름 Third Korean Wars /
+#        제 3차 한국전쟁 · 업데이트 third/update/)을 만든다. 버전은 source/tkw-version.json. 같은 시험 (연기 시험은 제 3차 게임의 홈 화면에 맞춤)
+#        Artifacts: third-korean-wars-ios (ThirdKoreanWars-<버전>-ios.ipa · 서명 없는 앱 zip · 시험 결과)
+#        release 를 켜면 Release "Third Korean Wars <label>" (태그 tkw-v<version>, make_latest false) 에 ThirdKoreanWars.ipa 로 붙인다
+#        ("최신" Release 는 언제나 제 2차 한국전쟁 — 끝에서 확인해 되돌림). itch.io · TestFlight 에는 올리지 않는다 (켜도 건너뜀).
+#        game=tkw · release 끔 = 아티팩트만 만들고 아무것도 올리지 않음
+#   가지에 올려서(push) 돌 때는 두 앱을 나란히 (build · build (tkw), 따로 러너라 걸리는 시간은 같음). 제 3차 쪽은 러너 진단만 뺌
+#
 # 러너: macos-26 (macOS 26 · Xcode 26.6 기본 · iOS 26.5 SDK · Simulator iOS 26.2/26.4/26.5 — 2026-11 확인). 앱의 최소 iOS 는 26.0 (WebGPU).
 name: iOS build
 
 on:
   workflow_dispatch:
     inputs:
+      game:
+        description: "게임 · Game (skw = 제 2차 한국전쟁 · tkw = 제 3차 한국전쟁)"
+        type: choice
+        options: [skw, tkw]
+        default: skw
       release:
         description: "GitHub Releases 에도 올리기 (PC판 · Android 와 같은 최신 Release 에 SecondKoreanWars.ipa 로 붙임)"
         type: boolean
         default: false
       push_to_itch:
-        description: "BUTLER_API_KEY 시크릿이 있으면 itch.io (ios 채널)에도 올리기 (IPA + 설치 안내 readme.txt)"
+        description: "BUTLER_API_KEY 시크릿이 있으면 itch.io (ios 채널)에도 올리기 (IPA + 설치 안내 readme.txt · 제 3차 한국전쟁은 올리지 않음)"
         type: boolean
         default: false
       testflight:
-        description: "TestFlight 에 올리기 (App Store Connect 시크릿 네 개가 모두 있을 때만)"
+        description: "TestFlight 에 올리기 (App Store Connect 시크릿 네 개가 모두 있을 때만 · 제 3차 한국전쟁은 올리지 않음)"
         type: boolean
         default: true
       build_number:
@@ -54,13 +70,15 @@ on:
       - 'desktop/package.json'
       - 'desktop/package-lock.json'
       - 'desktop/scripts/build-story.js'
+      - 'desktop/scripts/version.js'
+      - 'desktop/build/tkw/**'     # 제 3차 한국전쟁 아이콘
 
 permissions:
   contents: read
 
 # push 로 돈 것은 같은 가지의 새 push 가 끊는다. 수동 실행(올리기)은 따로 줄을 서서 push 에 끊기지 않는다
 concurrency:
-  group: ios-${{ github.ref }}-${{ github.event_name }}
+  group: ios-${{ github.ref }}-${{ github.event_name }}${{ inputs.game == 'tkw' && '-tkw' || '' }}
   cancel-in-progress: ${{ github.event_name == 'push' }}
 
 defaults:
@@ -68,11 +86,22 @@ defaults:
     shell: bash
 
 jobs:
+  # 수동 실행: 고른 게임 하나 · push: 두 게임 나란히 (제 2차 한국전쟁 쪽 작업 이름은 예전처럼 build)
   build:
+    name: ${{ matrix.game == 'tkw' && 'build (tkw)' || 'build' }}
     runs-on: macos-26
     timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        game: ${{ fromJSON(github.event_name == 'push' && '["skw","tkw"]' || (inputs.game == 'tkw' && '["tkw"]' || '["skw"]')) }}
     env:
       SKW_BUILD_NUMBER: ${{ inputs.build_number }}
+      SKW_GAME: ${{ matrix.game }}  # prepare-resources.js · smoke.sh · check-selftest.js 가 읽음 (tkw = 제 3차 한국전쟁)
+      APP_NAME: ${{ matrix.game == 'tkw' && 'ThirdKoreanWars' || 'SecondKoreanWars' }}
+      BUNDLE_ID: ${{ matrix.game == 'tkw' && 'com.thirdkoreanwars.game' || 'com.secondkoreanwars.game' }}
+      GAME_DIR: ${{ matrix.game == 'tkw' && 'TKW' || 'SKW' }}  # ios/<GAME_DIR>/Game = 앱에 넣는 게임
+      ART: ${{ matrix.game == 'tkw' && 'third-korean-wars-ios' || 'second-korean-wars-ios' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -101,13 +130,18 @@ jobs:
         run: node ios/scripts/prepare-resources.js
 
       # 보이는 번호 (skwLabel, 예 0.17) — Artifacts 안의 IPA 이름 · Info.plist 의 CFBundleShortVersionString 과 같아야 한다
+      # (제 3차 한국전쟁: source/tkw-version.json 의 label)
       - name: Version
         id: v
-        run: echo "l=$(node -p "require('./desktop/package.json').skwLabel")" >> "$GITHUB_OUTPUT"
+        run: |
+          if [ "$SKW_GAME" = tkw ]; then echo "l=$(node -p "require('./source/tkw-version.json').label")" >> "$GITHUB_OUTPUT"
+          else echo "l=$(node -p "require('./desktop/package.json').skwLabel")" >> "$GITHUB_OUTPUT"; fi
 
       - name: Generate Xcode project (XcodeGen)
         working-directory: ios
-        run: xcodegen generate
+        run: |
+          if [ "$SKW_GAME" = tkw ]; then xcodegen generate --spec project-tkw.yml   # ThirdKoreanWars.xcodeproj
+          else xcodegen generate; fi
 
       - name: Simulator
         id: sim
@@ -137,7 +171,7 @@ jobs:
       - name: Build for testing (Simulator, Debug)
         working-directory: ios
         run: |
-          xcodebuild build-for-testing -project SecondKoreanWars.xcodeproj -scheme SecondKoreanWars -configuration Debug \
+          xcodebuild build-for-testing -project "$APP_NAME.xcodeproj" -scheme "$APP_NAME" -configuration Debug \
             -destination "id=${{ steps.sim.outputs.udid }}" -derivedDataPath ../build/dd -quiet
 
       - name: Unit tests (Updater, XCTest)
@@ -145,12 +179,12 @@ jobs:
         env:
           TEST_RUNNER_SKW_REPO: ${{ github.workspace }}
         run: |
-          xcodebuild test-without-building -project SecondKoreanWars.xcodeproj -scheme SecondKoreanWars -configuration Debug \
+          xcodebuild test-without-building -project "$APP_NAME.xcodeproj" -scheme "$APP_NAME" -configuration Debug \
             -destination "id=${{ steps.sim.outputs.udid }}" -derivedDataPath ../build/dd -resultBundlePath ../build/unit-tests.xcresult 2>&1 \
             | grep -E "Test (Suite|Case)|error:|failed|passed|skipped|Executed|\*\* TEST" | grep -v "^\s*$"
 
       - name: Simulator smoke test (iPhone)
-        run: bash ios/scripts/smoke.sh "${{ steps.sim.outputs.udid }}" build/dd/Build/Products/Debug-iphonesimulator/SecondKoreanWars.app build/smoke
+        run: bash ios/scripts/smoke.sh "${{ steps.sim.outputs.udid }}" "build/dd/Build/Products/Debug-iphonesimulator/$APP_NAME.app" build/smoke
 
       - name: Simulator smoke test (iPad, quick)
         if: steps.sim.outputs.ipad != ''
@@ -158,10 +192,11 @@ jobs:
           xcrun simctl shutdown "${{ steps.sim.outputs.udid }}" || true
           xcrun simctl boot "${{ steps.sim.outputs.ipad }}"
           xcrun simctl bootstatus "${{ steps.sim.outputs.ipad }}" -b
-          bash ios/scripts/smoke.sh "${{ steps.sim.outputs.ipad }}" build/dd/Build/Products/Debug-iphonesimulator/SecondKoreanWars.app build/smoke-ipad quick
+          bash ios/scripts/smoke.sh "${{ steps.sim.outputs.ipad }}" "build/dd/Build/Products/Debug-iphonesimulator/$APP_NAME.app" build/smoke-ipad quick
 
       # 진단: Simulator 의 requestAdapter() 가 null 이면, 러너 Mac(가상 머신) 자체의 Metal 장치 · macOS WebKit 은 어떤지
       - name: WebGPU on the runner itself (diagnostic)
+        if: env.SKW_GAME != 'tkw'   # 러너 진단은 게임과 상관없음 — 제 2차 한국전쟁 쪽에서만
         continue-on-error: true
         run: |
           mkdir -p build/diag
@@ -171,17 +206,17 @@ jobs:
       - name: Device build (iphoneos, Release, unsigned)
         working-directory: ios
         run: |
-          xcodebuild build -project SecondKoreanWars.xcodeproj -scheme SecondKoreanWars -configuration Release \
+          xcodebuild build -project "$APP_NAME.xcodeproj" -scheme "$APP_NAME" -configuration Release \
             -destination 'generic/platform=iOS' -derivedDataPath ../build/dd-device CODE_SIGNING_ALLOWED=NO -quiet
-          APP=../build/dd-device/Build/Products/Release-iphoneos/SecondKoreanWars.app
-          lipo -info "$APP/SecondKoreanWars"
+          APP="../build/dd-device/Build/Products/Release-iphoneos/$APP_NAME.app"
+          lipo -info "$APP/$APP_NAME"
           for k in CFBundleIdentifier CFBundleDisplayName CFBundleShortVersionString CFBundleVersion MinimumOSVersion SKWShellVersion SKWAutoUpdate UIDeviceFamily ITSAppUsesNonExemptEncryption UIRequiresFullScreen; do
             printf '%-32s %s\n' "$k" "$(/usr/libexec/PlistBuddy -c "Print :$k" "$APP/Info.plist" 2>&1 | tr '\n' ' ')"
           done
           plutil -p "$APP/ko.lproj/InfoPlist.strings" || true
           ls -l "$APP/Game" "$APP/ios-shim.js"
           # (bash -e 는 && 목록 가운데의 실패로 멈추지 않으므로 || { …; exit 1; } 로 실패시킨다)
-          cmp "$APP/Game/index.html" SKW/Game/index.html || { echo "::error::앱 안의 Game/index.html 이 빌드한 게임과 다릅니다"; exit 1; }
+          cmp "$APP/Game/index.html" "$GAME_DIR/Game/index.html" || { echo "::error::앱 안의 Game/index.html 이 빌드한 게임과 다릅니다"; exit 1; }
           echo "Game/index.html 이 앱에 들어 있음"
           cmp "$APP/ios-shim.js" SKW/Web/ios-shim.js || { echo "::error::앱 안의 ios-shim.js 가 다릅니다"; exit 1; }
           # 개인정보 보호 매니페스트 (없으면 App Store Connect 가 ITMS-91053 으로 거절) — 앱 맨 위에 있고 올바른 plist 인지
@@ -189,11 +224,11 @@ jobs:
           plutil -p "$APP/PrivacyInfo.xcprivacy"
           # 이유를 밝혀야 하는 API 를 앱 코드가 다시 쓰지 않는지 (매니페스트에 없는 것: systemUptime · attributesOfItemAtPath — 파일 시각)
           for sym in systemUptime attributesOfItemAtPath; do
-            if strings -a "$APP/SecondKoreanWars" | grep -qx "$sym\(:error:\)\{0,1\}"; then echo "::error::앱 실행 파일이 $sym 을 씁니다 (PrivacyInfo.xcprivacy 에 이유를 적거나 다른 API 로)"; exit 1; fi
+            if strings -a "$APP/$APP_NAME" | grep -qx "$sym\(:error:\)\{0,1\}"; then echo "::error::앱 실행 파일이 $sym 을 씁니다 (PrivacyInfo.xcprivacy 에 이유를 적거나 다른 API 로)"; exit 1; fi
           done
-          echo "이유가 필요한 API (참고): $(strings -a "$APP/SecondKoreanWars" | grep -E '^(systemUptime|mach_absolute_time|attributesOfItemAtPath:error:|creationDate|modificationDate|fileModificationDate|volumeAvailableCapacity.*|activeInputModes)$' | sort -u | tr '\n' ' ')(위에 없으면 없음) · $(nm -u "$APP/SecondKoreanWars" 2>/dev/null | grep -E '_(clock_gettime_nsec_np|mach_absolute_time|stat|fstat|lstat|getattrlist)$' | tr '\n' ' ')"
+          echo "이유가 필요한 API (참고): $(strings -a "$APP/$APP_NAME" | grep -E '^(systemUptime|mach_absolute_time|attributesOfItemAtPath:error:|creationDate|modificationDate|fileModificationDate|volumeAvailableCapacity.*|activeInputModes)$' | sort -u | tr '\n' ' ')(위에 없으면 없음) · $(nm -u "$APP/$APP_NAME" 2>/dev/null | grep -E '_(clock_gettime_nsec_np|mach_absolute_time|stat|fstat|lstat|getattrlist)$' | tr '\n' ' ')"
           du -sh "$APP"
-          mkdir -p ../build/out && (cd "$(dirname "$APP")" && zip -qry "$GITHUB_WORKSPACE/build/out/SecondKoreanWars-iphoneos-unsigned.zip" SecondKoreanWars.app)
+          mkdir -p ../build/out && (cd "$(dirname "$APP")" && zip -qry "$GITHUB_WORKSPACE/build/out/$APP_NAME-iphoneos-unsigned.zip" "$APP_NAME.app")
 
       # 사이드로딩용 IPA = zip 안에 Payload/SecondKoreanWars.app (서명 없음 — AltStore · SideStore · Sideloadly 가 내 Apple ID 로 서명).
       # ditto 로 복사(권한 · 심볼릭 링크 그대로) → zip -r -y (심볼릭 링크는 링크로, Unix 권한 · 실행 비트는 zip 에 남음. macOS 확장 속성 · ._ 파일은 넣지 않음)
@@ -202,10 +237,10 @@ jobs:
         env:
           L: ${{ steps.v.outputs.l }}
         run: |
-          APP=build/dd-device/Build/Products/Release-iphoneos/SecondKoreanWars.app
-          IPA="build/out/SecondKoreanWars-$L-ios.ipa"
+          APP="build/dd-device/Build/Products/Release-iphoneos/$APP_NAME.app"
+          IPA="build/out/$APP_NAME-$L-ios.ipa"
           rm -rf build/ipa "$IPA" && mkdir -p build/ipa/Payload build/out
-          ditto "$APP" build/ipa/Payload/SecondKoreanWars.app
+          ditto "$APP" "build/ipa/Payload/$APP_NAME.app"
           (cd build/ipa && zip -qry "$GITHUB_WORKSPACE/$IPA" Payload)
           ls -l "$IPA"
           echo "ipa=$IPA" >> "$GITHUB_OUTPUT"
@@ -218,7 +253,7 @@ jobs:
           L: ${{ steps.v.outputs.l }}
         run: |
           fail() { echo "::error::IPA 확인 실패: $*"; exit 1; }
-          APP=build/dd-device/Build/Products/Release-iphoneos/SecondKoreanWars.app
+          APP="build/dd-device/Build/Products/Release-iphoneos/$APP_NAME.app"
           [ -s "$IPA" ] || fail "$IPA 가 없거나 비었습니다"
           unzip -tq "$IPA" || fail "zip 검사(unzip -t) 실패"
           echo "== unzip -l $IPA =="
@@ -227,23 +262,23 @@ jobs:
           OTHER=$(grep -v '^Payload/' build/ipa-list.txt || true)
           [ -z "$OTHER" ] || fail "Payload/ 밖에 파일이 있습니다: $OTHER"
           APPS=$(sed -n 's#^Payload/\([^/]*\)/.*#\1#p' build/ipa-list.txt | sort -u | tr '\n' ' ')
-          [ "$APPS" = "SecondKoreanWars.app " ] || fail "Payload/ 안에는 SecondKoreanWars.app 하나만 있어야 합니다: $APPS"
+          [ "$APPS" = "$APP_NAME.app " ] || fail "Payload/ 안에는 $APP_NAME.app 하나만 있어야 합니다: $APPS"
           if grep -qE '(^|/)(\._|\.DS_Store$|__MACOSX)' build/ipa-list.txt; then fail "macOS 부속 파일(._ · .DS_Store · __MACOSX)이 들어 있습니다"; fi
-          for p in Info.plist SecondKoreanWars PkgInfo Game/index.html Game/version.json ios-shim.js PrivacyInfo.xcprivacy; do
-            grep -qxF "Payload/SecondKoreanWars.app/$p" build/ipa-list.txt || fail "Payload/SecondKoreanWars.app/$p 가 없습니다"
-            echo "있음: Payload/SecondKoreanWars.app/$p"
+          for p in Info.plist "$APP_NAME" PkgInfo Game/index.html Game/version.json ios-shim.js PrivacyInfo.xcprivacy; do
+            grep -qxF "Payload/$APP_NAME.app/$p" build/ipa-list.txt || fail "Payload/$APP_NAME.app/$p 가 없습니다"
+            echo "있음: Payload/$APP_NAME.app/$p"
           done
-          PERM=$(zipinfo "$IPA" | awk '$NF=="Payload/SecondKoreanWars.app/SecondKoreanWars"{print $1}')
+          PERM=$(zipinfo "$IPA" | awk -v f="Payload/$APP_NAME.app/$APP_NAME" '$NF==f{print $1}')
           echo "실행 파일 권한 (zip 안): $PERM"
           case "$PERM" in -rwx*) ;; *) fail "실행 파일의 실행 권한이 zip 에 없습니다 ($PERM)";; esac
           # 풀어서 Info.plist 값 확인
           X=build/ipa-check && rm -rf "$X" && mkdir -p "$X" && unzip -q "$IPA" -d "$X"
-          A="$X/Payload/SecondKoreanWars.app"
+          A="$X/Payload/$APP_NAME.app"
           plutil -lint "$A/Info.plist" || fail "Info.plist 가 올바른 plist 가 아닙니다"
           pb() { /usr/libexec/PlistBuddy -c "Print :$1" "$A/Info.plist" 2>/dev/null || true; }
           want() { local got; got=$(pb "$1"); printf '%-30s %s\n' "$1" "$got"; [ "$got" = "$2" ] || fail "Info.plist $1 = '$got' (기대: '$2')"; }
-          want CFBundleIdentifier com.secondkoreanwars.game
-          want CFBundleExecutable SecondKoreanWars
+          want CFBundleIdentifier "$BUNDLE_ID"
+          want CFBundleExecutable "$APP_NAME"
           want CFBundlePackageType APPL
           want CFBundleShortVersionString "$L"
           want MinimumOSVersion 26.0
@@ -253,12 +288,12 @@ jobs:
           want LSRequiresIPhoneOS true
           printf '%-30s %s\n' CFBundleVersion "$(pb CFBundleVersion)" CFBundleDisplayName "$(pb CFBundleDisplayName)" SKWShellVersion "$(pb SKWShellVersion)" DTPlatformName "$(pb DTPlatformName)" DTSDKName "$(pb DTSDKName)"
           [ -n "$(pb CFBundleVersion)" ] || fail "CFBundleVersion 이 비었습니다"
-          [ -x "$A/SecondKoreanWars" ] || fail "풀어 본 실행 파일에 실행 권한이 없습니다"
-          file "$A/SecondKoreanWars"
-          ARCHS=$(lipo -archs "$A/SecondKoreanWars")
+          [ -x "$A/$APP_NAME" ] || fail "풀어 본 실행 파일에 실행 권한이 없습니다"
+          file "$A/$APP_NAME"
+          ARCHS=$(lipo -archs "$A/$APP_NAME")
           echo "아키텍처: $ARCHS"
           [[ " $ARCHS " == *" arm64 "* ]] || fail "실행 파일이 arm64 가 아닙니다 ($ARCHS)"
-          cmp "$A/Game/index.html" ios/SKW/Game/index.html || fail "IPA 안의 Game/index.html 이 빌드한 게임과 다릅니다"
+          cmp "$A/Game/index.html" "ios/$GAME_DIR/Game/index.html" || fail "IPA 안의 Game/index.html 이 빌드한 게임과 다릅니다"
           # 풀어 본 앱 = 빌드한 앱 (파일 · 권한 · 크기 / 내용 sha256)
           tree_of() { (cd "$1" && find . ! -type d -exec stat -f '%Sp %z %N' {} + | LC_ALL=C sort); }
           sums_of() { (cd "$1" && find . -type f -exec shasum -a 256 {} + | LC_ALL=C sort -k2); }
@@ -268,17 +303,17 @@ jobs:
           if [ -d "$A/_CodeSignature" ]; then echo "서명: 있음"; else echo "서명: 없음 (_CodeSignature 없음 — 사이드로딩 도구가 내 Apple ID 로 서명합니다)"; fi
           # 서명 시험 (올리는 IPA 는 그대로 둠): 풀어 본 앱을 따로 복사해 ad-hoc 서명 → 엄격 검증.
           # 사이드로딩 도구 · 유료 계정의 codesign 이 다시 서명할 수 있는 앱인지 (실제 기기 설치는 아님)
-          S=build/ipa-sign && rm -rf "$S" && mkdir -p "$S" && ditto "$A" "$S/SecondKoreanWars.app"
-          codesign --force --sign - --timestamp=none "$S/SecondKoreanWars.app" || fail "ad-hoc 서명 시험 실패 (codesign --sign -)"
-          codesign --verify --strict --verbose=2 "$S/SecondKoreanWars.app" || fail "ad-hoc 서명 검증 실패 (codesign --verify --strict)"
-          codesign -dvv "$S/SecondKoreanWars.app" 2>&1 | grep -E '^(Executable|Identifier|Format|CodeDirectory|Signature)' || true
+          S=build/ipa-sign && rm -rf "$S" && mkdir -p "$S" && ditto "$A" "$S/$APP_NAME.app"
+          codesign --force --sign - --timestamp=none "$S/$APP_NAME.app" || fail "ad-hoc 서명 시험 실패 (codesign --sign -)"
+          codesign --verify --strict --verbose=2 "$S/$APP_NAME.app" || fail "ad-hoc 서명 검증 실패 (codesign --verify --strict)"
+          codesign -dvv "$S/$APP_NAME.app" 2>&1 | grep -E '^(Executable|Identifier|Format|CodeDirectory|Signature)' || true
           echo "ad-hoc 서명 시험 통과 (복사본만 서명 — 올리는 IPA 는 서명 없음 그대로)"
           echo "IPA 확인 통과: $IPA ($(stat -f%z "$IPA") bytes)"
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: second-korean-wars-ios
+          name: ${{ env.ART }}
           if-no-files-found: ignore
           path: |
             build/out/*.ipa
@@ -329,30 +364,37 @@ jobs:
 
   # GitHub Releases: PC판 · Android 와 같은 Release (desktop-v<내부 버전>) 에 IPA 를 붙인다. 이름은 항상 SecondKoreanWars.ipa (버전 없음)
   # (수동 실행에서 release 를 켰을 때만. push 로 돈 것은 inputs 가 비어 있어 건너뜀)
+  # 제 3차 한국전쟁 (game=tkw): 아래 'Third Korean Wars' 단계들 — 제 3차 한국전쟁 Release (tkw-v<version>) 에 ThirdKoreanWars.ipa
   release:
     needs: build
     if: ${{ inputs.release }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    env:
+      SKW_GAME: ${{ inputs.game || 'skw' }}
     steps:
       - uses: actions/checkout@v4
         with:
-          sparse-checkout: desktop/package.json
+          sparse-checkout: |
+            desktop/package.json
+            source/tkw-version.json
           sparse-checkout-cone-mode: false
 
       - uses: actions/download-artifact@v4
         with:
-          name: second-korean-wars-ios
+          name: ${{ inputs.game == 'tkw' && 'third-korean-wars-ios' || 'second-korean-wars-ios' }}
           path: artifacts
 
       - name: Version
         id: v
+        if: env.SKW_GAME != 'tkw'
         run: |
           echo "v=$(node -p "require('./desktop/package.json').version")" >> "$GITHUB_OUTPUT"
           echo "l=$(node -p "require('./desktop/package.json').skwLabel")" >> "$GITHUB_OUTPUT"
 
       - name: Find the IPA
+        if: env.SKW_GAME != 'tkw'
         env:
           L: ${{ steps.v.outputs.l }}
         run: |
@@ -366,6 +408,7 @@ jobs:
           ls -l rel
 
       - uses: softprops/action-gh-release@v2
+        if: env.SKW_GAME != 'tkw'
         with:
           tag_name: desktop-v${{ steps.v.outputs.v }}
           name: Second Korean Wars ${{ steps.v.outputs.l }}
@@ -389,6 +432,7 @@ jobs:
 
       # 파일 이름을 바꿨으므로 (0.17 부터), 같은 Release 에 옛 이름 (SecondKoreanWars-<버전>-ios.ipa · SecondKoreanWars-ios.ipa) 이 있으면 지운다
       - name: Remove old versioned IPA
+        if: env.SKW_GAME != 'tkw'
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: desktop-v${{ steps.v.outputs.v }}
@@ -398,12 +442,71 @@ jobs:
           for a in $OLD; do echo "옛 이름 지움: $a"; gh release delete-asset "$TAG" "$a" --repo "$GITHUB_REPOSITORY" -y; done
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets -q '.assets[].name'
 
+      # ── 제 3차 한국전쟁 (game=tkw): PC판과 같은 제 3차 한국전쟁 Release (태그 tkw-v<version>) 에 ThirdKoreanWars.ipa · 절대 "최신" 이 되지 않게 ──
+      #    설명 글은 desktop.yml · android.yml · ios.yml 셋이 똑같아야 한다 (마지막에 돈 워크플로의 글이 남으므로 모든 판의 줄을 넣음)
+      - name: Version (Third Korean Wars)
+        id: tv
+        if: env.SKW_GAME == 'tkw'
+        run: |
+          echo "v=$(node -p "require('./source/tkw-version.json').version")" >> "$GITHUB_OUTPUT"
+          echo "l=$(node -p "require('./source/tkw-version.json').label")" >> "$GITHUB_OUTPUT"
+
+      - name: Find the IPA (Third Korean Wars)
+        if: env.SKW_GAME == 'tkw'
+        env:
+          L: ${{ steps.tv.outputs.l }}
+        run: |
+          set -e
+          mkdir -p rel
+          IPA=$(find artifacts -type f -name "ThirdKoreanWars-$L-ios.ipa" | head -n1)
+          [ -n "$IPA" ] || { echo "::error::IPA (ThirdKoreanWars-$L-ios.ipa) 를 찾지 못했습니다"; find artifacts -type f; exit 1; }
+          unzip -Z1 "$IPA" > ipa-list.txt
+          grep -qxF 'Payload/ThirdKoreanWars.app/Info.plist' ipa-list.txt || { echo "::error::IPA 안에 Payload/ThirdKoreanWars.app/Info.plist 가 없습니다"; exit 1; }
+          cp "$IPA" rel/ThirdKoreanWars.ipa
+          ls -l rel
+
+      - uses: softprops/action-gh-release@v2
+        if: env.SKW_GAME == 'tkw'
+        with:
+          tag_name: tkw-v${{ steps.tv.outputs.v }}
+          name: Third Korean Wars ${{ steps.tv.outputs.l }}
+          target_commitish: ${{ github.sha }}
+          make_latest: false
+          prerelease: false
+          files: rel/*
+          body: |
+            Third Korean Wars (제 3차 한국전쟁) ${{ steps.tv.outputs.l }}
+
+            - Windows: ThirdKoreanWars.exe (설치 없이 바로 실행 · runs without installing) 또는 ThirdKoreanWars-Windows.zip (압축을 풀고 Third Korean Wars.exe 실행 · unzip, run Third Korean Wars.exe)
+            - macOS: ThirdKoreanWars-Mac-AppleSilicon.zip (Apple 실리콘 · Apple silicon) / ThirdKoreanWars-Mac-Intel.zip (인텔 · Intel). 처음 열 때 우클릭 → 열기 · first launch: right-click → Open
+            - Linux: ThirdKoreanWars.AppImage 또는 ThirdKoreanWars.tar.gz (안 켜지면 --no-sandbox · add --no-sandbox if it won't start)
+            - Android: ThirdKoreanWars.apk (Android 12 이상 · '출처를 알 수 없는 앱' 설치 허용 · 제 2차 한국전쟁 앱과 함께 설치돼요 / Android 12+, allow unknown apps, installs next to Second Korean Wars)
+            - iPhone · iPad: ThirdKoreanWars.ipa (iOS · iPadOS 26 이상 · 서명 없는 IPA — AltStore · SideStore · Sideloadly 로 사이드로딩 / unsigned IPA for sideloading: [ios/README-ios.md 3-1](https://github.com/Korean568/SKW/blob/${{ github.sha }}/ios/README-ios.md#sideload))
+            - 브라우저 (설치 없이 · play in the browser): https://korean568.github.io/SKW/third/ (아이폰은 iOS 26 이상 Safari)
+
+            혼자 또는 친구와 최대 4명 (온라인 · 앱과 브라우저판이 같은 버전이면 함께) · Solo or online co-op up to 4 (apps and browser play together on the same version).
+            파일 이름에는 버전이 없습니다 — 버전은 위 제목에 · File names carry no version; see the title.
+            WebGPU 를 지원하는 그래픽 카드와 최신 드라이버가 필요합니다 · Needs a WebGPU GPU and current drivers (Windows 10/11 DX12, macOS 13+, Linux Vulkan, Android 12+, iOS · iPadOS 26+).
+
+      # "최신(latest)" Release 는 언제나 제 2차 한국전쟁 — 블로그 · GAMETOPIA 버튼이 releases/latest/download/SecondKoreanWars.* 를 쓰므로
+      - name: Keep "latest" on Second Korean Wars
+        if: env.SKW_GAME == 'tkw'
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          set -e
+          L=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .name 2>/dev/null || true); echo "최신 Release: $L"
+          case "$L" in "Second Korean Wars "*) exit 0;; esac
+          ID=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '[.[]|select(.draft|not)|select(.prerelease|not)|select(.name|startswith("Second Korean Wars "))][0].id')
+          [ -n "$ID" ] && [ "$ID" != null ] || { echo "::error::되돌릴 제 2차 한국전쟁 Release 없음"; exit 1; }
+          gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$ID" -f make_latest=true >/dev/null
+          echo "::warning::최신이 '$L' 였음 → 제 2차 한국전쟁 Release 를 다시 최신으로"
+
   # itch.io (ios 채널): IPA 와 설치 안내(ios/itch/readme.txt)를 한 폴더에 넣어 올린다 → itch 에서는 zip 하나 (풀면 .ipa + readme.txt).
   # butler 는 이름이 .zip 인 파일만 압축으로 보고 풀며(.ipa 는 파일 하나 그대로), 파일이 하나뿐인 빌드는 itch 가 그 파일을 그대로 내준다.
   # 폴더로 올리면 받는 사람이 설치 방법을 함께 받고, butler 가 IPA 를 어떻게 다루든 받는 파일 모양이 바뀌지 않는다
   itch:
     needs: build
-    if: ${{ inputs.push_to_itch }}
+    if: ${{ inputs.push_to_itch && inputs.game != 'tkw' }} # 제 3차 한국전쟁은 itch.io 에 올리지 않음
     runs-on: ubuntu-latest
     env:
       BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
@@ -484,7 +587,7 @@ jobs:
   # 자동 서명(App Store Connect API 키)으로 보관 → TestFlight 업로드. 아직 시험해 보지 못함 (계정이 생기면 첫 실행에서 확인)
   testflight:
     needs: [build, gate]
-    if: needs.gate.outputs.ok == 'true' && inputs.testflight
+    if: needs.gate.outputs.ok == 'true' && inputs.testflight && inputs.game != 'tkw' # 제 3차 한국전쟁은 TestFlight 에 올리지 않음
     runs-on: macos-26
     timeout-minutes: 60
     env:

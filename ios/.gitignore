@@ -9,6 +9,10 @@ out/
 SKW/Game/
 SKW/Resources/Assets.xcassets/AppIcon.appiconset/*.png
 Config/Version.xcconfig
+# 제 3차 한국전쟁 앱 (project-tkw.yml) — scripts/prepare-resources.js --tkw 가 만든다
+TKW/Game/
+TKW/Resources/Assets.xcassets/AppIcon.appiconset/*.png
+TKW/Config/
 # 서명 · 배포 키는 저장소에 넣지 않는다 (GitHub 시크릿으로만)
 *.p8
 *.p12

@@ -15,12 +15,19 @@
 #   (확인 · 받기는 그대로 하므로 check() 는 latest 또는 ready). 받아서 바꾸는 길은 4) 가 본다.
 # 결과 JSON 은 앱이 Library/Caches/skw-selftest-<이름>.json 에 쓰고(콘솔에도 SKW-SELFTEST 한 줄), check-selftest.js 가 판정한다.
 # 화면 사진은 결과 폴더에 작은 JPEG(480px)로 두고, ios.yml 의 마지막 단계가 base64 로 로그에 찍는다 (로그만 보고도 풀어 볼 수 있게).
+#
+# 제 3차 한국전쟁 앱 (ios/project-tkw.yml): 환경 변수 SKW_GAME=tkw 로 같은 시험 — 번들 ID com.thirdkoreanwars.game, check-selftest.js 도 TKW 판정.
+#   4) update 는 main 의 TKW 피드(third/update/latest.json)를 먼저 보고:
+#      - 피드가 없으면 (main 에 합치기 전) 건너뛰고 결과 폴더에 nofeed — check() 가 HTTP 404 로 error 인 것도 INFO 로 판정
+#      - 피드 게임이 minShell 보다 새것이면 앱 번호를 minShell 로 속여 켬 (그 게임을 받아 적용하는지) — 결과 폴더의 update-shell 에 그 번호
+#      - 아니면 (예: 1.0.0 = minShell 1.0.0) 속여서 받을 게임이 없으므로 건너뛰고 update.skip
 set -uo pipefail
 UDID=$1
 APP=$2
 OUT=${3:-build/smoke}
 MODE=${4:-full}
 BID=com.secondkoreanwars.game
+if [ "${SKW_GAME:-}" = tkw ]; then BID=com.thirdkoreanwars.game; fi # 제 3차 한국전쟁 앱
 HERE=$(cd "$(dirname "$0")" && pwd)
 mkdir -p "$OUT"
 
@@ -89,9 +96,32 @@ shot nogpu
 stop nogpu
 
 # 앞의 실행이 이미 받아 둔 게임(피드가 앱보다 새것일 때)이 있으면 지워서, 이번 실행이 직접 받고 적용하는지 보게 한다
+if [ "${SKW_GAME:-}" = tkw ]; then
+  # 제 3차 한국전쟁: main 의 피드를 보고 앱 번호를 minShell 로 속일 수 있을 때만 (위 설명)
+  FEED="https://raw.githubusercontent.com/Korean568/SKW/main/third/update/latest.json?t=$(date +%s)"
+  if curl -fsS --max-time 20 --retry 2 -o "$OUT/feed.json" "$FEED"; then
+    UPSHELL=$(node -e '
+      const f = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")), ok = (v) => typeof v === "string" && /^\d+\.\d+\.\d+$/.test(v);
+      const n = (v) => v.split(".").map(Number), gt = (a, b) => { for (let i = 0; i < 3; i++) if (n(a)[i] !== n(b)[i]) return n(a)[i] > n(b)[i]; return false; };
+      process.stdout.write(ok(f.version) && ok(f.minShell) && gt(f.version, f.minShell) ? f.minShell : "");' "$OUT/feed.json" 2>/dev/null || true)
+    echo "TKW 피드: $(tr -d '
+' < "$OUT/feed.json" | cut -c1-200)"
+    if [ -n "$UPSHELL" ]; then
+      echo "$UPSHELL" > "$OUT/update-shell"
+      rm -rf "$DATA/Library/Application Support/game" "$DATA/Library/Application Support/update-seen"
+      launch update "--skw-selftest-shell=$UPSHELL" --skw-selftest-wait=40
+      stop update
+    else
+      echo "피드 게임이 minShell 보다 새것이 아님 → 앱 번호를 속여 받을 게임이 없어 update 를 건너뜀" | tee "$OUT/update.skip"
+    fi
+  else
+    echo "TKW 피드(main 의 third/update/latest.json)가 아직 없음 → update 를 건너뜀 (main 에 합친 뒤 생김)" | tee "$OUT/nofeed"
+  fi
+else
 rm -rf "$DATA/Library/Application Support/game" "$DATA/Library/Application Support/update-seen"
 launch update --skw-selftest-shell=1.5.0 --skw-selftest-wait=40
 stop update
+fi
 
 launch file --skw-selftest-file || true
 stop file

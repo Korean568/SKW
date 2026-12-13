@@ -258,6 +258,7 @@ PC판 · Android 와 **같은 업데이트 파일**(`desktop/update/latest.json`
 | `store/` | App Store 설명 글(한국어 · 영어) · 심사 메모 |
 | `itch/readme.txt` | itch.io `ios` 채널에 IPA 와 함께 올리는 설치 안내 (한국어 · 영어, `@VERSION@` 은 올릴 때 보이는 번호로) |
 | `../.github/workflows/ios.yml` | 자동 빌드 · 시험 · 사이드로딩용 IPA · (수동 실행에서 고를 때) GitHub Release · itch.io `ios` 채널 · TestFlight |
+| `project-tkw.yml` · `TKW/` | 제 3차 한국전쟁 앱 (8번) |
 | `../privacy.html` | 개인정보처리방침 (iPhone 앱 포함 — 앱 설정의 **개인정보처리방침 ↗** 가 여는 곳) |
 | `../support.html` | App Store 의 지원 URL (문의 = GitHub 이슈) |
 
@@ -279,4 +280,41 @@ cd desktop && ELECTRON_SKIP_BINARY_DOWNLOAD=1 npm ci && cd ..   # 게임 빌드 
 node ios/scripts/prepare-resources.js                            # 게임 · 아이콘 · 버전 → ios/SKW/Game · Config/Version.xcconfig
 cd ios && xcodegen generate                                      # SecondKoreanWars.xcodeproj
 xcodebuild test -project SecondKoreanWars.xcodeproj -scheme SecondKoreanWars -destination 'platform=iOS Simulator,name=iPhone 17 Pro'
+```
+
+## 8. 제 3차 한국전쟁 앱 (Third Korean Wars)
+
+같은 앱 코드(`SKW/App` · `SKW/Web/ios-shim.js` · `PrivacyInfo.xcprivacy`)로 **제 3차 한국전쟁** 앱도 만듭니다. 두 앱은 번들 ID 가 달라 **iPhone · iPad 에 함께 설치**되고, 설정 · 진행 · 받은 게임도 따로입니다.
+
+| | 제 2차 한국전쟁 (기본) | 제 3차 한국전쟁 |
+|---|---|---|
+| 앱 이름 | Second Korean Wars / 제 2차 한국전쟁 | Third Korean Wars / 제 3차 한국전쟁 (`TKW/Info.plist` · `TKW/Resources/*.lproj/InfoPlist.strings`) |
+| 번들 ID | `com.secondkoreanwars.game` | `com.thirdkoreanwars.game` |
+| XcodeGen 설정 → 프로젝트 | `project.yml` → `SecondKoreanWars.xcodeproj` | `project-tkw.yml` → `ThirdKoreanWars.xcodeproj` (scheme `ThirdKoreanWars`) |
+| 아이콘 | `SKW/Resources/.../AppIcon-1024.png` | `TKW/Resources/.../AppIcon-1024.png` (`desktop/build/tkw/icon-1024.png` 를 알파 없이) |
+| 버전 (CFBundleShortVersionString · CFBundleVersion) | `desktop/package.json` (`skwLabel` · `version`) | `source/tkw-version.json` (`label` · `version`, 1.0.0 → 10000) — 웹판 · PC · Android 앱과 같은 번호 |
+| 게임 자동 업데이트 받는 곳 | `desktop/update/` | `third/update/` (`node desktop/scripts/publish-update.js --tkw` 로 만듦) |
+| 파일 이름 (Release) | `SecondKoreanWars.ipa` | `ThirdKoreanWars.ipa` (Release "Third Korean Wars 1.00", 태그 `tkw-v1.0.0`) |
+| itch.io · TestFlight | ios 채널 · (시크릿이 있으면) TestFlight | 올리지 않음 |
+
+- **폴더**: 제 3차 한국전쟁에만 있는 것은 `ios/TKW/` — `Info.plist` (제 2차 것과 이름만 다름), 이름 · 안내 글(`Localizable.strings` 는 제 2차 것과 같은 글이라 **고칠 때 둘 다**), 아이콘 · 시작 화면 색. `TKW/Game/` · `TKW/Config/Version.xcconfig` · 아이콘 PNG 는 저장소에 없고 `prepare-resources.js --tkw` 가 만듭니다.
+- **고르는 방법**: 명령마다 `--tkw` (또는 환경 변수 `SKW_GAME=tkw`). 주지 않으면 언제나 제 2차 한국전쟁 — 예전 명령 · 결과 그대로입니다.
+- **앱이 어느 게임인지**: 앱에 든 `Game/version.json` 의 `"game": "tkw"` 로 알고, 그에 따라 업데이트 받는 곳(`Updater.tkwBases`)을 고릅니다. 업데이트 규칙(5번)은 똑같습니다.
+- **온라인 (친구와 최대 4명)**: 제 2차 한국전쟁 앱과 같은 연결(신호 서버 WebSocket · WebRTC)이라 따로 할 일이 없습니다. 같은 번호(예 1.00)의 앱 · 브라우저판 · PC · Android 앱끼리 같은 방에 들어갑니다.
+- **설치 (사이드로딩)**: 3-1 과 똑같고 파일만 `ThirdKoreanWars.ipa` 입니다. 무료 Apple ID 는 한 번에 앱 3개까지라, 두 앱을 함께 깔면 3개 가운데 2개를 씁니다 (AltStore · SideStore 를 기기에 깔았다면 그것도 1개).
+- **App Store**: 아직 준비하지 않았습니다 — App Store Connect 에 번들 ID `com.thirdkoreanwars.game` 로 새 앱을 등록해야 하고, 게임 설정에 개인정보처리방침 링크가 없습니다 (지침 5.1.1). 그래서 CI 는 제 3차 한국전쟁을 TestFlight 에 올리지 않습니다.
+
+**자동 시험 (Simulator)**: 같은 `smoke.sh` · `check-selftest.js` 를 `SKW_GAME=tkw` 로 돌립니다 (CI 가 넘김). 판정에서 다른 것만:
+- 번들 ID `com.thirdkoreanwars.game` · 처음 화면 시험은 제 3차 게임의 홈 — 왼쪽 아래 번호 `v<label>`, **게임 종료 없음** (iOS), 설정 창 열고 닫기. 개인정보처리방침 링크는 없으므로 INFO.
+- 자동 업데이트 시험: `smoke.sh` 가 먼저 main 의 `third/update/latest.json` 을 읽습니다. 없으면 결과 폴더에 `nofeed` (check() 가 error 여도 끝나기만 하면 통과), 피드 게임이 `minShell` 보다 새것이 아니면 `update.skip` (앱 번호를 속여 받을 게임이 없음 → INFO), 새것이면 앱 번호를 `minShell` 로 속여 켜고 (`update-shell`) 제 2차 한국전쟁처럼 받기 · sha256 · 적용 · localStorage 유지를 확인합니다. main 에 합치기 전에는 `nofeed`, 합친 뒤 1.00 은 피드 = 앱이라 `update.skip` 입니다.
+- 제 2차 한국전쟁의 판정은 예전과 똑같습니다.
+
+**자동 빌드**: Actions → **iOS build** → Run workflow 에서 **game = tkw** — Artifacts **third-korean-wars-ios** 에 `ThirdKoreanWars-<버전>-ios.ipa` · 서명 없는 앱 zip · 시험 결과. **release** 를 켜면 Release "Third Korean Wars <버전>" (태그 `tkw-v<내부 버전>`, "최신(latest)" 으로 만들지 않음 — 끝 단계가 확인해 되돌림) 에 `ThirdKoreanWars.ipa` 로 붙입니다. `claude/**` 가지에 push 하면 두 앱을 나란히 빌드 · 시험합니다 (작업 `build` · `build (tkw)`, 따로 러너라 걸리는 시간은 같음). 순서 · 확인은 저장소의 `README.md` "제 3차 한국전쟁 앱" 을 보세요.
+
+직접 빌드 (Mac):
+
+```
+node ios/scripts/prepare-resources.js --tkw                      # 제 3차 게임 · 아이콘 · 버전 → ios/TKW/Game · TKW/Config/Version.xcconfig
+cd ios && xcodegen generate --spec project-tkw.yml               # ThirdKoreanWars.xcodeproj
+xcodebuild test -project ThirdKoreanWars.xcodeproj -scheme ThirdKoreanWars -destination 'platform=iOS Simulator,name=iPhone 17 Pro'
 ```

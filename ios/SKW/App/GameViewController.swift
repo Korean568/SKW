@@ -13,6 +13,8 @@ import WebKit
 ///  - 게임과의 약속: window.skwDesktop (platform 'ios', skwDesktop.update 포함) 은 Web/ios-shim.js 를 문서 시작 때 끼워 넣어 만든다.
 ///    다리는 WKScriptMessageHandlerWithReply 'skw' 하나: {op, arg} → 답.
 ///  - 앱이 뒤로 가면(sceneWillResignActive) window.__skwIOS.pause() — 일시정지 메뉴 · 소리 멈춤, 돌아오면 resume().
+///  - 같은 코드로 제 3차 한국전쟁 (Third Korean Wars) 앱도 만든다 (ios/project-tkw.yml: 번들 ID · 이름 · 아이콘 · 게임만 다름).
+///    어느 게임인지는 Game/version.json 의 "game" (prepare-resources.js --tkw 가 "tkw" 를 씀, 없으면 제 2차) → 자동 업데이트 받는 곳만 고른다.
 final class GameViewController: UIViewController {
     static let scheme = "skw"
     static let host = "game"
@@ -38,6 +40,7 @@ final class GameViewController: UIViewController {
     private let shell: String          // 앱(껍데기)의 내부 번호 = 앱에 든 게임의 번호 (desktop/package.json 의 version)
     private let bundledLabel: String   // 앱에 든 게임의 보이는 번호 (skwLabel)
     private let bundledURL: URL?
+    private let game: String           // "tkw" = 제 3차 한국전쟁 앱 · "skw" = 제 2차 한국전쟁 앱 (Game/version.json 의 "game", 없으면 skw)
     private let shimTemplate: String?
     let selfTest: SelfTest?
     private var started = false        // 게임 페이지를 처음 불러왔는가 (켤 때 업데이트 확인을 기다리는 동안 false)
@@ -54,13 +57,15 @@ final class GameViewController: UIViewController {
         let st = SelfTest.fromArguments()
         selfTest = st
         bundledURL = b.url(forResource: "index", withExtension: "html", subdirectory: "Game")
-        // Game/version.json (prepare-resources.js 가 씀): {내부 번호, 보이는 번호}. 없으면 Info.plist 에서
-        var v: String?, l = ""
+        // Game/version.json (prepare-resources.js 가 씀): {내부 번호, 보이는 번호, 게임}. 번호가 없으면 Info.plist 에서
+        var v: String?, l = "", g = "skw"
         if let u = b.url(forResource: "version", withExtension: "json", subdirectory: "Game"),
            let d = try? Data(contentsOf: u), let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any] {
             v = Updater.cleanVersion(j["version"])
             l = Updater.cleanLabel(j["label"])
+            if (j["game"] as? String) == "tkw" { g = "tkw" }
         }
+        game = g
         shell = st?.shellOverride ?? v ?? Updater.cleanVersion(b.object(forInfoDictionaryKey: "SKWShellVersion")) ?? "0.0.0"
         bundledLabel = l.isEmpty ? Updater.cleanLabel(b.object(forInfoDictionaryKey: "CFBundleShortVersionString")) : l
         shimTemplate = b.url(forResource: "ios-shim", withExtension: "js").flatMap { try? String(contentsOf: $0, encoding: .utf8) }
@@ -93,7 +98,8 @@ final class GameViewController: UIViewController {
         super.viewDidLoad()
         // 자동 업데이트: 받아 둔 새 게임이 있으면 그걸 띄우고(디스크만), 네트워크 확인은 Updater 의 큐에서
         if Self.autoUpdateEnabled, let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first {
-            let up = Updater(dataDir: dir, shell: shell, bundledVersion: shell, bundledLabel: bundledLabel) { [weak self] json, done in
+            let bases = game == "tkw" ? Updater.tkwBases : Updater.bases // 제 3차 한국전쟁 = third/update/
+            let up = Updater(dataDir: dir, bases: bases, shell: shell, bundledVersion: shell, bundledLabel: bundledLabel) { [weak self] json, done in
                 DispatchQueue.main.async { self?.onUpdateStatus(json, done) }
             }
             updater = up

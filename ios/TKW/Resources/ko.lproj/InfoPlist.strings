@@ -1,0 +1,2 @@
+/* 홈 화면 아이콘 아래 이름 (기기 언어가 한국어일 때) — 제 3차 한국전쟁 앱 · Android 의 app/src/tkw/res/values-ko/strings.xml app_name 과 같음 */
+"CFBundleDisplayName" = "제 3차 한국전쟁";
