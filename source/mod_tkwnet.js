@@ -225,7 +225,7 @@
 
   /* ── 친구 모습 (기지 구간) ── */
   function sm(p, t, dt, k) { const d = hypot(t[0] - p[0], t[1] - p[1], t[2] - p[2]); if (d > 4) { p[0] = t[0]; p[1] = t[1]; p[2] = t[2]; return; } const a = min(1, dt * k); p[0] += (t[0] - p[0]) * a; p[1] += (t[1] - p[1]) * a; p[2] += (t[2] - p[2]) * a; }
-  const AVG = ['pistol', 0, 'syr', 'radio', 0];
+  const AVG = ['pistol', 0, 'syr', 'radio', 0, 'k2']; // 기지 손 번호 (G.tkwBase.net.self x[1]): 0 K5 권총 · 1 주먹 · 2 주사기 · 3 무전기 · 4 없음 · 5 K2 소총
   function avOff() { for (const P of AV.values()) G.people && G.people.remove(P); AV.clear(); for (const pid of [...TG.keys()]) TG.delete(pid); }
   function avSync(dt) {
     if (!avOn || !play || !G.people) { if (AV.size) avOff(); return; }
@@ -241,7 +241,7 @@
       const ds = (m.shots - P._sh) & 255; P._sh = m.shots;
       if (ds > 0 && ds < 64 && !m.down && P._ok && G.fx) for (let k = 0; k < min(4, ds); k++) try {
         const z = PP.muzzle(P), o = [z[0], z[1], z[2]], d = [f[0] + (Math.random() - .5) * .02, f[1] + (Math.random() - .5) * .02, f[2] + (Math.random() - .5) * .02];
-        G.fx.tracer(o, d, 380, 0); G.fx.burst('muzzle', o, { size: .03, dir: d }); G.addLight(o, [1, .7, .35], 2.5, 4, .05); k || G.sfx.play('pistol', { pos: o, gain: .6 });
+        G.fx.tracer(o, d, 380, 0); G.fx.burst('muzzle', o, { size: .03, dir: d }); G.addLight(o, [1, .7, .35], 2.5, 4, .05); k || G.sfx.play(m.x[1] === 5 ? 'r556' : 'pistol', { pos: o, gain: .6 });
       } catch (x) { }
       const hd = P._ok ? PP.eye(P) : [P.p[0], P.p[1] + 1.6, P.p[2]]; const c = G.cam.pos, dc = Math.hypot(hd[0] - c[0], hd[1] - c[1], hd[2] - c[2]); tag(m.pid, [hd[0], hd[1] + Math.min(.5, .12 + dc * .08), hd[2]]); // 가까우면 머리에 붙임 (화면 위로 튀지 않게)
     }

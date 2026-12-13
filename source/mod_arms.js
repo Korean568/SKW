@@ -61,6 +61,7 @@
   const okS=s=>s<2?!!inv.slot[s]:s===2||s===3&&hasU(); // 고를 수 있는 칸: 1 · 2 는 총이 있을 때 · 3 언제나 (비면 주먹) · 4 유틸리티가 있을 때
   const uSel=()=>inv.ut[inv.uc]>0?inv.uc:UX.find(u=>inv.ut[u]>0)||''; // 4번 칸에 보일 유틸리티
   const hand=()=>cur()||(inv.cur===3&&uSel()||'fist'); // 손에 든 것: 총 id · 'fist' · 유틸리티 id
+  const inf=id=>!!(A&&typeof A.inf==='function'&&A.inf(id)); // 선택 어댑터 갈고리 A.inf(총 id · 유틸리티 id) → 참 = 예비 탄창 · 유틸리티가 줄지 않음 (제 3차 한국전쟁 K2 · K5 · 주사기 — 없으면 예전 그대로)
   const fpOff=()=>{const f=PP().fp;return!!f&&f.on===0&&!f.hide;}; // 1인칭 모델 꺼짐 (컷신) — 스코프로 숨긴 것은 제외
   const mkey=id=>{const gm=G.gunModels;return gm&&gm[id]&&Array.isArray(PP().props)?id:W[id]?W[id].fb:id;}; // 모델 없으면 'ak'/'rifle'/'pistol'
   const addPool=(c,n)=>{const h=inv.pool[c]|0,v=min(CAP[c],h+max(0,n));inv.pool[c]=v;return v-h;};
@@ -179,12 +180,12 @@
   function cycle(dir){for(let k=1;k<4;k++){const s=(inv.cur+dir*k+16)%4;if(okS(s))return sw(s);}} // 휠: 고를 수 있는 칸만 (빈 1번 칸 건너뜀)
   function reload(){
     const id=cur();if(!id)return;const w=W[id],m=inv.mag[id]|0,p=inv.pool[w.cal]|0;
-    if(st.rl>0||st.sw>0||p<=0||m>=w.mag+(w.ch&&m>0?1:0))return;
+    if(st.rl>0||st.sw>0||p<=0&&!inf(id)||m>=w.mag+(w.ch&&m>0?1:0))return;
     st.rc=w.ch&&m>0?1:0;st.rl=st.rlT=w.rl;st.bn=0;st.cyc=0;st.rv=id==='m134'?snd('rlb'):id==='rpg7'?snd('rlr'):snd('reload',{span:w.rl*1.2}); // 탄창에 남아 있으면 약실 +1 · 탄띠 6초 · 로켓 4초 · 탄창 소리는 재장전 시간에 맞춰 늘림 (마지막 '장전'이 .84 지점)
   }
   function reloadDone(){
-    const id=cur(),w=W[id],m=inv.mag[id]|0,n=min(w.mag+(st.rc?1:0)-m,inv.pool[w.cal]|0);
-    inv.mag[id]=m+max(0,n);inv.pool[w.cal]-=max(0,n);st.rl=0;st.rv=null;st.rh=1; // R 을 누르고 있어도 다시 장전하지 않음 (떼야 다음)
+    const id=cur(),w=W[id],m=inv.mag[id]|0,fi=inf(id),n=min(w.mag+(st.rc?1:0)-m,fi?1e9:inv.pool[w.cal]|0);
+    inv.mag[id]=m+max(0,n);fi||(inv.pool[w.cal]-=max(0,n));st.rl=0;st.rv=null;st.rh=1; // R 을 누르고 있어도 다시 장전하지 않음 (떼야 다음)
   }
 
   /* ── 사격 ── */
@@ -389,7 +390,7 @@
   function throwU(u){ // 손에서 던짐: 눈 앞 오른쪽 아래 (벽 속이면 벽 앞) → 17 m/s · 10° 위
     const eye=A.eye(),f=A.fwd(),d=nrm(v3(f,[0,1,0],.18)),v=V3.mul(d,17);let p=hand3();
     const dv=V3.sub(p,eye),L=hypot(...dv),dd=nrm(dv),t=A.solid(eye,dd,L);if(t<L)p=v3(eye,dd,max(0,t-.1));
-    addPj(u,p,v,1);inv.ut[u]--;st.uT=T;st.uk=u;st.cd=.8;D.thrown[u]=(D.thrown[u]||0)+1;snd('swap',{gain:.55,rate:1.25});
+    addPj(u,p,v,1);inf(u)||inv.ut[u]--;st.uT=T;st.uk=u;st.cd=.8;D.thrown[u]=(D.thrown[u]||0)+1;snd('swap',{gain:.55,rate:1.25});
     emit({k:'t',u,p:r2(p),v:r2(v)});return'throw';
   }
   function ropeOn(r){r.prop={id:'rope',M:segM(r.a||[0,0,0],r.b),vis:mdl('rope'),spin:0,loaded:1,lod:1,_arms:1};props().push(r.prop);}
@@ -418,19 +419,24 @@
     let r=0;try{r=A.onCuff(h.P);}catch(e){G.err('arms cuff '+(e.stack||e));}
     st.cd=.6;st.uT=T;st.uk='cuff';
     if(!r){snd('dry');return'';}
-    inv.ut.cuff=max(0,inv.ut.cuff-1);D.cuffs++;snd('mode',{gain:1.3,rate:.8});snd('bolt',{gain:.6,rate:1.4});tell('체포!',1.5);return'cuff';
+    inf('cuff')||(inv.ut.cuff=max(0,inv.ut.cuff-1));D.cuffs++;snd('mode',{gain:1.3,rate:.8});snd('bolt',{gain:.6,rate:1.4});tell('체포!',1.5);return'cuff';
   }
-  function syrU(){ // 청산가리 주사기 (제 3차 한국전쟁): 1.8 m 광선 → A.onSyr(P,맞음) — 참이면 조용히 처치 (눈치채지 못했거나 붙잡힌 적인지는 어댑터가 정함)
+  function syrU(){ // 청산가리 주사기 (제 3차 한국전쟁): 1.8 m 광선 → A.onSyr(P,맞음) — 참이면 조용히 처치 (어떤 적에게 쓸 수 있는지는 어댑터가 정함)
     if(!A.onSyr){note('여기서는 못 써요');snd('dry');st.cd=.4;return'';}
     const eye=A.eye(),f=A.fwd(),t=A.solid(eye,f,6),h=ray(eye,f,t);
+    if((!h||!h.P||h.P.dead||h.t>1.8)&&typeof A.syrThrow==='function'){ // 선택 갈고리 A.syrThrow(손 자리, 방향, 눈): 찌를 적이 없으면 던짐 — 날아가기 · 맞힘은 어댑터가 (참 = 던짐 · 없으면 예전 그대로)
+      let r=0;try{r=A.syrThrow(hand3(),f,eye);}catch(e){G.err('arms syrThrow '+(e.stack||e));}
+      if(!r){snd('dry');st.cd=.3;return'';}
+      st.cd=.6;st.uT=T;st.uk='syrt';inf('syr')||(inv.ut.syr=max(0,(inv.ut.syr|0)-1));D.thrown.syr=(D.thrown.syr|0)+1;snd('swap',{gain:.55,rate:1.5});return'syrt';
+    }
     if(!h||!h.P||h.P.dead){snd('dry');st.cd=.3;return'';}
     if(h.t>1.8){note('더 가까이');snd('dry');st.cd=.3;return'';}
     let r=0;try{r=A.onSyr(h.P,h);}catch(e){G.err('arms syr '+(e.stack||e));}
     st.cd=.8;st.uT=T;st.uk='syr';
     if(!r){snd('dry');return'';}
-    inv.ut.syr=max(0,(inv.ut.syr|0)-1);snd('click',{gain:.5,rate:.55});tell('조용히 처치',1.5);return'syr';
+    inf('syr')||(inv.ut.syr=max(0,(inv.ut.syr|0)-1));snd('click',{gain:.5,rate:.55});tell('조용히 처치',1.5);return'syr';
   }
-  function useU(al){ // 4번 칸 쓰기 — 돌려줌 'throw' · 'hook' · 'cuff' · 'syr' · '' (못 씀)
+  function useU(al){ // 4번 칸 쓰기 — 돌려줌 'throw' · 'hook' · 'cuff' · 'syr' · 'syrt' (주사기 던짐) · '' (못 씀)
     if(al.util===0){note('여기서는 못 써요');snd('dry');st.cd=.4;return'';}
     const u=uSel();if(!u)return'';inv.uc=u;
     return u==='nade'||u==='molo'?throwU(u):u==='hook'?hookU():u==='syr'?syrU():cuffU();
@@ -573,7 +579,7 @@
   function hview(){ // 맨손일 때 1인칭 모델: 훅을 쏘는 중 'hook' · 4번 = 고른 유틸리티 (던진 직후 .16~.45초는 빈손) · 아니면 'fist'
     if(hk.on)return'hook';
     if(inv.cur!==3)return'fist';
-    const u=T-st.uT;if((st.uk==='nade'||st.uk==='molo')&&u>.16&&u<.45)return'fist';
+    const u=T-st.uT;if((st.uk==='nade'||st.uk==='molo'||st.uk==='syrt')&&u>.16&&u<.45)return'fist';
     return uSel()||'fist';
   }
   function haim(){ // 맨손 동작 → fp.aim (모델의 fp.ads = 뻗은 손): 주먹 .3초 · 던지기 .45초 · 수갑 .4초 · 훅 당기는 중 뻗음
@@ -703,24 +709,24 @@
     if(st.rl>0)return'재장전 중…';
     if(id==='m134'&&m===0)return p?'탄띠 교체 [R]':'탄약 없음';
     if(id==='rpg7')return m||rk.on?'':p?'[R] 재장전':'로켓 없음';
-    if(m===0)return p?'[R] 재장전':'탄약 없음';
-    if(m<=w.mag/4&&w.mag>1&&p)return'[R] 재장전';
+    if(m===0)return p||inf(id)?'[R] 재장전':'탄약 없음';
+    if(m<=w.mag/4&&w.mag>1&&(p||inf(id)))return'[R] 재장전';
     if(id==='k14'&&st.so>.5&&st.br>.2&&!inp.breath)return'숨 참기 [Shift]';
     return'';
   }
   function slotL(){ // 1.12 칸 목록 (HUD · 터치 고르기): {i, t 글자, on 손에 듦, no 비어서 못 고름, hide 숨김 (1번 칸이 비면)}
     const u=uSel();
-    return inv.slot.map((k,i)=>({i,t:i===3?u?`${UN[u][1]} ×${inv.ut[u]}`:'—':k?W[k].sh:i===2?UN.fist[1]:'—',on:i===inv.cur,no:!okS(i),hide:i===0&&!k}));
+    return inv.slot.map((k,i)=>({i,t:i===3?u?`${UN[u][1]} ×${inf(u)?'∞':inv.ut[u]}`:'—':k?W[k].sh:i===2?UN.fist[1]:'—',on:i===inv.cur,no:!okS(i),hide:i===0&&!k}));
   }
   function hudHTML(){ // 각 조각은 따로 된 요소 (i18n 은 글자 노드 단위)
     const id=cur(),sl='<u>'+slotL().filter(q=>!q.hide).map(q=>`<i${q.on?' class=on':''}>${q.i+1} ${q.t}</i>`).join('')+'</u>'; // 1번 칸은 비면 숨김
     if(!id){ // 1.12 맨손 · 유틸리티
       if(!A)return'';const h=hand();
       if(h==='fist')return`<small><span>${UN.fist[0]}</span></small>`+sl;
-      return`<b>${inv.ut[h]|0}</b><small><span>${UN[h][0]}</span></small><em>${UX.filter(x=>inv.ut[x]>0).map(x=>`<span>${UN[x][1]} ×${inv.ut[x]}</span>`).join(' ')}</em>`+sl; // em: 가진 유틸리티 모두 (4 를 다시 누르면 다음 것)
+      return`<b>${inf(h)?'∞':inv.ut[h]|0}</b><small><span>${UN[h][0]}</span></small><em>${UX.filter(x=>inv.ut[x]>0).map(x=>`<span>${UN[x][1]} ×${inf(x)?'∞':inv.ut[x]}</span>`).join(' ')}</em>`+sl; // em: 가진 유틸리티 모두 (4 를 다시 누르면 다음 것)
     }
     const w=W[id],m=inv.mag[id]|0,p=inv.pool[w.cal]|0,md=w.md[inv.mode[id]|0];
-    let s=`<b>${m}</b> / ${w.inf?'∞':p}<small><span>${w.n}</span>`; // inf: 예비 탄창 무한 (스토리 3 백두산 권총 — 예비는 mod_story3 가 채움)
+    let s=`<b>${m}</b> / ${w.inf||inf(id)?'∞':p}<small><span>${w.n}</span>`; // inf: 예비 탄창 무한 (스토리 3 백두산 권총 — 예비는 mod_story3 가 채움)
     if(w.md.length>1||md==='bolt')s+=`<span>${MODE[md]}</span>`;
     if(scoped(id))s+=`<span>${G.i18n&&!G.i18n.D.has('스코프 장착')?'스코프':'스코프 장착'}</span>`; // HUD 전용 키 (터치 버튼 '스코프'→'SCOPE' 와 구분) — 영어 사전에 없으면 예전 키
     s+='</small>';

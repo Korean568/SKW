@@ -14,6 +14,10 @@
   const nrm = V3.norm, sub = V3.sub, add = V3.add, mul = V3.mul, dot = V3.dot, crs = V3.cross, dst = V3.dist;
   const wrapA = a => atan2(sin(a), cos(a)), ID = M4.ident(), UP = [0, 1, 0];
   const A = G.tkwAir = { on: false, seg: '' }, DQ = G.params.get('tkwair'); // DQ: 혼자 시험 (?tkwair=heli|nuke)
+  /* 난이도: 언제나 쉬움 (주인 요청 · 고르는 곳 없음 · 혼자 · 함께 모두 — 함께일 때는 방장이 이 값으로 정함)
+     헬기: 적 기관총 명중 ×.6 (공격형 .17→.1 · 수송형 .1→.06 · 한 발 2) · 연사 쉼 2.8–4.6→3.6–5.8 s · 로켓 7→5 · 로켓 쉼 8–12→11–16 s · 내 M134 한 발 3.4→4.25 (적 체력 ×.8 과 같음) · 물결 뒤 응급 수리 +20→+30
+     폭격기: 대공포 조준 .14→.1 /s · 대공포 피해 3 (0.9초마다)→2 (1.2초마다) · 지대공 22 / 10 (근접)→14 / 6 · 플레어에 속음 .92→.97 · 플레어 16→24 */
+  const EZ = A.EZ = { gHit: .6, gRest: [3.6, 2.2], rk: 5, rkRest: [11, 5], pd: 1.25, rep: 30, lock: .1, fk: 2, fkT: 1.2, sm: [14, 6], dec: .97, fl: 24 };
   A.start = (seg, o) => start(seg, o);
   A.stop = () => stop();
   A.retry = () => { if (A.on && S && S.retry) S.retry(); }; // 껍데기의 일시정지 '체크포인트에서 다시' → 이 구간 처음(조작 시작)부터
@@ -703,7 +707,7 @@ html.touch #tkap small{display:none}
       if (s.ph === 'intro' && s.t > 4.6) { s.ph = 'fly'; s.pt = 0; setObj('북한 헬리콥터나 중국 헬리콥터를 발견하면 공격하며 국정원 요원한테 가라'); s.fade = 1; }
       while (s.wi < WV.length && s.z >= WV[s.wi].z) { const w = WV[s.wi++]; w.k.forEach((k, i) => s.q.push([s.t + 1 + i * 1.3, k])); alertT(w.t, 2.8, 'r p'); s.wave = 1; mus('combat'); NH() && netWave(s, w); }
       while (s.q.length && s.t >= s.q[0][0] && !(NH() && E.filter(live).length >= 12)) spawn(s.q.shift()[1]); // 멀티플레이: 한 번에 12대까지
-      if (s.wave && !al && !s.q.length) { s.wave = 0; s.hp = min(100, s.hp + 20); alertT('응급 수리 +20', 2.2, 'g'); mus('calm'); NH() && G.tkwNet.bcast('aw', { k: 'rep' }); }
+      if (s.wave && !al && !s.q.length) { s.wave = 0; s.hp = min(100, s.hp + EZ.rep); alertT('응급 수리 +30', 2.2, 'g'); mus('calm'); NH() && G.tkwNet.bcast('aw', { k: 'rep' }); }
       if (s.ph === 'fly' && s.wi >= WV.length && !al && !s.q.length && s.z >= ZE - 560) { s.ph = 'land'; s.pt = 0; s.l0 = s.p.slice(); s.y0 = s.yaw; alertT('착륙 중', 2.5, 'g'); }
     }
     if (NG()) gLead(s, dt); else if (s.ph === 'land' || s.ph === 'board' || s.ph === 'lift') landUpd(s, dt); else heliPose(s, dt);
@@ -800,7 +804,7 @@ html.touch #tkap small{display:none}
     if (hit) {
       const hp = add(mz, mul(d, ht));
       if (live(hit) && NG()) { hit.hit = 1; s.hm = 1; s.hq.set(hit.id, (s.hq.get(hit.id) || 0) + 1); } // 손님: 명중을 모아 방장에게 (방장이 피해 · 격추를 정함)
-      else if (live(hit)) { hit.hp -= 3.4; hit.hit = 1; s.hm = 1; if (hit.hp <= 0) kill(hit); }
+      else if (live(hit)) { hit.hp -= 3.4 * EZ.pd; hit.hit = 1; s.hm = 1; if (hit.hp <= 0) kill(hit); }
       if (s.n % 3 === 0) G.fx && G.fx.burst('hit', hp, { size: .9, dir: mul(d, -1) });
       if (s.n % 5 === 0) sfx('hit', { gain: .22 });
     } else if (s.n % 4 === 0) {
@@ -837,13 +841,13 @@ html.touch #tkap small{display:none}
       // 쏘기: 공격형 = 기수 기관포 연사 + 로켓 둘 · 수송형 = 옆문 기관총
       const EM = M4.trs(e.p, e.yaw, e.pit, e.roll), ang = acosC(dot(nrm(toH), rot(EM, [0, 0, 1])));
       if (s.ph === 'fly' && e.st === 'atk' && dh < 800 && (T0 || !NH())) {
-        if ((e.fT -= dt) < 0 && !e.bn && (!d.atk || ang < .4)) { e.bn = d.atk ? 9 : 7; e.bt = 0; e.fT = 2.8 + R() * 1.8; sfx('r762', { pos: e.p, gain: .5 }); }
+        if ((e.fT -= dt) < 0 && !e.bn && (!d.atk || ang < .4)) { e.bn = d.atk ? 9 : 7; e.bt = 0; e.fT = EZ.gRest[0] + R() * EZ.gRest[1]; sfx('r762', { pos: e.p, gain: .5 }); }
         if (e.bn && (e.bt -= dt) < 0) {
           e.bt = .09; e.bn--; const o = M4.point(EM, d.atk ? d.gun : [d.gun[0] * (e.roll > 0 ? -1 : 1), d.gun[1], d.gun[2]]), aim = add(hp0, [(R() - .5) * 9, (R() - .5) * 5 + .8, (R() - .5) * 9]);
           G.fx && G.fx.tracer(o, nrm(sub(aim, o)), 650);
-          if (R() < (d.atk ? .17 : .1)) T0 ? hitT(T0.pid, 2, 'gn') : hurt(2, 'g');
+          if (R() < (d.atk ? .17 : .1) * EZ.gHit) T0 ? hitT(T0.pid, 2, 'gn') : hurt(2, 'g');
         }
-        if (d.atk && (e.rT -= dt) < 0 && dh > 200 && dh < 900 && ang < .3) { e.rT = 8 + R() * 4; e.rk = 2; e.rkt = 0; }
+        if (d.atk && (e.rT -= dt) < 0 && dh > 200 && dh < 900 && ang < .3) { e.rT = EZ.rkRest[0] + R() * EZ.rkRest[1]; e.rk = 2; e.rkt = 0; }
         if (e.rk && (e.rkt -= dt) < 0) {
           e.rkt = .3; const o = M4.point(EM, d.rk[e.rk-- % 2]), lead = add(hp0, mul(s.v, dh / 170)), aim = add(lead, [(R() - .5) * 16, (R() - .5) * 8 + .6, (R() - .5) * 16]);
           PJ.push({ k: 'rk', p: o, v: add(mul(nrm(sub(aim, o)), 170), mul(e.v, .5)), t: 0, id: s.rid = ((s.rid | 0) + 1) & 255, tg: T0 ? T0.pid : 0 }); sfx('rpgl', { pos: o, gain: .6 });
@@ -872,7 +876,7 @@ html.touch #tkap small{display:none}
       r.t += dt; r.p = add(r.p, mul(r.v, dt)); G.fx && G.fx.trail(r.p, r.v, 'missile', dt);
       const tq = NH() && r.tg ? s.tl.find(c => c.pid === r.tg) : null, hc = tq ? add(tq.p, [0, .8, 0]) : add(s.p, rot(s.HM, [0, .8, 0])), dh = dst(r.p, hc); // 멀티플레이: 노린 친구 헬기
       let boom = 0;
-      if (dh < 5 && s.ph === 'fly') { tq ? hitT(tq.pid, 7, 'rk') : hurt(7, 'rk'); boom = 1; }
+      if (dh < 5 && s.ph === 'fly') { tq ? hitT(tq.pid, EZ.rk, 'rk') : hurt(EZ.rk, 'rk'); boom = 1; }
       else if (r.t > 8 || r.p[1] < gh(r.p[0], r.p[2])) boom = 1;
       if (boom) { G.fx && G.fx.burst('explosion', r.p, { size: .45 }); sfx('boom', { pos: r.p, gain: .5 }); PJ.splice(i, 1); continue; }
       if (dh < 60 && !r.wh && !tq) { r.wh = 1; sfx('incoming', { gain: .35, rate: 1.6 }); }
@@ -947,7 +951,7 @@ html.touch #tkap small{display:none}
   function nukeInit(retry) {
     E.length = PJ.length = FL.length = 0;
     const p = [700, 1700, -16500];
-    S = { seg: 'nuke', ph: retry ? 'fly' : 'intro', t: retry ? 4 : 0, pt: 0, hp: 100, fl: 16, flT: 9, bay: 0, bayW: 0, p, yaw: atan2(T[0] - p[0], T[2] - p[2]), roll: 0, pitch: 0, yr: 0, vy: 0, spd: 235, cp: null, shk: 0, al: null,
+    S = { seg: 'nuke', ph: retry ? 'fly' : 'intro', t: retry ? 4 : 0, pt: 0, hp: 100, fl: EZ.fl, flT: 9, bay: 0, bayW: 0, p, yaw: atan2(T[0] - p[0], T[2] - p[2]), roll: 0, pitch: 0, yr: 0, vy: 0, spd: 235, cp: null, shk: 0, al: null,
       retry: () => nukeInit(1), sites: [], sams: [], bomb: null, bt: 0, warnT: 0, lockMax: 0, BM: null, fade: retry ? 1 : 0, dmgV: 0 };
     const r = G.rng(7);
     for (let k = 0; k < 9; k++) { const z = -14600 + k * 1300 + (r() - .5) * 500, lx = 700 * (-z / 16500); S.sites.push({ p: [lx + (r() < .5 ? -1 : 1) * (500 + r() * 1500), 0, z], lock: 0, ft: 0, bt: r() }); }
@@ -1070,13 +1074,13 @@ html.touch #tkap small{display:none}
     let lm = 0, fired = 0;
     for (const t of s.sites) {
       const d = dst(t.p, s.p), act = ctl && d < (t.base ? 3600 : 3300) && (!t.base || s.ph === 'run');
-      t.lock = cl(t.lock + (act ? (man ? -.5 : .14) : -.5) * dt, 0, 1); if (!act) continue; lm = max(lm, t.lock);
+      t.lock = cl(t.lock + (act ? (man ? -.5 : EZ.lock) : -.5) * dt, 0, 1); if (!act) continue; lm = max(lm, t.lock);
       const err = 60 + 260 * (1 - t.lock), tfl = d / 900, aim = add(add(s.p, mul(vel, tfl)), [(R() - .5) * err, (R() - .5) * err * .6, (R() - .5) * err]);
       if ((t.ft -= dt) < 0 && fired < 3) { t.ft = .085; fired++; const o = add(t.p, [0, 2, 0]); G.fx && G.fx.tracer(o, nrm(sub(aim, o)), 900); }
       if ((t.bt -= dt) < 0) {
         t.bt = .7 + R() * .4; const bp = add(add(s.p, mul(vel, .1)), [(R() - .5) * err * 1.4, (R() - .5) * err * .8, (R() - .5) * err * 1.4]);
         G.fx && (G.fx.burst('flash', bp, { size: .5 }), G.fx.burst('smoke', bp, { size: .8 })); sfx('boomf', { pos: bp, gain: .7 });
-        if (dst(bp, s.p) < 38 && G.time > (s.flkT || 0)) { s.flkT = G.time + .9; hurtB(3); } // 대공포 피해는 0.9초에 한 번까지
+        if (dst(bp, s.p) < 38 && G.time > (s.flkT || 0)) { s.flkT = G.time + EZ.fkT; hurtB(EZ.fk); } // 대공포 피해는 1.2초에 한 번까지 (쉬움)
       }
     }
     s.lockMax = lm;
@@ -1087,14 +1091,14 @@ html.touch #tkap small{display:none}
     for (let i = PJ.length - 1; i >= 0; i--) {
       const m = PJ[i]; if (m.k !== 'sam') continue;
       m.t += dt; const tgt = m.tg ? m.tg.p : s.p, tv = m.tg ? m.tg.v : vel, d = dst(m.p, tgt);
-      if (!m.tg && s.flT < 1.5 && dst(m.p, s.p) < 6200 && R() < .92) { const f = FL[FL.length - 1]; if (f) m.tg = f; } // 플레어에 속음
+      if (!m.tg && s.flT < 1.5 && dst(m.p, s.p) < 6200 && R() < EZ.dec) { const f = FL[FL.length - 1]; if (f) m.tg = f; } // 플레어에 속음
       if (!m.tg && ctl) s.warn = max(s.warn, 1 - d / 9000);
       const sp = min(580, 160 + m.t * 220), tgo = d / max(sp, 1), aim = add(tgt, mul(tv, min(tgo, 6))), want = nrm(sub(aim, m.p)), cur = nrm(m.v);
       const ang = acosC(dot(cur, want)), mx = (m.t < 1.2 ? 2.5 : 1.15) * dt, nd = ang > mx ? nrm(add(mul(cur, sin(ang - mx)), mul(want, sin(mx)))) : want;
       m.v = mul(nd, sp); m.p = add(m.p, mul(m.v, dt)); G.fx && G.fx.trail(m.p, m.v, 'missile', dt);
       let boom = 0;
-      if (d < 30) { boom = 1; if (!m.tg) hurtB(22); }
-      else if (m.t > 24 || d > m.ld + 5 && d < 600) { boom = 1; if (!m.tg && dst(m.p, s.p) < 70) hurtB(10); }
+      if (d < 30) { boom = 1; if (!m.tg) hurtB(EZ.sm[0]); }
+      else if (m.t > 24 || d > m.ld + 5 && d < 600) { boom = 1; if (!m.tg && dst(m.p, s.p) < 70) hurtB(EZ.sm[1]); }
       m.ld = min(m.ld, d);
       if (m.tg && m.tg.t > 3.4) { m.tg = { p: m.tg.p.slice(), v: [0, -20, 0], t: 0 }; m.t = max(m.t, 21); }
       if (boom) { G.fx && G.fx.burst('flash', m.p, { size: 1 }); sfx('boomf', { pos: m.p, gain: 1 }); PJ.splice(i, 1); continue; }
@@ -1414,13 +1418,13 @@ html.touch #tkap small{display:none}
       const inR = x => dst(t.p, x.p) < (t.base ? 3600 : 3300) && (!t.base || x.run);
       let c = t.tq != null ? C.find(x => x.pid === t.tq) : null;
       if (!c || !inR(c)) { let bd = 1e9, b = null; for (const x of C) if (inR(x)) { const d = dst(t.p, x.p); if (d < bd) { bd = d; b = x; } } if ((b ? b.pid : null) !== t.tq) t.lock = 0; c = b; t.tq = b ? b.pid : null; } // 과녁이 바뀌면 조준을 처음부터
-      t.lock = cl(t.lock + (c ? (c.man ? -.5 : .14) : -.5) * dt, 0, 1); if (!c) continue; if (!c.pid) lm = max(lm, t.lock);
+      t.lock = cl(t.lock + (c ? (c.man ? -.5 : EZ.lock) : -.5) * dt, 0, 1); if (!c) continue; if (!c.pid) lm = max(lm, t.lock);
       const d = dst(t.p, c.p), err = 60 + 260 * (1 - t.lock), tfl = d / 900, aim = add(add(c.p, mul(c.v, tfl)), [(R() - .5) * err, (R() - .5) * err * .6, (R() - .5) * err]);
       if ((t.ft -= dt) < 0 && fired < 3) { t.ft = .085; fired++; const o = add(t.p, [0, 2, 0]); G.fx && G.fx.tracer(o, nrm(sub(aim, o)), 900); }
       if ((t.bt -= dt) < 0) {
         t.bt = .7 + R() * .4; const bp = add(add(c.p, mul(c.v, .1)), [(R() - .5) * err * 1.4, (R() - .5) * err * .8, (R() - .5) * err * 1.4]);
         G.fx && (G.fx.burst('flash', bp, { size: .5 }), G.fx.burst('smoke', bp, { size: .8 })); sfx('boomf', { pos: bp, gain: .7 });
-        if (dst(bp, c.p) < 38 && G.time > (s.fkT[c.pid] || 0)) { s.fkT[c.pid] = G.time + .9; hitT(c.pid, 3, 'fk'); } // 대공포 피해는 사람마다 0.9초에 한 번까지
+        if (dst(bp, c.p) < 38 && G.time > (s.fkT[c.pid] || 0)) { s.fkT[c.pid] = G.time + EZ.fkT; hitT(c.pid, EZ.fk, 'fk'); } // 대공포 피해는 사람마다 1.2초에 한 번까지 (쉬움)
       }
     }
     s.lockMax = lm;
@@ -1436,14 +1440,14 @@ html.touch #tkap small{display:none}
       if (!c && !m.tg) { m.tg = { p: (m.lp || add(m.p, mul(m.v, 2))).slice(), v: [0, -20, 0], t: 0 }; m.t = max(m.t, 21); } // 과녁이 사라짐 (격추 · 나감 · 무적) → 마지막 자리로
       if (c) m.lp = c.p.slice();
       const tgt = m.tg ? m.tg.p : c.p, tv = m.tg ? m.tg.v : c.v, d = dst(m.p, tgt);
-      if (!m.tg && c.flT < 1.5 && dst(m.p, c.p) < 6200 && R() < .92) { for (let j = FL.length - 1; j >= 0; j--) if ((FL[j].pid | 0) === c.pid) { m.tg = FL[j]; nlog(`decoy:${c.pid}`); break; } } // 그 사람의 플레어에 속음
+      if (!m.tg && c.flT < 1.5 && dst(m.p, c.p) < 6200 && R() < EZ.dec) { for (let j = FL.length - 1; j >= 0; j--) if ((FL[j].pid | 0) === c.pid) { m.tg = FL[j]; nlog(`decoy:${c.pid}`); break; } } // 그 사람의 플레어에 속음
       if (!m.tg && !c.pid) s.warn = max(s.warn, 1 - d / 9000);
       const sp = min(580, 160 + m.t * 220), tgo = d / max(sp, 1), aim = add(tgt, mul(tv, min(tgo, 6))), want = nrm(sub(aim, m.p)), cur = nrm(m.v);
       const ang = acosC(dot(cur, want)), mx = (m.t < 1.2 ? 2.5 : 1.15) * dt, nd = ang > mx ? nrm(add(mul(cur, sin(ang - mx)), mul(want, sin(mx)))) : want;
       m.v = mul(nd, sp); m.p = add(m.p, mul(m.v, dt)); G.fx && G.fx.trail(m.p, m.v, 'missile', dt);
       let boom = 0;
-      if (d < 30) { boom = 1; if (!m.tg) hitT(c.pid, 22, 'sm'); }
-      else if (m.t > 24 || d > m.ld + 5 && d < 600) { boom = 1; if (!m.tg && dst(m.p, c.p) < 70) hitT(c.pid, 10, 'sm'); }
+      if (d < 30) { boom = 1; if (!m.tg) hitT(c.pid, EZ.sm[0], 'sm'); }
+      else if (m.t > 24 || d > m.ld + 5 && d < 600) { boom = 1; if (!m.tg && dst(m.p, c.p) < 70) hitT(c.pid, EZ.sm[1], 'sm'); }
       m.ld = min(m.ld, d);
       if (m.tg && m.tg.t > 3.4) { m.tg = { p: m.tg.p.slice(), v: [0, -20, 0], t: 0 }; m.t = max(m.t, 21); }
       if (boom) { G.fx && G.fx.burst('flash', m.p, { size: 1 }); sfx('boomf', { pos: m.p, gain: 1 }); PJ.splice(i, 1); continue; }
@@ -1544,7 +1548,7 @@ html.touch #tkap small{display:none}
         if (!Array.isArray(it) || it.length !== 2 || !Number.isInteger(it[0]) || !Number.isInteger(it[1]) || it[1] < 1 || it[1] > 8) continue;
         const e = E.find(x => x.id === it[0]); if (!e || !live(e) || dst(e.p, wp) > 1000) { nlog(`ah-no:${it[0]}:${pid}`); continue; }
         let k = 0; while (k < it[1] && N.rate(pid, 'hit')) k++; if (!k) break;
-        e.hp -= 3.4 * k; e.hit = 1; if (e.hp <= 0) kill(e, pid);
+        e.hp -= 3.4 * k * EZ.pd; e.hit = 1; if (e.hp <= 0) kill(e, pid);
       }
     });
     N.on('ak', m => { // 격추 (방장이 정함) → 같은 효과 · '격추!'
@@ -1554,7 +1558,7 @@ html.touch #tkap small{display:none}
     N.on('aw', m => { // 물결 경보 · 응급 수리
       if (!okS('heli') || !NG() || !m) return; const s = S;
       if (m.k === 'wave' && WV[m.w]) { alertT(WV[m.w].t, 2.8, 'r p'); mus('combat'); }
-      if (m.k === 'rep') { if (!s.dn) s.hp = min(100, s.hp + 20); alertT('응급 수리 +20', 2.2, 'g'); mus('calm'); }
+      if (m.k === 'rep') { if (!s.dn) s.hp = min(100, s.hp + EZ.rep); alertT('응급 수리 +30', 2.2, 'g'); mus('calm'); }
     });
     N.on('nf', (m, pid) => { // 플레어: 손님 → 방장 (미끼 · 모두에게 전함) · 방장 → 손님 (보이기)
       if (!okS('nuke') || !m) return; const p = ok3(m.p), v = ok3(m.v); if (!p || !v) return;

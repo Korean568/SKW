@@ -20,7 +20,7 @@ if (G.i18n) {
     '소리': 'Sound', '마우스 감도': 'Mouse Sensitivity', '시점 감도': 'Look Sensitivity', '언어': 'Language',
     // 장면 카드
     '스토리 · 대한민국편': 'Story · Republic of Korea', '북한 기지 : 고선옥을 찾아서': 'North Korean Base: Finding Go Seon-ok',
-    '플레이어 · 국정원 요원 김민수': 'Player · NIS Agent Kim Min-su', 'K5 권총 · 주먹 · 청산가리 주사기': 'K5 Pistol · Fists · Cyanide Syringe',
+    '플레이어 · 국정원 요원 김민수': 'Player · NIS Agent Kim Min-su', 'K2 소총 · K5 권총 · 주먹 · 청산가리 주사기': 'K2 Rifle · K5 Pistol · Fists · Cyanide Syringe',
     '역할 변경': 'Role Change', '제808특수임무대': '808th Special Mission Unit', '헬리콥터 탑승': 'Boarding the Helicopter', 'CIA 요원': 'CIA Agent',
     '헬리콥터 구간': 'Helicopter Mission', '핵폭탄 구간': 'Nuclear Bomb Mission', '끝': 'The End',
     '임무 실패': 'Mission Failed', '북한군에게 당했다': 'Taken down by North Korean soldiers',
@@ -39,7 +39,7 @@ if (G.i18n) {
     '무전기': 'Radio', '군사경찰 특수임무대 (SDT)': 'Military Police SDT', '경찰특공대 (SOU)': 'Police SOU', '호출': 'Call', '호출 중…': 'Calling…', '✓ 응답': '✓ Answered',
     '숫자 1~5 또는 눌러서 호출': 'Press 1–5 or tap to call',
     // 주사기 (mod_arms)
-    '청산가리 주사기': 'Cyanide Syringe', '주사기': 'Syringe', '조용히 처치': 'Silent takedown', '주먹': 'Fists', 'K5 권총': 'K5 Pistol',
+    '청산가리 주사기': 'Cyanide Syringe', '주사기': 'Syringe', '조용히 처치': 'Silent takedown', '주먹': 'Fists', 'K5 권총': 'K5 Pistol', 'K2 소총': 'K2 Rifle', '난이도': 'Difficulty', '쉬움': 'Easy',
     // 크레딧
     '개발사': 'Developer', '총괄': 'Executive', '총괄 디렉터': 'Executive Director', '프로그래밍 · 그래픽 · 사운드': 'Programming · Graphics · Sound',
     '연출': 'Direction', '스토리 기획': 'Story', '조*준': 'Cho *-jun', '이야기': 'Story', '대한민국편': 'Republic of Korea',
@@ -59,6 +59,6 @@ if (G.i18n) {
     [/^경보 발령 · (\d+)초$/, 'ALARM · $1s'],
     [/^(\[E\] )?(.+) 가져오기$/, (m, e, a) => (e || '') + 'Take ' + it(a)], // 터치는 [E] 없이
     [/^중요정보 획득 · (.+) \((\d)\/5\)$/, (m, a, k) => 'Intel acquired · ' + it(a) + ' (' + k + '/5)'],
-    [/^(\d) 주사기 ×(\d+)$/, '$1 Syringe ×$2'], [/^주사기 ×(\d+)$/, 'Syringe ×$1'], [/^청산가리 주사기 \+(\d+)$/, 'Cyanide Syringe +$1'],
+    [/^(\d) 주사기 ×(\d+|∞)$/, '$1 Syringe ×$2'], [/^주사기 ×(\d+|∞)$/, 'Syringe ×$1'], [/^청산가리 주사기 \+(\d+)$/, 'Cyanide Syringe +$1'],
   ]);
 }

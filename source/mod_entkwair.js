@@ -12,7 +12,7 @@
     '헬기가 격추되었다': 'Your helicopter was shot down', '폭격기가 격추되었다': 'Your bomber was shot down',
     // HUD
     '국정원 요원까지': 'To NIS agent', '목표까지': 'To target', '헬기 내구도': 'Helicopter armor', '폭격기 내구도': 'Bomber armor', '격추': 'Kills', '격추!': 'Splash!',
-    '총열 온도': 'Barrel heat', '과열!': 'OVERHEAT!', '플레어': 'Flares', '클릭해서 조준': 'Click to aim', '착륙 중': 'Landing', '응급 수리 +20': 'Field repair +20',
+    '총열 온도': 'Barrel heat', '과열!': 'OVERHEAT!', '플레어': 'Flares', '클릭해서 조준': 'Click to aim', '착륙 중': 'Landing', '응급 수리 +30': 'Field repair +30',
     '북한 헬기 접근!': 'North Korean helicopters inbound!', '중국 헬기 접근!': 'Chinese helicopters inbound!', '북한 · 중국 헬기 접근!': 'North Korean & Chinese helicopters inbound!',
     '국정원 요원 김민수': 'NIS agent Kim Min-su', '목표 방향': 'Target', '폭격 목표': 'TARGET', '북한': 'N. Korea', '중국': 'China', // '목표' 는 껍데기 목표 HUD (mod_entkw: OBJECTIVE)
     '미사일 경보!': 'MISSILE WARNING!', '대공포 조준!': 'AA GUNS LOCKING ON!', '움직여서 피하라': 'Maneuver to dodge',
