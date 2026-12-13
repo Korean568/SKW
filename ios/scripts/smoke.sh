@@ -17,8 +17,8 @@
 # 화면 사진은 결과 폴더에 작은 JPEG(480px)로 두고, ios.yml 의 마지막 단계가 base64 로 로그에 찍는다 (로그만 보고도 풀어 볼 수 있게).
 #
 # 제 3차 한국전쟁 앱 (ios/project-tkw.yml): 환경 변수 SKW_GAME=tkw 로 같은 시험 — 번들 ID com.thirdkoreanwars.game, check-selftest.js 도 TKW 판정.
-#   4) update 는 main 의 TKW 피드(third/update/latest.json)를 먼저 보고:
-#      - 피드가 없으면 (main 에 합치기 전) 건너뛰고 결과 폴더에 nofeed — check() 가 HTTP 404 로 error 인 것도 INFO 로 판정
+#   맨 앞에서 (quick 도) main 의 TKW 피드(third/update/latest.json)를 보고 결과 폴더에 표시를 남긴다 — 4) update 는 그 표시대로:
+#      - 피드가 없으면 (main 에 합치기 전) 건너뛰고 결과 폴더에 nofeed — check() 가 HTTP 404 로 error 인 것도 INFO 로 판정 (iPad quick 도)
 #      - 피드 게임이 minShell 보다 새것이면 앱 번호를 minShell 로 속여 켬 (그 게임을 받아 적용하는지) — 결과 폴더의 update-shell 에 그 번호
 #      - 아니면 (예: 1.0.0 = minShell 1.0.0) 속여서 받을 게임이 없으므로 건너뛰고 update.skip
 set -uo pipefail
@@ -30,6 +30,29 @@ BID=com.secondkoreanwars.game
 if [ "${SKW_GAME:-}" = tkw ]; then BID=com.thirdkoreanwars.game; fi # 제 3차 한국전쟁 앱
 HERE=$(cd "$(dirname "$0")" && pwd)
 mkdir -p "$OUT"
+
+# 제 3차 한국전쟁: main 의 TKW 피드를 맨 앞에서 한 번 본다 — quick (iPad) 도 결과 폴더에 nofeed · update.skip · update-shell 표시를 남기도록
+# (check-selftest.js 는 그 폴더의 nofeed 를 보고 check() 의 HTTP 404 error 를 받아 준다). 제 2차 한국전쟁은 예전 그대로 (피드를 보지 않음)
+UPSHELL=""
+if [ "${SKW_GAME:-}" = tkw ]; then
+  rm -f "$OUT/nofeed" "$OUT/update.skip" "$OUT/update-shell" "$OUT/feed.json"
+  FEED="https://raw.githubusercontent.com/Korean568/SKW/main/third/update/latest.json?t=$(date +%s)"
+  if curl -fsS --max-time 20 --retry 2 -o "$OUT/feed.json" "$FEED"; then
+    UPSHELL=$(node -e '
+      const f = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")), ok = (v) => typeof v === "string" && /^\d+\.\d+\.\d+$/.test(v);
+      const n = (v) => v.split(".").map(Number), gt = (a, b) => { for (let i = 0; i < 3; i++) if (n(a)[i] !== n(b)[i]) return n(a)[i] > n(b)[i]; return false; };
+      process.stdout.write(ok(f.version) && ok(f.minShell) && gt(f.version, f.minShell) ? f.minShell : "");' "$OUT/feed.json" 2>/dev/null || true)
+    echo "TKW 피드: $(tr -d '\n' < "$OUT/feed.json" | cut -c1-200)"
+    if [ -n "$UPSHELL" ]; then
+      echo "$UPSHELL" > "$OUT/update-shell"
+    else
+      echo "피드 게임이 minShell 보다 새것이 아님 → 앱 번호를 속여 받을 게임이 없어 update 를 건너뜀" | tee "$OUT/update.skip"
+    fi
+  else
+    rm -f "$OUT/feed.json"
+    echo "TKW 피드(main 의 third/update/latest.json)가 아직 없음 → update 를 건너뜀 · check() 의 error 는 INFO (main 에 합친 뒤 생김)" | tee "$OUT/nofeed"
+  fi
+fi
 
 xcrun simctl install "$UDID" "$APP" || { echo "::error::앱 설치 실패"; exit 1; }
 DATA=$(xcrun simctl get_app_container "$UDID" "$BID" data)
@@ -97,25 +120,11 @@ stop nogpu
 
 # 앞의 실행이 이미 받아 둔 게임(피드가 앱보다 새것일 때)이 있으면 지워서, 이번 실행이 직접 받고 적용하는지 보게 한다
 if [ "${SKW_GAME:-}" = tkw ]; then
-  # 제 3차 한국전쟁: main 의 피드를 보고 앱 번호를 minShell 로 속일 수 있을 때만 (위 설명)
-  FEED="https://raw.githubusercontent.com/Korean568/SKW/main/third/update/latest.json?t=$(date +%s)"
-  if curl -fsS --max-time 20 --retry 2 -o "$OUT/feed.json" "$FEED"; then
-    UPSHELL=$(node -e '
-      const f = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")), ok = (v) => typeof v === "string" && /^\d+\.\d+\.\d+$/.test(v);
-      const n = (v) => v.split(".").map(Number), gt = (a, b) => { for (let i = 0; i < 3; i++) if (n(a)[i] !== n(b)[i]) return n(a)[i] > n(b)[i]; return false; };
-      process.stdout.write(ok(f.version) && ok(f.minShell) && gt(f.version, f.minShell) ? f.minShell : "");' "$OUT/feed.json" 2>/dev/null || true)
-    echo "TKW 피드: $(tr -d '
-' < "$OUT/feed.json" | cut -c1-200)"
-    if [ -n "$UPSHELL" ]; then
-      echo "$UPSHELL" > "$OUT/update-shell"
-      rm -rf "$DATA/Library/Application Support/game" "$DATA/Library/Application Support/update-seen"
-      launch update "--skw-selftest-shell=$UPSHELL" --skw-selftest-wait=40
-      stop update
-    else
-      echo "피드 게임이 minShell 보다 새것이 아님 → 앱 번호를 속여 받을 게임이 없어 update 를 건너뜀" | tee "$OUT/update.skip"
-    fi
-  else
-    echo "TKW 피드(main 의 third/update/latest.json)가 아직 없음 → update 를 건너뜀 (main 에 합친 뒤 생김)" | tee "$OUT/nofeed"
+  # 제 3차 한국전쟁: 맨 앞에서 본 main 의 피드로 앱 번호를 minShell 로 속일 수 있을 때만 (위 설명 · 표시는 이미 결과 폴더에)
+  if [ -n "$UPSHELL" ]; then
+    rm -rf "$DATA/Library/Application Support/game" "$DATA/Library/Application Support/update-seen"
+    launch update "--skw-selftest-shell=$UPSHELL" --skw-selftest-wait=40
+    stop update
   fi
 else
 rm -rf "$DATA/Library/Application Support/game" "$DATA/Library/Application Support/update-seen"

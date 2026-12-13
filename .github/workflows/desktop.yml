@@ -185,7 +185,7 @@ jobs:
           set -e
           L=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .name 2>/dev/null || true); echo "최신 Release: $L"
           case "$L" in "Second Korean Wars "*) exit 0;; esac
-          ID=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '[.[]|select(.draft|not)|select(.prerelease|not)|select(.name|startswith("Second Korean Wars "))][0].id')
+          ID=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '[.[]|select(.draft|not)|select(.prerelease|not)|select((.name // "")|startswith("Second Korean Wars "))][0].id')
           [ -n "$ID" ] && [ "$ID" != null ] || { echo "::error::되돌릴 제 2차 한국전쟁 Release 없음"; exit 1; }
           gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$ID" -f make_latest=true >/dev/null
           echo "::warning::최신이 '$L' 였음 → 제 2차 한국전쟁 Release 를 다시 최신으로"
