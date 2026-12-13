@@ -59,11 +59,18 @@ import javax.net.ssl.SSLException;
  *        error: 짧은 이유|null, at: 마지막으로 끝난 확인 시각(ms), applied: 켤 때 새로 받은 게임으로 바꿨는가, seq: 확인 번호, shell }
  *
  * android.* 를 쓰지 않는다 → 같은 파일을 PC 의 JDK 로 컴파일해 가짜 서버로 시험할 수 있다 (org.json 은 Android 에 들어 있음).
+ *
+ * 제 3차 한국전쟁 앱 (Gradle -Pgame=tkw · assets/version.json 의 "game": "tkw"): 같은 규칙 · 같은 코드, 받는 곳만 TKW_BASES
+ *   (third/update/latest.json + game.gz — desktop/scripts/publish-update.js --tkw 가 만듦. 제 2차 한국전쟁의 게임을 받지 않는다)
  */
 final class Updater {
     static final String[] BASES = {
             "https://raw.githubusercontent.com/Korean568/SKW/main/desktop/update/",
             "https://korean568.github.io/SKW/desktop/update/",
+    };
+    static final String[] TKW_BASES = {
+            "https://raw.githubusercontent.com/Korean568/SKW/main/third/update/",
+            "https://korean568.github.io/SKW/third/update/",
     };
     static final long LATEST_MS = 10_000, GAME_MS = 90_000, BACKOFF_MS = 1_500, GRACE_MS = 1_000;
     private static final int MAX_JSON = 64 * 1024, MAX_GZ = 16 << 20, MAX_HTML = 32 << 20; // 게임은 1~2 MB

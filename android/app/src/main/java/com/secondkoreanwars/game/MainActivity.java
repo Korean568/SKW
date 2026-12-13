@@ -65,6 +65,8 @@ import java.util.Locale;
  *  - 게임과의 약속: window.skwDesktop (platform 'android', 자동 업데이트 skwDesktop.update 포함) 은 assets 에 끼워 넣은 작은 스크립트
  *    (android/scripts/android-shim.js)가 아래 Bridge(window.SkwNative)를 감싸 만든다.
  *  - 뒤로 버튼: window.skwBack() 이 true 를 돌려주면 게임이 처리한 것, 아니면 "한 번 더 누르면 종료".
+ *  - 같은 코드로 제 3차 한국전쟁 (Third Korean Wars) 앱도 만든다 (android/app/build.gradle -Pgame=tkw: applicationId · 이름 · 아이콘만 다름).
+ *    어느 게임인지는 assets/version.json 의 "game" (prepare-assets.js --tkw 가 "tkw" 를 씀, 없으면 제 2차) → 자동 업데이트 받는 곳만 고른다.
  */
 public class MainActivity extends Activity {
     private static final String HOST = WebViewAssetLoader.DEFAULT_DOMAIN; // appassets.androidplatform.net
@@ -133,7 +135,8 @@ public class MainActivity extends Activity {
 
         // 자동 업데이트: 받아 둔 새 게임이 있으면 그걸 띄우고(디스크만), 네트워크 확인은 Updater 의 스레드에서
         String[] bundled = bundledVersion();
-        Updater up = new Updater(getFilesDir(), Updater.BASES, bundled[0], bundled[0], bundled[1],
+        String[] bases = "tkw".equals(bundled[2]) ? Updater.TKW_BASES : Updater.BASES; // 제 3차 한국전쟁 = third/update/
+        Updater up = new Updater(getFilesDir(), bases, bundled[0], bundled[0], bundled[1],
                 (json, done) -> main.post(() -> onUpdateStatus(json, done)));
         updater = up;
         up.useCached();
@@ -378,18 +381,22 @@ public class MainActivity extends Activity {
 
     /* ───────────────────────── 게임 자동 업데이트 ───────────────────────── */
 
-    /** assets/version.json (prepare-assets.js 가 씀): {내부 번호, 보이는 번호}. 없으면 versionCode(1.6.0 → 10600)에서 */
+    /**
+     * assets/version.json (prepare-assets.js 가 씀): {내부 번호, 보이는 번호, 게임}. 번호가 없으면 versionCode(1.6.0 → 10600)에서.
+     * 게임 = "tkw" (제 3차 한국전쟁) 또는 "skw" (제 2차 한국전쟁 — "game" 이 없을 때도)
+     */
     private String[] bundledVersion() {
-        String v = null, l = "";
+        String v = null, l = "", g = "skw";
         try (InputStream in = getAssets().open("version.json")) {
             JSONObject j = new JSONObject(new String(Updater.readAll(in, 4096, 0), StandardCharsets.UTF_8));
             v = Updater.cleanVersion(j.opt("version"));
             l = Updater.cleanLabel(j.opt("label"));
+            if ("tkw".equals(j.optString("game", "skw"))) g = "tkw";
         } catch (IOException | JSONException e) {
             v = null;
         }
         if (v == null) v = (versionCode / 10000) + "." + (versionCode / 100 % 100) + "." + (versionCode % 100);
-        return new String[]{v, l};
+        return new String[]{v, l, g};
     }
 
     /** assets/android-shim.js (주석을 지운 다리 스크립트, 버전 자리 그대로). 없으면 null */

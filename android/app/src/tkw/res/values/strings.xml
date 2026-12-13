@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 제 3차 한국전쟁 앱 (Gradle -Pgame=tkw) 만: main/res/values/strings.xml 의 app_name 을 덮는다. 다른 글은 main 그대로 (게임 이름이 없는 글) -->
+<resources>
+    <string name="app_name">Third Korean Wars</string>
+</resources>

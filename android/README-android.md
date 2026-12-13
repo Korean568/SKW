@@ -162,3 +162,33 @@ cd android && ./gradlew assembleDebug                            # app/build/out
 버전 덮어쓰기: `./gradlew assembleDebug -PversionName=0.13 -PversionCode=10301` (Play 는 올릴 때마다 versionCode 가 전보다 커야 합니다 → 올리기 전에 `desktop/package.json` 의 `version` · `skwLabel` 을 올리세요).
 
 기술 요약: 최소 Android 12 (API 31), 대상 API 36 (Google Play 가 2026년 8월 31일부터 새 앱에 요구), Android Gradle Plugin 8.13.2 · Gradle 8.14.3 · JDK 17, 의존 라이브러리는 `androidx.webkit` 하나, 권한은 `INTERNET` 하나 (자동 업데이트 · 온라인).
+
+## 7. 제 3차 한국전쟁 앱 (Third Korean Wars)
+
+같은 앱 코드(`MainActivity` · `Updater` · `android-shim.js`)로 **제 3차 한국전쟁** 앱도 만듭니다. 다른 점은 아래 표뿐이고, 두 앱은 **서로 다른 앱이라 휴대폰에 함께 설치**됩니다 (설정 · 진행 · 받은 게임도 따로).
+
+| | 제 2차 한국전쟁 (기본) | 제 3차 한국전쟁 |
+|---|---|---|
+| 패키지 이름 (applicationId) | `com.secondkoreanwars.game` | `com.thirdkoreanwars.game` |
+| 앱 이름 | Second Korean Wars / 제 2차 한국전쟁 | Third Korean Wars / 제 3차 한국전쟁 (`app/src/tkw/res/values*/strings.xml`) |
+| 아이콘 | `app/src/main/res/mipmap-*` | `app/src/tkw/res/mipmap-*` (밤의 북한 기지 + III 표지, `python3 scripts/make-icons.py --tkw`) · 스토어 `store/tkw/icon-512.png` |
+| 버전 (versionName · versionCode) | `desktop/package.json` (`skwLabel` · `version`) | `source/tkw-version.json` (`label` · `version`, 1.0.0 → 10000) — 웹판 · PC 앱과 같은 번호 |
+| 게임 자동 업데이트 받는 곳 | `desktop/update/` | `third/update/` (`cd desktop && node scripts/publish-update.js --tkw` 로 만듦) |
+| 파일 이름 (Release) | `SecondKoreanWars.apk` | `ThirdKoreanWars.apk` (Release "Third Korean Wars 1.00", 태그 `tkw-v1.0.0`) |
+| itch.io | android 채널 | 올리지 않음 |
+
+- 고르는 방법: 명령마다 `--tkw` (또는 환경 변수 `SKW_GAME=tkw`), Gradle 은 `-Pgame=tkw` (또는 같은 `SKW_GAME=tkw`). 주지 않으면 언제나 제 2차 한국전쟁 — 예전 명령 · 결과 그대로입니다.
+- flavor 를 쓰지 않은 까닭: flavor 를 만들면 제 2차 한국전쟁의 작업 이름 · 출력 경로까지 바뀝니다. 대신 `-Pgame=tkw` 일 때만 `app/src/tkw/res` 를 debug · release 소스 세트에 겹쳐 이름 · 아이콘을 덮습니다. Java 패키지 · `namespace` 는 그대로 (앱 안에서만 쓰는 이름).
+- 앱이 어느 게임인지는 `assets/version.json` 의 `"game": "tkw"` 로 압니다 (업데이트 받는 곳을 고름). Gradle 이 빌드 전에 assets 의 게임과 `-Pgame` 이 같은지 확인해서, 제 2차 한국전쟁 앱에 제 3차 게임이 들어가는 일(또는 그 반대)을 막습니다.
+- 서명: 제 2차 한국전쟁과 같은 업로드 키 · 같은 GitHub 시크릿 (`ANDROID_KEYSTORE_BASE64` 등) — 패키지 이름이 달라도 같은 키를 써도 됩니다. 시크릿이 없으면 시험용 `-debug` APK.
+- 온라인 (친구와 최대 4명): 제 2차 한국전쟁 앱과 같은 연결(신호 서버 WebSocket · WebRTC, 권한 `INTERNET` 하나)이라 따로 할 일이 없습니다. 같은 번호(예 1.00)의 앱 · 브라우저판끼리 같은 방에 들어갑니다.
+- 뒤로 버튼: 방 · 로비 화면 → 멀티플레이 칸 → 홈 순서로 닫고, 홈에서는 "한 번 더 누르면 종료됩니다". 게임 중에는 일시정지 메뉴.
+
+직접 빌드:
+
+```
+node android/scripts/prepare-assets.js --tkw                     # 제 3차 한국전쟁 → android/app/src/main/assets (version.json 에 "game": "tkw")
+cd android && ./gradlew assembleDebug -Pgame=tkw                 # 같은 app/build/outputs/apk/debug/app-debug.apk (패키지 com.thirdkoreanwars.game)
+```
+
+자동 빌드: Actions → **Android build** → Run workflow 에서 **game = tkw** — Artifacts **third-korean-wars-android** 에 `ThirdKoreanWars-<버전>-android(.apk · .aab · -debug.apk)`. **release** 를 켜면 Release "Third Korean Wars <버전>" (태그 `tkw-v<내부 버전>`, "최신(latest)" 으로 만들지 않음) 에 `ThirdKoreanWars.apk` 로 붙입니다. 순서 · 확인은 저장소의 `README.md` "제 3차 한국전쟁 앱" 을 보세요.

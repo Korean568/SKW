@@ -1,0 +1,21 @@
+Third Korean Wars (제 3차 한국전쟁) is a first-person mission game that continues the story of Second Korean Wars.
+
+Sneak into a North Korean base to find Go Seon-ok, fly out in a helicopter with the 808th Special Mission Unit, and finally take part in a stealth bomber mission.
+
+■ Features
+• Three missions: base infiltration, helicopter sortie, stealth bomber
+• Solo, or online co-op with friends for up to 4 players (always on the same side; apps and the browser version play together on the same version)
+• Korean and English (switch any time in Settings)
+• Touch controls for phones
+• Plays solo offline; when you are online, new versions of the game download automatically, no reinstall needed
+• No account, no ads, no in-app purchases, no data collection (automatic updates only download the public game files and send nothing)
+• Installs separately from the Second Korean Wars app
+
+■ Please note
+• The game shows gun combat, deaths and a nuclear explosion in a war setting. It is intended for adult players.
+• All characters and events are fictional.
+
+■ Requirements
+• Android 12 or newer
+• A graphics chip with WebGPU support (recent Qualcomm Adreno or ARM Mali)
+• An up-to-date "Android System WebView" (update it in the Play Store)

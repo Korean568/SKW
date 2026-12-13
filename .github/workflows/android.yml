@@ -15,13 +15,26 @@
 #              (선택) ANDROID_KEY_ALIAS (기본 upload) · ANDROID_KEY_PASSWORD (기본 = 저장소 비밀번호) · BUTLER_API_KEY
 # 읽는 변수:   ITCH_USER (itch.io 사용자 이름, 없으면 API 키로 알아냄) · ITCH_GAME (기본 second-korean-wars)
 # 자세한 설명: android/README-android.md
+#
+# 게임 고르기 (game): skw = 제 2차 한국전쟁 (기본 — 예전과 똑같음) · tkw = 제 3차 한국전쟁 (Third Korean Wars)
+#   tkw: 모든 단계가 환경 변수 SKW_GAME=tkw 를 본다 → prepare-assets.js 가 제 3차 게임을 넣고 Gradle 이 다른 앱(applicationId com.thirdkoreanwars.game ·
+#        이름 Third Korean Wars / 제 3차 한국전쟁 · 아이콘 app/src/tkw/res · 업데이트 third/update/)을 만든다. 버전은 source/tkw-version.json
+#        Artifacts: third-korean-wars-android (ThirdKoreanWars-<버전>-android.apk · .aab · -debug.apk). 서명 시크릿은 위와 같은 것
+#        release 를 켜면 Release "Third Korean Wars <label>" (태그 tkw-v<version>, make_latest false) 에 ThirdKoreanWars.apk 로 붙인다
+#        ("최신" 은 언제나 제 2차 한국전쟁 — 블로그 · GAMETOPIA 의 releases/latest/download/SecondKoreanWars.* 링크 때문. 마지막 단계가 한 번 더 지킴)
+#        itch.io 에는 올리지 않는다 (push_to_itch 를 켜도 건너뜀). game=tkw · release 끔 = 아티팩트만 만들고 아무것도 올리지 않음
 name: Android build
 
 on:
   workflow_dispatch:
     inputs:
+      game:
+        description: "게임 · Game (skw = 제 2차 한국전쟁 · tkw = 제 3차 한국전쟁)"
+        type: choice
+        options: [skw, tkw]
+        default: skw
       push_to_itch:
-        description: "BUTLER_API_KEY 시크릿이 있으면 itch.io (android 채널)에도 올리기"
+        description: "BUTLER_API_KEY 시크릿이 있으면 itch.io (android 채널)에도 올리기 (제 3차 한국전쟁은 올리지 않음)"
         type: boolean
         default: true
       release:
@@ -42,6 +55,9 @@ jobs:
     timeout-minutes: 40
     env:
       SKW_VERSION_CODE: ${{ inputs.version_code }}
+      SKW_GAME: ${{ inputs.game || 'skw' }} # prepare-assets.js · Gradle 이 읽음 (tkw = 제 3차 한국전쟁)
+      APP_NAME: ${{ inputs.game == 'tkw' && 'ThirdKoreanWars' || 'SecondKoreanWars' }}
+      ART: ${{ inputs.game == 'tkw' && 'third-korean-wars-android' || 'second-korean-wars-android' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -69,7 +85,9 @@ jobs:
 
       - name: Version
         id: v
-        run: echo "v=$(node -p "require('./desktop/package.json').skwLabel")" >> "$GITHUB_OUTPUT"
+        run: |
+          if [ "$SKW_GAME" = tkw ]; then echo "v=$(node -p "require('./source/tkw-version.json').label")" >> "$GITHUB_OUTPUT"
+          else echo "v=$(node -p "require('./desktop/package.json').skwLabel")" >> "$GITHUB_OUTPUT"; fi
 
       # 첫 빌드가 실패했을 때 원인을 찾기 쉽게 도구 버전을 적어 둔다 (없는 SDK 구성품은 Android Gradle Plugin 이 스스로 받는다)
       - name: Tool versions
@@ -123,10 +141,10 @@ jobs:
           set -e
           mkdir -p out
           if [ "$SIGNED" = "true" ]; then
-            cp android/app/build/outputs/apk/release/app-release.apk    "out/SecondKoreanWars-$V-android.apk"
-            cp android/app/build/outputs/bundle/release/app-release.aab "out/SecondKoreanWars-$V-android.aab"
+            cp android/app/build/outputs/apk/release/app-release.apk    "out/$APP_NAME-$V-android.apk"
+            cp android/app/build/outputs/bundle/release/app-release.aab "out/$APP_NAME-$V-android.aab"
           else
-            cp android/app/build/outputs/apk/debug/app-debug.apk        "out/SecondKoreanWars-$V-android-debug.apk"
+            cp android/app/build/outputs/apk/debug/app-debug.apk        "out/$APP_NAME-$V-android-debug.apk"
           fi
           ls -l out
           # 서명 확인 (Play Console 의 "업로드 키 인증서" 지문과 비교할 수 있게 출력). 도구가 없어도 빌드는 실패시키지 않는다
@@ -139,7 +157,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: second-korean-wars-android
+          name: ${{ env.ART }}
           if-no-files-found: error
           path: out/*
 
@@ -151,24 +169,30 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    env:
+      SKW_GAME: ${{ inputs.game || 'skw' }}
     steps:
       - uses: actions/checkout@v4
         with:
-          sparse-checkout: desktop/package.json
+          sparse-checkout: |
+            desktop/package.json
+            source/tkw-version.json
           sparse-checkout-cone-mode: false
 
       - uses: actions/download-artifact@v4
         with:
-          name: second-korean-wars-android
+          name: ${{ inputs.game == 'tkw' && 'third-korean-wars-android' || 'second-korean-wars-android' }}
           path: artifacts
 
       - name: Version
         id: v
+        if: env.SKW_GAME != 'tkw'
         run: |
           echo "v=$(node -p "require('./desktop/package.json').version")" >> "$GITHUB_OUTPUT"
           echo "l=$(node -p "require('./desktop/package.json').skwLabel")" >> "$GITHUB_OUTPUT"
 
       - name: Name the APK
+        if: env.SKW_GAME != 'tkw'
         env:
           L: ${{ steps.v.outputs.l }}
         run: |
@@ -181,6 +205,7 @@ jobs:
           ls -l rel
 
       - uses: softprops/action-gh-release@v2
+        if: env.SKW_GAME != 'tkw'
         with:
           tag_name: desktop-v${{ steps.v.outputs.v }}
           name: Second Korean Wars ${{ steps.v.outputs.l }}
@@ -204,6 +229,7 @@ jobs:
 
       # 파일 이름을 바꿨으므로 (0.17 부터), 같은 Release 에 남은 옛 이름 (SecondKoreanWars-<버전>-android.apk · SecondKoreanWars-android.apk) 은 지운다
       - name: Remove old versioned APK
+        if: env.SKW_GAME != 'tkw'
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: desktop-v${{ steps.v.outputs.v }}
@@ -213,9 +239,67 @@ jobs:
           for a in $OLD; do echo "옛 이름 지움: $a"; gh release delete-asset "$TAG" "$a" --repo "$GITHUB_REPOSITORY" -y; done
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets -q '.assets[].name'
 
+      # ── 제 3차 한국전쟁 (game=tkw): PC판과 같은 제 3차 한국전쟁 Release (태그 tkw-v<version>) 에 ThirdKoreanWars.apk · 절대 "최신" 이 되지 않게 ──
+      #    설명 글은 desktop.yml · android.yml · ios.yml 셋이 똑같아야 한다 (마지막에 돈 워크플로의 글이 남으므로 모든 판의 줄을 넣음)
+      - name: Version (Third Korean Wars)
+        id: tv
+        if: env.SKW_GAME == 'tkw'
+        run: |
+          echo "v=$(node -p "require('./source/tkw-version.json').version")" >> "$GITHUB_OUTPUT"
+          echo "l=$(node -p "require('./source/tkw-version.json').label")" >> "$GITHUB_OUTPUT"
+
+      - name: Name the APK (Third Korean Wars)
+        if: env.SKW_GAME == 'tkw'
+        env:
+          L: ${{ steps.tv.outputs.l }}
+        run: |
+          set -e
+          mkdir -p rel
+          APK="artifacts/ThirdKoreanWars-$L-android.apk"
+          [ -f "$APK" ] || APK="artifacts/ThirdKoreanWars-$L-android-debug.apk"
+          test -f "$APK" || { echo "::error::APK 를 찾지 못했습니다"; ls -l artifacts; exit 1; }
+          cp "$APK" "rel/ThirdKoreanWars.apk"
+          ls -l rel
+
+      - uses: softprops/action-gh-release@v2
+        if: env.SKW_GAME == 'tkw'
+        with:
+          tag_name: tkw-v${{ steps.tv.outputs.v }}
+          name: Third Korean Wars ${{ steps.tv.outputs.l }}
+          target_commitish: ${{ github.sha }}
+          make_latest: false
+          prerelease: false
+          files: rel/*
+          body: |
+            Third Korean Wars (제 3차 한국전쟁) ${{ steps.tv.outputs.l }}
+
+            - Windows: ThirdKoreanWars.exe (설치 없이 바로 실행 · runs without installing) 또는 ThirdKoreanWars-Windows.zip (압축을 풀고 Third Korean Wars.exe 실행 · unzip, run Third Korean Wars.exe)
+            - macOS: ThirdKoreanWars-Mac-AppleSilicon.zip (Apple 실리콘 · Apple silicon) / ThirdKoreanWars-Mac-Intel.zip (인텔 · Intel). 처음 열 때 우클릭 → 열기 · first launch: right-click → Open
+            - Linux: ThirdKoreanWars.AppImage 또는 ThirdKoreanWars.tar.gz (안 켜지면 --no-sandbox · add --no-sandbox if it won't start)
+            - Android: ThirdKoreanWars.apk (Android 12 이상 · '출처를 알 수 없는 앱' 설치 허용 · 제 2차 한국전쟁 앱과 함께 설치돼요 / Android 12+, allow unknown apps, installs next to Second Korean Wars)
+            - iPhone · iPad: ThirdKoreanWars.ipa (iOS · iPadOS 26 이상 · 서명 없는 IPA — AltStore · SideStore · Sideloadly 로 사이드로딩 / unsigned IPA for sideloading: [ios/README-ios.md 3-1](https://github.com/Korean568/SKW/blob/${{ github.sha }}/ios/README-ios.md#sideload))
+            - 브라우저 (설치 없이 · play in the browser): https://korean568.github.io/SKW/third/ (아이폰은 iOS 26 이상 Safari)
+
+            혼자 또는 친구와 최대 4명 (온라인 · 앱과 브라우저판이 같은 버전이면 함께) · Solo or online co-op up to 4 (apps and browser play together on the same version).
+            파일 이름에는 버전이 없습니다 — 버전은 위 제목에 · File names carry no version; see the title.
+            WebGPU 를 지원하는 그래픽 카드와 최신 드라이버가 필요합니다 · Needs a WebGPU GPU and current drivers (Windows 10/11 DX12, macOS 13+, Linux Vulkan, Android 12+, iOS · iPadOS 26+).
+
+      # "최신(latest)" Release 는 언제나 제 2차 한국전쟁 — 블로그 · GAMETOPIA 버튼이 releases/latest/download/SecondKoreanWars.* 를 쓰므로
+      - name: Keep "latest" on Second Korean Wars
+        if: env.SKW_GAME == 'tkw'
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          set -e
+          L=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .name 2>/dev/null || true); echo "최신 Release: $L"
+          case "$L" in "Second Korean Wars "*) exit 0;; esac
+          ID=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '[.[]|select(.draft|not)|select(.prerelease|not)|select(.name|startswith("Second Korean Wars "))][0].id')
+          [ -n "$ID" ] && [ "$ID" != null ] || { echo "::error::되돌릴 제 2차 한국전쟁 Release 없음"; exit 1; }
+          gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$ID" -f make_latest=true >/dev/null
+          echo "::warning::최신이 '$L' 였음 → 제 2차 한국전쟁 Release 를 다시 최신으로"
+
   itch:
     needs: build
-    if: ${{ inputs.push_to_itch }}
+    if: ${{ inputs.push_to_itch && inputs.game != 'tkw' }} # 제 3차 한국전쟁은 itch.io 에 올리지 않음
     runs-on: ubuntu-latest
     env:
       BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}

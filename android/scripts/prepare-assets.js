@@ -18,6 +18,11 @@
  * 없으면 tools/node_modules 의 esbuild 를 쓴다 (source/build.js 의 대체 경로).
  *
  * require('./prepare-assets.js') 는 빌드하지 않고 { loadShim, inject } 만 내준다 (시험에서 Java 쪽과 결과를 비교하려고).
+ *
+ * 제 3차 한국전쟁 (Third Korean Wars) 앱:  node android/scripts/prepare-assets.js --tkw   (또는 환경 변수 SKW_GAME=tkw)
+ *   1) source/build.js --tkw (build-story.js 의 game 'tkw', 오프닝 없음) · 번호는 source/tkw-version.json (label · version)
+ *   4) version.json = { version, label, game: "tkw" } → MainActivity 가 third/update/ 에서 업데이트를 받는다 (Updater.TKW_BASES)
+ *   다리 스크립트 · 끼워 넣는 방법은 똑같다. 그다음 Gradle 도 -Pgame=tkw (android/app/build.gradle 이 assets 의 게임과 맞는지 확인)
  */
 'use strict';
 const fs = require('fs');
@@ -71,9 +76,12 @@ if (require.main === module) {
     .some((d) => fs.existsSync(path.join(d, 'esbuild', 'package.json')));
   if (!hasEsbuild) die('esbuild 가 없습니다. 먼저 실행하세요:\n    cd desktop && ELECTRON_SKIP_BINARY_DOWNLOAD=1 npm ci');
 
-  // 1) 스토리 게임 빌드 (오프닝 <script> 는 build-story 가 뺀다)
+  // 1) 스토리 게임 빌드 (오프닝 <script> 는 build-story 가 뺀다) — --tkw · SKW_GAME=tkw 면 제 3차 한국전쟁
+  const game = require(path.join(REPO, 'desktop', 'scripts', 'version.js')).game();
+  const tkw = game === 'tkw';
   let r;
-  try { r = require(path.join(REPO, 'desktop', 'scripts', 'build-story.js'))(); } catch (e) { die(e.message); }
+  try { r = require(path.join(REPO, 'desktop', 'scripts', 'build-story.js'))({ game }); } catch (e) { die(e.message); }
+  if (r.game !== game) die(`빌드한 게임(${r.game})이 고른 게임(${game})과 다릅니다`);
   const { version, label } = r;
 
   // 2) · 3) 다리 스크립트 + viewport
@@ -89,8 +97,8 @@ if (require.main === module) {
   fs.mkdirSync(OUT, { recursive: true });
   fs.writeFileSync(path.join(OUT, 'index.html'), html);
   fs.writeFileSync(path.join(OUT, 'android-shim.js'), shim);
-  fs.writeFileSync(path.join(OUT, 'version.json'), JSON.stringify({ version, label }) + '\n');
-  console.log(`[prepare-assets] 스토리 게임 ${label} (내부 ${version}) → ${path.relative(REPO, path.join(OUT, 'index.html'))} ` +
+  fs.writeFileSync(path.join(OUT, 'version.json'), JSON.stringify(tkw ? { version, label, game } : { version, label }) + '\n'); // 제 2차 한국전쟁은 예전 그대로 { version, label }
+  console.log(`[prepare-assets] ${tkw ? '제 3차 한국전쟁 (Third Korean Wars)' : '스토리 게임'} ${label} (내부 ${version}) → ${path.relative(REPO, path.join(OUT, 'index.html'))} ` +
     `(${(Buffer.byteLength(html) / 1024).toFixed(0)} KB · 오프닝 <script> ${r.openingRemoved}줄 뺌 · 다리 스크립트 ${tag.length} B · viewport: ${vpNote})` +
     ` + android-shim.js (${shim.length} B, 자동 업데이트용) + version.json`);
 }

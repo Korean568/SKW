@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 제 3차 한국전쟁 앱 (Gradle -Pgame=tkw) 만: 기기 언어가 한국어일 때 홈 화면 아이콘 아래 이름 -->
+<resources>
+    <string name="app_name">제 3차 한국전쟁</string>
+</resources>
