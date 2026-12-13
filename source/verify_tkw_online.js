@@ -897,11 +897,16 @@ const SHOT = (process.env.TKW_SHOT || require('path').join(require('os').tmpdir(
       chk(nn.every(x => x[0] === 0 && x[1] <= 4096 && x[4] <= 4096) && nn[0][2] > 0 && nn[2][2] > 0 && nn[3][2] > 0 && nn[1][2] === 0, `relay: 신호 소켓 한 통 ≤ 4 KB · 속 메시지 ≤ 1100 B · 직접 손님 A 는 우회 0 [big · 소켓 최대 · 우회 통 · 메시지 최대 · D.wsMax] (${JSON.stringify(nn)})`);
       await ends(L, 'relay');
       /* 방장이 나감 → 직접 · 우회 손님 모두 카드 · 그 방에 다시 참가 → 방을 찾을 수 없음 (진단 줄) */
-      await ev(H, () => G.tkwNet.leave());
+      await click(C, '#tkl section[data-s=msg] [data-a=ok]');
+      const tc = Date.now(); await ev(H, () => { const st = window.setTimeout; window.setTimeout = (f, ms, ...a) => st(f, ms === 80 ? 4000 : ms, ...a); try { G.tkwNet.leave(); } finally { window.setTimeout = st; } }); // 방장 신호 소켓을 4초 더 열어 둠 (보통 80ms — 그 사이에 온 참가 제안)
+      await jn(C, code, [C], false);
+      await until([C], C, () => G.tkwNet.ui.scr === 'msg', null, 55); t = await scrTxt(C, 'msg');
+      chk(t.includes('방이 닫혔어요') && !t.includes('SIG') && Date.now() - tc < 4000, `relay: 방장이 막 나간 방 (옛 신호 소켓) → 참가 제안에 방이 닫힘 (${t.replace(/\s+/g, ' ')})`);
       const G3 = [A, B, D];
       chk(await untilAll(G3, () => { const c = document.querySelector('#tkcard'); return c.classList.contains('v') && /방이 닫혔어요|The room was closed/.test(c.innerText) && /방장이 나갔어요|The host left/.test(c.innerText); }, null, 150), 'relay: 방장 나감 → A (직접) · B · D (우회) 카드 방이 닫혔어요');
       await enScan(B, '방 닫힘 카드');
-      await sleep(1000); await click(C, '#tkl section[data-s=msg] [data-a=ok]'); await jn(C, code, [C], false); // 방장 소켓이 서버에서 사라진 뒤 (그 80ms 안의 참가 제안은 '방이 닫혔어요')
+      while (Date.now() - tc < 5000) await sleep(100);
+      await click(C, '#tkl section[data-s=msg] [data-a=ok]'); await jn(C, code, [C], false); // 방장 소켓이 서버에서 사라진 뒤
       await until([C], C, () => G.tkwNet.ui.scr === 'msg', null, 250); t = await scrTxt(C, 'msg');
       chk(t.includes('방을 찾을 수 없어요') && t.includes('SIG✓ ANS– P2P– RLY– · host 0'), `relay: 사라진 방 → 방을 찾을 수 없어요 · 진단 줄 (${t.replace(/\s+/g, ' ')})${t ? '' : ' ' + JSON.stringify(await ev(C, () => [G.net.state, G.tkwNet.ui.scr, G.net.dline(), document.querySelector('#tkl').innerText.slice(0, 200), G.net.D.errs]))}`);
       const ec = await errs(C); chk(!ec.length, `relay C: 오류 없음${ec.length ? ' ' + JSON.stringify(ec.slice(0, 3)) : ''}`);

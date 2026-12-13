@@ -1487,10 +1487,13 @@ const SLOTS_T = () => {// 칸 규칙: 진짜 바닥 줍기 (drops.add → grab) 
     say(nn.every(x => x[0] === 0 && x[1] <= 4096 && x[4] <= 4096) && nn[0][2] > 0 && nn[2][2] > 0 && nn[3][2] > 0 && nn[1][2] === 0, 'relay 신호 소켓 한 통 ≤ 4 KB · 속 메시지 ≤ 1100 B · 직접 손님 A 는 우회 0 [big · 소켓 최대 · 우회 통 · 메시지 최대 · D.wsMax] ' + JSON.stringify(nn));
     // 방장이 닫음 → 직접 · 우회 손님 모두 · 그 방에 다시 참가 → 방을 찾을 수 없음 (진단 줄)
     await Promise.all([A, B, D].map(p => ev(p, () => { window.__cw = ''; G.net.on('closed', w => { __cw = w; }); })));
-    await ev(H, () => G.net.leave('leave'));
+    const tc = Date.now(); await ev(H, () => { const st = window.setTimeout; window.setTimeout = (f, ms, ...a) => st(f, ms === 80 ? 4000 : ms, ...a); try { G.net.leave('leave'); } finally { window.setTimeout = st; } });// 방장 신호 소켓을 4초 더 열어 둠 (보통 80ms — 그 사이에 온 참가 제안)
+    await joinUI(C, code, true); LL = [A, B, D, C];
+    const cc = await until(async () => { const t = await nl(C); return /방장이 방을 닫았습니다/.test(t) && t; }, 3500);
+    say(!!cc && !/SIG/.test(cc) && Date.now() - tc < 4000, 'relay 방장이 막 나간 방 (옛 신호 소켓) → 참가 제안에 방이 닫힘 · 방장이 방을 닫았습니다 ' + (cc || await nl(C)).slice(0, 120));
     const hc = await until(async () => { const r = await Promise.all([A, B, D].map(p => ev(p, () => __cw === 'close' && G.net.state === 'off' && document.getElementById('nl').innerText))); return r.every(t => t && /방장이 방을 닫았습니다|The host closed the room/.test(t)) && r; }, 8000);
     say(!!hc, 'relay 방장이 닫음 → A (직접) · B · D (우회) 모두 알림 ' + JSON.stringify(hc && hc.map(t => t.split('\n').slice(0, 2).join(' / '))));
-    LL = [C]; await sleep(1000); await joinUI(C, code, true);// 방장 소켓이 서버에서 사라진 뒤 (그 80ms 안의 참가 제안은 '방장이 방을 닫았습니다')
+    LL = [C]; while (Date.now() - tc < 5000) await round(2); await joinUI(C, code, true);// 방장 소켓이 서버에서 사라진 뒤
     const cn = await until(async () => { const t = await nl(C); return /방을 찾을 수 없습니다/.test(t) && t; }, 15000);
     say(!!cn && /SIG✓ ANS– P2P– RLY– · host 0/.test(cn), 'relay 사라진 방 → 방을 찾을 수 없습니다 · 진단 줄 ' + (cn || await nl(C)).slice(0, 160));
     const be2 = await nl(B); say(!/[가-힣]/.test(be2), 'relay 영어 알림: 한글 없음 ' + be2.slice(0, 120));
