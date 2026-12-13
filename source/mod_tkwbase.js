@@ -21,7 +21,7 @@
      경보 해제 40 → 25초 · 체력 회복 6초 뒤 초당 9 → 4초 뒤 초당 14 */
   const EZ = { see: .8, spot: [56, 27], fov: .85, fovH: 1.1, sus: .6, cool: .2, alT: 1.8, hear: 7, body: [12, 6], aim: .6, dm: [4, 4], burst: [2, 3], rest: [1.6, 1.6], calm: 25, regen: [4, 14] };
   /* ── 던지는 청산가리 주사기 (다트): 손에서 DV m/s · 조금 떨어짐 (DG) · DR m 를 날면 힘이 빠져 떨어짐 · 벽 · 땅에 박히면 DL 초 뒤 사라짐 · 다시 던지기 .6초 (mod_arms) ── */
-  const DV = 34, DG = 2.6, DR = 25, DL = 3, DCD = .45; // DCD: 방장이 받는 손님 던지기 최소 간격 (초 · 전송 흔들림 여유)
+  const DV = 34, DG = 2.6, DR = 25, DL = 3, DCD = .55, DJB = 3; // DCD · DJB: 방장이 받는 손님 던지기 양동이 (실제 시간 .55초마다 1개 · 최대 3개 — 전송 흔들림 · 방장 프레임 멈춤으로 몰려 와도 받음)
 
   /* ── 인물 모습 (선택 매개변수만 — mod_people 의 다른 인물은 그대로) ── */
   const FP = { kind: 'rok', hg: 9, pm: 8, vr: 1 }; // 김민수 1인칭: 김민철(rok)의 몸 · 헬멧 대신 머리카락 · 방탄판 없음 · 권총집 · 짙은 남색 사복 전술복 · 수염 없음
@@ -52,7 +52,7 @@
   const me = { p: [0, 0, 0], yaw: 0, pit: 0, cr: 0, mv: 0, run: 0, j: {}, bob: 0, bobA: 0, sw: [0, 0], lt: -9 };
   let O = {}, E = [], AMB = [], SEON = null, ESC = [], HE = null, mouse = { dx: 0, dy: 0 }, kp = {}, ui = {}, near = null, T0 = 0;
   let NT = null, PLc = null, PLf = -1; // NT: 멀티플레이 {role, pid, slot, late} (null = 혼자) · PLc: 이 프레임의 사람 목록 (방장)
-  const DA = [], DJ = {}; // DA: 날아가는 · 박힌 주사기 {p, v, d 난 거리, by 던진 사람, own 1 = 판정함 (혼자 · 방장) / 0 = 모습만, rest, t, prop} · DJ: 방장이 받은 손님 던지기 시각 (사람마다)
+  const DA = [], DJ = {}; // DA: 날아가는 · 박힌 주사기 {p, v, d 난 거리, by 던진 사람, own 1 = 판정함 (혼자 · 방장) / 0 = 모습만, rest, t, prop} · DJ: 방장이 받는 손님 던지기 양동이 {c 남은 개수, t 실제 시각 초} (사람마다)
   const TN = () => G.tkwNet, NH = () => !!NT && NT.role === 'host' && !!TN(), NG = () => !!NT && NT.role === 'guest' && !!TN();
   const PZ = ['stand', 'walk', 'run', 'aim', 'fire', 'hit', 'dead'], ST = ['post', 'patrol', 'sus', 'alert', 'hunt', 'body', 'ko', 'syr', 'dead'], PH = ['intel', 'escape', 'radio', 'done'], SG = ['office', 'walk', 'board', 'lift', 'gone']; // 사진 번호 (모르는 값 = 0)
   const SLOT = [[0, 0], [1.4, -1.2], [-1.4, -1.2], [0, -2.4]]; // 시작 · 다시: 체크포인트 둘레 자리 (오른쪽, 앞)
@@ -326,8 +326,8 @@ html.touch #tbr small{display:none}html.touch #tbh{left:calc(72px + var(--sl));b
         if (hit) { // 사람에 맞음: 북한군 = 조용히 처치 (사정 안 · 판정하는 쪽만) · 고선옥 · 호위 = 튕겨 떨어짐
           const hp = V3.add(q.p, V3.mul(d, hit.t));
           if (hit.e && !far) {
-            G.sfx.play('hit', { pos: hp, gain: .25, rate: 1.5 }); dartOff(q);
-            if (q.own && alive(hit.e)) { ko(hit.e, 'dead', q.by, 'syr'); lg(`dk:${E.indexOf(hit.e)}:${q.by}`); if (q.by === (NT ? NT.pid | 0 : 0)) note('조용히 처치', 1.6); }
+            if (q.own || q.by !== (NT ? NT.pid | 0 : 0)) G.sfx.play('hit', { pos: hp, gain: .25, rate: 1.5 }); dartOff(q); // 손님이 던진 내 다트는 모습만 — 맞은 소리는 방장의 bk 가 확인해 줌 (거절 · 빗나감에 거짓 소리 없음)
+            if (q.own && alive(hit.e)) { ko(hit.e, 'dead', q.by, 'syrt'); lg(`dk:${E.indexOf(hit.e)}:${q.by}`); if (q.by === (NT ? NT.pid | 0 : 0)) note('조용히 처치', 1.6); }
           } else { q.p = [hp[0], M.ground(hp[0], hp[2]) + .02, hp[2]]; q.rest = 1; q.t = 0; G.sfx.play('click', { pos: hp, gain: .3, rate: 1.4 }); } // 사정 밖 · 고선옥 · 호위: 맞고 발밑에 떨어짐
           break;
         }
@@ -781,7 +781,7 @@ html.touch #tbr small{display:none}html.touch #tbh{left:calc(72px + var(--sl));b
       if (NS.rot > 0 && HE) G.sfx.loop('engine', 1, { gain: cl(.4 - hypot(me.p[0] - HE.p[0], me.p[2] - HE.p[2], me.p[1] - HE.p[1]) / 320, .04, .4), rate: .6 + .5 * min(1, NS.rot) });
     }
   }
-  function wireNet() { // 요청 · 알림 (방장: bh bs bt bc · 손님: bk bi bn) — 다른 판(ep) · 진행 중이 아니면 G.tkwNet.on 이 버림
+  function wireNet() { // 요청 · 알림 (방장: bh bs bj bt bc · 손님: bk bi bn bd) — 다른 판(ep) · 진행 중이 아니면 G.tkwNet.on 이 버림
     const N = G.tkwNet; if (!N || typeof N.on !== 'function') return;
     const ok = () => B.on && !!NT && N.seg === 'base', who = pid => { const m = N.mate(pid); return m && m.inSeg && !m.down ? m : null; }, d3 = (a, b) => hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
     N.on('bh', (m, pid) => {
@@ -789,19 +789,20 @@ html.touch #tbr small{display:none}html.touch #tbh{left:calc(72px + var(--sl));b
       if (!e || !alive(e) || !q || !(dm > 0 && dm <= 200) || typeof m.part !== 'string' || m.part.length > 8 || d3(e.P.p, q.raw) > (f ? 2.8 : 60)) { lg(`bh-no:${m.i}:${pid}`); return; }
       lg(`bh:${m.i}:${pid}:${hitE(e, m.part, dm, f, pid, q.raw)}`);
     });
-    N.on('bs', (m, pid) => { // 손님 찌르기: 살아 있음 · 2.6 m 안이면 누구나 (거절은 조용히 — 주사기는 무한이라 돌려줄 것 없음)
+    N.on('bs', (m, pid) => { // 손님 찌르기: 살아 있음 · 2.6 m 안이면 누구나 · 거절 → bn (손님 화면의 '조용히 처치' 를 바로잡음 — 주사기는 무한이라 돌려줄 것 없음)
       if (!ok() || !NH() || !N.rate(pid, 'act')) return; const e = Number.isInteger(m.i) ? E[m.i] : null, q = who(pid);
-      if (!e || !q || !alive(e) || d3(e.P.p, q.raw) > 2.6) { lg(`bs-no:${m.i}:${pid}`); return; }
+      if (!e || !q || !alive(e) || d3(e.P.p, q.raw) > 2.6) { lg(`bs-no:${m.i}:${pid}`); N.to(pid, 'bn', { k: 'syr' }); return; }
       ko(e, 'dead', pid, 'syr');
     });
     const P3 = x => Array.isArray(x) && x.length === 3 && x.every(v => Number.isFinite(v) && abs(v) < 1e4) ? x.slice() : null;
     N.on('bj', (m, pid) => { // 손님 던지기: 간격 · 손이 몸 가까이 · 몸에서 손까지 벽 없음 · 빠르기 → 방장이 판정할 다트 + 다른 손님에게 모습 (거절은 조용히)
-      if (!ok() || !NH()) return; const q = who(pid), p = P3(m.p), v = P3(m.v), t = S.t;
-      if (!q || q.away || !p || !v || S.phase === 'radio' || S.phase === 'done' || t - (DJ[pid] ?? -9) < DCD || !N.rate(pid, 'act')) { lg(`bj-no:${pid}:st`); return; }
+      if (!ok() || !NH()) return; const q = who(pid), p = P3(m.p), v = P3(m.v), now = performance.now() / 1000, b = DJ[pid] || (DJ[pid] = { c: DJB, t: now });
+      b.c = min(DJB, b.c + max(0, now - b.t) / DCD); b.t = now; // 양동이 채움 (게임 시계 S.t 가 아니라 실제 시간 — 한 프레임에 둘이 와도 됨)
+      if (!q || q.away || !p || !v || S.phase === 'radio' || S.phase === 'done' || b.c < 1 || !N.rate(pid, 'act')) { lg(`bj-no:${pid}:st`); return; }
       const c = [q.raw[0], q.raw[1] + 1.2, q.raw[2]], sp = hypot(...v);
       if (d3(p, c) > 1.6 || sp < DV * .8 || sp > DV * 1.2) { lg(`bj-no:${pid}:p`); return; }
       if (!MP().see(c, p)) { lg(`bj-no:${pid}:w`); return; }
-      DJ[pid] = t; dartAdd(p, v, pid, 1); N.bcast('bd', { pid, p, v }, pid); lg(`bj:${pid}`);
+      b.c -= 1; dartAdd(p, v, pid, 1); N.bcast('bd', { pid, p, v }, pid); lg(`bj:${pid}`);
     });
     N.on('bd', m => { // 손님: 다른 사람이 던진 주사기 (모습만 — 처치는 방장의 bk)
       if (!ok() || !NG() || !Number.isInteger(m.pid) || m.pid === (NT.pid | 0)) return; const p = P3(m.p), v = P3(m.v);
@@ -816,7 +817,12 @@ html.touch #tbr small{display:none}html.touch #tbh{left:calc(72px + var(--sl));b
     N.on('bk', m => { // 손님: 처치됨
       if (!ok() || !NG()) return; const e = Number.isInteger(m.i) ? E[m.i] : null; if (!e) return; lg(`bk:${m.i}:${m.how}:${m.by}`);
       if (!e.P.dead) { e.st = m.how === 'ko' ? 'ko' : 'dead'; e.P.dead = true; e.P.pose = 'dead'; e.P.aim = e.P.look = null; if (e.tw >= 0) MP().spots[e.tw].on = 0; }
-      if (m.by === (NT.pid | 0)) { G.sfx.play('hit', { gain: .4, rate: 1.2 }); if (m.how === 'syr') note('조용히 처치', 1.6); }
+      if (m.by === (NT.pid | 0)) { G.sfx.play('hit', { gain: .4, rate: 1.2 }); if (m.how === 'syrt') note('조용히 처치', 1.6); } // 던진 주사기만 알림 (찌름 'syr' 은 mod_arms 가 이미 알림 — 두 번 안 보임)
+    });
+    N.on('bn', m => { // 손님: 방장이 찌르기를 거절 (이미 쓰러짐 · 너무 멂) → mod_arms 가 먼저 띄운 '조용히 처치' 를 지우고 바로잡음
+      if (!ok() || !NG() || m.k !== 'syr') return; lg('bn:syr'); const a = AR(), s = a && a.st;
+      if (s && s.msg === '조용히 처치') { s.msg = ''; s.msgT = 0; }
+      note('지금은 처치할 수 없다', 1.6);
     });
     N.on('bi', m => { if (!ok() || !NG()) return; lg(`bi:${m.k}:${m.by}`); gotK(m.k, m.by, 1); if (S.intel.length >= 5 && S.phase === 'intel') { S.phase = 'escape'; obj(); } });
   }

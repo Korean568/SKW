@@ -289,11 +289,16 @@ const SHOT = (process.env.TKW_SHOT || require('path').join(require('os').tmpdir(
       await ev(H, q => G.tkwBase.dbg.see(0, q, null), pa);
       /* 주사기 찌름 (보초 1 뒤) · 수 그대로 */
       await calm(H); await placeAt(A, await ev(H, POS, [1, -1.2])); await tick(L, 6, 1);
-      const s0 = await ev(A, () => G.arms.inv.ut.syr), sr = await ev(A, () => G.tkwBase.dbg.syr(1));
+      const s0 = await ev(A, () => { document.querySelector('#tkn').textContent = ''; return G.arms.inv.ut.syr; }), sr = await ev(A, () => G.tkwBase.dbg.syr(1));
       chk(await until(L, H, () => G.tkwBase.dbg.E()[1].st === 'dead', null, 30), `base: 주사기 → 보초 1 처치 (${sr})`);
       await tick(L, 3, 1);
-      const lgA = await ev(A, () => G.tkwBase.dbg.log().join()), s1 = await ev(A, () => G.arms.inv.ut.syr);
+      const lgA = await ev(A, () => G.tkwBase.dbg.log().join()), s1 = await ev(A, () => G.arms.inv.ut.syr), tn1 = await ev(A, () => document.querySelector('#tkn').textContent);
       chk(sr === 'syr' && lgA.includes(`bk:1:syr:${pa}`) && s1 === s0, `base: bk how=syr by=A · 주사기 ${s0} → ${s1} (줄지 않음)`);
+      chk(!/조용히 처치/.test(tn1), `base: 손님 찌르기 성공 알림은 한 번만 (mod_arms) — bk 가 #tkn 에 또 띄우지 않음 ('${tn1}')`);
+      /* 방장이 거절한 찌르기 (이미 쓰러진 보초 1) → bn → 손님 화면의 '조용히 처치' 를 지우고 바로잡음 */
+      await ev(A, () => { const s = G.arms.st; s.msg = '조용히 처치'; s.msgT = 1e9; G.tkwNet.send('bs', { i: 1 }); return 1; });
+      const bn = await until(L, A, () => G.tkwBase.dbg.log().includes('bn:syr') ? [G.arms.st.msg, G.arms.st.msgT, document.querySelector('#tkn').textContent] : 0, null, 30);
+      chk(bn && bn[0] !== '조용히 처치' && bn[1] === 0 && bn[2] === '지금은 처치할 수 없다' && (await ev(H, q => G.tkwBase.dbg.log().join(), pa)).includes(`bs-no:1:${pa}`), `base: 거절된 찌르기 → bn → '조용히 처치' 지움 · '지금은 처치할 수 없다' (${JSON.stringify(bn)})`);
       /* 총알이 친구 모습을 지나감: H → (A) → 보초 9 */
       const [p9] = await ev(H, POS, [9, -6]), [m9] = await ev(H, POS, [9, -3]);
       await placeAt(H, [p9, await ev(H, () => G.tkwBase.dbg.E()[9].hy)]); await placeAt(A, [m9, 0]); await safe(B, 5);
@@ -344,8 +349,8 @@ const SHOT = (process.env.TKW_SHOT || require('path').join(require('os').tmpdir(
         await tick(L, 4, 1);
         const zh = await ev(H, () => G.tkwBase.dbg.log().join()), za = await ev(A, () => [G.tkwBase.dbg.log().join(), G.arms.inv.ut.syr, document.querySelector('#tkn').textContent]), zb = await ev(B, () => G.tkwBase.dbg.log().join());
         chk(rg === 'syrt' && dg && zh.includes(`bj:${pa}`) && zh.includes(`dk:${gs.i}:${pa}`), `base: A 가 ${gs.L} m 던짐 → H 판정 bj → 보초 ${gs.i} 처치 (${rg} · H ${zh.split(',').slice(-4).join(' ')})`);
-        chk(za[0].includes(`bk:${gs.i}:syr:${pa}`) && za[1] === sg0 && /조용히 처치/.test(za[2]), `base: A 에 bk how=syr · 주사기 ${sg0} → ${za[1]} · 알림 (${za[2]})`);
-        chk(zb.includes(`bd:${pa}`) && zb.includes(`bk:${gs.i}:syr:${pa}`), `base: B 에 날아가는 주사기 (bd) · 처치 (bk) (${zb.split(',').slice(-4).join(' ')})`);
+        chk(za[0].includes(`bk:${gs.i}:syrt:${pa}`) && za[1] === sg0 && /조용히 처치/.test(za[2]), `base: A 에 bk how=syrt · 주사기 ${sg0} → ${za[1]} · 알림 (${za[2]})`);
+        chk(zb.includes(`bd:${pa}`) && zb.includes(`bk:${gs.i}:syrt:${pa}`), `base: B 에 날아가는 주사기 (bd) · 처치 (bk) (${zb.split(',').slice(-4).join(' ')})`);
         await ev(H, ([i, q]) => G.tkwBase.dbg.see(i, q, null), [gs.i, pa]);
       }
       /* 손님이 벽 너머로 던짐 → 방장 다트가 벽에 막힘 */
@@ -361,6 +366,12 @@ const SHOT = (process.env.TKW_SHOT || require('path').join(require('os').tmpdir(
       } else chk(false, 'base: 손님 벽 너머 자리 찾음');
       await calm(H);
       await safe(A, 2); await calm(H); await tick(L, 3, 1);
+      /* 손님 던지기 둘이 한꺼번에 도착 (전송 흔들림 · 방장 프레임 멈춤 — 같은 S.t) → 방장 양동이 (실제 시간) 가 둘 다 받음 */
+      await tick(L, 70, 1); // 벽 다트 사라짐 · 양동이 다시 참
+      const jpp = await ev(A, () => { const p = G.tkwBase.dbg.me.p, h = [p[0], p[1] + 1.4, p[2]]; G.tkwNet.send('bj', { p: h, v: [0, -34, 0] }); G.tkwNet.send('bj', { p: h, v: [0, -34, 0] }); return p.slice(); }); // 발밑으로 (아무도 안 맞음)
+      const jdn = await until(L, H, ([q, p]) => { const n = G.tkwBase.dbg.darts().filter(d => d.by === q && d.own && Math.hypot(d.p[0] - p[0], d.p[2] - p[2]) < .8).length; return n >= 2 ? n : 0; }, [pa, jpp], 20);
+      const jlg = await ev(H, () => G.tkwBase.dbg.log().slice(-6).join());
+      chk(jdn >= 2 && !jlg.includes(`bj-no:${pa}`), `base: 손님 던지기 둘이 한꺼번에 와도 방장이 둘 다 받음 (다트 ${jdn} · ${jlg})`);
       /* 정보 */
       const it = await ev(H, () => { const i = G.tkwMap.items.find(q => !q.got); return { k: i.k, p: i.p }; }), n0 = await Promise.all([A, B].map(p => ev(p, () => G.tkwBase.S.intel.length)));
       await placeAt(A, [[it.p[0] + .8, 0, it.p[2]], -Math.PI / 2]); await tick(L, 6, 1);
