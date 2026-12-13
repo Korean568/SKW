@@ -19,10 +19,12 @@ if (G.i18n) {
     '방을 닫을까요? 모두 처음 화면으로 돌아가요': 'Close the room? Everyone returns to the main menu', '방을 나갈까요?': 'Leave the room?',
     '방으로 돌아갈까요? 모두 방으로 돌아가요': 'Return to the room? Everyone goes back to the room', '방으로 돌아가기': 'Back to Room', '방 나가기': 'Leave Room',
     '방이 닫혔어요': 'The room was closed', '방장이 나갔어요': 'The host left', '연결이 끊겼어요': 'Disconnected',
-    /* 1.0.1: 어디서 막혔는지 · 우회 연결 */
+    /* 1.0.2: 어디서 막혔는지 · 우회 연결 */
     '신호 서버에 닿지 않아요': "Can't reach the signaling server", '학교 · 회사 인터넷이 막았을 수 있어요 · 다른 인터넷(휴대폰 핫스팟 등)으로 해 보세요': 'A school or office network may be blocking it · Try another connection (such as a phone hotspot)',
     '방장 게임이 응답하지 않아요': "The host's game is not answering", '방장이 게임을 켜 두었는지 확인해 주세요': 'Make sure the host still has the game open',
     '직접 연결과 우회 연결 모두 실패했어요': 'Both the direct and the relay connection failed', '잠시 뒤 다시 하거나 한 사람이 다른 인터넷(휴대폰 핫스팟 등)으로 바꿔 보세요': 'Try again in a moment, or have one player switch to another connection (such as a phone hotspot)',
+    '방장 게임이 우회 연결을 몰라요': "The host's game doesn't support the relay connection", '방장도 게임을 최신 버전으로 업데이트해 주세요': 'Ask the host to update the game to the latest version',
+    '방장이 들여보내 주지 않았어요': 'The host did not let you in', '잠시 뒤 다시 참가해 보세요': 'Try joining again in a moment',
     '우회': 'Relay',
     /* 게임 중 */
     '방장이 일시정지했어요': 'The host paused the game', '방장을 기다리는 중': 'Waiting for the host', '방장이 다시 시작하기를 기다리는 중': 'Waiting for the host to restart',

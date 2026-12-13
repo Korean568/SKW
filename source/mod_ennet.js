@@ -31,6 +31,8 @@
       '방장 게임이 응답하지 않습니다': "The host's game is not answering", '방장이 게임을 켜 두었는지 확인한 뒤 다시 참가하세요': 'Make sure the host still has the game open, then join again',
       '직접 연결과 우회 연결 모두 실패했습니다': 'Both the direct and the relay connection failed',
       '잠시 뒤 다시 하거나, 한 사람이 다른 인터넷(휴대폰 핫스팟 등)으로 바꿔 보세요': 'Try again in a moment, or have one player switch to another connection (such as a phone hotspot)',
+      '방장 게임이 우회 연결에 답하지 않습니다': "The host's game is not answering the relay connection", '방장 게임도 최신 버전인지 확인한 뒤 다시 참가하세요': "Check that the host's game is up to date too, then join again",
+      '방장이 들여보내 주지 않았습니다': 'The host did not let you in', '방장에게 들어오게 해 달라고 한 뒤 다시 참가하세요': 'Ask the host to let you in, then join again',
       '우회': 'Relay',
       /* ── 게임 중 ── */
       '방장이 일시정지했습니다': 'The host paused the game', '방장을 기다리는 중': 'Waiting for the host',

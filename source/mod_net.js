@@ -5,11 +5,14 @@
    버전: G.VERSION(내부 번호) + 프로토콜 번호가 같아야 참가 (다르면 방장이 연결을 만들기 전에 신호로 거절 — 두 번호를 보여 줌)
    누르기 전에는 아무것도 하지 않음: 방 만들기 · 참가 전에는 WebSocket · RTCPeerConnection · 타이머를 만들지 않음 (state 'off')
    신호 서버는 바꿀 수 있음 (G.net.sigs — 지금은 공개 PeerJS 서버 0.peerjs.com). 연결이 된 뒤에는 신호 서버가 없어도 게임은 계속됨 (늦게 들어오는 사람만 못 들어옴)
-   우회 (2.12.3 · 서로 다른 집 인터넷에서 직접 연결이 안 열릴 때): 제안 뒤 7초 안에 데이터 채널이 안 열리거나 RTCPeerConnection 이 실패하면 손님이 직접 연결을 닫고 '?' → 방장 '!' →
+   우회 (2.12.3 · 서로 다른 집 인터넷에서 직접 연결이 안 열릴 때): 제안 뒤 7초 안에 데이터 채널이 안 열리거나 RTCPeerConnection 이 실패하면 손님이 '?' (1.5초마다) → 방장 '!' →
      그 손님 한 명만 신호 서버를 거쳐 감 (PeerJS 서버가 전해 주는 CANDIDATE 안 {rc: 연결 번호, r: 종류} — connectionId · candidate 가 없어 옛 게임은 그냥 버림 · PROTO 그대로).
-     ctl = 묶음 번호 · 받았다는 답 · 1초마다 다시 보냄 (믿을 수 있음 · 순서대로) · snap = base64 · 최대 15묶음/초 · 32 KB/초 (새 사진이 못 보낸 옛 사진을 덮음) · 한 통 ≤ 4 KB.
+     직접 연결은 '!' 를 보내는/받는 쪽이 그때 닫음 (손님은 '!' 전까지 살려 둠 — 그 사이 열리면 그대로 직접 · 옛 방장은 '!' 를 모름) → 직접 · 우회가 함께 전하는 일은 없음.
+     ctl = 묶음 번호 · 받았다는 답 · 1초마다 다시 보냄 (믿을 수 있음 · 순서대로 · 상대가 4초 조용하면 가장 오래된 한 묶음만) · snap = base64 · 최대 15묶음/초 · 32 KB/초 (새 사진이 못 보낸 옛 사진을 덮음 · 상대가 조용하면 보내지 않음) · 한 통 ≤ 4 KB.
+     닫기 'x' = 마지막 ctl 번호 + bye (빠진 묶음에 있던 내보냄 · 방 닫힘도 알게) · 페이지를 닫을 때도 보냄 (직접 연결이 닫히는 것과 같이 상대가 바로 앎).
      방장은 문(버전 · 내보냄 · 가득 참 · TKW 표)을 지나 이미 만든 손님(서버가 붙인 src + 연결 번호)만 받음 — 우회로 손님을 새로 만들지 않음. 우회 손님은 신호 소켓을 열어 둠 (끊기면 같은 번호로 다시 · 그동안은 조용한 방장)
-   참가 실패 까닭: 'sig' 신호 서버에 못 닿음 · 'nf' 방 없음 · 'noans' 방장이 대답 없음 · 'both' 직접 · 우회 모두 실패 (+ e.dg 진단 줄 'SIG✓ ANS✓ P2P✗ RLY✗ · host 2 · srflx 1 · relay 0')
+   참가 실패 까닭: 'sig' 신호 서버에 못 닿음 · 'nf' 방 없음 · 'noans' 방장이 대답 없음 · 'both' 직접 · 우회 모두 실패 · 'norly' 방장이 우회를 모름 (옛 방장) · 'noadmit' 시작한 방에서 10분 동안 못 들어감
+     (+ e.dg 진단 줄 'SIG✓ ANS✓ P2P✗ RLY✗ · host 2 · srflx 1 · relay 0')
    시험용 주소 (localhost · 127.0.0.1 에서만 — 앱 · 웹판은 무시): ?netsig=ws://127.0.0.1:PORT/peerjs · ?netice=none · ?netver=X · ?netmax=N · ?netp2p=0 (이 쪽 직접 연결은 절대 안 열림 → 우회) · ?netrelay=0 (우회 안 함)
    G.net = {PROTO, MAX, ok(), state, role, code, pid, cs(pid), ver(), create(), join(code), leave(why), kick(pid), admit(tok,yes), setRoom(st),
      send(pid,msg) · bcast(msg,except) · on(t,fn) · off(t,fn) · sendB(pid,buf) · onSnap(fn) · setSnapper(fn) · setInputer(fn) · now() · peers() · room · last() · sigs · D · diag() · dline() · mode}
@@ -95,14 +98,14 @@
       if(m&&typeof m.t==='string'&&!RES.has(m.t)&&!peer.dead) rx(m,peer);
    };
     snap.onmessage=e=>{peer.last=now();D.rxB+=e.data.byteLength||0;for(const f of onB) try {f(e.data,peer.pid);} catch (x){G.err('[net] snap ' + (x.stack||x));}};
-    ctl.onopen=()=>{peer.open=1;if(role==='guest'){peer.rl?J.rly=1:J.p2p=1;tx(peer,{t:'hello',v:ver(),p:PROTO,tok,lang:G.lang||'ko'});}};
-    ctl.onclose=()=>{peer.open=0;gone(peer,'close');};
+    ctl.onopen=()=>{peer.open=1;if(role==='guest'){peer.rl||(J.p2p=1);tx(peer,{t:'hello',v:ver(),p:PROTO,tok,lang:G.lang||'ko'});}};// RLY✓ 는 welcome 이 왔을 때
+    ctl.onclose=()=>{peer.open=0;if(role==='guest'&&wjoin&&peer.rq&&!peer.rl&&RLY) return;gone(peer,'close');};// 우회를 부탁한 뒤 닫힌 직접 연결 = 방장이 우회로 바꿈 → '!' 를 기다림
   }
   function chans(pc,peer){
     const ctl=pc.createDataChannel('ctl',{negotiated:true,id:0,ordered:true}),snap=pc.createDataChannel('snap',{negotiated:true,id:1,ordered:false,maxRetransmits:0});
     snap.binaryType='arraybuffer';ctl.binaryType='arraybuffer';
     peer.pc=pc;bind(peer,ctl,snap);
-    pc.onconnectionstatechange=()=>{const c=pc.connectionState;if(c==='failed'&&!peer.open&&RLY&&(role==='guest'?!!wjoin:peer.st==='conn')){peer.pf=1;return;}if(c==='failed'||c==='closed') gone(peer,c);};// 아직 안 열린 직접 연결이 실패: 끊지 않고 우회를 기다림 (손님은 바로 부탁)
+    pc.onconnectionstatechange=()=>{const c=pc.connectionState;if(c==='failed'&&RLY&&(role==='guest'?!!wjoin&&(!peer.open||peer.rq):!peer.open&&peer.st==='conn')){peer.pf=1;return;}if(c==='failed'||c==='closed') gone(peer,c);};// 아직 안 열린 직접 연결이 실패: 끊지 않고 우회를 기다림 (손님은 바로 부탁 · 부탁한 뒤 실패 = 방장이 우회로 바꿈 → '!' 를 기다림)
   }
 
   /* ── 우회: 신호 서버를 거치는 가짜 채널 (readyState · send · bufferedAmount · onopen · onmessage · onclose — tx · txB · rx 는 그대로) ── */
@@ -132,11 +135,11 @@
       get bufferedAmount(){const s=peer.rs;return s&&s.buf|0;},
       send(x){
         if(ch.readyState!=='open') throw new Error('closed');
-        if(k==='c'){let m=null;try {m=JSON.parse(x);} catch (e){return;}R.cq.push([m,u8(x)]);if(!R.cf){R.cf=1;queueMicrotask(()=>rctl(peer));}return;}
+        if(k==='c'){let m=null;try {m=JSON.parse(x);} catch (e){return;}m&&m.t==='bye'&&(R.by=m);R.cq.push([m,u8(x)]);if(!R.cf){R.cf=1;queueMicrotask(()=>rctl(peer));}return;}// by: 닫기 'x' 에 다시 실음
         const q=R.bq;q&&q.pt===pt?q.L.push(x):R.bq={pt,L:[x]};// 같은 펌프 차례 = 한 묶음 · 새 묶음이 아직 못 보낸 옛 묶음을 덮음
         if(!R.bt) R.bt=setTimeout(()=>rbin(peer),Math.max(0,R.bn - now()));
      },
-      close(){if(ch.readyState==='closed') return;ch.readyState='closed';k==='c'&&rraw(peer,{r:'x'});}};
+      close(){if(ch.readyState==='closed') return;ch.readyState='closed';if(k==='c'){R.cq.length&&rctl(peer);rraw(peer,Object.assign({r:'x',s:R.os},R.by?{b:R.by}:{}));}}};// 쌓인 ctl 먼저 · s = 마지막 묶음 번호 (받는 쪽이 아직 못 받았으면 bye 를 먼저 처리)
     return ch;
   }
   function p2pOff(peer){// 직접 연결을 닫음 (손잡이부터 떼서 끊김 처리가 일어나지 않게)
@@ -146,21 +149,21 @@
     peer.pc=peer.ctl=peer.snap=null;peer.open=0;
   }
   function toRelay(peer){// 이 사람만 우회로 (직접 연결과 우회가 함께 전하는 일은 없음)
-    p2pOff(peer);
+    p2pOff(peer);role==='guest'&&(J.p2p=-1);
     Object.assign(peer,{rl:1,rs:sig,R:{os:0,ob:[],is:0,ia:0,lt:0,cq:[],cf:0,bq:null,bn:0,bt:0,hold:0,ns:0}});
     const ctl=shim(peer,'c');bind(peer,ctl,shim(peer,'b'));
     setTimeout(()=>{if(!peer.dead&&peer.ctl===ctl&&ctl.onopen) ctl.onopen();},0);
   }
   function rin(peer,p){// 우회로 받은 한 통 (이미 우회인 사람)
-    const R=peer.R,a=+p.a;if(!R) return;D.rrx++;
+    const R=peer.R,a=+p.a;if(!R) return;D.rrx++;peer.last=now();// 무엇이든 오면 살아 있음 (받았다는 답 'k' 도)
     if(a>0) while(R.ob.length&&R.ob[0].s<=a) R.ob.shift();
     if(p.r==='c'){const s=+p.s;if(s===R.is + 1&&Array.isArray(p.d)&&p.d.length<=400){R.is=s;for(const m of p.d) peer.ctl&&peer.ctl.onmessage&&peer.ctl.onmessage({data:JSON.stringify(m)});}else if(s>R.is + 1) D.rgap++;return;}// 빠진 묶음 뒤의 것은 버림 (보낸 쪽이 다시 보냄)
     if(p.r==='b'){if(typeof p.d!=='string'||p.d.length>8000) return;let b=null;try {b=ub64(p.d);} catch (e){return;}peer.snap&&peer.snap.onmessage&&peer.snap.onmessage({data:b});return;}
-    if(p.r==='x') peer.ctl&&peer.ctl.onclose&&peer.ctl.onclose();
+    if(p.r==='x'){const b=p.b;if(+p.s>R.is&&b&&b.t==='bye') peer.ctl&&peer.ctl.onmessage&&peer.ctl.onmessage({data:JSON.stringify(b)});peer.ctl&&peer.ctl.onclose&&peer.ctl.onclose();}// 빠진 묶음에 있던 bye (내보냄 · 방 닫힘)를 먼저
   }
   function rtick(p,t){// 펌프마다: 받았다는 답이 없는 ctl 다시 · 받았다는 답 보내기 (상대가 신호 서버에 없으면 2초 쉼)
     const R=p.R;if(!R||p.dead||t<R.hold||!(p.rs&&p.rs.ok)) return;// 내 신호 소켓이 끊김 → 다시 붙으면 바로
-    const f0=R.ob[0];if(f0&&t - f0.t>RRE) for(const f of R.ob.slice(0,RWIN)){D.rre++;rsendC(p,f);}
+    const f0=R.ob[0];if(f0&&t - f0.t>RRE) for(const f of R.ob.slice(0,t - p.last>4000?1:RWIN)){D.rre++;rsendC(p,f);}// 상대가 4초 조용함 (사라졌을 수도) → 가장 오래된 한 묶음만 (살아나면 받았다는 답이 와서 다시 64)
     if(R.is>R.ia&&t - R.lt>150) rraw(p,{r:'k'});
   }
   function rhost(m){// 방장: 서버가 붙인 src + 연결 번호가 문을 지나 이미 만든 손님과 같을 때만 (우회로 손님을 새로 만들지 않음)
@@ -172,12 +175,13 @@
   function rguest(m){// 손님: 내 연결 번호 + 방장 번호에서 온 것만
     const p=m.payload,peer=gpc;
     if(!peer||peer.dead||p.rc!==peer.cid||String(m.src||'').slice(-7)!=='-' + code) return;
-    if(p.r==='!'){peer.rq&&!peer.rl&&toRelay(peer);return;}
+    peer.ex=0;// 방장이 서버에 있음
+    if(p.r==='!'){wjoin&&peer.rq&&!peer.rl&&toRelay(peer);return;}// 방장이 이미 우회로 바꿈 (직접 연결은 방장이 닫았음)
     if(peer.rl) rin(peer,p);
   }
-  function ask(peer){// 손님: 직접 연결을 닫고 우회를 부탁 (방장이 '!' 로 답할 때까지 1.5초마다)
-    if(!peer.rq){peer.rq=1;p2pOff(peer);J.p2p=-1;}
-    peer.rqT=now();sig&&sig.send(peer.src,'CANDIDATE',{rc:peer.cid,r:'?'});
+  function ask(peer){// 손님: 우회를 부탁 (방장이 '!' 로 답할 때까지 1.5초마다) · 직접 연결은 '!' 가 올 때까지 그대로 (그 사이 열리면 직접 — 방장 쪽만 먼저 열린 때 · 옛 방장)
+    if(!peer.rq){peer.rq=1;J.p2p>0||(J.p2p=-1);}
+    peer.rqT=now();peer.qn=(peer.qn|0) + 1;sig&&sig.send(peer.src,'CANDIDATE',{rc:peer.cid,r:'?'});
   }
   function tx(peer,m){
     if(!peer||!peer.ctl||peer.ctl.readyState!=='open') return false;
@@ -307,8 +311,9 @@
   function why0(){// 시간 안에 방에 못 들어감: 어디서 막혔는지
     if(!(J.sig>0)) return J.sig=-1,'sig';
     if(!(J.ans>0)) return J.ans=-1,'noans';
-    if(!J.p2p) J.p2p=-1;if(gpc&&gpc.rq&&!J.rly) J.rly=-1;
-    return 'both';
+    const g=gpc;if(g&&g.ex) return 'nf';// 우회 중 EXPIRE 뒤로 방장에게서 아무것도 안 옴 = 방장이 서버에서 사라짐
+    if(!J.p2p) J.p2p=-1;if(g&&g.rq&&!(J.rly>0)) J.rly=-1;
+    return g&&g.rq&&!g.rl&&g.qn>=3?'norly':'both';// norly: '?' 에 '!' 도 EXPIRE 도 없음 = 방장 게임이 우회를 모름 (TKW 1.0.0 처럼 버전 표가 같은 옛 게임)
   }
   function fail(e){const w=wjoin;wjoin=null;w&&clearTimeout(w.t);e=Object.assign({},e,{dg:dline()});leave('fail',1);w&&w.rej(e);}
   async function offer2(){// 손님이 연결을 제안 (데이터 채널은 약속된 번호 0 · 1)
@@ -317,20 +322,20 @@
     const peer=gpc={pid:0,cs:csOf(0),src:'skw2-' + code,cid,st:'conn',last:now(),rtt:0,open:0,rd:0,cq:[],ot:now()};
     Object.assign(J,{ans:0,p2p:0,rly:0,c:{host:0,srflx:0,relay:0,prflx:0}});
     P.clear();P.set(0,peer);chans(pc,peer);
-    pc.onicecandidate=e=>{const c=e.candidate;if(!c) return;const k=ctype(c);k&&J.c[k]++;P2P&&sig&&!peer.rq&&sig.send(peer.src,'CANDIDATE',{candidate:cj(c),connectionId:cid});};
+    pc.onicecandidate=e=>{const c=e.candidate;if(!c) return;const k=ctype(c);k&&J.c[k]++;P2P&&sig&&sig.send(peer.src,'CANDIDATE',{candidate:cj(c),connectionId:cid});};// 우회를 부탁한 뒤에도 ('!' 전까지는 직접 연결도 살아 있음)
     const my=gen;const o=await pc.createOffer();await pc.setLocalDescription(o);
     if(my!==gen||peer.dead||peer.rq) return;
     peer.ot=now();sig&&sig.send(peer.src,'OFFER',{sdp:sdp(pc.localDescription),type:'data',connectionId:cid,hello:{v:ver(),p:PROTO,tok,lang:G.lang||'ko'}});
   }
   function guestSig(m){
     const p=m.payload||{},peer=gpc;
-    if(m.type==='EXPIRE'){if(peer&&(peer.rq||peer.rl)){peer.R&&(peer.R.hold=now() + 2000);return;}if(!R.wait) fail({why:'nf'});return;}// 방장 번호가 서버에 없음 = 방을 찾을 수 없음 (우회 중이면 방장이 잠깐 없음 → 2초 쉼)
+    if(m.type==='EXPIRE'){if(peer&&peer.rl){peer.R&&(peer.R.hold=now() + 2000);peer.ex=1;return;}if(!R.wait) fail({why:'nf'});return;}// 방장 번호가 서버에 없음 = 방을 찾을 수 없음 (우회를 부탁하는 중이어도) · 이미 우회 중이면 방장이 잠깐 없음 → 2초 쉼 (참가 시간이 끝날 때까지 안 돌아오면 'nf')
     if(m.type==='LEAVE'){peer&&!peer.open&&fail({why:'nf'});return;}
     if(m.type==='CANDIDATE'&&p.rc!=null) return rguest(m);// 우회 한 통
     if(!peer||p.connectionId!==peer.cid) return;
     if(m.type==='ANSWER'){
       if(p.deny){
-        if(p.deny==='started'){R.wait=1;emit('wait');if(wjoin){clearTimeout(wjoin.t);wjoin.t=setTimeout(()=>fail({why:why0()}),600000);}return;}// 시작한 방: 방장이 들여보내 줄 때까지 (10분)
+        if(p.deny==='started'){R.wait=1;J.ans=1;emit('wait');if(wjoin){clearTimeout(wjoin.t);wjoin.t=setTimeout(()=>fail({why:'noadmit'}),600000);}return;}// 시작한 방: 방장이 들여보내 줄 때까지 (10분 — 방장은 대답했으니 ANS✓)
         hv=p.hv;return fail({why:p.deny,hv:p.hv,v:ver()});
      }
       if(p.admit){R.wait=0;emit('admit');if(wjoin){clearTimeout(wjoin.t);wjoin.t=setTimeout(()=>fail({why:why0()}),JT);}offer2().catch(e=>fail({why:'net'}));return;}
@@ -354,7 +359,7 @@
    }
     // 손님
     if(m.t==='welcome'){
-      pid=m.pid|0;hv=m.hv;R.st=m.room&&m.room.st||'lobby';R.wait=0;set('room');quick=5;hostT=now();
+      pid=m.pid|0;hv=m.hv;R.st=m.room&&m.room.st||'lobby';R.wait=0;set('room');quick=5;hostT=now();peer.rl&&(J.rly=1);
       if(sig&&!peer.rl){sig.close();sig=null;}// 직접 연결이 됐으면 신호 서버는 필요 없음 (우회는 신호 서버로 오가므로 열어 둠)
       ss.set({role:'guest',code,tok,pid});pump(1);
       const w=wjoin;wjoin=null;if(w){clearTimeout(w.t);w.res(m);}
@@ -383,14 +388,14 @@
         const q=t - p.last;
         if(q>LQ){gone(p,'lost');continue;}
         if(q>4000&&p.st==='ok'){p.st='lost';roster();emit('lost',p.pid);}
-        if(snapper&&p.open) {let bs=null;try {bs=snapper(p.pid);} catch (e){G.err('[net] snapper ' + (e.stack||e));}if(bs) for(const b of bs) txB(p,b);}
+        if(snapper&&p.open&&!(p.rl&&p.st==='lost')) {let bs=null;try {bs=snapper(p.pid);} catch (e){G.err('[net] snapper ' + (e.stack||e));}if(bs) for(const b of bs) txB(p,b);}// 우회 손님이 4초 조용함 (창을 닫았을 수도): 사진은 보내지 않음 (공개 신호 서버 · png 가 다시 오면 그대로)
      }
       if(t - rt>2000){rt=t;let ch=0;for(const p of P.values()) if(p.st==='ok') ch=1;ch&&roster();}// ping 숫자 갱신 (2초)
       return;
    }
     if(role==='guest'&&st==='room'){
       const h=P.get(0);if(!h) return;
-      if(inputer&&h.open){let b=null;try {b=inputer();} catch (e){G.err('[net] inputer ' + (e.stack||e));}b&&txB(h,b);}
+      if(inputer&&h.open&&!(h.rl&&lostT)){let b=null;try {b=inputer();} catch (e){G.err('[net] inputer ' + (e.stack||e));}b&&txB(h,b);}// 우회 중 방장이 조용함: 입력은 보내지 않음 (핑은 1초마다 그대로)
       if(quick>0||t - pgT>=1000){pgT=t;quick>0&&quick--;tx(h,{t:'png',a:now(),r:Math.round(rtt0)});}// 1초마다 (뒤 탭은 펌프가 느려도)
       const q=t - h.last;
       if(q>4000&&!lostT){lostT=t;emit('hostlost','quiet');}
@@ -420,6 +425,7 @@
   }
   const ok=()=>typeof RTCPeerConnection==='function'&&typeof WebSocket==='function'&&!!(window.crypto&&crypto.getRandomValues);
   const mode=()=>{const g=role==='guest'&&gpc;return g&&g.open?g.rl?'relay':'p2p':'';};// 손님: 방장과 직접 · 우회
+  window.addEventListener('pagehide',()=>{for(const p of P.values()) p.rl&&!p.dead&&p.R&&rraw(p,{r:'x',s:p.R.os});});// 페이지 · 앱을 닫음: 우회 상대에게 닫기 (직접 연결은 브라우저가 닫아 상대가 바로 앎 — 우회도 같이)
 
   G.net={PROTO,MAX,CS,ok,ver,create,join,leave,kick,admit,setRoom,sigs,D,
     get state(){return st;},get role(){return role;},get code(){return code;},get pid(){return pid;},get room(){return R;},get hv(){return hv;},

@@ -14,8 +14,9 @@
 /*       플레어 없으면 피해 (sm) · 손님 투하 → 모두 같은 폭탄 (by) → 폭발 → 중국 항복 → 크레딧 → 끝 */
 /* edge (최대 2명 방): 나갔던 손님이 가득 찬 방에 못 들어옴 · 방장 멈춤 중 마우스는 모으지 않음 · 기다리는 실패 카드 → 방 나가기 (확인) · 늦게 온 카드 중 다시 하기 (기지 · 헬기) · */
 /*       늦게 온 카드 중 실패 → 기지 시작 뒤 기다리는 카드 · 격추된 폭격기는 폭탄창 · 투하 없음 · 크레딧 뒤 방장 끊김 → 멈춤 풀림 → 바로 진행 */
-/* relay (1.0.1 · 서로 다른 집 인터넷): 실패 까닭 (신호 서버 없음 SIG✗ · 직접 · 우회 모두 막힘 + 진단 줄) · 섞인 방 (A 직접 · B 우회 ?netp2p=0 · 영어) · 진단 · 꼬리표 우회/Relay · */
-/*       나가기 · 다시 참가 · 내보내기 (우회) · 기지: 사진 · 입력 · 핑 · 우회 속도 ≤ 15묶음/초 · 늦게 참가 (우회) · 신호 소켓 한 통 ≤ 4 KB · 방장이 나감 → 방을 찾을 수 없음 (진단 줄) */
+/* relay (1.0.2 · 서로 다른 집 인터넷): 실패 까닭 (신호 서버 없음 SIG✗ · 직접 · 우회 모두 막힘 · 대답 없는 신호 서버 ANS✗ · 우회를 모르는 옛 방장 + 진단 줄 · 한국어 · 영어) · 섞인 방 (A 직접 · B 우회 ?netp2p=0 · 영어) · 진단 · 꼬리표 우회/Relay · */
+/*       나가기 · 다시 참가 · 내보내기 · 창 닫기 (pagehide) (우회) · 기지: 사진 · 입력 · 핑 · 우회 속도 ≤ 15묶음/초 · 늦게 참가 (우회) · 신호 소켓 한 통 ≤ 4 KB · 말없이 사라진 우회 손님에게 사진 멈춤 ·
+         방장이 나감 → 방을 찾을 수 없음 (진단 줄) · NET_RELAY=1 이면 구간마다 손님이 정말 우회인지 (G.net.mode · 방장 peers rl) */
 /* 모든 구간 끝: 메시지 ≤ 1100 B · 사진 ≤ 1100 B · 입력 ≤ 64 B · 오류 없음 · 영어 화면에 한글 없음 (한국어 단추 빼고) · localStorage 그대로 */
 const { chromium } = require('playwright');
 const SIG = process.env.SKW_SIG;
@@ -25,7 +26,7 @@ const FLAGS = ['--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--
 const STEP = `{const dt=.05;G.time+=dt;G.dt=G.paused?0:dt;G.frame++;G.lights.length=0;if(!G.paused)for(const m of G.order)m.update&&m.update(dt);for(const k of ['people','tkwbase','tkwair','tkwnet'])G.mods[k]&&G.mods[k].prepare&&G.mods[k].prepare();}`;
 const TMODS = 'gpu,sky,post,mesh,fx,audio,i18n,people,guns,arms,ruins,touch,enui,enarms,net,tkwemb,tkw,tkwmap,tkwbase,tkwair,tkwnet,entkw,entkwair,entkwnet';
 const only = process.argv.slice(2).filter(a => !a.startsWith('--')), want = k => !only.length || only.includes(k);
-const RLY = process.env.NET_RELAY === '1'; // 1.0.1: NET_RELAY=1 → 모든 페이지에 ?netp2p=0 (직접 연결이 안 열림 → 모두 신호 서버 우회 · 같은 검사를 그대로 · 우회 한 통은 4 KB · 속 메시지는 1100 B 로 셈)
+const RLY = process.env.NET_RELAY === '1'; // 1.0.2: NET_RELAY=1 → 모든 페이지에 ?netp2p=0 (직접 연결이 안 열림 → 모두 신호 서버 우회 · 같은 검사를 그대로 · 우회 한 통은 4 KB · 속 메시지는 1100 B 로 셈)
 const SPY = seed => `(()=>{let s=${seed};const nx=()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};Math.random=nx;
   window.__n={ws:0,pc:0,dc:0,big:0,tx:0,wm:0,rf:0};const TE=new TextEncoder(),W=window.WebSocket;window.WebSocket=class extends W{constructor(...a){super(...a);__n.ws++;}send(x){const n=typeof x==='string'?TE.encode(x).length:x.byteLength;n>__n.wm&&(__n.wm=n);
     if(typeof x==='string'&&x.indexOf('"rc":')>0){__n.rf++;n>4096&&__n.big++;try{const p=JSON.parse(x).payload,z=[];if(p.r==='c')for(const m of p.d)z.push(TE.encode(JSON.stringify(m)).length);if(p.r==='b')z.push(atob(p.d).length);for(const k of z){__n.tx++;k>__n.dc&&(__n.dc=k);k>1100&&__n.big++;}}catch(e){}}
@@ -72,7 +73,9 @@ const SHOT = (process.env.TKW_SHOT || require('path').join(require('os').tmpdir(
   const jn = async (p, code, L, wait = true) => {
     await panelMp(p); await click(p, '#ov [data-p=mp] [data-a=jn]');
     await ev(p, c => { const i = document.querySelector('#tklc'); i.value = c; i.dispatchEvent(new Event('input')); document.querySelector('#tkl [data-a=jgo]').click(); return 1; }, code);
-    return wait ? until(L, p, () => G.net.state === 'room' && G.tkwNet.ui.scr === 'room', null, 200) : 1;
+    const r = wait ? await until(L, p, () => G.net.state === 'room' && G.tkwNet.ui.scr === 'room', null, 200) : 1;
+    if (RLY && wait && r && /netp2p=0/.test(p.url())) { const m = await ev(p, () => G.net.mode); m !== 'relay' && chk(false, `NET_RELAY: ${p.nm} 참가 = '${m}' (우회여야 함)`); } // 참가할 때마다 (틀릴 때만 줄을 씀)
+    return r;
   };
   const scrTxt = (p, s) => ev(p, s => { const e = document.querySelector(`#tkl section[data-s=${s}]`); return e && e.classList.contains('v') ? e.innerText : ''; }, s);
   const roster = p => ev(p, () => [...document.querySelectorAll('#tkl section[data-s=room] li')].map(l => l.innerText.replace(/\s+/g, ' ').trim()));
@@ -84,6 +87,11 @@ const SHOT = (process.env.TKW_SHOT || require('path').join(require('os').tmpdir(
       chk(r.sm <= 1100 && r.im <= 64, `${tag} ${p.nm}: 사진 ≤ 1100 B · 입력 ≤ 64 B (${r.sm} · ${r.im})`);
       chk(r.ls === p.ls0, `${tag} ${p.nm}: localStorage 그대로`);
       const e = await errs(p); chk(!e.length, `${tag} ${p.nm}: 오류 없음${e.length ? ' ' + JSON.stringify(e.slice(0, 3)) : ''}`);
+    }
+    if (RLY) { // NET_RELAY=1: ?netp2p=0 페이지의 손님은 정말 우회 · 그런 방장의 손님도 모두 우회 (?netp2p 를 무시하는 코드면 여기서 걸림)
+      const r = await Promise.all(L.map(async p => [p.nm, /netp2p=0/.test(p.url()), await ev(p, () => G.net.state !== 'room' ? '-' : G.net.role === 'host' ? 'H' + G.net.peers().filter(q => q.st !== 'conn').map(q => q.rl ? 'r' : 'p').join('') : G.net.mode)]));
+      const g = r.filter(x => x[1] && x[2] !== '-' && x[2][0] !== 'H'), h = r.filter(x => x[1] && x[2][0] === 'H');
+      if (g.length || h.some(x => x[2].length > 1)) chk(g.every(x => x[2] === 'relay') && h.every(x => !/p/.test(x[2])), `${tag}: NET_RELAY 손님 모두 우회 (${JSON.stringify(r.map(x => x[0] + ':' + x[2]))})`); // 방에 손님이 있는 구간만
     }
   };
   const SPOT = ({ d, wall, post, not }) => { // 던지기 자리: 살아 있는 보초 i 에서 d m (뒤부터 둘레) · wall = 눈 → 몸 사이에 벽 · 아니면 훤히 보이고 다른 사람이 줄에 없음
@@ -826,28 +834,48 @@ const SHOT = (process.env.TKW_SHOT || require('path').join(require('os').tmpdir(
       const ea = await errs(A); chk(!ea.length, `edge A: 오류 없음${ea.length ? ' ' + JSON.stringify(ea.slice(0, 3)) : ''}`);
       await close(...L);
     }
-    /* ───────── relay (1.0.1 · 서로 다른 집 인터넷): 직접 연결이 안 열리는 손님 (?netp2p=0) 은 신호 서버를 거쳐 감 · 진단 줄 · 실패 까닭 (H · A 는 직접 연결을 켜 둠 — NET_RELAY=1 이어도 섞인 방) ───────── */
+    /* ───────── relay (1.0.2 · 서로 다른 집 인터넷): 직접 연결이 안 열리는 손님 (?netp2p=0) 은 신호 서버를 거쳐 감 · 진단 줄 · 실패 까닭 (H · A 는 직접 연결을 켜 둠 — NET_RELAY=1 이어도 섞인 방) ───────── */
     if (want('relay')) {
       const dp = await new Promise(r => { const s = http.createServer().listen(0, '127.0.0.1', () => { const q = s.address().port; s.close(() => r(q)); }); }); // 닫힌 포트 = 신호 서버에 닿지 않음
-      const H = await open('H', { q: '&netp2p=1' }), E = await open('E', { sig: false, seed: 9, q: `&netsig=ws://127.0.0.1:${dp}/peerjs&netice=none` }), F = await open('F', { seed: 10, q: '&netp2p=0&netrelay=0' });
-      let L = [H, E, F];
+      const qs = http.createServer(), wq = new (require(SIG + '/node_modules/ws').WebSocketServer)({ server: qs }); wq.on('connection', w => w.send('{"type":"OPEN"}')); // 대답 없는 신호 서버 (OPEN 만 · 아무것도 전하지 않음) = 방장 게임이 응답하지 않음
+      await new Promise(r => qs.listen(0, '127.0.0.1', r)); const qp = qs.address().port;
+      const H = await open('H', { q: '&netp2p=1' }), E = await open('E', { sig: false, seed: 9, q: `&netsig=ws://127.0.0.1:${dp}/peerjs&netice=none` }), E2 = await open('E2', { lang: 'en', sig: false, seed: 11, q: `&netsig=ws://127.0.0.1:${dp}/peerjs&netice=none` });
+      let L = [H, E, E2];
       const liN = p => ev(p, () => document.querySelectorAll('#tkl section[data-s=room] li').length);
       const peersH = () => ev(H, () => G.net.peers().map(p => p.pid + ':' + (p.rl ? 'rl' : 'p2p') + ':' + p.open).join());
       const one = (R, re, who) => { const m = R.filter(s => re.test(s)); return m.length === 1 && who.test(m[0]); };
+      const t1 = s => s.replace(/\s+/g, ' ');
       const code = await mk(H, L);
       chk(/^[0-9A-Z]{6}$/.test(code || ''), `relay: 방 만들기 (${code})`);
-      /* 실패 까닭: ① 신호 서버에 닿지 않음 (E) · ② 직접 · 우회 모두 막힘 (F ?netp2p=0&netrelay=0 → 참가 시간 30초) */
-      const tf = Date.now(); await jn(F, code, L, false); await jn(E, 'ABCDEF', L, false);
-      await until(L, E, () => G.tkwNet.ui.scr === 'msg', null, 150);
+      /* 실패 까닭 ① 신호 서버에 닿지 않음 (E 한국어 · E2 영어) */
+      await jn(E, 'ABCDEF', L, false); await jn(E2, 'ABCDEF', L, false);
+      await until(L, E, () => G.tkwNet.ui.scr === 'msg', null, 150); await until(L, E2, () => G.tkwNet.ui.scr === 'msg', null, 150);
       let t = await scrTxt(E, 'msg');
-      chk(t.includes('신호 서버에 닿지 않아요') && t.includes('다른 인터넷(휴대폰 핫스팟 등)') && t.includes('SIG✗ ANS– P2P– RLY– · host 0 · srflx 0 · relay 0') && (await ev(E, () => G.net.state)) === 'off', `relay: 실패 ① 신호 서버 없음 → 알림 · 진단 줄 SIG✗ (${t.replace(/\s+/g, ' ')})`);
-      for (let i = 0; i < 500 && !(await ev(F, () => G.tkwNet.ui.scr === 'msg')); i++) await tick([H, F], 1, 1, 100);
-      const fs = (Date.now() - tf) / 1000; t = await scrTxt(F, 'msg');
-      chk(t.includes('직접 연결과 우회 연결 모두 실패했어요') && t.includes('휴대폰 핫스팟') && t.includes('SIG✓ ANS✓ P2P✗ RLY– · host 0 · srflx 0 · relay 0') && fs > 28 && fs < 45, `relay: 실패 ② 직접 · 우회 모두 막힘 → 알림 · 진단 줄 (${fs.toFixed(1)}초 · ${t.replace(/\s+/g, ' ')})`);
-      chk(await until([H], H, () => G.net.peers().length === 0 && document.querySelectorAll('#tkl section[data-s=room] li').length === 1, null, 60), 'relay: 실패한 손님은 방장 참가자에서 빠짐');
-      const ee = (await errs(E)).filter(s => !/WebSocket connection to|ERR_CONNECTION_REFUSED/.test(s)), fe = await errs(F);
-      chk(!ee.length && !fe.length, `relay: 실패 페이지 오류 없음${ee.length + fe.length ? ' ' + JSON.stringify([...ee, ...fe].slice(0, 3)) : ''}`);
-      await close(E, F);
+      chk(t.includes('신호 서버에 닿지 않아요') && t.includes('다른 인터넷(휴대폰 핫스팟 등)') && t.includes('SIG✗ ANS– P2P– RLY– · host 0 · srflx 0 · relay 0') && (await ev(E, () => G.net.state)) === 'off', `relay: 실패 ① 신호 서버 없음 → 알림 · 진단 줄 SIG✗ (${t1(t)})`);
+      t = await scrTxt(E2, 'msg');
+      chk(t.includes("Can't reach the signaling server") && t.includes('school or office network') && t.includes('SIG✗ ANS– P2P– RLY– · host 0 · srflx 0 · relay 0'), `relay: 실패 ① 영어 (${t1(t)})`);
+      await enScan(E2, '실패 ① 신호 서버 없음');
+      const ee = [...await errs(E), ...await errs(E2)].filter(s => !/WebSocket connection to|ERR_CONNECTION_REFUSED/.test(s));
+      chk(!ee.length, `relay: 실패 ① 페이지 오류 없음${ee.length ? ' ' + JSON.stringify(ee.slice(0, 3)) : ''}`);
+      await close(E, E2);
+      /* ② 직접 · 우회 모두 막힘 (F 한국어 · F2 영어 ?netp2p=0&netrelay=0 → 참가 시간 30초) · ③ 방장 게임이 응답하지 않음 (N 영어 · 대답 없는 신호 서버) ·
+         ④ 우회를 모르는 방장 (O ?netrelay=0 — 옛 1.0.0 처럼 '?' 에 답이 없음 · R 우회를 부탁) — 넷 모두 같은 30초 안에 */
+      const F = await open('F', { seed: 10, q: '&netp2p=0&netrelay=0' }), F2 = await open('F2', { lang: 'en', seed: 12, q: '&netp2p=0&netrelay=0' }), N = await open('N', { lang: 'en', sig: false, seed: 13, q: `&netsig=ws://127.0.0.1:${qp}/peerjs&netice=none&netp2p=0` });
+      const O = await open('O', { seed: 14, q: '&netrelay=0' }), R = await open('R', { seed: 15, q: '&netp2p=0' }), FL = [F, F2, N, R];
+      L = [H, O, ...FL];
+      const code2 = await mk(O, L);
+      const tf = Date.now(); await jn(F, code, L, false); await jn(F2, code, L, false); await jn(N, 'ABCDEF', L, false); await jn(R, code2, L, false);
+      for (let i = 0; i < 500 && !(await Promise.all(FL.map(p => ev(p, () => G.tkwNet.ui.scr === 'msg')))).every(Boolean); i++) await tick(L, 1, 1, 100);
+      const fs = (Date.now() - tf) / 1000, ft = await Promise.all(FL.map(p => scrTxt(p, 'msg')));
+      chk(ft[0].includes('직접 연결과 우회 연결 모두 실패했어요') && ft[0].includes('휴대폰 핫스팟') && ft[0].includes('SIG✓ ANS✓ P2P✗ RLY– · host 0 · srflx 0 · relay 0') && fs > 28 && fs < 45, `relay: 실패 ② 직접 · 우회 모두 막힘 → 알림 · 진단 줄 (${fs.toFixed(1)}초 · ${t1(ft[0])})`);
+      chk(ft[1].includes('Both the direct and the relay connection failed') && ft[1].includes('phone hotspot') && ft[1].includes('SIG✓ ANS✓ P2P✗ RLY– · host 0 · srflx 0 · relay 0'), `relay: 실패 ② 영어 (${t1(ft[1])})`);
+      chk(ft[2].includes("The host's game is not answering") && ft[2].includes('still has the game open') && ft[2].includes('SIG✓ ANS✗ P2P– RLY– · host 0 · srflx 0 · relay 0'), `relay: 실패 ③ 대답 없는 신호 서버 → 방장 게임이 응답하지 않음 · 영어 · ANS✗ (${t1(ft[2])})`);
+      chk(ft[3].includes('방장 게임이 우회 연결을 몰라요') && ft[3].includes('최신 버전으로 업데이트') && ft[3].includes('SIG✓ ANS✓ P2P✗ RLY✗ · host 0 · srflx 0 · relay 0'), `relay: 실패 ④ 우회를 모르는 방장 (옛 1.0.0 처럼) → 방장도 최신 버전으로 · RLY✗ (${t1(ft[3])})`);
+      await enScan(F2, '실패 ② 모두 막힘'); await enScan(N, '실패 ③ 응답 없음');
+      chk(await until([H], H, () => G.net.peers().length === 0 && document.querySelectorAll('#tkl section[data-s=room] li').length === 1, null, 60) && await until([O], O, () => G.net.peers().length === 0, null, 60), 'relay: 실패한 손님은 방장 참가자에서 빠짐 (H · O)');
+      const fe = []; for (const p of [O, ...FL]) fe.push(...await errs(p));
+      chk(!fe.length, `relay: 실패 ②③④ 페이지 오류 없음${fe.length ? ' ' + JSON.stringify(fe.slice(0, 3)) : ''}`);
+      await close(O, ...FL); wq.close(); qs.close();
       /* 섞인 방: A 직접 · B 우회 (영어) */
       const A = await open('A', { seed: 2, q: '&netp2p=1' }), B = await open('B', { lang: 'en', seed: 3, q: '&netp2p=0' }); L = [H, A, B];
       chk(!!(await jn(A, code, L)), 'relay: A (직접) 참가');
@@ -869,7 +897,12 @@ const SHOT = (process.env.TKW_SHOT || require('path').join(require('os').tmpdir(
       await ev(H, () => { const b = document.querySelector('#tkl li button[data-p="3"]'); b && b.click(); });
       await until(L, C, () => G.tkwNet.ui.scr === 'msg', null, 150); t = await scrTxt(C, 'msg');
       chk(t.includes('방에서 내보내졌어요') && !t.includes('SIG') && (await ev(C, () => G.net.state)) === 'off' && await until(L, H, () => document.querySelectorAll('#tkl section[data-s=room] li').length === 3, null, 60), `relay: C (우회) 내보내기 → 방에서 내보내졌어요 · 방장 참가자 3명 (${t.replace(/\s+/g, ' ')})`);
-      L = [H, A, B];
+      /* 우회 손님 X 가 창을 닫음 (pagehide → 'x') → 방장이 바로 앎 (직접 연결이 닫히는 것처럼) */
+      const X = await open('X', { seed: 6, q: '&netp2p=0' }); L = [H, A, B, X];
+      chk(!!(await jn(X, code, L)) && (await ev(X, () => G.net.mode)) === 'relay' && await until(L, H, () => document.querySelectorAll('#tkl section[data-s=room] li').length === 4, null, 100), 'relay: X (우회) 참가');
+      const tx0 = Date.now(); live = live.filter(p => p !== X); await X.close({ runBeforeUnload: true }); L = [H, A, B];
+      const xg = await until(L, H, () => document.querySelectorAll('#tkl section[data-s=room] li').length === 3 && G.net.peers().length === 2, null, 60), xs = (Date.now() - tx0) / 1000;
+      chk(xg && xs < 3, `relay: X (우회) 창 닫기 → 방장이 바로 앎 (pagehide 'x' · ${xs.toFixed(1)}초)`); try { await X.ctx.close(); } catch (e) { }
       /* 기지: 사진 (방장 → B) · 입력 (B → 방장) · 핑 · 우회 속도 */
       const r0 = await startBase(H, L, B);
       chk(r0.ok && /Player/.test(r0.bc), `relay: 같이 시작 → 모두 기지 (B 카드 ${r0.bc.slice(0, 40)})`);
@@ -896,14 +929,20 @@ const SHOT = (process.env.TKW_SHOT || require('path').join(require('os').tmpdir(
       const nn = await Promise.all(L.map(p => ev(p, () => [__n.big, __n.wm, __n.rf, __n.dc, G.net.D.wsMax])));
       chk(nn.every(x => x[0] === 0 && x[1] <= 4096 && x[4] <= 4096) && nn[0][2] > 0 && nn[2][2] > 0 && nn[3][2] > 0 && nn[1][2] === 0, `relay: 신호 소켓 한 통 ≤ 4 KB · 속 메시지 ≤ 1100 B · 직접 손님 A 는 우회 0 [big · 소켓 최대 · 우회 통 · 메시지 최대 · D.wsMax] (${JSON.stringify(nn)})`);
       await ends(L, 'relay');
+      /* 우회 손님 D 가 말없이 사라짐 (앱이 죽음 · pagehide 없음): 4초 뒤 '연결 끊김' → 그 손님에게는 사진을 보내지 않음 (공개 신호 서버를 아낌) */
+      const pd = await pid(D); live = live.filter(p => p !== D); await D.ctx.close(); L = [H, A, B];
+      const lo = await until(L, H, q => (G.net.peers().find(p => p.pid === q) || {}).st === 'lost', pd, 200);
+      const z0 = await ev(H, q => G.net.peers().find(p => p.pid === q).rs, pd); await tick(L, 30, 1, 100);
+      const z1 = await ev(H, q => { const p = G.net.peers().find(p => p.pid === q); return p ? [p.rs, p.st] : null; }, pd), zb = await ev(H, q => G.net.peers().find(p => p.pid === q).rs, pb);
+      chk(!!lo && !!z1 && z1[0] === z0 && zb > 0, `relay: D (우회) 말없이 사라짐 → 연결 끊김 → D 에게 사진 멈춤 · B 는 그대로 (${JSON.stringify([z0, z1, zb])})`);
       /* 방장이 나감 → 직접 · 우회 손님 모두 카드 · 그 방에 다시 참가 → 방을 찾을 수 없음 (진단 줄) */
       await click(C, '#tkl section[data-s=msg] [data-a=ok]');
       const tc = Date.now(); await ev(H, () => { const st = window.setTimeout; window.setTimeout = (f, ms, ...a) => st(f, ms === 80 ? 4000 : ms, ...a); try { G.tkwNet.leave(); } finally { window.setTimeout = st; } }); // 방장 신호 소켓을 4초 더 열어 둠 (보통 80ms — 그 사이에 온 참가 제안)
       await jn(C, code, [C], false);
       await until([C], C, () => G.tkwNet.ui.scr === 'msg', null, 55); t = await scrTxt(C, 'msg');
       chk(t.includes('방이 닫혔어요') && !t.includes('SIG') && Date.now() - tc < 4000, `relay: 방장이 막 나간 방 (옛 신호 소켓) → 참가 제안에 방이 닫힘 (${t.replace(/\s+/g, ' ')})`);
-      const G3 = [A, B, D];
-      chk(await untilAll(G3, () => { const c = document.querySelector('#tkcard'); return c.classList.contains('v') && /방이 닫혔어요|The room was closed/.test(c.innerText) && /방장이 나갔어요|The host left/.test(c.innerText); }, null, 150), 'relay: 방장 나감 → A (직접) · B · D (우회) 카드 방이 닫혔어요');
+      const G3 = [A, B];
+      chk(await untilAll(G3, () => { const c = document.querySelector('#tkcard'); return c.classList.contains('v') && /방이 닫혔어요|The room was closed/.test(c.innerText) && /방장이 나갔어요|The host left/.test(c.innerText); }, null, 150), 'relay: 방장 나감 → A (직접) · B (우회) 카드 방이 닫혔어요');
       await enScan(B, '방 닫힘 카드');
       while (Date.now() - tc < 5000) await sleep(100);
       await click(C, '#tkl section[data-s=msg] [data-a=ok]'); await jn(C, code, [C], false); // 방장 소켓이 서버에서 사라진 뒤

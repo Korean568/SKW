@@ -254,7 +254,8 @@
   const MSG = { nf: ['방을 찾을 수 없어요'], full: ['방이 가득 찼어요 (최대 4명)'], kicked: ['방에서 내보내졌어요'], kick: ['방에서 내보내졌어요'], ver: ['버전이 달라 참가할 수 없어요'], code: ['방 코드 6자리를 넣어요'],
     nodev: ['이 기기에서는 멀티플레이를 할 수 없어요'], close: ['방장이 방을 닫았어요'], lost: ['방장과 연결이 끊겼어요'], closed: ['방이 닫혔어요'],
     sig: ['신호 서버에 닿지 않아요', '학교 · 회사 인터넷이 막았을 수 있어요 · 다른 인터넷(휴대폰 핫스팟 등)으로 해 보세요'], noans: ['방장 게임이 응답하지 않아요', '방장이 게임을 켜 두었는지 확인해 주세요'],
-    both: ['직접 연결과 우회 연결 모두 실패했어요', '잠시 뒤 다시 하거나 한 사람이 다른 인터넷(휴대폰 핫스팟 등)으로 바꿔 보세요'] }; // sig · noans · both · net: mod_net 이 알려 준 막힌 곳 (+ 진단 줄)
+    both: ['직접 연결과 우회 연결 모두 실패했어요', '잠시 뒤 다시 하거나 한 사람이 다른 인터넷(휴대폰 핫스팟 등)으로 바꿔 보세요'], norly: ['방장 게임이 우회 연결을 몰라요', '방장도 게임을 최신 버전으로 업데이트해 주세요'],
+    noadmit: ['방장이 들여보내 주지 않았어요', '잠시 뒤 다시 참가해 보세요'] }; // sig · noans · both · norly (옛 방장 1.0.0) · noadmit · net: mod_net 이 알려 준 막힌 곳 (+ 진단 줄)
   const sec = s => ui.l && ui.l.querySelector(`section[data-s=${s}]`);
   const btns = () => { const s = sec(scr); return s ? [...s.querySelectorAll('button')].filter(b => b.offsetParent) : []; };
   function focus(L) { L = L || btns(); if (fi >= L.length) fi = 0; L.forEach((b, i) => b.classList.toggle('f', i === fi)); }
@@ -264,7 +265,7 @@
     const m = MSG[why] || ['연결하지 못했어요', '인터넷 연결을 확인해 주세요'], s = sec('msg'); if (!s) return;
     s.querySelector('h2').textContent = m[0]; const p = s.querySelector('p'), l2 = why === 'ver' ? hv ? `방장 ${hv} · 내 게임 ${TV}` : '' : m[1] || '';
     p.textContent = l2; p.style.display = l2 ? '' : 'none';
-    const d = s.querySelector('.dg'), dl = dg && (/^(sig|noans|both|nf|net)$/.test(why) || !MSG[why]) ? dg : ''; d.textContent = dl; d.style.display = dl ? '' : 'none'; // 진단 줄 (화면을 찍어 보낼 수 있게 · 영어로 바꾸지 않음)
+    const d = s.querySelector('.dg'), dl = dg && (/^(sig|noans|both|norly|noadmit|nf|net)$/.test(why) || !MSG[why]) ? dg : ''; d.textContent = dl; d.style.display = dl ? '' : 'none'; // 진단 줄 (화면을 찍어 보낼 수 있게 · 영어로 바꾸지 않음)
     show('msg');
   }
   function busy(w) { const p = sec('busy').querySelector('.w'); p.textContent = w || ''; p.style.display = w ? '' : 'none'; show('busy'); }
