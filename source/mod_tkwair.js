@@ -717,8 +717,8 @@ html.touch #tkap small{display:none}
     const ctl = s.ph === 'fly' && !s.dn && !s.xf; // dn · xf: 멀티플레이 격추 · 실패 (혼자는 늘 없음)
     if (ctl) {
       const k = .0021 * (1 - s.zm * .5) * (touch() ? .75 : 1);
-      s.ay -= IN.dx * k; s.ap -= IN.dy * k;
-      const kb = 1.2 * dt; if (keyHeld('ArrowLeft', 'KeyA')) s.ay += kb; if (keyHeld('ArrowRight', 'KeyD')) s.ay -= kb; if (keyHeld('ArrowUp', 'KeyW')) s.ap += kb; if (keyHeld('ArrowDown', 'KeyS')) s.ap -= kb;
+      s.ay += IN.dx * k; s.ap -= IN.dy * k; // 마우스 오른쪽 → 총도 오른쪽
+      const kb = 1.2 * dt; if (keyHeld('ArrowLeft', 'KeyA')) s.ay -= kb; if (keyHeld('ArrowRight', 'KeyD')) s.ay += kb; if (keyHeld('ArrowUp', 'KeyW')) s.ap += kb; if (keyHeld('ArrowDown', 'KeyS')) s.ap -= kb;
       if (touch() || A.dbg.bot) assist(s, dt);
     } else if (s.ph !== 'dead') { s.ay = ease(s.ay, .8, 1.5, dt); s.ap = ease(s.ap, .22, 1.5, dt); } // 착륙 뒤: 총은 앞으로 돌려 둠 (요원 쪽을 겨누지 않음)
     IN.dx = IN.dy = 0;

@@ -106,6 +106,7 @@
     ui.card.className = ''; T.busy = 0; showHome(1);
   }
   T.home = toHome;
+  let escT = 0; // 포인터 고정이 풀려 일시정지가 열린 때
   const lock = () => { if (!touch() && T.seg === 'base' && G.tkwBase && G.tkwBase.live && G.tkwBase.live() && G.canvas.requestPointerLock) try { G.canvas.requestPointerLock(); } catch (e) { } }; // 걸어서 조작할 수 있을 때만 (쓰러진 뒤 · 호출을 마친 뒤에는 잡지 않음)
 
   /* ── 멀티플레이 (G.tkwNet): 방장이 보낸 장면 순서대로 (혼자의 run() 은 쓰지 않음) ── */
@@ -202,7 +203,7 @@
   /* ── 설정 · 일시정지 (같은 창: 쪽 'pause' · 'set') ── */
   const QL = [['자동', ''], ['낮음', 'Low'], ['보통', 'Medium'], ['높음', 'High'], ['최고', 'Max']];
   function openMenu(m) {
-    if (m === 'pause' && (!T.on || menu || T.busy)) return; // 장면 카드 중에는 열지 않음 (카드 시계는 실제 시간)
+    if (m === 'pause' && (!T.on || menu === 'pause' || T.busy)) return; // 장면 카드 중에는 열지 않음 (카드 시계는 실제 시간)
     const was = menu; menu = m; ui.menu.style.display = 'grid'; ui.menu.querySelectorAll('.pg').forEach(p => p.hidden = p.dataset.m !== m);
     if (m === 'pause') { const N = NET(), g = !!(N && !N.host); [['cp', !g], ['home', !N], ['room', N && N.host], ['lv', g]].forEach(([c, v]) => { const b = ui.menu.querySelector(`[data-c=${c}]`); b && (b.style.display = v ? '' : 'none'); }); } // 멀티플레이: 방장 = 방으로 돌아가기 · 손님 = 방 나가기
     if (T.on && !was) { if (ngst()) G.keys = {}; else G.paused = true; G.sfx.duck && G.sfx.duck(1); } // 손님: 세계는 그대로 (자리 비움)
@@ -273,7 +274,7 @@
     if (k === 'F11' && app && D.setFullscreen && D.isFullscreen) { e.preventDefault(); try { D.isFullscreen().then(f => D.setFullscreen(!f)).catch(() => { }); } catch (x) { } return; } // PC 앱: 전체 화면 켜기 · 끄기 (앱은 전체 화면으로 시작)
     if (T.cr) { if (k === 'Escape' || k === 'Enter' || k === 'Space') { e.preventDefault(); closeCredits(); } return; }
     if (k === 'Escape') {
-      if (menu) { e.preventDefault(); back(); return; }
+      if (menu) { e.preventDefault(); if (performance.now() - escT < 600) return; back(); return; } // 고정이 풀리며 방금 열린 일시정지를 같은 Esc 로 바로 닫지 않음
       if (T.on && !T.busy) { e.preventDefault(); openMenu('pause'); return; }
       if (home && panel !== 'home') { setPanel('home'); return; }
       return;
@@ -287,7 +288,7 @@
     if (document.pointerLockElement) { if (menu || ui.card.classList.contains('v') && ui.card.querySelector('nav')) try { document.exitPointerLock(); } catch (e) { } return; } // 늦게 잡힌 고정이 메뉴 · 버튼 카드를 가리면 바로 풂
     if (!T.on || menu || T.busy || touch()) return;
     const A = AIR(), air = A && A.on && A.live && A.live();
-    if (air || T.seg === 'base' && G.tkwBase && G.tkwBase.live && G.tkwBase.live()) openMenu('pause');
+    if (air || T.seg === 'base' && G.tkwBase && G.tkwBase.live && G.tkwBase.live()) { escT = performance.now(); openMenu('pause'); }
   });
   document.addEventListener('visibilitychange', () => { if (document.hidden && T.on && !menu && !touch()) openMenu('pause'); });
   // 터치 (mod_touch): 지금 장면이 어떤 조작인지
