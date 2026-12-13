@@ -95,7 +95,7 @@ html.touch #tbr small{display:none}html.touch #tbh{left:calc(72px + var(--sl));b
     ui.r.addEventListener('click', e => { const b = e.target.closest('button[data-r]'); b && call(+b.dataset.r); });
     ui.mk = [];
   }
-  function hudOff() { for (const k of ['h', 'a', 'p', 'r', 'x']) ui[k] && (ui[k].style.display = 'none'); ui.a && (ui.a.className = ''); ui.m && (ui.m.innerHTML = '', ui.mk = []); ui.f && (ui.f.style.opacity = 0); S.flash = 0; } // 붉은 피격 덮개(#tbf)도 끔 (홈 · 하늘 구간 위에 남지 않게)
+  function hudOff() { for (const k of ['h', 'a', 'p', 'r', 'x']) ui[k] && (ui[k].style.display = 'none'); ui.a && (ui.a.className = ''); ui.m && (ui.m.innerHTML = '', ui.mk = []); ui.f && (ui.f.style.opacity = 0); S.flash = 0; EM('off'); } // 붉은 피격 덮개(#tbf)도 끔 (홈 · 하늘 구간 위에 남지 않게)
   let mkN = 0;
   const marker = (p, cls, html) => { // 화면에 표시 (머리 위 ? ! · 목표 ◆)
     const q = G.project(p); if (!q || !(q[2] > 0)) return;
@@ -156,6 +156,7 @@ html.touch #tbr small{display:none}html.touch #tbh{left:calc(72px + var(--sl));b
   }
   const sub = t => G.tkw && G.tkw.sub ? G.tkw.sub(t) : 0;
   const note = (t, d) => O.note && O.note(t, d);
+  const EM = (k, i) => { const R = G.tkwEmb && G.tkwEmb.radio; R && R[k](i); }; // 부대 마크 알림 (mod_tkwemb: reset · call · ok · off — 없으면 그대로)
 
   /* ── 북한군 ── */
   function spawn(kind, seed, gun, mode, a, yaw) {
@@ -422,12 +423,12 @@ html.touch #tbr small{display:none}html.touch #tbh{left:calc(72px + var(--sl));b
     const F = PP().fp; Object.assign(F, { on: 1, gun: 'radio', aim: .55, kick: 0, scope: 0, hide: 0 });
     if (!again) note('무전기 지급', 2.4);
     ui.r.style.display = 'block'; ui.r.querySelectorAll('button').forEach((b, i) => { b.className = ''; b.querySelector('em').textContent = '호출'; });
-    S.radio = [0, 0, 0, 0, 0]; S.rc = -1; obj();
+    S.radio = [0, 0, 0, 0, 0]; S.rc = -1; obj(); EM('reset');
   }
   function call(i, by) {
     if (NG()) { if (S.phase === 'radio' && S.rc < 0 && !S.radio[i] && !S.dead && !TN().away) TN().send('bc', { i }); return; } // 손님: 방장에게 요청 (단추 모습은 사진대로)
     if (S.phase !== 'radio' || S.rc >= 0 || S.radio[i] || (by == null ? S.dead : 0)) return; // by: 요청한 손님 (쓰러지지 않았는지는 받을 때 봄)
-    S.rc = i; S.rt = 0; S.radio[i] = 1; const b = ui.r.querySelectorAll('button')[i]; b.className = 'ing'; b.querySelector('em').textContent = '호출 중…';
+    S.rc = i; S.rt = 0; S.radio[i] = 1; const b = ui.r.querySelectorAll('button')[i]; b.className = 'ing'; b.querySelector('em').textContent = '호출 중…'; EM('call', i);
     G.sfx.play('click', { gain: .9, rate: 1.4 }); G.sfx.play('lock', { gain: .4 });
   }
   function radio(dt) {
@@ -435,7 +436,7 @@ html.touch #tbr small{display:none}html.touch #tbh{left:calc(72px + var(--sl));b
     for (let i = 0; i < 5; i++) if (tap('Digit' + (i + 1)) || tap('Numpad' + (i + 1))) call(i);
     if (NG()) { PP().fp.aim = .55 + (S.rc >= 0 ? .15 * sin(S.t * 6) : 0); return; } // 손님: 호출이 끝나는 것은 방장이 (사진)
     if (S.rc >= 0 && (S.rt += dt) > 1.4) {
-      const i = S.rc, b = ui.r.querySelectorAll('button')[i]; S.radio[i] = 2; S.rc = -1; b.className = 'ok'; b.querySelector('em').textContent = '✓ 응답';
+      const i = S.rc, b = ui.r.querySelectorAll('button')[i]; S.radio[i] = 2; S.rc = -1; b.className = 'ok'; b.querySelector('em').textContent = '✓ 응답'; EM('ok', i);
       G.sfx.play('ping', { gain: .5 }); obj();
       if (S.radio.every(x => x === 2)) { S.phase = 'done'; S.dnT = S.t; note('모든 부대 호출 완료', 2.4); } // 2.2초 뒤 onDone 은 update 가 게임 시계로
     }
@@ -730,7 +731,7 @@ html.touch #tbr small{display:none}html.touch #tbh{left:calc(72px + var(--sl));b
     }
     if (S.phase === 'radio' || S.phase === 'done') {
       const bs = ui.r.querySelectorAll('button'); let ch = 0;
-      for (let i = 0; i < 5; i++) { const x = (L.rd >> 2 * i) & 3; if (x === S.radio[i]) continue; ch = 1; if (x === 1) G.sfx.play('click', { gain: .9, rate: 1.4 }); if (x === 2) G.sfx.play('ping', { gain: .5 }); S.radio[i] = x; const b = bs[i]; b.className = x === 2 ? 'ok' : x === 1 ? 'ing' : ''; b.querySelector('em').textContent = x === 2 ? '✓ 응답' : x === 1 ? '호출 중…' : '호출'; }
+      for (let i = 0; i < 5; i++) { const x = (L.rd >> 2 * i) & 3; if (x === S.radio[i]) continue; ch = 1; if (x === 1) G.sfx.play('click', { gain: .9, rate: 1.4 }); if (x === 2) G.sfx.play('ping', { gain: .5 }); S.radio[i] = x; const b = bs[i]; b.className = x === 2 ? 'ok' : x === 1 ? 'ing' : ''; b.querySelector('em').textContent = x === 2 ? '✓ 응답' : x === 1 ? '호출 중…' : '호출'; x && EM(x === 2 ? 'ok' : 'call', i); }
       S.rc = L.rc; ch && obj();
     }
     /* 고선옥 */

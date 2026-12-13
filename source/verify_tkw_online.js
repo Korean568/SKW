@@ -21,7 +21,7 @@ if (!SIG) { console.log('SKW_SIG 가 없습니다 (peer · express 를 설치한
 const { ExpressPeerServer } = require(SIG + '/node_modules/peer'), express = require(SIG + '/node_modules/express'), http = require('http');
 const FLAGS = ['--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--autoplay-policy=no-user-gesture-required', '--allow-loopback-in-peer-connection'];
 const STEP = `{const dt=.05;G.time+=dt;G.dt=G.paused?0:dt;G.frame++;G.lights.length=0;if(!G.paused)for(const m of G.order)m.update&&m.update(dt);for(const k of ['people','tkwbase','tkwair','tkwnet'])G.mods[k]&&G.mods[k].prepare&&G.mods[k].prepare();}`;
-const TMODS = 'gpu,sky,post,mesh,fx,audio,i18n,people,guns,arms,ruins,touch,enui,enarms,net,tkw,tkwmap,tkwbase,tkwair,tkwnet,entkw,entkwair,entkwnet';
+const TMODS = 'gpu,sky,post,mesh,fx,audio,i18n,people,guns,arms,ruins,touch,enui,enarms,net,tkwemb,tkw,tkwmap,tkwbase,tkwair,tkwnet,entkw,entkwair,entkwnet';
 const only = process.argv.slice(2).filter(a => !a.startsWith('--')), want = k => !only.length || only.includes(k);
 const SPY = seed => `(()=>{let s=${seed};const nx=()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};Math.random=nx;
   window.__n={ws:0,pc:0,dc:0,big:0,tx:0};const W=window.WebSocket;window.WebSocket=class extends W{constructor(...a){super(...a);__n.ws++;}send(x){const n=typeof x==='string'?new TextEncoder().encode(x).length:x.byteLength;n>1100&&__n.big++;return super.send(x);}};
@@ -96,6 +96,10 @@ const SHOT = (process.env.TKW_SHOT || require('path').join(require('os').tmpdir(
     }
     return null;
   };
+  /* 부대 마크 (mod_tkwemb): 역할 카드에 나온 마크 기록 · 무전 알림 상태 */
+  const embSpy = p => ev(p, () => { if (window.__ec) return 1; window.__ec = []; new MutationObserver(rs => { for (const r of rs) for (const n of r.addedNodes) if (n.nodeType === 1 && n.matches('img.tke-c')) __ec.push(n); }).observe(document.querySelector('#tkcard'), { childList: true }); return 1; });
+  const embCards = p => ev(p, () => (window.__ec || []).map(n => n.dataset.emb + '|' + n.alt + '|' + n.naturalWidth).join(',')); // 마크|alt|그림 너비 (나온 순서)
+  const EMK = ['808:제808특수임무대', 'sdt:군사경찰 특수임무대 (SDT)', 'sou:경찰특공대 (SOU)', 'cia:CIA', 'fbi:FBI'], EME = ['808:808th Special Mission Unit', 'sdt:Military Police SDT', 'sou:Police SOU', 'cia:CIA', 'fbi:FBI'];
   const cardTxt = p => ev(p, () => { const c = document.querySelector('#tkcard'); return c && c.classList.contains('v') ? { t: c.innerText.replace(/\s+/g, ' ').trim(), n: c.querySelectorAll('nav button').length } : null; });
 
   try {
@@ -154,14 +158,26 @@ const SHOT = (process.env.TKW_SHOT || require('path').join(require('os').tmpdir(
       await ev(P, () => G.tkwBase.dbg.calm());
       await ev(P, () => { G.tkwBase.dbg.all(); const X = G.tkwMap.EXTRACT; G.tkwBase.dbg.tp(X[0], X[2]); });
       chk(await until([P], P, () => G.tkwBase.S.phase === 'radio', null, 60), 'solo: 정보 5개 → 탈출 → 무전');
-      for (let i = 0; i < 5; i++) { await ev(P, i => G.tkwBase.dbg.call(i), i); await tick([P], 8, 4, 20); }
+      await embSpy(P);
+      chk(await ev(P, () => document.querySelectorAll('#tbr h4 .tke-s img[data-emb]').length === 5 && [...document.querySelectorAll('#tbr .tke-s i')].every(i => !i.className)), 'solo: 무전기 창 제목 줄에 부대 마크 칸 5개 (모두 흐림)');
+      await ev(P, () => G.tkwBase.dbg.call(0)); await tick([P], 1, 2, 20);
+      const sp0 = await ev(P, () => { const e = document.querySelector('#tke .p'), m = e && e.querySelector('img'); return e ? [m.dataset.emb, m.alt, e.querySelector('b').textContent, document.querySelector('#tbr .tke-s i').className] : null; });
+      chk(sp0 && sp0.join() === '808,제808특수임무대 마크,제808특수임무대,ing', `solo: 호출하면 늑대 마크 알림 (${JSON.stringify(sp0)})`);
+      await tick([P], 8, 4, 20);
+      for (let i = 1; i < 5; i++) { await ev(P, i => G.tkwBase.dbg.call(i), i); await tick([P], 8, 4, 20); }
+      const se = await until([P], P, () => G.tkwEmb.radio.dbg().slots.join() === 'ok,ok,ok,ok,ok' ? G.tkwEmb.radio.dbg() : 0, null, 40, 1);
+      chk(se && se.shown.join() === '1,1,1,1,1' && se.log.join() === EMK.join(), `solo: 다섯 부대 마크 알림 한 번씩 → 칸 5개 채움 (${JSON.stringify(se && [se.shown, se.slots, se.log])})`);
       if (process.env.DBG) console.log(JSON.stringify(await ev(P, () => [G.tkwBase.dbg.state(), G.tkw.seg, document.querySelector('#tkcard').innerText])));
       chk(await until([P], P, () => G.tkw.seg === 'heli' && G.tkwAir.on, null, 200, 2), 'solo: 다섯 부대 호출 → 헬기 구간');
+      chk(/^808\|제808특수임무대 마크\|256$/.test(await embCards(P)), `solo: 헬기 역할 카드에 늑대 마크 (${await embCards(P)})`);
       if (process.env.DBG) console.log(JSON.stringify(await ev(P, () => [G.tkwBase.dbg.state(), G.tkw.seg, G.tkwAir.on, document.querySelector('#tkcard').innerText, G.errors])));
       await ev(P, () => G.tkwAir.dbg.jump('land'));
       chk(await until([P], P, () => G.tkw.seg === 'nuke' && G.tkwAir.on, null, 600, 4), 'solo: 착륙 → 핵 구간');
+      chk((await embCards(P)).split(',')[1] === 'cia|CIA 마크|256', `solo: 핵 역할 카드에 CIA 마크 (${await embCards(P)})`);
       await ev(P, () => G.tkwAir.dbg.jump('boom'));
       chk(await until([P], P, () => G.tkw.cr === 1, null, 900, 4), 'solo: 핵 → 끝 카드 → 크레딧');
+      const cu = await ev(P, () => [...document.querySelectorAll('#tkc .tke-u span')].map(s => s.querySelector('img').dataset.emb + ':' + s.querySelector('b').textContent).join());
+      chk(cu === EMK.join() && (await embCards(P)).split(',').length === 2, `solo: 크레딧 등장인물에 부대 마크 줄 · 끝 카드에는 마크 없음 (${cu})`);
       await click(P, '#tkc .sk');
       chk(await until([P], P, () => !G.tkw.cr && getComputedStyle(document.querySelector('#ov')).display !== 'none', null, 50), 'solo: 크레딧 건너뛰기 → 처음 화면');
       const r2 = await ev(P, () => ({ ws: __n.ws, pc: __n.pc }));
@@ -404,11 +420,17 @@ const SHOT = (process.env.TKW_SHOT || require('path').join(require('os').tmpdir(
       for (const [p, k] of [[A, 1], [B, 2]]) await ev(p, k => { const X = G.tkwMap.EXTRACT; G.tkwBase.dbg.place([X[0] + k, 0, X[2]], 0); }, k);
       chk(await untilAll(L, () => G.tkwBase.S.phase === 'radio', null, 60), 'base: 모두 모임 → 세 페이지 무전');
       /* 무전: A · B · H · A · B */
+      for (const p of L) await embSpy(p);
       let rr = true;
       for (const [p, i] of [[A, 0], [B, 1], [H, 2], [A, 3], [B, 4]]) { await until(L, p, i => G.tkwBase.S.rc < 0 && !G.tkwBase.S.radio[i], i, 40); await ev(p, i => G.tkwBase.dbg.callR(i), i); rr = rr && !!(await until(L, H, i => G.tkwBase.S.radio[i] === 2, i, 60, 2)); } // 부르는 쪽 사진이 '호출 중 없음' 일 때
       chk(rr, 'base: 누구나 무전 (A · B · H · A · B)');
       const rb = await until(L, B, () => G.tkwBase.S.radio.join() === '2,2,2,2,2' && document.querySelectorAll('#tbr button.ok').length === 5, null, 20); chk(!!rb, `base: B 무전 단추 사진대로 (${await ev(B, () => G.tkwBase.S.radio.join())})`);
+      for (const p of L) { // 부대 마크 알림: 누가 부르든 세 페이지 모두 (B 영어)
+        const e = await until(L, p, () => G.tkwEmb.radio.dbg().slots.join() === 'ok,ok,ok,ok,ok' ? G.tkwEmb.radio.dbg() : 0, null, 40, 1), en = p === B;
+        chk(e && e.shown.every(x => x >= 1) && e.log.slice(0, 5).join() === (en ? EME : EMK).join() && e.alt[0] === (en ? '808th Special Mission Unit emblem' : '제808특수임무대 마크'), `base: ${p.nm} 호출마다 부대 마크 알림 → 칸 5개 채움${en ? ' (영어)' : ''} (${JSON.stringify(e && [e.shown, e.slots, e.log, e.alt[0]])})`);
+      }
       chk(await untilAll(L, () => G.tkw.seg === 'heli', null, 250, 2), 'base: 호출 완료 → 모두 헬기 구간');
+      for (const p of L) { const c = await embCards(p); chk(c.split(',')[0] === (p === B ? '808|808th Special Mission Unit emblem|256' : '808|제808특수임무대 마크|256'), `base: ${p.nm} 헬기 역할 카드에 늑대 마크 (${c})`); }
       /* 실패 → 체크포인트에서 다시 */
       await ev(H, () => G.tkwNet.dbg.go('base'));
       chk(await untilAll(L, () => G.tkw.seg === 'base' && G.tkwBase.live() && !G.tkw.busy, null, 250), 'base: go(base) → 모두 기지');
@@ -485,10 +507,14 @@ const SHOT = (process.env.TKW_SHOT || require('path').join(require('os').tmpdir(
       chk(await untilAll(L, () => G.tkw.seg === 'heli' && G.tkwAir.on, null, 250, 2), 'flow: go(heli) → 모두 헬기');
       await enScan(B, '헬기');
       await ev(H, () => G.tkwAir.dbg.jump('land'));
+      for (const p of L) await embSpy(p);
       chk(await untilAll(L, () => G.tkw.seg === 'nuke' && G.tkwAir.on, null, 600, 3), 'flow: 방장 착륙 → 모두 핵');
+      for (const p of L) { const c = await embCards(p); chk(c === (p === B ? 'cia|CIA emblem|256' : 'cia|CIA 마크|256'), `flow: ${p.nm} 핵 역할 카드에 CIA 마크 (${c})`); }
       await enScan(B, '핵');
       await ev(H, () => G.tkwAir.dbg.jump('boom'));
       chk(await untilAll(L, () => G.tkw.cr === 1, null, 900, 3), 'flow: 방장 핵 → 끝 카드 → 모두 크레딧');
+      const cuB = await ev(B, () => [...document.querySelectorAll('#tkc .tke-u span')].map(s => s.querySelector('img').alt + ':' + s.querySelector('b').textContent).join(' / '));
+      chk(cuB === EME.map(x => { const n = x.split(':')[1]; return n + ' emblem:' + n; }).join(' / '), `flow: B 크레딧 부대 마크 줄 영어 (${cuB})`);
       await click(A, '#tkc .sk');
       chk(await until(L, A, () => G.tkwNet.ui.scr === 'room' && /방장이 시작하기를 기다리는 중/.test(document.querySelector('#tkl section[data-s=room] .wt').innerText), null, 60), 'flow: A 크레딧 건너뛰기 → 방 화면 (방장이 시작하기를 기다리는 중)');
       await click(H, '#tkc .sk');

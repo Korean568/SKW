@@ -55,6 +55,7 @@ if (G.i18n) {
   G.i18n.re([
     [/^중요정보 (\d)\/5$/, 'Intel $1/5'],
     [/^호출 (\d)\/5$/, 'Called $1/5'],
+    [/^(.+) 마크$/, (m, a) => (G.i18n.D.get(a.trim()) || a) + ' emblem'], // 부대 마크 그림의 alt (mod_tkwemb)
     [/^탈출 지점까지 (\d+) m$/, 'Extraction point: $1 m'],
     [/^탈출 지점 · (\d+) m$/, 'Extraction · $1 m'],
     [/^경보 발령 · (\d+)초$/, 'ALARM · $1s'],
