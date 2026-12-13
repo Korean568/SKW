@@ -163,10 +163,15 @@ const SHOT = (process.env.TKW_SHOT || require('path').join(require('os').tmpdir(
       await ev(P, () => G.tkwBase.dbg.call(0)); await tick([P], 1, 2, 20);
       const sp0 = await ev(P, () => { const e = document.querySelector('#tke .p'), m = e && e.querySelector('img'); return e ? [m.dataset.emb, m.alt, e.querySelector('b').textContent, document.querySelector('#tbr .tke-s i').className] : null; });
       chk(sp0 && sp0.join() === '808,제808특수임무대 마크,제808특수임무대,ing', `solo: 호출하면 늑대 마크 알림 (${JSON.stringify(sp0)})`);
+      const sl0 = await ev(P, () => { const b = G.tkwEmb.radio.dbg().box[0], x = document.querySelector('#tbx').getBoundingClientRect(), cx = x.left + x.width / 2, cy = x.top + x.height / 2, ov = s => { const e = document.querySelector(s), r = e && e.offsetParent && e.getBoundingClientRect(); return !!r && b[0] < r.right && r.left < b[2] && b[1] < r.bottom && r.top < b[3]; }; return { b, vw: innerWidth + 'x' + innerHeight, fit: b[0] >= 8 && b[1] >= 8 && b[2] <= innerWidth - 8 && b[3] <= innerHeight - 8, d: Math.round(Math.max(b[0] - cx, cx - b[2], b[1] - cy, cy - b[3])), hud: ['#tbr', '#tko', '#tbh'].filter(ov) }; });
+      chk(sl0.d >= 40 && !sl0.hud.length && sl0.fit, `solo: 알림이 조준점 둘레 40 px · 무전기 창 · 목표 · 체력 HUD 를 가리지 않음 (${JSON.stringify(sl0)})`); // 1280x720: 무전기 창 왼쪽은 조준점에 걸림 → 창 아래
       await tick([P], 8, 4, 20);
       for (let i = 1; i < 5; i++) { await ev(P, i => G.tkwBase.dbg.call(i), i); await tick([P], 8, 4, 20); }
       const se = await until([P], P, () => G.tkwEmb.radio.dbg().slots.join() === 'ok,ok,ok,ok,ok' ? G.tkwEmb.radio.dbg() : 0, null, 40, 1);
       chk(se && se.shown.join() === '1,1,1,1,1' && se.log.join() === EMK.join(), `solo: 다섯 부대 마크 알림 한 번씩 → 칸 5개 채움 (${JSON.stringify(se && [se.shown, se.slots, se.log])})`);
+      const so = await ev(P, () => { const R = G.tkwEmb.radio; R.reset(); const z = R.dbg(); R.call(4); R.call(1); const a = R.dbg(); R.ok(4); R.ok(1); for (const i of [0, 2, 3]) R.ok(i); return { z: [z.shown.join(''), z.log.length, z.slots.join()].join('|'), on: a.on.join(), fly: a.fly.join() }; }); // 손님 사진 순서: FBI 응답과 SDT 호출이 한 사진에 (호출 먼저)
+      const so2 = await until([P], P, () => { const d = G.tkwEmb.radio.dbg(); return !d.on.length && d.slots.join() === 'ok,ok,ok,ok,ok' ? d : 0; }, null, 40, 1);
+      chk(so.z === '00000|0|,,,,' && so.on === 'fbi,sdt' && so.fly === 'fbi' && so2 && so2.shown.join() === '0,1,0,0,1' && so2.log.join() === 'fbi:FBI,sdt:군사경찰 특수임무대 (SDT)', `solo: reset 은 기록도 새로 · 다음 호출은 앞 알림 (응답이 늦게 와도) 을 바로 칸으로 · 겹치지 않음 (${JSON.stringify([so, so2 && [so2.shown, so2.slots, so2.log]])})`);
       if (process.env.DBG) console.log(JSON.stringify(await ev(P, () => [G.tkwBase.dbg.state(), G.tkw.seg, document.querySelector('#tkcard').innerText])));
       chk(await until([P], P, () => G.tkw.seg === 'heli' && G.tkwAir.on, null, 200, 2), 'solo: 다섯 부대 호출 → 헬기 구간');
       chk(/^808\|제808특수임무대 마크\|256$/.test(await embCards(P)), `solo: 헬기 역할 카드에 늑대 마크 (${await embCards(P)})`);
