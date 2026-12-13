@@ -72,7 +72,7 @@
     const at = s => ['base', 'heli', 'nuke'].indexOf(from) <= ['base', 'heli', 'nuke'].indexOf(s);
     try {
       if (at('base')) {
-        await card([['스토리 · 대한민국편', 'k'], ['북한 기지 : 고선옥을 찾아서', 'b'], ['플레이어 · 국정원 요원 김민수', 's'], ['K5 권총 · 주먹 · 청산가리 주사기', 'x']], { hold: 3.4, mid: () => { if (T.on) baseStart(); } });
+        await card([['스토리 · 대한민국편', 'k'], ['북한 기지 : 고선옥을 찾아서', 'b'], ['플레이어 · 국정원 요원 김민수', 's'], ['K2 소총 · K5 권총 · 주먹 · 청산가리 주사기', 'x']], { hold: 3.4, mid: () => { if (T.on) baseStart(); } });
         await new Promise(res => { T._baseDone = res; });
         if (!T.on) return;
       }
@@ -111,7 +111,7 @@
   const NET0 = () => G.tkwNet || null, NET = () => G.tkwNet && G.tkwNet.inRoom && G.tkwNet.play ? G.tkwNet : null;
   const ngst = () => !!(G.tkwNet && G.tkwNet.guest && G.tkwNet.play); // 손님이 함께 진행 중: 내 일시정지 · 세로 화면이 세계를 멈추지 않음 (자리 비움)
   const crOff = () => { if (!T.cr) return; T.cr = 0; crT && cancelAnimationFrame(crT); ui.cr.style.display = 'none'; }; // 크레딧을 조용히 닫음
-  const LN = { base: cs => [['스토리 · 대한민국편', 'k'], ['북한 기지 : 고선옥을 찾아서', 'b'], ['플레이어 · 국정원 요원 · ' + cs, 's'], ['K5 권총 · 주먹 · 청산가리 주사기', 'x']],
+  const LN = { base: cs => [['스토리 · 대한민국편', 'k'], ['북한 기지 : 고선옥을 찾아서', 'b'], ['플레이어 · 국정원 요원 · ' + cs, 's'], ['K2 소총 · K5 권총 · 주먹 · 청산가리 주사기', 'x']],
     heli: cs => [['역할 변경', 'k'], ['제808특수임무대', 'b'], ['헬리콥터 탑승', 's'], [cs, 'x']], nuke: cs => [['역할 변경', 'k'], ['CIA 요원', 'b'], [cs, 'x']] };
   let ngo = null; // 지금 장면 {seg, e 판, cp, st 구간 시작함, cd 카드 떠 있음, fail} — 구간을 시작하기 전에 온 다시 하기 · 카드 중에 온 실패는 카드를 닫지 않고 맞춤 (늦게 온 친구)
   const gOut = (g, ok) => { g.cd = 0; if (!ok || !g.fail) return; const f = g.fail; g.fail = ''; T.netFail(f); }; // 카드가 걷힐 때: 카드 중에 온 실패를 이제 보임
@@ -243,7 +243,7 @@
       + `<section><h3>연출</h3><h4>스토리 기획</h4><p class=n>조*준</p></section>`
       + `<section><h3>이야기</h3><p class=c>북한 기지 : 고선옥을 찾아서<span><i> · </i>대한민국편</span></p><p class=c>헬기 출격<span><i> · </i>제808특수임무대</span></p><p class=c>스텔스 폭격기<span><i> · </i>CIA 요원</span></p></section>`
       + `<section><h3>등장인물</h3>${CAST.map(([n, r, pl]) => `<div class=r><b>${esc(n)}</b><small>${pl ? '<em>플레이어</em>' : ''}${r ? `<span>${esc(r)}</span>` : ''}</small></div>`).join('')}</section>`
-      + `<section><h3>등장 무기</h3><div class=w><span>K5 권총</span><span>주먹</span><span>청산가리 주사기</span><span>무전기</span><span>M134 미니건</span><span>플레어</span><span>핵폭탄</span></div></section>`
+      + `<section><h3>등장 무기</h3><div class=w><span>K2 소총</span><span>K5 권총</span><span>주먹</span><span>청산가리 주사기</span><span>무전기</span><span>M134 미니건</span><span>플레어</span><span>핵폭탄</span></div></section>`
       + `<section><h3>만든 방법</h3><p class=m>자체 제작 WebGPU 엔진</p><p class=m>모델 · 텍스처 · 음악 · 효과음은 모두 코드로 만들었습니다</p></section>`
       + `<div class=ty><p>플레이해 주셔서 감사합니다</p><small>© 2026 CLKKY STUDIO</small></div>`;
     c.style.display = 'block'; c.classList.remove('out'); const inr = c.querySelector('.in'); inr.style.transform = 'translateY(100vh)';
@@ -339,7 +339,7 @@
 #tkm{position:absolute;inset:0;z-index:7;display:none;place-content:center;background:#000d;color:#e8edf2;pointer-events:auto;font-family:system-ui,'Malgun Gothic',sans-serif}
 #tkm .pg{min-width:min(560px,86vw)}#tkm h2{margin:0 0 .6em;font:800 clamp(24px,3vw,40px) system-ui,'Malgun Gothic',sans-serif;letter-spacing:.2em}
 #tkm .row{display:grid;grid-template-columns:8.5em 1fr;align-items:center;gap:.8em;margin:.55em 0;font-size:15px}#tkm .row>span{color:#9fb1c4;letter-spacing:.08em}
-#tkm .row div{display:flex;flex-wrap:wrap;gap:.35em;align-items:center}#tkm .row div button{font-size:14px;padding:.35em .9em;border:1px solid #fff3;border-radius:6px;letter-spacing:.06em}#tkm .row div button.on{background:#e8edf2;color:#0b0f14;border-color:#fff}
+#tkm .row div{display:flex;flex-wrap:wrap;gap:.35em;align-items:center}#tkm .row div button{font-size:14px;padding:.35em .9em;border:1px solid #fff3;border-radius:6px;letter-spacing:.06em}#tkm .row div button.on{background:#e8edf2;color:#0b0f14;border-color:#fff}#tkm .row div i.ez{font-style:normal;font-size:14px;padding:.35em .9em;border:1px solid #fff;border-radius:6px;letter-spacing:.06em;background:#e8edf2;color:#0b0f14}
 #tkm input[type=range]{width:min(260px,40vw);accent-color:#c9302c}#tkm output{min-width:3.5em;color:#c9d2db;font:13px ui-monospace,monospace}
 #tkm .bk{margin-top:1.2em}
 #tkc{position:absolute;inset:0;z-index:8;display:none;overflow:hidden;background:#000;color:#e8edf2;text-align:center;pointer-events:auto;font-family:system-ui,'Malgun Gothic',sans-serif}
@@ -373,6 +373,7 @@ html.touch #tkm button{min-height:44px}html.touch #ov.tkh .k{display:none}html.t
         `<div class=pg data-m=pause hidden><h2>일시정지</h2><nav style="display:grid;justify-items:start"><button data-c=res>계속하기</button><button data-c=set>설정</button><button data-c=cp>체크포인트에서 다시</button><button data-c=home>처음 화면으로</button><button data-c=room style="display:none">방으로 돌아가기</button><button data-c=lv style="display:none">방 나가기</button></nav></div>`
         + `<div class=pg data-m=cf hidden><h2></h2><nav style="display:grid;justify-items:start"><button data-c=cfy></button><button data-c=cfn>돌아가기</button></nav></div>`
         + `<div class=pg data-m=set hidden><h2>설정</h2>`
+        + `<div class=row><span>난이도</span><div><i class=ez>쉬움</i></div></div>` // 언제나 쉬움 (고를 수 없음 — 혼자 · 함께 모두)
         + `<div class=row><span>그래픽</span><div>${QL.map(([n, q]) => `<button data-q="${q}">${n}</button>`).join('')}</div></div>`
         + `<div class=row><span>소리</span><div><input type=range min=0 max=1 step=.05 data-k=vol><output></output></div></div>`
         + `<div class=row><span>${'마우스 감도'}</span><div><input type=range min=.3 max=3 step=.1 data-k=sens><output></output></div></div>`

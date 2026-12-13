@@ -1,9 +1,11 @@
 /* 제 3차 한국전쟁 (TKW) 멀티플레이 검증 — 방장 H + 손님 A (ko) · B (en) · V (다른 버전 → 다시 열기) · S (SKW 페이지) · C (늦게 참가) · 로컬 PeerJS 신호 서버 */
 /*   cd source && flock <잠금> env SKW_SIG=<peer · express 를 설치한 폴더 (저장소 밖)> NODE_PATH=$(npm root -g) [TKW_SHOT=<사진 폴더>] node verify_tkw_online.js [solo|room|base|flow|heli|nuke|edge] (인자 없으면 전부) */
 /*   신호 서버 준비 (한 번): mkdir -p <폴더> && cd <폴더> && npm init -y && npm i peer@1.0.2 express */
-/* solo: 혼자 하는 TKW 는 연결을 하나도 만들지 않음 (WebSocket · RTCPeerConnection 0 · G.net 'off' · #tkl 숨김 · 세션 저장 없음) + 혼자 끝까지 (기지 → 헬기 → 핵 → 끝 → 크레딧 → 처음 화면) */
+/* solo: 혼자 하는 TKW 는 연결을 하나도 만들지 않음 (WebSocket · RTCPeerConnection 0 · G.net 'off' · #tkl 숨김 · 세션 저장 없음) + 혼자 끝까지 (기지 → 헬기 → 핵 → 끝 → 크레딧 → 처음 화면) · */
+/*       언제나 쉬움 · 시작 장비 (1 K2 · 2 K5 · 3 주먹 · 4 주사기 ∞) · 쏘고 재장전해도 예비 그대로 · 던진 주사기 10 m → 조용히 처치 · 벽 너머로 던지면 벽에 막힘 · 주사기 수 그대로 */
 /* room: 방 만들기 · 참가 · 영어 손님 로비 · 다른 버전 거절 · 가득 참 (최대 4명은 TKW 문) · SKW 방과 섞이지 않음 · 내보내기 · 나가기 · 방장이 닫음 */
-/* base: 같이 시작 · 북한군 맞춤 (손님은 AI 없음) · 친구 모습 · 꼬리표 · 총알이 친구를 지나감 · 손님 처치 · 주먹 기절 · 주사기 (받음 · 거절) · 시야 · 경보 · 피해 (tdm) · */
+/* base: 같이 시작 · 모두 시작 장비 K2 · K5 · 북한군 맞춤 (손님은 AI 없음) · 친구 모습 · 꼬리표 · 총알이 친구를 지나감 · 손님 처치 · 주먹 기절 · 주사기 (찌름 · 알아챈 적도 · 수 그대로) · */
+/*       손님이 던진 주사기 → 방장 판정 (bj → bk · 다른 손님에게 bd) · 벽 너머로 던지면 막힘 · 시야 · 경보 · 피해 (tdm) · */
 /*       총소리 경보 · 정보 · 쓰러짐 → 10초 뒤 친구 곁 · 방장 혼자 쓰러짐 · 탈출 (모두 6 m) · 무전 (누구나) → 헬기 · 실패 → 체크포인트 · 일시정지 · 늦게 참가 · 방장이 나감 */
 /* flow: 헬기 → 핵 → 끝 카드 → 크레딧 → 방 화면 (손님은 먼저 기다림) → 다시 시작 */
 /* heli: 편대 자리 · 꼬리표 · 손님 문짝 총 (터치) → 방장 판정 (ak) · 친구 총 모습 · 피해 (gn · rk) · 쓰러짐 → 10초 뒤 자리 · 모두 쓰러짐 → 실패 카드 (방장만 단추) · */
@@ -79,6 +81,21 @@ const SHOT = (process.env.TKW_SHOT || require('path').join(require('os').tmpdir(
       const e = await errs(p); chk(!e.length, `${tag} ${p.nm}: 오류 없음${e.length ? ' ' + JSON.stringify(e.slice(0, 3)) : ''}`);
     }
   };
+  const SPOT = ({ d, wall, post, not }) => { // 던지기 자리: 살아 있는 보초 i 에서 d m (뒤부터 둘레) · wall = 눈 → 몸 사이에 벽 · 아니면 훤히 보이고 다른 사람이 줄에 없음
+    const E = G.tkwBase.dbg.E(), M = G.tkwMap, ok = e => !e.P.dead && e.st !== 'dead' && e.st !== 'ko';
+    for (let i = 0; i < E.length; i++) {
+      const e = E[i]; if (!ok(e) || (not || []).includes(i) || (post && e.mode !== 'post')) continue; const b = [e.P.p[0], e.P.p[1] + 1.15, e.P.p[2]];
+      for (let k = 0; k < 24; k++) for (const dd of d) {
+        const a = (e.mode === 'post' ? e.hy : e.P.yaw) + Math.PI + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * Math.PI / 12, q = [e.P.p[0] + Math.sin(a) * dd, 0, e.P.p[2] + Math.cos(a) * dd]; q[1] = M.ground(q[0], q[2]);
+        const c = q.slice(); M.collide(c, .35); if (Math.hypot(c[0] - q[0], c[2] - q[2]) > .01) continue;
+        const eye = [q[0], q[1] + 1.62, q[2]], dv = V3.sub(b, eye), L = Math.hypot(...dv), t = M.solid(eye, V3.mul(dv, 1 / L), L);
+        const ax = b[0] - q[0], az = b[2] - q[2], l2 = ax * ax + az * az, near = o => { const u = Math.max(0, Math.min(1, ((o.P.p[0] - q[0]) * ax + (o.P.p[2] - q[2]) * az) / l2)); return Math.hypot(q[0] + ax * u - o.P.p[0], q[2] + az * u - o.P.p[2]) < 1.2; };
+        if (E.some((o, j) => j !== i && ok(o) && near(o))) continue; // 줄 위에 다른 보초
+        if (wall ? t > 1.2 && t < L - 1.2 : t >= L - .05 && M.see(eye, b)) { if (e.mode !== 'post') e.wait = 9; return { i, p: q, yaw: Math.atan2(b[0] - q[0], b[2] - q[2]), L: +L.toFixed(1), t: +t.toFixed(1), m: e.mode }; } // 걷는 보초는 잠깐 멈춤 (그 자리에서 둘러봄)
+      }
+    }
+    return null;
+  };
   const cardTxt = p => ev(p, () => { const c = document.querySelector('#tkcard'); return c && c.classList.contains('v') ? { t: c.innerText.replace(/\s+/g, ' ').trim(), n: c.querySelectorAll('nav button').length } : null; });
 
   try {
@@ -92,6 +109,49 @@ const SHOT = (process.env.TKW_SHOT || require('path').join(require('os').tmpdir(
       chk(r.ws === 0 && r.pc === 0 && r.st === 'off', `solo: 연결 없음 (ws ${r.ws} · pc ${r.pc} · ${r.st})`);
       chk(r.tkl === 'none' && !r.on && r.net === '', `solo: #tkl 숨김 · G.tkwNet.on 거짓 · 기지는 혼자 (${r.tkl})`);
       chk(!r.ss.includes('tkw-net') && !r.ss.includes('skw-net'), `solo: 세션 저장 없음 (${JSON.stringify(r.ss)})`);
+      /* 언제나 쉬움 · 시작 장비 · 무한 탄창 · 던지는 주사기 (혼자) */
+      const ez = await ev(P, () => [G.tkwBase.EZ.see, G.tkwBase.EZ.calm, G.tkwAir.EZ.sm.join('/'), G.tkwAir.EZ.rk]);
+      chk(ez.join() === '0.8,25,14/6,5', `solo: 난이도 언제나 쉬움 (시야 ×${ez[0]} · 경보 ${ez[1]}초 · 미사일 ${ez[2]} · 로켓 ${ez[3]})`);
+      const ld = await ev(P, () => { const s = G.arms.dbg.state(); return { slot: s.slot.join(), id: s.id, syr: s.ut.syr, sl: G.arms.slots().map(x => x.t).join('|'), hud: document.querySelector('#wh').innerText.replace(/\s+/g, ' ') }; });
+      chk(ld.slot === 'k2,k5,,' && ld.id === 'k2' && ld.syr > 0 && /^K2\|K5\|주먹\|주사기 ×∞$/.test(ld.sl) && /∞/.test(ld.hud), `solo: 시작 장비 1 K2 · 2 K5 · 3 주먹 · 4 주사기 ∞ · 손에 K2 · HUD ∞ (${JSON.stringify(ld)})`);
+      await ev(P, () => { const S = G.tkwMap.START; G.tkwBase.dbg.place(S.p.slice(), S.yaw); return 1; }); await tick([P], 4, 1);
+      const am = {}; for (const [sl, id] of [[0, 'k2'], [1, 'k5']]) {
+        const a0 = await ev(P, ([sl, id]) => { const a = G.arms; a.dbg.sel(sl); const c = a.W[id].cal, p0 = a.inv.pool[c] | 0, n = a.dbg.fire(60); return { n, p0, c, m: a.inv.mag[id] | 0 }; }, [sl, id]);
+        await ev(P, () => { G.keys.KeyR = true; }); await tick([P], 2, 1); await ev(P, () => { G.keys.KeyR = false; });
+        const a1 = await until([P], P, ([id, c]) => G.arms.st.rl > 0 ? 0 : { m: G.arms.inv.mag[id] | 0, p: G.arms.inv.pool[c] | 0, hud: document.querySelector('#wh').innerText.replace(/\s+/g, ' ') }, [id, a0.c], 80, 1);
+        am[id] = { ...a0, ...a1 };
+      }
+      chk(am.k2.n === 30 && am.k2.m === 30 && am.k2.p === am.k2.p0 && am.k5.n > 5 && am.k5.m >= am.k5.n && am.k5.p === am.k5.p0 && / \/ ∞/.test(am.k5.hud), `solo: K2 · K5 탄창을 비우고 R → 다시 가득 · 예비 그대로 · HUD ∞ (${JSON.stringify(am)})`);
+      await ev(P, () => G.tkwBase.dbg.calm());
+      const throwAt = async (p, L, sp, me) => { // 자리 sp 로 가서 보초 sp.i 몸을 겨눠 던짐 → 처치 기다림
+        await ev(p, sp => { G.tkwBase.dbg.place(sp.p, sp.yaw); return 1; }, sp); await tick(L, 4, 1);
+        const s0 = await ev(p, () => G.arms.inv.ut.syr), r = await ev(p, i => G.tkwBase.dbg.syr(i), sp.i), fl = await ev(p, () => G.tkwBase.dbg.darts().length);
+        return { r, s0, fl };
+      };
+      let sp = await ev(P, SPOT, { d: [10, 9, 11, 8, 12], post: 1 }) || await ev(P, SPOT, { d: [10, 9, 11, 8, 12] });
+      chk(!!sp, `solo: 10 m 던질 자리 찾음 (${JSON.stringify(sp)})`);
+      if (sp) {
+        await ev(P, i => G.tkwBase.dbg.see(i, 0, false), sp.i);
+        const t1 = await throwAt(P, [P], sp);
+        const dead = await until([P], P, i => G.tkwBase.dbg.E()[i].st === 'dead', sp.i, 30);
+        const z = await ev(P, i => ({ lg: G.tkwBase.dbg.log().join(), syr: G.arms.inv.ut.syr, st: G.tkwBase.dbg.E()[i].st, pose: G.tkwBase.dbg.E()[i].P.pose, al: G.tkwBase.S.alarm, nt: document.querySelector('#tkn').textContent }), sp.i);
+        chk(t1.r === 'syrt' && t1.fl >= 1 && dead && z.lg.includes(`dk:${sp.i}:0`) && z.pose === 'dead' && z.syr === t1.s0, `solo: 던진 주사기 ${sp.L} m → 보초 ${sp.i} 조용히 처치 · 주사기 ${t1.s0} → ${z.syr} (${t1.r} · ${z.st} · 경보 ${z.al} · ${z.nt})`);
+        await ev(P, i => G.tkwBase.dbg.see(i, 0, null), sp.i);
+        await render(P, 1); await shot(P, 'solo_syr_kill.png');
+      }
+      await ev(P, () => G.tkwBase.dbg.calm());
+      const sw = await ev(P, SPOT, { d: [9, 10, 8, 11, 12, 7], wall: 1 });
+      chk(!!sw, `solo: 벽 너머 던질 자리 찾음 (${JSON.stringify(sw)})`);
+      if (sw) {
+        await ev(P, i => G.tkwBase.dbg.see(i, 0, false), sw.i);
+        const t2 = await throwAt(P, [P], sw); await tick([P], 30, 1);
+        const z = await ev(P, i => ({ st: G.tkwBase.dbg.E()[i].st, lg: G.tkwBase.dbg.log().filter(x => x.startsWith('dk:')).join(), d: G.tkwBase.dbg.darts() }), sw.i);
+        chk(t2.r === 'syrt' && z.st !== 'dead' && !z.lg.includes(`dk:${sw.i}:`) && z.d.some(q => q.rest && q.d < sw.L - .5), `solo: 벽 너머로 던진 주사기는 벽에 막힘 → 보초 ${sw.i} 살아 있음 (${t2.r} · ${z.st} · 벽 ${sw.t} m / ${sw.L} m · ${JSON.stringify(z.d)})`);
+        await ev(P, i => G.tkwBase.dbg.see(i, 0, null), sw.i);
+      }
+      await tick([P], 70, 1);
+      chk(await ev(P, () => G.tkwBase.dbg.darts().length === 0), 'solo: 떨어진 주사기는 몇 초 뒤 사라짐');
+      await ev(P, () => G.tkwBase.dbg.calm());
       await ev(P, () => { G.tkwBase.dbg.all(); const X = G.tkwMap.EXTRACT; G.tkwBase.dbg.tp(X[0], X[2]); });
       chk(await until([P], P, () => G.tkwBase.S.phase === 'radio', null, 60), 'solo: 정보 5개 → 탈출 → 무전');
       for (let i = 0; i < 5; i++) { await ev(P, i => G.tkwBase.dbg.call(i), i); await tick([P], 8, 4, 20); }
@@ -192,6 +252,7 @@ const SHOT = (process.env.TKW_SHOT || require('path').join(require('os').tmpdir(
     const calm = H => ev(H, () => { if (G.tkwBase.S.alarm) G.tkwBase.dbg.calm(); for (const e of G.tkwBase.dbg.E()) if (e.st === 'alert' || e.st === 'body' || e.st === 'sus') { e.st = e.mode === 'route' || e.mode === 'pp' ? 'patrol' : 'post'; e.sus = 0; e.path = null; } return 1; });
     const freeze = async (H, G2) => { await step(H, 1); await sleep(300); for (const g of G2) await step(g, 3); }; // 방장 멈춤 → 사진이 손님에게 닿음
     const gpos = p => ev(p, () => G.tkwBase.dbg.E().map(e => e.P.p.slice()));
+    const homeP = H => ev(H, () => { for (const e of G.tkwBase.dbg.E()) if (e.mode === 'post' && !e.P.dead && e.st !== 'ko') { e.P.p = e.home.slice(); e.P.yaw = e.look = e.hy; e.path = null; e.st = 'post'; } return 1; }); // 경보 뒤 제자리로 걸어가는 보초를 바로 제자리에 (던지기 · 찌르기 시험)
 
     if (want('base')) {
       let { H, A, B, L, code } = await room3();
@@ -200,6 +261,8 @@ const SHOT = (process.env.TKW_SHOT || require('path').join(require('os').tmpdir(
       chk(r0.bc.includes('Player · NIS Agent · Charlie'), `base: B 카드 'Player · NIS Agent · Charlie' (${r0.bc})`);
       const [pa, pb] = [await pid(A), await pid(B)];
       await tick(L, 30, 2);
+      const ld = await Promise.all(L.map(p => ev(p, () => { const s = G.arms.dbg.state(); return [s.slot.join(), s.id, G.arms.slots().map(x => x.t).join('|')].join(' '); })));
+      chk(ld.every(x => x === 'k2,k5,, k2 K2|K5|주먹|주사기 ×∞'), `base: 세 페이지 모두 시작 장비 K2 · K5 · 주먹 · 주사기 ∞ (${JSON.stringify(ld)})`);
       /* 북한군 맞춤 · 손님 AI 없음 */
       await freeze(H, [A, B]);
       const [gh, ga] = [await gpos(H), await gpos(A)], dmax = Math.max(...gh.map((q, i) => Math.hypot(q[0] - ga[i][0], q[2] - ga[i][2])));
@@ -224,22 +287,13 @@ const SHOT = (process.env.TKW_SHOT || require('path').join(require('os').tmpdir(
       const pu = await ev(A, () => { G.arms.dbg.sel(2); G.tkwBase.dbg.aimAt(0, 'body'); return G.arms.dbg.punch(); });
       chk(await until(L, H, () => G.tkwBase.dbg.E()[0].st === 'ko', null, 30), `base: 주먹 → 보초 0 기절 (H st ${await ev(H, () => G.tkwBase.dbg.E()[0].st)} · 주먹 ${pu})`);
       await ev(H, q => G.tkwBase.dbg.see(0, q, null), pa);
-      /* 주사기 받음 (보초 1 뒤) */
+      /* 주사기 찌름 (보초 1 뒤) · 수 그대로 */
       await calm(H); await placeAt(A, await ev(H, POS, [1, -1.2])); await tick(L, 6, 1);
       const s0 = await ev(A, () => G.arms.inv.ut.syr), sr = await ev(A, () => G.tkwBase.dbg.syr(1));
       chk(await until(L, H, () => G.tkwBase.dbg.E()[1].st === 'dead', null, 30), `base: 주사기 → 보초 1 처치 (${sr})`);
       await tick(L, 3, 1);
       const lgA = await ev(A, () => G.tkwBase.dbg.log().join()), s1 = await ev(A, () => G.arms.inv.ut.syr);
-      chk(lgA.includes(`bk:1:syr:${pa}`) && s1 === s0 - 1, `base: bk how=syr by=A · 주사기 ${s0} → ${s1}`);
-      /* 주사기 거절 (방장이 A 를 보게 함 · A 사진은 한 틱 늦음) */
-      await calm(H); await placeAt(A, await ev(H, POS, [11, -1.2])); await tick(L, 6, 1);
-      await ev(H, q => G.tkwBase.dbg.see(11, q, true), pa);
-      const [r1, s2] = await ev(A, () => [G.tkwBase.dbg.syr(11), G.arms.inv.ut.syr]); // 같은 틱에 (bn 이 오기 전)
-      await sleep(250);
-      const s3 = await ev(A, () => G.arms.inv.ut.syr), lg2 = await ev(A, () => G.tkwBase.dbg.log().join()), nt = await ev(A, () => document.querySelector('#tkn').textContent);
-      chk(r1 === 'syr' && s2 === s1 - 1 && s3 === s1 && lg2.includes('bn:syr') && nt.includes('눈치채지 못한 적에게만 쓸 수 있다'), `base: 주사기 거절 → bn → 돌려받음 (${r1} ${s1}→${s2}→${s3} · ${nt})`);
-      chk(await ev(H, () => G.tkwBase.dbg.E()[11].st !== 'dead'), 'base: 거절한 보초는 살아 있음');
-      await ev(H, q => G.tkwBase.dbg.see(11, q, null), pa); await calm(H);
+      chk(sr === 'syr' && lgA.includes(`bk:1:syr:${pa}`) && s1 === s0, `base: bk how=syr by=A · 주사기 ${s0} → ${s1} (줄지 않음)`);
       /* 총알이 친구 모습을 지나감: H → (A) → 보초 9 */
       const [p9] = await ev(H, POS, [9, -6]), [m9] = await ev(H, POS, [9, -3]);
       await placeAt(H, [p9, await ev(H, () => G.tkwBase.dbg.E()[9].hy)]); await placeAt(A, [m9, 0]); await safe(B, 5);
@@ -270,6 +324,42 @@ const SHOT = (process.env.TKW_SHOT || require('path').join(require('os').tmpdir(
       await placeAt(A, await ev(H, POS, [11, -20])); await tick(L, 6, 1);
       await ev(A, () => { G.arms.dbg.sel(1); const me = G.tkwBase.dbg.me; me.pit = 1.2; const c = G.cam, e = [me.p[0], me.p[1] + 1.62, me.p[2]]; c.pos = e; c.target = [e[0], e[1] + 5, e[2] + .5]; return G.arms.dbg.fire(1); });
       chk(await until(L, H, () => G.tkwBase.S.alarm === 1, null, 20), 'base: A 총소리 → H 경보');
+      await safe(A, 2); await calm(H); await tick(L, 3, 1);
+      /* 알아챈 보초도 찌름 (앞에서 · 방장이 A 를 보게 함) */
+      await calm(H); await homeP(H); await tick(L, 2, 1); await placeAt(A, await ev(H, POS, [6, 1.2])); await tick(L, 6, 1); // 앞에서 (뒤는 지휘소 벽)
+      await ev(H, q => G.tkwBase.dbg.see(6, q, true), pa); await tick(L, 2, 1);
+      const r1 = await ev(A, () => G.tkwBase.dbg.syr(6));
+      chk(r1 === 'syr' && await until(L, H, () => G.tkwBase.dbg.E()[6].st === 'dead', null, 30), `base: 알아챈 보초 6 도 주사기로 처치 (${r1} · H ${await ev(H, () => G.tkwBase.dbg.E()[6].st)})`);
+      chk(await ev(A, s => G.arms.inv.ut.syr === s, s1), 'base: 주사기 수 그대로');
+      await ev(H, q => G.tkwBase.dbg.see(6, q, null), pa); await calm(H);
+      /* 손님이 던진 주사기 (10 m) → 방장 판정 → 처치 · B 에도 날아가는 모습 */
+      await homeP(H); await tick(L, 2, 1);
+      const gs = await ev(H, SPOT, { d: [10, 9, 11, 8, 12], post: 1, not: [] }) || await ev(H, SPOT, { d: [10, 9, 11, 8, 12], not: [] });
+      chk(!!gs, `base: 손님 던질 자리 찾음 (${JSON.stringify(gs)})`);
+      if (gs) {
+        await safe(H, 0); await safe(B, 5); await ev(H, ([i, q]) => G.tkwBase.dbg.see(i, q, false), [gs.i, pa]);
+        await placeAt(A, [gs.p, gs.yaw]); await tick(L, 8, 1);
+        const sg0 = await ev(A, () => G.arms.inv.ut.syr), rg = await ev(A, i => G.tkwBase.dbg.syr(i), gs.i);
+        const dg = await until(L, H, i => G.tkwBase.dbg.E()[i].st === 'dead', gs.i, 40);
+        await tick(L, 4, 1);
+        const zh = await ev(H, () => G.tkwBase.dbg.log().join()), za = await ev(A, () => [G.tkwBase.dbg.log().join(), G.arms.inv.ut.syr, document.querySelector('#tkn').textContent]), zb = await ev(B, () => G.tkwBase.dbg.log().join());
+        chk(rg === 'syrt' && dg && zh.includes(`bj:${pa}`) && zh.includes(`dk:${gs.i}:${pa}`), `base: A 가 ${gs.L} m 던짐 → H 판정 bj → 보초 ${gs.i} 처치 (${rg} · H ${zh.split(',').slice(-4).join(' ')})`);
+        chk(za[0].includes(`bk:${gs.i}:syr:${pa}`) && za[1] === sg0 && /조용히 처치/.test(za[2]), `base: A 에 bk how=syr · 주사기 ${sg0} → ${za[1]} · 알림 (${za[2]})`);
+        chk(zb.includes(`bd:${pa}`) && zb.includes(`bk:${gs.i}:syr:${pa}`), `base: B 에 날아가는 주사기 (bd) · 처치 (bk) (${zb.split(',').slice(-4).join(' ')})`);
+        await ev(H, ([i, q]) => G.tkwBase.dbg.see(i, q, null), [gs.i, pa]);
+      }
+      /* 손님이 벽 너머로 던짐 → 방장 다트가 벽에 막힘 */
+      await calm(H); await homeP(H); await tick(L, 2, 1);
+      const gw = await ev(H, SPOT, { d: [9, 10, 8, 11, 12, 7], wall: 1, not: [] });
+      if (gw) {
+        await ev(H, ([i, q]) => G.tkwBase.dbg.see(i, q, false), [gw.i, pa]);
+        await placeAt(A, [gw.p, gw.yaw]); await tick(L, 8, 1);
+        const rw = await ev(A, i => G.tkwBase.dbg.syr(i), gw.i); await tick(L, 20, 1);
+        const zw = await ev(H, i => [G.tkwBase.dbg.E()[i].st, G.tkwBase.dbg.log().filter(x => x.startsWith('bj')).slice(-1).join()], gw.i);
+        chk(rw === 'syrt' && zw[0] !== 'dead', `base: A 가 벽 너머로 던짐 → 보초 ${gw.i} 살아 있음 (${rw} · ${zw} · 벽 ${gw.t} m / ${gw.L} m)`);
+        await ev(H, ([i, q]) => G.tkwBase.dbg.see(i, q, null), [gw.i, pa]);
+      } else chk(false, 'base: 손님 벽 너머 자리 찾음');
+      await calm(H);
       await safe(A, 2); await calm(H); await tick(L, 3, 1);
       /* 정보 */
       const it = await ev(H, () => { const i = G.tkwMap.items.find(q => !q.got); return { k: i.k, p: i.p }; }), n0 = await Promise.all([A, B].map(p => ev(p, () => G.tkwBase.S.intel.length)));
@@ -305,6 +395,7 @@ const SHOT = (process.env.TKW_SHOT || require('path').join(require('os').tmpdir(
       chk(await ev(H, () => !G.tkwNet.failShown && !document.querySelector('#tkcard').classList.contains('v')), 'base: 손님이 서 있으면 실패 카드 없음');
       chk(await until(L, H, () => G.tkwBase.S.dead === 0 && Math.round(G.tkwBase.S.hp) === 100, null, 60, 3), 'base: 방장 10초 뒤 다시');
       /* 탈출 (모두 6 m 안) */
+      await until(L, H, () => ['lift', 'gone'].includes(G.tkwBase.S.sgo), null, 500, 3); // 고선옥 헬기가 뜬 뒤 (떠남 알림이 탈출 알림을 덮지 않게 — 지휘소 가까이에서 시험하면 일찍 걸어감)
       await ev(H, () => { for (const e of G.tkwBase.dbg.E()) { e.st = 'dead'; e.P.dead = true; } G.tkwBase.dbg.calm(); G.tkwBase.dbg.all(); const X = G.tkwMap.EXTRACT; G.tkwBase.dbg.place([X[0], 0, X[2]], 0); }); // 북한군을 치움 (탈출 · 무전만 봄)
       await tick(L, 12, 2);
       const ex = await ev(H, () => [G.tkwBase.S.phase, document.querySelector('#tko small').textContent, document.querySelector('#tkn').textContent]);
@@ -558,7 +649,7 @@ const SHOT = (process.env.TKW_SHOT || require('path').join(require('os').tmpdir(
       await tick(L4, 40, 1); await ev(A, () => { window.__tdm.length = 0; });
       await ev(H, q => G.tkwAir.dbg.sam(q, 1500), pa);
       const sm = await until(L4, A, () => window.__tdm.find(x => /^sm:/.test(x)) || 0, null, 200);
-      chk(/^sm:(22|10)$/.test(sm || ''), `nuke: 플레어 없이 → 미사일 명중 tdm sm (${sm} · 체력 ${(await AS(A)).hp})`);
+      chk(/^sm:(14|6)$/.test(sm || ''), `nuke: 플레어 없이 → 미사일 명중 tdm sm 14 · 6 (쉬움) (${sm} · 체력 ${(await AS(A)).hp})`);
       /* A 조준 · 투하 → 방장 확인 → 모두 투하 (by=A) → 폭발 → 중국 항복 → 끝 → 크레딧 */
       chk(await ev(H, () => G.tkwAir.net.joinable()), 'nuke: 투하 전 늦게 참가 가능');
       await ev(A, () => G.tkwAir.dbg.align()); await tick(L4, 3, 1);
