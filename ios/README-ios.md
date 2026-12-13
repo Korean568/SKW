@@ -306,7 +306,7 @@ xcodebuild test -project SecondKoreanWars.xcodeproj -scheme SecondKoreanWars -de
 
 **자동 시험 (Simulator)**: 같은 `smoke.sh` · `check-selftest.js` 를 `SKW_GAME=tkw` 로 돌립니다 (CI 가 넘김). 판정에서 다른 것만:
 - 번들 ID `com.thirdkoreanwars.game` · 처음 화면 시험은 제 3차 게임의 홈 — 왼쪽 아래 번호 `v<label>`, **게임 종료 없음** (iOS), 설정 창 열고 닫기. 개인정보처리방침 링크는 없으므로 INFO.
-- 자동 업데이트 시험: `smoke.sh` 가 먼저 main 의 `third/update/latest.json` 을 읽습니다. 없으면 결과 폴더에 `nofeed` (check() 가 error 여도 끝나기만 하면 통과), 피드 게임이 `minShell` 보다 새것이 아니면 `update.skip` (앱 번호를 속여 받을 게임이 없음 → INFO), 새것이면 앱 번호를 `minShell` 로 속여 켜고 (`update-shell`) 제 2차 한국전쟁처럼 받기 · sha256 · 적용 · localStorage 유지를 확인합니다. main 에 합치기 전에는 `nofeed`, 합친 뒤 1.00 은 피드 = 앱이라 `update.skip` 입니다.
+- 자동 업데이트 시험: `smoke.sh` 가 맨 먼저 (iPad `quick` 도) main 의 `third/update/latest.json` 을 읽습니다. 없으면 결과 폴더에 `nofeed` (check() 가 error 여도 끝나기만 하면 통과), 피드 게임이 `minShell` 보다 새것이 아니면 `update.skip` (앱 번호를 속여 받을 게임이 없음 → INFO), 새것이면 앱 번호를 `minShell` 로 속여 켜고 (`update-shell`) 제 2차 한국전쟁처럼 받기 · sha256 · 적용 · localStorage 유지를 확인합니다. main 에 합치기 전에는 `nofeed`, 합친 뒤 1.00 은 피드 = 앱이라 `update.skip` 입니다.
 - 제 2차 한국전쟁의 판정은 예전과 똑같습니다.
 
 **자동 빌드**: Actions → **iOS build** → Run workflow 에서 **game = tkw** — Artifacts **third-korean-wars-ios** 에 `ThirdKoreanWars-<버전>-ios.ipa` · 서명 없는 앱 zip · 시험 결과. **release** 를 켜면 Release "Third Korean Wars <버전>" (태그 `tkw-v<내부 버전>`, "최신(latest)" 으로 만들지 않음 — 끝 단계가 확인해 되돌림) 에 `ThirdKoreanWars.ipa` 로 붙입니다. `claude/**` 가지에 push 하면 두 앱을 나란히 빌드 · 시험합니다 (작업 `build` · `build (tkw)`, 따로 러너라 걸리는 시간은 같음). 순서 · 확인은 저장소의 `README.md` "제 3차 한국전쟁 앱" 을 보세요.
