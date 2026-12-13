@@ -105,9 +105,6 @@ stop main
 xcrun simctl terminate "$UDID" com.apple.Preferences >/dev/null 2>&1 || true
 
 if [ "$MODE" = quick ]; then
-  if [ "${SKW_GAME:-}" = tkw ] && ! curl -fsS --max-time 20 --retry 2 -o /dev/null "https://raw.githubusercontent.com/Korean568/SKW/main/third/update/latest.json?t=$(date +%s)"; then
-    echo "TKW 피드(main 의 third/update/latest.json)가 아직 없음 → check() 의 error 는 통과 (main 에 합친 뒤 생김)" | tee "$OUT/nofeed"
-  fi
   echo "::group::콘솔 (main)"; grep -v '^SKW-SELFTEST ' "$OUT/console-main.log" 2>/dev/null | tail -n 60; echo "::endgroup::"
   node "$HERE/check-selftest.js" "$OUT" "$NONCE" --quick | tee "$OUT/check.txt"
   exit "${PIPESTATUS[0]}"
