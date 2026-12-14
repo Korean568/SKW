@@ -1,7 +1,7 @@
 'use strict';
 /* TKW AIR — 제 3차 한국전쟁 (Third Korean Wars) · 하늘 구간 두 개. 대사 없음: 목표 글 · 제목 카드 · HUD 글자만
-   heli: 제808특수임무대 (새 주둔지) · 우리 수송 헬기 왼쪽 문의 M134 로 북한 · 중국 헬기를 떨어뜨리며 국정원 요원 김민수가 기다리는 착륙장으로 → 착륙 · 탑승 → o.onDone()
-   nuke: CIA 요원 · 스텔스 폭격기 → 대공포 · 지대공 미사일(플레어) 피하기 → 폭탄창 열기 → 조준점을 목표(가상의 중국 군사 기지)에 맞춰 투하 → 이탈하며 먼 섬광 · 충격파 · 버섯구름 → '중국 항복' → o.onDone()
+   heli: 제808특수임무대 (808SMU) · 함께 움직이는 군사경찰 특수임무대 (SDT) (새 주둔지) · 우리 수송 헬기 왼쪽 문의 M134 로 북한 · 중국 헬기를 떨어뜨리며 국정원 요원 김민수가 기다리는 착륙장으로 → 착륙 · 탑승 → o.onDone()
+   nuke: CIA 요원 (미국 중앙정보국) · 스텔스 폭격기 → 대공포 · 지대공 미사일(플레어) 피하기 → 폭탄창 열기 → 조준점을 목표(가상의 중국 군사 기지)에 맞춰 투하 → 이탈하며 먼 섬광 · 충격파 · 버섯구름 → '중국 항복' → o.onDone()
    API (고정): G.tkwAir = { on, start(seg, o) → bool, stop(), retry(), live(), touch() } · o = { onDone(), obj(textKo), lang } — 켜져 있는 동안 카메라 · 입력 · 이 모듈의 HUD(#tka) 를 씀. stop() 이 메시 그리기 · 사람 · 듣개 · 소리를 모두 치움 (음악은 'off' — 껍데기가 다시 정함)
      retry() 구간을 조작 시작부터 다시 (껍데기 일시정지 메뉴) · live() 조작 중인지 · touch() mod_touch 에 줄 장면 ({move:0, look:0} — 터치는 #tkaT 가 받음) · 일시정지(G.paused) 동안 지속음을 끔
    혼자 시험: source/dev.html?mods=gpu,sky,post,mesh,fx,audio,i18n,people,touch,tkwair,entkwair&tkwair=heli   (&tkwair=nuke · &q=LOW · &lang=en · &touch)
@@ -127,7 +127,7 @@
   const camoNK = (base, a, b, belly) => p => { const n = fb(p[2] * .23 + p[1] * .2 + 1.3, p[0] * .31 + p[1] * .27 + 5.1, 2); return p[1] < -.05 ? belly : n > .6 ? a : n < .38 ? b : base; };
   const camoCN = (base, a, b, belly) => p => { const n = vn(floor(p[2] * 1.7) * 1.3 + floor(p[0] * 1.7) * .7, floor(p[1] * 1.7) * 1.1 + 3.3); return p[1] < -.1 ? belly : n > .66 ? a : n < .3 ? b : base; };
 
-  const buildHeli = () => { // 우리 수송 헬기 (제808특수임무대 · 수리온급 가상 기체). 원점 = 객실 바닥 가운데, 왼쪽(+X) 문이 열려 있음
+  const buildHeli = () => { // 우리 수송 헬기 (제808특수임무대 · 군사경찰 특수임무대 · 수리온급 가상 기체). 원점 = 객실 바닥 가운데, 왼쪽(+X) 문이 열려 있음
     const K = [[-9.75, .14, .16, 1.5, 2], [-9.4, .2, .22, 1.48, 2], [-6.8, .32, .34, 1.34, 2], [-4.3, .5, .52, 1.16, 2.2], [-3.4, .92, .92, .92, 2.8], [-2.6, 1.17, 1.12, .76, 3.4], [1.8, 1.2, 1.14, .73, 3.4], [2.7, 1.12, 1.08, .74, 3], [3.5, .93, .9, .72, 2.5], [4.15, .62, .62, .63, 2.2], [4.6, .2, .24, .54, 2], [4.7, .02, .03, .52, 2]];
     const OL = [.15, .18, .13], OD = [.085, .1, .075], BL = [.2, .22, .2], IN = [.24, .26, .23];
     const door = p => p[0] > .45 && p[2] > -.62 && p[2] < 1.55 && p[1] > -.02 && p[1] < 1.62;
@@ -648,7 +648,7 @@ html.touch #tkap small{display:none}
     if (G.people) {
       for (const P of PPL) G.people.remove(P); PPL.length = 0;
       S.ag = G.people.add('suit', { p: AGP.slice(), yaw: -PI / 2, pose: 'stand', seed: 21, gun: 0 }); PPL.push(S.ag);
-      for (let i = 0; i < 2; i++) PPL.push(G.people.add('rok', { p: SEAT[i].slice(), yaw: PI / 2, pose: 'sit', M: S.HP, seed: 31 + i, gun: 0 }));
+      for (let i = 0; i < 2; i++) PPL.push(G.people.add('rok', { p: SEAT[i].slice(), yaw: PI / 2, pose: 'sit', M: S.HP, seed: 31 + i, gun: 0, vr: i ? 3 : 0 })); // 둘째 대원 = 군사경찰 특수임무대 (SDT · 왼팔 흰 완장)
     }
     S.agP = AGP.slice();
     S.amb = [['engine', { rate: .15, gain: .45 }], ['wind', { rate: .9, gain: .3 }]];
@@ -918,7 +918,7 @@ html.touch #tkap small{display:none}
     s.smk = (s.smk || 0) + dt; if (s.smk > .22) { s.smk = 0; G.fx && G.fx.burst('smoke', add(LZ, [-26, .5, 22]), { size: .55 }); }
   }
   function heliHUD(s, dw, eye) {
-    title('제808특수임무대', '새 주둔지 · 헬기 출격', '제 3차 한국전쟁', s.ph === 'intro' && s.t > .4 && s.t < 4.2 ? 1 : 0);
+    title('제808특수임무대 (808SMU) · 군사경찰 특수임무대 (SDT)', '새 주둔지 · 헬기 출격', '제 3차 한국전쟁', s.ph === 'intro' && s.t > .4 && s.t < 4.2 ? 1 : 0);
     const fly = s.ph === 'fly' || s.ph === 'dead';
     s.fade = ease(s.fade || 0, s.ph === 'dead' ? sm(1.2, 2.6, s.pt) : 0, s.ph === 'dead' ? 30 : 2.2, G.dt || .016); opa(ui.b, s.fade);
     for (const e of [ui.d, ui.k, ui.h, ui.ht]) shw(e, s.ph !== 'intro' && s.ph !== 'done'); shw(ui.x, s.ph === 'fly' && !s.dn);

@@ -1,11 +1,11 @@
 /* 제 3차 한국전쟁 부대 마크 → source/mod_tkwemb.js 의 SRC (투명 WebP data URI, 긴 변 256 px · 여백 자름 · 하나 25 KB 이하)
      NODE_PATH=$(npm root -g) node tools/tkw_emblems.js <원본 폴더> [mod_tkwemb.js]
-     원본 폴더 (올려 준 그림 — 저장소에 넣지 않음): wolf808.png (제808특수임무대) · sdt.png (군사경찰 특수임무대) · sou.svg (경찰특공대) · cia.svg · fbi.svg
+     원본 폴더 (올려 준 그림 — 저장소에 넣지 않음): wolf808.png (제808특수임무대 (808SMU)) · sdt.png (군사경찰 특수임무대 (SDT)) · cia.svg (미국 중앙정보국 (CIA))
      Chromium (Playwright) 이 그림을 그리고 (SVG 도 브라우저 그대로) 캔버스의 WebP 로 담음 → mod_tkwemb.js 의 `const SRC = {` … `};` 줄만 바꿈 */
 const fs = require('fs'), path = require('path');
 const dir = process.argv[2], out = process.argv[3] || path.join(__dirname, '..', 'source', 'mod_tkwemb.js');
 if (!dir) { console.log('사용법: node tools/tkw_emblems.js <원본 폴더> [mod_tkwemb.js]'); process.exit(2); }
-const FILES = [['808', 'wolf808.png'], ['sdt', 'sdt.png'], ['sou', 'sou.svg'], ['cia', 'cia.svg'], ['fbi', 'fbi.svg']], SIDE = 256, MAXB = 25 * 1024; // 쪽 순서 = 무전기 단추 순서
+const FILES = [['808', 'wolf808.png'], ['sdt', 'sdt.png'], ['cia', 'cia.svg']], SIDE = 256, MAXB = 25 * 1024; // 쪽 순서 = 무전기 단추 순서
 (async () => {
   const { chromium } = require('playwright');
   const b = await chromium.launch(), p = await b.newPage(); const L = [];

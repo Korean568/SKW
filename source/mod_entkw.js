@@ -22,14 +22,14 @@ if (G.i18n) {
     // 장면 카드
     '스토리 · 대한민국편': 'Story · Republic of Korea', '북한 기지 : 고선옥을 찾아서': 'North Korean Base: Finding Go Seon-ok',
     '플레이어 · 국정원 요원 김민수': 'Player · NIS Agent Kim Min-su', 'K2 소총 · K5 권총 · 주먹 · 청산가리 주사기': 'K2 Rifle · K5 Pistol · Fists · Cyanide Syringe',
-    '역할 변경': 'Role Change', '제808특수임무대': '808th Special Mission Unit', '헬리콥터 탑승': 'Boarding the Helicopter', 'CIA 요원': 'CIA Agent',
+    '역할 변경': 'Role Change', '헬리콥터 탑승': 'Boarding the Helicopter', 'CIA 요원': 'CIA Agent',
     '헬리콥터 구간': 'Helicopter Mission', '핵폭탄 구간': 'Nuclear Bomb Mission', '끝': 'The End',
     '임무 실패': 'Mission Failed', '북한군에게 당했다': 'Taken down by North Korean soldiers',
     // 목표 · HUD
     '목표': 'OBJECTIVE',
     '북한군을 피하거나 암살하고 중요정보들을 몰래 가져오기': 'Avoid or assassinate North Korean soldiers and secretly take the important intel',
     '주요정보들을 갖고 탈출하라': 'Escape with the key intel',
-    '무전기로 제808특수임무대와 군사경찰 특수임무대(SDT)와 경찰특공대(SOU)와 CIA와 FBI를 호출하라': 'Use the radio to call the 808th Special Mission Unit, the Military Police SDT, the Police SOU, the CIA and the FBI',
+    '무전기로 제808특수임무대(808SMU)와 군사경찰 특수임무대(SDT)와 미국 중앙정보국(CIA)을 호출하라': 'Use the radio to call the 808th Special Mission Unit (808SMU), the Military Police SDT and the U.S. CIA',
     '체력': 'HEALTH', '의심': 'SUSPICION', '숨어서 시야에서 벗어나라': 'Hide and break line of sight',
     // 알림
     '총소리 — 경보 발령!': 'Gunshot — Alarm raised!', '발각 — 경보 발령!': 'Spotted — Alarm raised!', '경보 해제': 'Alarm cleared',
@@ -37,8 +37,8 @@ if (G.i18n) {
     '눈치채지 못한 적에게만 쓸 수 있다': 'Only works on enemies who haven’t noticed you', '지금은 처치할 수 없다': 'Can’t take them down now',
     '무전기 지급': 'Radio issued', '모든 부대 호출 완료': 'All units called',
     // 무전기
-    '무전기': 'Radio', '군사경찰 특수임무대 (SDT)': 'Military Police SDT', '경찰특공대 (SOU)': 'Police SOU', '호출': 'Call', '호출 중…': 'Calling…', '✓ 응답': '✓ Answered',
-    '숫자 1~5 또는 눌러서 호출': 'Press 1–5 or tap to call',
+    '제808특수임무대 (808SMU)': '808th Special Mission Unit (808SMU)', '군사경찰 특수임무대 (SDT)': 'Military Police Special Duty Team (SDT)', '미국 중앙정보국 (CIA)': 'U.S. Central Intelligence Agency (CIA)', // 부대 세 개 (무전기 단추 · 마크 · 역할 카드 · 크레딧 — mod_entkwair 에도 같은 값)
+    '무전기': 'Radio', '호출': 'Call', '호출 중…': 'Calling…', '✓ 응답': '✓ Answered',
     // 주사기 (mod_arms)
     '청산가리 주사기': 'Cyanide Syringe', '주사기': 'Syringe', '조용히 처치': 'Silent takedown', '주먹': 'Fists', 'K5 권총': 'K5 Pistol', 'K2 소총': 'K2 Rifle', '난이도': 'Difficulty', '쉬움': 'Easy',
     // 크레딧
@@ -54,7 +54,8 @@ if (G.i18n) {
   });
   G.i18n.re([
     [/^중요정보 (\d)\/5$/, 'Intel $1/5'],
-    [/^호출 (\d)\/5$/, 'Called $1/5'],
+    [/^호출 (\d)\/(\d)$/, 'Called $1/$2'], // 무전 부대 수 = mod_tkwbase UNITS.length (지금 3)
+    [/^숫자 1~(\d) 또는 눌러서 호출$/, 'Press 1–$1 or tap to call'],
     [/^(.+) 마크$/, (m, a) => (G.i18n.D.get(a.trim()) || a) + ' emblem'], // 부대 마크 그림의 alt (mod_tkwemb)
     [/^탈출 지점까지 (\d+) m$/, 'Extraction point: $1 m'],
     [/^탈출 지점 · (\d+) m$/, 'Extraction · $1 m'],

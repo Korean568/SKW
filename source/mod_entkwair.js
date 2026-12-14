@@ -6,7 +6,7 @@
     '북한 헬리콥터나 중국 헬리콥터를 발견하면 공격하며 국정원 요원한테 가라': 'Attack any North Korean or Chinese helicopter you spot and get to the NIS agent',
     '중국에 핵폭탄을 떨구어 항복하게 하라': 'Drop the nuclear bomb on China and force it to surrender',
     // 제목 카드
-    '제 3차 한국전쟁': 'Third Korean Wars', '제808특수임무대': '808th Special Mission Unit', '새 주둔지 · 헬기 출격': 'New Base · Helicopter Sortie', '새 주둔지': 'New Base', '헬기 출격': 'Helicopter Sortie',
+    '제 3차 한국전쟁': 'Third Korean Wars', '제808특수임무대 (808SMU)': '808th Special Mission Unit (808SMU)', '군사경찰 특수임무대 (SDT)': 'Military Police Special Duty Team (SDT)', '새 주둔지 · 헬기 출격': 'New Base · Helicopter Sortie', '새 주둔지': 'New Base', '헬기 출격': 'Helicopter Sortie',
     'CIA 요원': 'CIA Agent', '스텔스 폭격기': 'Stealth Bomber', '중국 상공 · 해 질 녘': 'Over China · Dusk', '중국 상공': 'Over China', '해 질 녘': 'Dusk',
     '국정원 요원 김민수 탑승': 'NIS Agent Kim Min-su Aboard', '작전 성공': 'Mission Success', '중국 항복': 'China Surrenders', '하늘 구간 끝': 'End of Air Missions',
     '헬기가 격추되었다': 'Your helicopter was shot down', '폭격기가 격추되었다': 'Your bomber was shot down',

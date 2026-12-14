@@ -1,7 +1,7 @@
 'use strict';
 { /* ═══ TKW BASE — 제 3차 한국전쟁 첫 구간: 북한 기지 잠입 (국정원 요원 김민수 · 밤) ═══
      목표 1 북한군을 피하거나 암살하고 중요정보들을 몰래 가져오기 (중요정보 5 · [E]) → 목표 2 주요정보들을 갖고 탈출하라 (울타리 밖 탈출 지점)
-     → 목표 3 무전기로 다섯 부대를 호출하라 (무전기 지급 · 1~5 / 눌러서) → onDone
+     → 목표 3 무전기로 세 부대 (제808특수임무대 (808SMU) · 군사경찰 특수임무대 (SDT) · 미국 중앙정보국 (CIA)) 를 호출하라 (무전기 지급 · 1~3 / 눌러서) → onDone
      잠입: 북한군 순찰 · 보초 · 감시탑 탐조등 — 시야(부채꼴 · 밝기 · 앉기) → 의심(?) → 발견(!) → 경보 (모두 추적, 그래도 탈출 가능 · 40초 못 보면 해제)
      무기 (G.arms 1.12 칸): 1 K2 소총 · 2 K5 권총 (둘 다 예비 탄창 무한 — 탄창이 비면 R 재장전 · 총소리 = 경보) · 3 주먹 (눈치 못 챈 적 = 기절) ·
        4 청산가리 주사기 무한 (1.8 m 안의 적 = 찌름 · 아니면 던짐 — 날아가 북한군 몸에 맞으면 조용히 처치 · 알아챈 적도) · 난이도는 언제나 쉬움 (EZ — 고를 수 없음)
@@ -47,8 +47,10 @@
     },
   };
 
+  const UNITS = ['제808특수임무대 (808SMU)', '군사경찰 특수임무대 (SDT)', '미국 중앙정보국 (CIA)']; // 무전기 단추 순서 (= mod_tkwemb units) · 부대 수 · 숫자 키 · 사진 칸은 모두 UNITS.length
+  const RD0 = () => UNITS.map(() => 0); // 무전 상태 (0 안 부름 · 1 부르는 중 · 2 응답)
   const B = G.tkwBase = { on: false, EZ };
-  const S = B.S = { phase: '', t: 0, intel: [], alarm: 0, at: 0, hp: 100, hurtT: -9, dead: 0, radio: [0, 0, 0, 0, 0], rc: -1, rt: 0, sgo: 'office', cp: null, shots: 0, kills: 0, seen: 0, lkp: null, flash: 0 };
+  const S = B.S = { phase: '', t: 0, intel: [], alarm: 0, at: 0, hp: 100, hurtT: -9, dead: 0, radio: RD0(), rc: -1, rt: 0, sgo: 'office', cp: null, shots: 0, kills: 0, seen: 0, lkp: null, flash: 0 };
   const me = { p: [0, 0, 0], yaw: 0, pit: 0, cr: 0, mv: 0, run: 0, j: {}, bob: 0, bobA: 0, sw: [0, 0], lt: -9 };
   let O = {}, E = [], AMB = [], SEON = null, ESC = [], HE = null, mouse = { dx: 0, dy: 0 }, kp = {}, ui = {}, near = null, T0 = 0;
   let NT = null, PLc = null, PLf = -1; // NT: 멀티플레이 {role, pid, slot, late} (null = 혼자) · PLc: 이 프레임의 사람 목록 (방장)
@@ -58,8 +60,7 @@
   const SLOT = [[0, 0], [1.4, -1.2], [-1.4, -1.2], [0, -2.4]]; // 시작 · 다시: 체크포인트 둘레 자리 (오른쪽, 앞)
   const LOG = [], NQ = [], NS = {}; // LOG 시험용: 받은 bk · bi · bd · 방장 bj · 다트 처치 dk · NQ 손님: 받은 사진 (update 에서 씀) · NS 손님: 사진 보간 · 지난 값
   const lg = s => { LOG.push(s); LOG.length > 60 && LOG.shift(); };
-  const UNITS = ['제808특수임무대', '군사경찰 특수임무대 (SDT)', '경찰특공대 (SOU)', 'CIA', 'FBI'];
-  const OBJ = ['북한군을 피하거나 암살하고 중요정보들을 몰래 가져오기', '주요정보들을 갖고 탈출하라', '무전기로 제808특수임무대와 군사경찰 특수임무대(SDT)와 경찰특공대(SOU)와 CIA와 FBI를 호출하라'];
+  const OBJ = ['북한군을 피하거나 암살하고 중요정보들을 몰래 가져오기', '주요정보들을 갖고 탈출하라', '무전기로 제808특수임무대(808SMU)와 군사경찰 특수임무대(SDT)와 미국 중앙정보국(CIA)을 호출하라'];
 
   /* ── 북한군 배치: [종류, 시드, 무기, 방식, 경로 또는 자리, 바라봄] — 방식 'post' 보초 · 'route' 순찰 (되풀이) · 'pp' 왕복 · 'tower' 감시탑 ── */
   const SQUAD = [
@@ -91,7 +92,7 @@
 html.touch #tbr small{display:none}html.touch #tbh{left:calc(72px + var(--sl));bottom:auto;top:calc(150px + var(--st));width:128px}`);
     ui.h = G.el('div', { id: 'tbh', innerHTML: '체력<i><b></b></i>' }); ui.hb = ui.h.querySelector('b');
     ui.a = G.el('div', { id: 'tba' }); ui.p = G.el('div', { id: 'tbp' }); ui.m = G.el('div', { id: 'tbm' }); ui.f = G.el('div', { id: 'tbf' }); ui.x = G.el('div', { id: 'tbx' });
-    ui.r = G.el('div', { id: 'tbr', innerHTML: '<h4>무전기</h4>' + UNITS.map((u, i) => `<button data-r=${i}><kbd>${i + 1}</kbd><span>${u}</span><em>호출</em></button>`).join('') + '<small>숫자 1~5 또는 눌러서 호출</small>' });
+    ui.r = G.el('div', { id: 'tbr', innerHTML: '<h4>무전기</h4>' + UNITS.map((u, i) => `<button data-r=${i}><kbd>${i + 1}</kbd><span>${u}</span><em>호출</em></button>`).join('') + `<small>숫자 1~${UNITS.length} 또는 눌러서 호출</small>` });
     ui.r.addEventListener('click', e => { const b = e.target.closest('button[data-r]'); b && call(+b.dataset.r); });
     ui.mk = [];
   }
@@ -116,7 +117,7 @@ html.touch #tbr small{display:none}html.touch #tbh{left:calc(72px + var(--sl));b
   function begin(cp) {
     const M = MP(); M.on = true; M.alarm = 0; M.dyn.length = 0;
     clearPeople();
-    Object.assign(S, { phase: cp.phase, t: 0, intel: cp.intel.slice(), alarm: 0, at: 0, hp: 100, hurtT: -9, dead: 0, radio: [0, 0, 0, 0, 0], rc: -1, rt: 0, sgo: cp.sgo, sgoT: cp.intel.length ? 0 : null, seen: 0, lkp: null, flash: 0, sus: 0, rd: 0, fk: 0, dnT: 0, dnk: 0 }); // sgoT: 정보를 가진 체크포인트면 새 시계로 곧 출발 · fk 실패 카드 보냄 · dnT/dnk 호출 완료 시각 · 보냄
+    Object.assign(S, { phase: cp.phase, t: 0, intel: cp.intel.slice(), alarm: 0, at: 0, hp: 100, hurtT: -9, dead: 0, radio: RD0(), rc: -1, rt: 0, sgo: cp.sgo, sgoT: cp.intel.length ? 0 : null, seen: 0, lkp: null, flash: 0, sus: 0, rd: 0, fk: 0, dnT: 0, dnk: 0 }); // sgoT: 정보를 가진 체크포인트면 새 시계로 곧 출발 · fk 실패 카드 보냄 · dnT/dnk 호출 완료 시각 · 보냄
     M.items.forEach(it => { it.got = S.intel.includes(it.k); M.items_on[it.k] = it.got ? 0 : 1; });
     Object.assign(me, { p: cp.p.slice(), yaw: cp.yaw, pit: -.05, cr: 0, mv: 0, run: 0, j: {}, lt: -9 });
     if (NT) { Object.assign(S, { xk: 0, xn: 0, gnT: -99, fT: 0, lsT: -9, msh: {} }); if (!(NT.late && nearMate())) me.p = slotP(cp, NT.slot | 0); NT.late = false; TN().up(); TN().inv(3); } // 멀티플레이: 내 자리 (늦게 오면 친구 곁) · 무적 3초
@@ -124,7 +125,7 @@ html.touch #tbr small{display:none}html.touch #tbh{left:calc(72px + var(--sl));b
     for (const [kind, seed, gun, mode, a, yaw] of SQUAD) spawn(kind, seed, gun, mode, a, yaw);
     if (NG()) for (const e of E) e.ib = TN().ib(4, [3]); // 손님: 북한군은 방장 사진대로 (AI 없음)
     if (S.sgo === 'office') spawnSeon(); else heliGone();
-    if (NG()) { for (const P of [SEON, ...ESC]) if (P) P._ib = TN().ib(4, [3]); NS.he = TN().ib(5, [3]); NS.sp = MP().spots.map(() => TN().ib(2, [0])); NS.ph = S.phase; NS.al = 0; NS.rd = [0, 0, 0, 0, 0]; NS.rc = -1; NS.sg = S.sgo; NS.rot = -1; NS.nt = new Set(S.intel); }
+    if (NG()) { for (const P of [SEON, ...ESC]) if (P) P._ib = TN().ib(4, [3]); NS.he = TN().ib(5, [3]); NS.sp = MP().spots.map(() => TN().ib(2, [0])); NS.ph = S.phase; NS.al = 0; NS.rd = RD0(); NS.rc = -1; NS.sg = S.sgo; NS.rot = -1; NS.nt = new Set(S.intel); }
     dartsOff(); for (const k in DJ) delete DJ[k];
     const a = AR(); if (a) { a.bind(adapter()); a.kit(0); a.give('k2', 0); a.give('k5', 0); a.util.give('syr', 3); a.dbg.sel(0); } // 1 K2 30발 · 2 K5 13발 (예비 탄창 무한 — 어댑터 inf) · 3 주먹 · 4 주사기 (무한) · 처음 손에는 K2
     const F = PP().fp; Object.assign(F, FP, { on: 1, reload: 0 });
@@ -152,7 +153,7 @@ html.touch #tbr small{display:none}html.touch #tbh{left:calc(72px + var(--sl));b
     const n = S.intel.length;
     if (S.phase === 'intel') O.obj(OBJ[0]), sub(`중요정보 ${n}/5`);
     else if (S.phase === 'escape') O.obj(OBJ[1]), sub('');
-    else if (S.phase === 'radio') O.obj(OBJ[2]), sub(`호출 ${S.radio.filter(x => x === 2).length}/5`);
+    else if (S.phase === 'radio') O.obj(OBJ[2]), sub(`호출 ${S.radio.filter(x => x === 2).length}/${UNITS.length}`);
   }
   const sub = t => G.tkw && G.tkw.sub ? G.tkw.sub(t) : 0;
   const note = (t, d) => O.note && O.note(t, d);
@@ -236,7 +237,7 @@ html.touch #tbr small{display:none}html.touch #tbh{left:calc(72px + var(--sl));b
     if (hit) { const dm = EZ.dm[0] + R() * EZ.dm[1]; if (!NT || q.me) hurt(dm); else if (!q.inv && !q.away) TN().to(q.pid, 'tdm', { dm, k: 'g' }); } // 친구가 맞음 → 그 손님에게 피해 (손님이 자기 체력을 깎음)
   }
   function hurt(dm) {
-    if (S.dead || S.phase === 'done' || G.params.has('god') || NT && TN().invOn) return; // 다섯 부대 호출을 마친 뒤(다음 구간으로 넘어가는 중)에는 맞지 않음 · 함께: 무적 3초
+    if (S.dead || S.phase === 'done' || G.params.has('god') || NT && TN().invOn) return; // 세 부대 호출을 마친 뒤(다음 구간으로 넘어가는 중)에는 맞지 않음 · 함께: 무적 3초
     S.hp = max(0, S.hp - dm); S.hurtT = S.t; S.flash = 1; G.sfx.play('hit', { gain: .55 });
     if (S.hp <= 0) die();
   }
@@ -423,9 +424,10 @@ html.touch #tbr small{display:none}html.touch #tbh{left:calc(72px + var(--sl));b
     const F = PP().fp; Object.assign(F, { on: 1, gun: 'radio', aim: .55, kick: 0, scope: 0, hide: 0 });
     if (!again) note('무전기 지급', 2.4);
     ui.r.style.display = 'block'; ui.r.querySelectorAll('button').forEach((b, i) => { b.className = ''; b.querySelector('em').textContent = '호출'; });
-    S.radio = [0, 0, 0, 0, 0]; S.rc = -1; obj(); EM('reset');
+    S.radio = RD0(); S.rc = -1; obj(); EM('reset');
   }
   function call(i, by) {
+    if (!Number.isInteger(i) || i < 0 || i >= UNITS.length) return; // 없는 부대 번호 (4 · 5 단추 · 키는 없음)
     if (NG()) { if (S.phase === 'radio' && S.rc < 0 && !S.radio[i] && !S.dead && !TN().away) TN().send('bc', { i }); return; } // 손님: 방장에게 요청 (단추 모습은 사진대로)
     if (S.phase !== 'radio' || S.rc >= 0 || S.radio[i] || (by == null ? S.dead : 0)) return; // by: 요청한 손님 (쓰러지지 않았는지는 받을 때 봄)
     S.rc = i; S.rt = 0; S.radio[i] = 1; const b = ui.r.querySelectorAll('button')[i]; b.className = 'ing'; b.querySelector('em').textContent = '호출 중…'; EM('call', i);
@@ -433,7 +435,7 @@ html.touch #tbr small{display:none}html.touch #tbh{left:calc(72px + var(--sl));b
   }
   function radio(dt) {
     if (S.phase !== 'radio') return;
-    for (let i = 0; i < 5; i++) if (tap('Digit' + (i + 1)) || tap('Numpad' + (i + 1))) call(i);
+    for (let i = 0; i < UNITS.length; i++) if (tap('Digit' + (i + 1)) || tap('Numpad' + (i + 1))) call(i); // 숫자 1~3 (4 · 5 는 아무 일 없음)
     if (NG()) { PP().fp.aim = .55 + (S.rc >= 0 ? .15 * sin(S.t * 6) : 0); return; } // 손님: 호출이 끝나는 것은 방장이 (사진)
     if (S.rc >= 0 && (S.rt += dt) > 1.4) {
       const i = S.rc, b = ui.r.querySelectorAll('button')[i]; S.radio[i] = 2; S.rc = -1; b.className = 'ok'; b.querySelector('em').textContent = '✓ 응답'; EM('ok', i);
@@ -731,7 +733,7 @@ html.touch #tbr small{display:none}html.touch #tbh{left:calc(72px + var(--sl));b
     }
     if (S.phase === 'radio' || S.phase === 'done') {
       const bs = ui.r.querySelectorAll('button'); let ch = 0;
-      for (let i = 0; i < 5; i++) { const x = (L.rd >> 2 * i) & 3; if (x === S.radio[i]) continue; ch = 1; if (x === 1) G.sfx.play('click', { gain: .9, rate: 1.4 }); if (x === 2) G.sfx.play('ping', { gain: .5 }); S.radio[i] = x; const b = bs[i]; b.className = x === 2 ? 'ok' : x === 1 ? 'ing' : ''; b.querySelector('em').textContent = x === 2 ? '✓ 응답' : x === 1 ? '호출 중…' : '호출'; x && EM(x === 2 ? 'ok' : 'call', i); }
+      for (let i = 0; i < UNITS.length; i++) { const x = (L.rd >> 2 * i) & 3; if (x === S.radio[i]) continue; ch = 1; if (x === 1) G.sfx.play('click', { gain: .9, rate: 1.4 }); if (x === 2) G.sfx.play('ping', { gain: .5 }); S.radio[i] = x; const b = bs[i]; b.className = x === 2 ? 'ok' : x === 1 ? 'ing' : ''; b.querySelector('em').textContent = x === 2 ? '✓ 응답' : x === 1 ? '호출 중…' : '호출'; x && EM(x === 2 ? 'ok' : 'call', i); }
       S.rc = L.rc; ch && obj();
     }
     /* 고선옥 */
@@ -814,7 +816,7 @@ html.touch #tbr small{display:none}html.touch #tbh{left:calc(72px + var(--sl));b
       if (!q || S.phase !== 'intel' || !it || it.got || hypot(it.p[0] - q.raw[0], it.p[2] - q.raw[2]) > 3) return;
       take(it, pid, { p: q.raw, yaw: q.yaw });
     });
-    N.on('bc', (m, pid) => { if (!ok() || !NH() || !N.rate(pid, 'act')) return; const q = who(pid); if (!q || !Number.isInteger(m.i) || m.i < 0 || m.i > 4) return; call(m.i, pid); });
+    N.on('bc', (m, pid) => { if (!ok() || !NH() || !N.rate(pid, 'act')) return; const q = who(pid); if (!q || !Number.isInteger(m.i) || m.i < 0 || m.i >= UNITS.length) return; call(m.i, pid); });
     N.on('bk', m => { // 손님: 처치됨
       if (!ok() || !NG()) return; const e = Number.isInteger(m.i) ? E[m.i] : null; if (!e) return; lg(`bk:${m.i}:${m.how}:${m.by}`);
       if (!e.P.dead) { e.st = m.how === 'ko' ? 'ko' : 'dead'; e.P.dead = true; e.P.pose = 'dead'; e.P.aim = e.P.look = null; if (e.tw >= 0) MP().spots[e.tw].on = 0; }

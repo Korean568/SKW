@@ -1,7 +1,7 @@
 'use strict';
 { /* ═══ TKW — 제 3차 한국전쟁 (Third Korean Wars): 홈 · 멀티플레이 로비 · 설정 · 크레딧 · 일시정지 · 장면 카드 · 목표 HUD · 임무 진행 (G.tkw) ═══
      대사 없음: 글자는 목표 · 장면 카드(장 제목 · 역할 이름) · HUD 이름 · 짧은 상태 알림뿐.
-     진행: 카드(북한 기지) → 'base' 국정원 요원 김민수 (G.tkwBase) → 카드(제808특수임무대) → G.tkwAir 'heli' → 카드(CIA 요원) → G.tkwAir 'nuke' → 끝 카드 → 크레딧 → 홈
+     진행: 카드(북한 기지) → 'base' 국정원 요원 김민수 (G.tkwBase) → 카드(제808특수임무대 · 군사경찰 특수임무대 함께) → G.tkwAir 'heli' → 카드(CIA 요원) → G.tkwAir 'nuke' → 끝 카드 → 크레딧 → 홈
      G.tkwAir = { on, start(seg, {onDone, obj, lang}) → bool, stop(), retry(), live(), touch() } (mod_tkwair): 장면 카드가 걷히기 시작할 때 start · 다음 카드가 까매지면 stop (그 뒤 껍데기 음악으로)
        켜져 있는 동안 카메라 · 입력 · 터치 덮개는 G.tkwAir 것 (껍데기는 Esc 일시정지 · 목표 HUD 만). 없거나 시작 못 하면 '준비 중' 카드를 보이고 다음으로.
      죽으면: 실패 카드 → 체크포인트에서 다시 · 처음 화면
@@ -21,7 +21,7 @@
   function card(lines, o = {}) {
     return new Promise(res => {
       const c = ui.card, hold = o.hold != null ? o.hold : 2.6;
-      c.innerHTML = (o.emb && G.tkwEmb ? G.tkwEmb.img(o.emb, 'tke-c') : '') + lines.map(([t, k]) => `<div class=${k || 's'}>${esc(t)}</div>`).join('') + (o.buttons ? '<nav>' + o.buttons.map((b, i) => `<button data-i=${i}>${esc(b[0])}</button>`).join('') + '</nav>' : ''); // o.emb: 부대 마크 (G.tkwEmb · 역할 카드)
+      c.innerHTML = (o.emb && G.tkwEmb ? G.tkwEmb.card(o.emb) : '') + lines.map(([t, k]) => `<div class=${k || 's'}>${k === 'b' && t.includes(' · ') ? esc(t).split(' · ').map(x => `<span>${x}</span>`).join(' · ') : esc(t)}</div>`).join('') + (o.buttons ? '<nav>' + o.buttons.map((b, i) => `<button data-i=${i}>${esc(b[0])}</button>`).join('') + '</nav>' : ''); // o.emb: 부대 마크 하나 또는 여럿 (G.tkwEmb · 역할 카드) · 큰 제목의 ' · ' 조각은 한 덩이로 줄바꿈
       c.className = 'v' + (o.cls ? ' ' + o.cls : ''); T.busy++;
       let fin = 0, mt = 0;
       requestAnimationFrame(() => fin || c.classList.add('in')); // 첫 프레임 전에 닫힌 카드 (멀티플레이: 방장의 다시 하기가 바로 옴) 는 다시 나타나지 않음
@@ -46,7 +46,7 @@
 
   /* ── 진행 ── */
   const AIR = () => G.tkwAir && typeof G.tkwAir.start === 'function' ? G.tkwAir : null;
-  const EMB = { heli: '808', nuke: 'cia' }; // 역할 카드의 부대 마크: 제808특수임무대 (늑대) · CIA
+  const EMB = { heli: ['808', 'sdt'], nuke: 'cia' }, HU = '제808특수임무대 (808SMU) · 군사경찰 특수임무대 (SDT)', CLS = { heli: 'u2' }; // 역할 카드의 부대 마크: 헬기 = 제808특수임무대 (늑대) 와 함께 움직이는 군사경찰 특수임무대 (SDT) · 핵 = 미국 중앙정보국 (CIA) · HU 헬기 카드 큰 제목 (두 부대 · 조금 작게 u2)
   function airGo(seg, net) { // G.tkwAir 구간 시작 (장면 카드가 걷힐 때) → 끝나면 1 · 없거나 시작 못 하면 바로 0 · net: 멀티플레이 {role, pid, slot, late}
     return new Promise(res => {
       const A = AIR(); let ok = false;
@@ -63,7 +63,7 @@
   }
   async function airSeg(seg, lines) { // 역할 카드 → 하늘 구간 → 끝날 때까지 (돌려줌: 계속 진행해도 되면 true)
     let p = null;
-    await card(lines, { hold: 2.4, emb: EMB[seg], mid: () => { if (!T.on) return; G.tkwBase && G.tkwBase.stop(); airStop(); T.obj(''); }, out: () => { if (T.on) p = airGo(seg); } });
+    await card(lines, { hold: 2.4, emb: EMB[seg], cls: CLS[seg], mid: () => { if (!T.on) return; G.tkwBase && G.tkwBase.stop(); airStop(); T.obj(''); }, out: () => { if (T.on) p = airGo(seg); } });
     if (!T.on || !p) return false;
     if (!(await p) && T.on) await card([[seg === 'heli' ? '헬리콥터 구간' : '핵폭탄 구간', 'b'], ['준비 중', 's']], { hold: 1.6 });
     return T.on;
@@ -77,7 +77,7 @@
         await new Promise(res => { T._baseDone = res; });
         if (!T.on) return;
       }
-      if (at('heli') && !(await airSeg('heli', [['역할 변경', 'k'], ['제808특수임무대', 'b'], ['헬리콥터 탑승', 's']]))) return;
+      if (at('heli') && !(await airSeg('heli', [['역할 변경', 'k'], [HU, 'b'], ['헬리콥터 탑승', 's']]))) return;
       if (at('nuke') && !(await airSeg('nuke', [['역할 변경', 'k'], ['CIA 요원', 'b']]))) return;
       await card([['제 3차 한국전쟁', 'k'], ['끝', 'b']], { hold: 2.8, mid: () => { if (T.on) stopAll(); } }); // 핵 구간은 버섯구름이 보이는 채로 끝남 → 까매진 뒤 치움
       if (!T.on) return;
@@ -114,7 +114,7 @@
   const ngst = () => !!(G.tkwNet && G.tkwNet.guest && G.tkwNet.play); // 손님이 함께 진행 중: 내 일시정지 · 세로 화면이 세계를 멈추지 않음 (자리 비움)
   const crOff = () => { if (!T.cr) return; T.cr = 0; crT && cancelAnimationFrame(crT); ui.cr.style.display = 'none'; }; // 크레딧을 조용히 닫음
   const LN = { base: cs => [['스토리 · 대한민국편', 'k'], ['북한 기지 : 고선옥을 찾아서', 'b'], ['플레이어 · 국정원 요원 · ' + cs, 's'], ['K2 소총 · K5 권총 · 주먹 · 청산가리 주사기', 'x']],
-    heli: cs => [['역할 변경', 'k'], ['제808특수임무대', 'b'], ['헬리콥터 탑승', 's'], [cs, 'x']], nuke: cs => [['역할 변경', 'k'], ['CIA 요원', 'b'], [cs, 'x']] };
+    heli: cs => [['역할 변경', 'k'], [HU, 'b'], ['헬리콥터 탑승', 's'], [cs, 'x']], nuke: cs => [['역할 변경', 'k'], ['CIA 요원', 'b'], [cs, 'x']] };
   let ngo = null; // 지금 장면 {seg, e 판, cp, st 구간 시작함, cd 카드 떠 있음, fail} — 구간을 시작하기 전에 온 다시 하기 · 카드 중에 온 실패는 카드를 닫지 않고 맞춤 (늦게 온 친구)
   const gOut = (g, ok) => { g.cd = 0; if (!ok || !g.fail) return; const f = g.fail; g.fail = ''; T.netFail(f); }; // 카드가 걷힐 때: 카드 중에 온 실패를 이제 보임
   T.netGo = (seg, o = {}) => { // 장면 카드 → (까매지면) 앞 구간을 치우고 이 구간 시작 · 끝 = 끝 카드 → 크레딧
@@ -124,7 +124,7 @@
     if (seg === 'end') { card([['제 3차 한국전쟁', 'k'], ['끝', 'b']], { hold: 2.8, mid: () => { if (ok()) stopAll(); } }).then(() => { if (!ok()) return; T.on = false; credits(1); }); return; }
     if (seg === 'base') { card(LN.base(cs), { hold: o.late ? 1.6 : 3.4, mid: () => { if (!ok()) return; airStop(); G.tkwBase && G.tkwBase.stop(); T.obj(''); baseStart(g.cp, net); g.st = 1; }, out: () => gOut(g, ok()) }).then(() => { if (ok() && !T.busy) lock(); }); return; }
     let p = null;
-    card(LN[seg](cs), { hold: o.late ? 1.6 : 2.4, emb: EMB[seg], mid: () => { if (!ok()) return; G.tkwBase && G.tkwBase.stop(); airStop(); T.obj(''); }, out: () => { const k = ok(); if (k) { p = airGo(seg, net); g.st = 1; } gOut(g, k); } })
+    card(LN[seg](cs), { hold: o.late ? 1.6 : 2.4, emb: EMB[seg], cls: CLS[seg], mid: () => { if (!ok()) return; G.tkwBase && G.tkwBase.stop(); airStop(); T.obj(''); }, out: () => { const k = ok(); if (k) { p = airGo(seg, net); g.st = 1; } gOut(g, k); } })
       .then(async () => { if (!p) return; const r = await p, okS = () => T.on && N.play && N.seg === seg; if (!okS()) return; if (!r) await card([[seg === 'heli' ? '헬리콥터 구간' : '핵폭탄 구간', 'b'], ['준비 중', 's']], { hold: 1.6 }); if (okS() && N.host) N.next(seg === 'heli' ? 'nuke' : 'end'); }); // 끝: 같은 구간이면 (하늘 구간 다시 하기는 판(ep)을 바꾸지만 같은 구간)
   };
   async function netFailed() { // 방장: 모두 쓰러짐 → 손님에게 알리고 (기다리는 카드) 방장 카드 → 체크포인트에서 다시 (모두) · 방으로 돌아가기
@@ -235,7 +235,7 @@
   };
 
   /* ── 크레딧 (끝 · 홈에서) ── */
-  const CAST = [['김민수', '국정원 요원 · 김민철의 남동생', 1], ['고선옥', '후조선 장교 · 고혁명의 여동생'], ['김민철', '김민수의 형'], ['고혁명', '고선옥의 오빠'], ['북한군 병사들', '북한 기지'], ['제808특수임무대', ''], ['군사경찰 특수임무대 (SDT)', ''], ['경찰특공대 (SOU)', ''], ['CIA', ''], ['FBI', '']];
+  const CAST = [['김민수', '국정원 요원 · 김민철의 남동생', 1], ['고선옥', '후조선 장교 · 고혁명의 여동생'], ['김민철', '김민수의 형'], ['고혁명', '고선옥의 오빠'], ['북한군 병사들', '북한 기지'], ['제808특수임무대 (808SMU)', ''], ['군사경찰 특수임무대 (SDT)', ''], ['미국 중앙정보국 (CIA)', '']];
   const EK = n => G.tkwEmb ? G.tkwEmb.key(n) : ''; // 부대 (마크가 있으면 크레딧에서 마크 줄로)
   function credits(end) {
     const c = ui.cr; showHome(0); G.sfx.init(); G.sfx.music('credits', 1.2);
@@ -244,7 +244,7 @@
       + `<section><h3>총괄</h3><h4>총괄 디렉터</h4><p class=n>조*준</p></section>`
       + `<section><h3>프로그래밍 · 그래픽 · 사운드</h3><p class=n>Claude Code (Anthropic)</p></section>`
       + `<section><h3>연출</h3><h4>스토리 기획</h4><p class=n>조*준</p></section>`
-      + `<section><h3>이야기</h3><p class=c>북한 기지 : 고선옥을 찾아서<span><i> · </i>대한민국편</span></p><p class=c>헬기 출격<span><i> · </i>제808특수임무대</span></p><p class=c>스텔스 폭격기<span><i> · </i>CIA 요원</span></p></section>`
+      + `<section><h3>이야기</h3><p class=c>북한 기지 : 고선옥을 찾아서<span><i> · </i>대한민국편</span></p><p class=c>헬기 출격<span><i> · </i>${HU}</span></p><p class=c>스텔스 폭격기<span><i> · </i>CIA 요원</span></p></section>`
       + `<section><h3>등장인물</h3>${CAST.filter(([n]) => !EK(n)).map(([n, r, pl]) => `<div class=r><b>${esc(n)}</b><small>${pl ? '<em>플레이어</em>' : ''}${r ? `<span>${esc(r)}</span>` : ''}</small></div>`).join('')}${G.tkwEmb ? G.tkwEmb.row(CAST.map(c => c[0]).filter(EK)) : ''}</section>`
       + `<section><h3>등장 무기</h3><div class=w><span>K2 소총</span><span>K5 권총</span><span>주먹</span><span>청산가리 주사기</span><span>무전기</span><span>M134 미니건</span><span>플레어</span><span>핵폭탄</span></div></section>`
       + `<section><h3>만든 방법</h3><p class=m>자체 제작 WebGPU 엔진</p><p class=m>모델 · 텍스처 · 음악 · 효과음은 모두 코드로 만들었습니다</p></section>`
@@ -334,7 +334,7 @@
 #tkcard .b{font:900 clamp(30px,5vw,72px)/1.1 system-ui,'Malgun Gothic',sans-serif;letter-spacing:.06em;word-break:keep-all}
 #tkcard .s{font:600 clamp(14px,1.7vw,22px) system-ui,'Malgun Gothic',sans-serif;letter-spacing:.2em;color:#b9c4cf}
 #tkcard .x{margin-top:1.2em;font:500 clamp(11px,1.1vw,14px) system-ui;letter-spacing:.18em;color:#7d8b99}
-#tkcard nav{display:grid;gap:.3em;margin-top:1.6em;justify-items:center}#tkcard.fail .b{color:#ff6b5c}
+#tkcard nav{display:grid;gap:.3em;margin-top:1.6em;justify-items:center}#tkcard.fail .b{color:#ff6b5c}#tkcard .b span{display:inline-block}#tkcard.u2 .b{font-size:clamp(24px,3.6vw,52px)}
 #tko{position:absolute;left:calc(18px + var(--sl,0px));top:calc(16px + var(--st,0px));max-width:min(440px,46vw);display:none;padding:.55em .95em .6em;border-left:3px solid #c9302c;background:linear-gradient(90deg,#000b,#0000);color:#fff;font-family:system-ui,'Malgun Gothic',sans-serif;pointer-events:none}
 #tko b{display:block;font:800 11px system-ui;letter-spacing:.35em;color:#ff8a7a}#tko p{margin:.2em 0 0;font:700 clamp(13px,1.25vw,17px)/1.45 system-ui,'Malgun Gothic',sans-serif;word-break:keep-all}#tko small{display:block;margin-top:.25em;font:600 12px system-ui;color:#c9d2db;letter-spacing:.06em}#tko small:empty{display:none}
 #tko.nw{animation:tkon 1.2s}@keyframes tkon{0%{background:linear-gradient(90deg,#c9302ccc,#0000)}100%{background:linear-gradient(90deg,#000b,#0000)}}

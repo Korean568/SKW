@@ -1,10 +1,10 @@
 {
-  "version": "1.0.2",
-  "label": "1.00",
+  "version": "1.0.3",
+  "label": "1.01",
   "file": "game.gz",
-  "sha256": "c806d75cce413d4d4606197f656ab772903e2a804e2dd5dc882bf221bf0dca84",
-  "size": 425459,
+  "sha256": "44d8c8c276fc51b2137b52b58832e4a28b960d2ed8bde506095e14443ffe038b",
+  "size": 379435,
   "minShell": "1.0.0",
-  "date": "2026-12-13T06:16:03.248Z",
+  "date": "2026-12-14T10:05:39.988Z",
   "game": "tkw"
 }

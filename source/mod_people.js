@@ -327,12 +327,13 @@ if(kd==1.0){let mk=ss(-.008,-.013,h.y-ax*.12)*ss(-.03,-.012,h.z)*ne;al=mix(al,ve
 cf=1.0;gl=.08;let up=m<2.5;let jk=up||(m<3.5&&tor); // jk = 상의 (허리 아래 밑단까지)
 if(kd<1.5){ // 특전사 흑색 대테러복: 숯색 (형태가 읽히게 순흑 아님) · 은은한 광택 · 어깨끈 · 회색 태극기(오른팔) · 부대 마크(왼팔)
 al=vec3f(.042,.044,.05);gl=.3;cf=.35;let vr=pal[i.ii*${NB}u+19u][2].w; // vr 1 = 국정원 요원 김민수 (제 3차 한국전쟁)
-if(vr>.5){al=select(vec3f(.03,.031,.036),vec3f(.026,.034,.056),jk);gl=.2;cf=.6;if(jk&&b.y>1.44&&b.z>.02){al=vec3f(.02,.022,.03);} // 짙은 남색 겉옷 · 숯색 바지 · 깃
+if(vr>.5&&vr<2.5){al=select(vec3f(.03,.031,.036),vec3f(.026,.034,.056),jk);gl=.2;cf=.6;if(jk&&b.y>1.44&&b.z>.02){al=vec3f(.02,.022,.03);} // 짙은 남색 겉옷 · 숯색 바지 · 깃
 }else if(up){if(b.y>1.385&&abs(abs(b.x)-.088)<.03){al=vec3f(.03,.031,.034);gl=.36;cf=.5;}
 let u=vec2f(b.z,b.y-1.3);
 if(abs(b.x)>.2&&abs(u.x)<.026&&abs(u.y)<.02-max(-u.y-.008,0.0)*.8*step(0.0,b.x)){al=vec3f(.075,.076,.078);cf=.4;
 if(b.x<0.0){if(length(u)<.0075){al=select(vec3f(.03),vec3f(.15),u.y+u.x*.6>0.0);}if(abs(abs(u.x)-.017)<.004&&abs(abs(u.y)-.011)<.004&&fract(b.y*500.0)>.4){al=vec3f(.02);}}
-else if((abs(u.x)<.003&&abs(u.y)<.015)||(abs(u.y-.006)<.003&&abs(u.x)<.014-abs(u.y-.006))){al=vec3f(.17,.17,.16);}}}
+else if((abs(u.x)<.003&&abs(u.y)<.015)||(abs(u.y-.006)<.003&&abs(u.x)<.014-abs(u.y-.006))){al=vec3f(.17,.17,.16);}}
+if(vr>2.5&&!tor&&b.x>0.0&&abs(b.y-1.225)<.022){al=vec3f(.46,.46,.43);gl=.12;cf=.7;}} // vr 3 = 군사경찰 특수임무대 (SDT, 제 3차 한국전쟁): 대테러복 그대로 + 왼팔 부대 마크 아래 흰 완장
 let fz=ss(.07,0.0,abs(b.y-select(.5,1.13,up)));N=normalize(N+vec3f(0.0,sin(b.y*95.0+n3(b*9.0)*6.0)*.35*fz,0.0)); // 팔꿈치 · 무릎 주름
 }else if(kd<2.5){ // KPA 카키: 가죽 허리띠 · 멜빵 · 탄입대 · 깃 표지
 al=vec3f(.125,.12,.068);
@@ -823,7 +824,7 @@ return vec4f(fogAt(c,i.w),1.0);
      const P=list[i];if(!P||P.vis===false||n>=MAXP-1)continue;
      step(P,t,dt);solve(P,P._a,n);GL[0].push(n);
      const j=P._j,dc=H(j[0]-c.pos[0],j[1]-c.pos[1],j[2]-c.pos[2]);gpar(n,P.gun,P,0);
-     {const X=P._ex,o=(n*NB+19)*16;PAL[o+10]=X[4];PAL[o+11]=+P.vr||0;PAL[o+12]=X[0];PAL[o+13]=X[1];PAL[o+14]=X[2];PAL[o+15]=X[3]; // 표정 → 19번 칸 · 11 = 모습 변형 P.vr (선택: 0 예전 그대로 · 1 국정원 요원 · 2 후조선 장교)
+     {const X=P._ex,o=(n*NB+19)*16;PAL[o+10]=X[4];PAL[o+11]=+P.vr||0;PAL[o+12]=X[0];PAL[o+13]=X[1];PAL[o+14]=X[2];PAL[o+15]=X[3]; // 표정 → 19번 칸 · 11 = 모습 변형 P.vr (선택: 0 예전 그대로 · 1 국정원 요원 · 2 후조선 장교 · 3 군사경찰 특수임무대 흰 완장)
       const hx=j[51]-c.pos[0],hy=j[52]-c.pos[1],hz=j[53]-c.pos[2],dh=Math.max(H(hx,hy,hz),.05);HS[hn]=n;HP[hn]=hx*cf[0]+hy*cf[1]+hz*cf[2]>-.2?pk/dh:0;HQ[hn++]=P;}
      if(!P._hid)pushG(P.gun,n,lv>=1&&dc<6);n++;
     }
