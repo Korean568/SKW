@@ -11,6 +11,7 @@
     cam: uniform(new T3.Vector3(0, 40, -200)), cf: uniform(new T3.Vector3(0, 0, 1)), cr: uniform(new T3.Vector3(1, 0, 0)), cu: uniform(new T3.Vector3(0, 1, 0)), // main camera: position · forward · right·tan(fovX/2) · up·tan(fovY/2)
     steps: uniform(0), taps: uniform(2), tapD: uniform(90), tapW: uniform(1), jit: uniform(0), march: uniform(0), ctx: uniform(new T3.Vector2(.25, .25)), // march steps · sun taps · tap spacing (m) · tap weight · temporal jitter · march RT on · 1 / RT size
     lightCol: uniform(new T3.Vector3(1, 1, 1)), farZ: uniform(1 - 1e-6), // G.sunLight colour × intensity (its colorNode) · clip z / w of the sky (far plane: standard ≈ 1, reversed ≈ 0)
+    pf: uniform(new T3.Vector3(0, 0, 1)), pr: uniform(new T3.Vector3(1, 0, 0)), pu: uniform(new T3.Vector3(0, 1, 0)), hist: uniform(0), // t ≥ 8 reprojection: previous frame's cf / cr / cu · history valid
   };
   const hash21 = Fn(([p]) => { const q = fract(p.mul(vec2(123.34, 456.21))).toVar(); q.addAssign(dot(q, q.add(45.32))); return fract(q.x.mul(q.y)); });
   const hash33 = Fn(([p]) => { const q = fract(p.mul(vec3(.1031, .1030, .0973))).toVar(); q.addAssign(dot(q, q.yxz.add(33.33))); return fract(q.xxy.add(q.yxx).mul(q.zyx)); });
@@ -25,7 +26,8 @@
   const rtOpt = type => ({ type, depthBuffer: false, generateMipmaps: false, minFilter: T3.LinearFilter, magFilter: T3.LinearFilter });
   const cloudRT = new T3.RenderTarget(4, 4, rtOpt(T3.HalfFloatType)); cloudRT.texture.name = 'sky3.cloud'; // volumetric cumulus (premultiplied rgb, alpha) at render size ÷ Q.cloudDiv
   const mapRT = new T3.RenderTarget(4, 4, rtOpt(T3.UnsignedByteType)); mapRT.texture.name = 'sky3.cloudmap'; mapRT.texture.wrapS = mapRT.texture.wrapT = T3.ClampToEdgeWrapping; // cloud shadow map (r = light reaching the receiver), G.cloudMap.size m around the camera
-  const cloudT = texture(cloudRT.texture), mapT = texture(mapRT.texture);
+  const histA = new T3.RenderTarget(4, 4, rtOpt(T3.HalfFloatType)), histB = new T3.RenderTarget(4, 4, rtOpt(T3.HalfFloatType)); histA.texture.name = 'sky3.cloudA'; histB.texture.name = 'sky3.cloudB'; // t ≥ 8 temporal reprojection (cut C3): resolved · previous resolved
+  const cloudT = texture(cloudRT.texture), mapT = texture(mapRT.texture), curT = texture(cloudRT.texture), histT = texture(histB.texture), cpT = texture(histA.texture); // cloudT → histA on reprojection tiers (onQuality: same format, no recompile)
 
   const drift = () => vec2(GU.wind.x, GU.wind.y).mul(GU.wind.z.mul(GU.time).mul(4)); // wind drift of the cloud field (m)
   const low = l => smoothstep(0, .3, l.y).oneMinus(); // 1 = low light
@@ -123,6 +125,17 @@
     return vec4(vec3(mix(.22, 1, exp(od.mul(-.8)))), 1);
   })();
 
+  const resolveFrag = Fn(() => { // t ≥ 8: this frame's march + the previous result reprojected by direction (clouds are kilometres away) and clamped to the 4-neighbourhood → histA
+    const uv = screenUV, d = U.ctx, c = curT.sample(uv).level(0).toVar();
+    const n1 = curT.sample(uv.add(vec2(d.x, 0))).level(0), n2 = curT.sample(uv.sub(vec2(d.x, 0))).level(0), n3 = curT.sample(uv.add(vec2(0, d.y))).level(0), n4 = curT.sample(uv.sub(vec2(0, d.y))).level(0);
+    const mn = min(min(min(n1, n2), min(n3, n4)), c), mx = max(max(max(n1, n2), max(n3, n4)), c);
+    const rd = viewRay().toVar(), z = dot(rd, U.pf).toVar(), zs = max(z, 1e-4);
+    const pv = vec2(dot(rd, U.pr).div(dot(U.pr, U.pr)).div(zs).mul(.5).add(.5), dot(rd, U.pu).div(dot(U.pu, U.pu)).div(zs).mul(-.5).add(.5)).toVar(); // previous screen position of this ray (same y-down convention as viewRay)
+    const ok = U.hist.greaterThan(.5).and(z.greaterThan(.05)).and(pv.x.greaterThanEqual(0)).and(pv.x.lessThanEqual(1)).and(pv.y.greaterThanEqual(0)).and(pv.y.lessThanEqual(1));
+    return select(ok, mix(clamp(histT.sample(pv).level(0), mn, mx), c, .25), c);
+  })();
+  const copyFrag = Fn(() => cpT.sample(screenUV).level(0))(); // histA → histB (fixed bindings: no per-frame texture swaps)
+
   const layer2D = Fn(([v, cam]) => { // t1 cloud layer (no march): one plane at base + .35·thickness, lit like the cumulus → premultiplied rgb, a
     const hc = U.cb.add(U.ct.mul(.35)), ry = select(abs(v.y).lessThan(1e-3), 1e-3, v.y), tr = hc.sub(cam.y).div(ry); // aerial perspective: in the composite
     const q = cam.add(v.mul(max(tr, 0))).xz.add(drift()).div(2600), n = fb(q, 3).add(vn(q.mul(4.1).add(3)).mul(.25)).div(1.25).toVar(), cv = min(GU.cloud, 1.3);
@@ -208,11 +221,11 @@
   skyMat.vertexNode = Fn(() => { const c = cameraProjectionMatrix.mul(vec4(modelViewMatrix.mul(vec4(positionLocal, 0)).xyz, 1)); return vec4(c.x, c.y, c.w.mul(U.farZ), c.w); })(); // direction only (w = 0) · depth = the far plane
   const sky = new T3.Mesh(new T3.SphereGeometry(1, 48, 24), skyMat); sky.name = 'sky3'; sky.frustumCulled = false; sky.renderOrder = 1e9; sky.scale.setScalar(5e4); // follows the camera · > 20 km (G-VIS does not count it as content)
   const mkQuad = (node, name) => { const m = new T3.NodeMaterial(); m.name = name; m.fragmentNode = node; m.depthTest = m.depthWrite = false; m.fog = false; m.lights = false; return new T3.QuadMesh(m); };
-  const marchQ = mkQuad(marchFrag, 'sky3.march'), mapQ = mkQuad(mapFrag, 'sky3.map');
+  const marchQ = mkQuad(marchFrag, 'sky3.march'), mapQ = mkQuad(mapFrag, 'sky3.map'), resolveQ = mkQuad(resolveFrag, 'sky3.resolve'), copyQ = mkQuad(copyFrag, 'sky3.copy');
   const envMat = new T3.MeshBasicNodeMaterial({ side: T3.BackSide, depthWrite: false, depthTest: false, fog: false }); envMat.name = 'sky3.env'; envMat.lights = false; envMat.colorNode = envFrag;
   const envScene = new T3.Scene(), envCubes = {}, cubeCam = new T3.CubeCamera(.1, 100, null); envScene.add(new T3.Mesh(new T3.SphereGeometry(10, 32, 16), envMat));
-  const st = { pmrem: 0, pmremMs: 0, march: 0, map: 0, key: '' }; // G.sky3.stats: PMREM regenerations · last regeneration ms · march / map frames
-  let pmrem = null, pmremRT = null, envN = 64, envKey = '', envT = -1e9, envF = -1e9, envForce = 1, mapN = 0, ready = 0;
+  const st = { pmrem: 0, pmremMs: 0, march: 0, map: 0, rp: 0, key: '' }; // G.sky3.stats: PMREM regenerations · last regeneration ms · march / map / reprojection frames
+  let pmrem = null, pmremRT = null, envN = 64, envKey = '', envT = -1e9, envF = -1e9, envForce = 1, mapN = 0, ready = 0, rp = 0; const pc = new T3.Vector3(); // rp = temporal reprojection on (t ≥ 8 with the march) · pc = previous camera position
   const cube = n => envCubes[n] || (envCubes[n] = new T3.CubeRenderTarget(n, { type: T3.HalfFloatType, generateMipmaps: false, depthBuffer: false })); // one capture target per size (tier changes only)
   const moonDir = () => { const M = G.env.moon || G.tkwMap && G.tkwMap.moon, d = M && M.dir || [-.45, .62, .5], k = Math.hypot(d[0], d[1], d[2]) || 1; return [d[0] / k, d[1] / k, d[2] / k]; }; // same rule as core3 syncEnv
   const keyOf = () => { const e = G.env, c = G.sun.col, m = moonDir(), r = (x, k) => Math.round((+x || 0) * k); return [r(e.sunEl, 4), r(e.sunAz, 2), r(e.haze, 100), r(e.cloud, 100), r(c[0] + c[1] + c[2], 20), r(m[0], 50), r(m[1], 50), r(m[2], 50), G.mode, envN].join(','); }; // what the PMREM depends on (quantised)
@@ -244,7 +257,7 @@
     if (!envForce && (G.params.has('step') ? Math.abs(G.frame - envF) < 15 : performance.now() - envT < 500)) { G.envDirty = 1; return false; } // throttled: retried next frame
     envKey = k; regen(); return true;
   };
-  G.sky3 = { mesh: sky, onEnv, stats: st, cloudRT, mapRT, uniforms: U, get envRT() { return pmremRT; } };
+  G.sky3 = { mesh: sky, onEnv, stats: st, cloudRT, mapRT, histRT: histA, uniforms: U, get envRT() { return pmremRT; }, get reproject() { return rp; } };
   { const d0 = G.diag; G.diag = () => d0() + (pmrem ? ` · sky env ${st.pmrem}` : ''); } // PMREM regenerations in the diag line (acceptance: not per frame)
 
   const mod = {
@@ -259,11 +272,12 @@
       const R = G.R; if (!R) return;
       pmrem = new T3.PMREMGenerator(R);
       envKey = keyOf(); regen(); G.setEnvNode(pmremTexture(pmremRT.texture)); // before the warm-up: every material compiles with this environment node once
-      runPass(R => { R.setRenderTarget(mapRT); mapQ.render(R); R.setRenderTarget(cloudRT); marchQ.render(R); }); ready = 1; // compile both passes at boot
+      runPass(R => { R.setRenderTarget(mapRT); mapQ.render(R); R.setRenderTarget(cloudRT); marchQ.render(R); R.setRenderTarget(histA); resolveQ.render(R); R.setRenderTarget(histB); copyQ.render(R); }); ready = 1; // compile every pass at boot (no compiles mid-play)
     },
     onQuality(Q, boot) { // per tier, uniforms only (no program changes): march steps / taps / RT scale · cloud shadow map size · env capture size · pool volume size
       Q = Q || G.Q || {}; const n0 = Q.cloudSteps | 0, hi = (Q.level | 0) >= 2;
       U.steps.value = n0; U.march.value = n0 > 0 ? 1 : 0; U.taps.value = hi ? 4 : 2; U.tapD.value = hi ? 45 : 90; U.tapW.value = hi ? .4 : 1;
+      rp = n0 > 0 && (Q.tier | 0) >= 8 ? 1 : 0; cloudT.value = rp ? histA.texture : cloudRT.texture; U.hist.value = 0; // C3: reprojection only on t ≥ 8
       U.farZ.value = G.revZ ? 1e-6 : 1 - 1e-6;
       mapN = Q.cloudMap | 0;
       if (mapN) { if (mapRT.width !== mapN) mapRT.setSize(mapN, mapN); G.setCloudMap(mapT, 16000); } else G.setCloudMap(null, 16000);
@@ -273,7 +287,8 @@
     },
     onResize() { // march RT = render size ÷ Q.cloudDiv
       const T = G.targets || {}, dv = (G.Q && G.Q.cloudDiv) || 2, w = Math.max(4, Math.ceil((T.w || 640) / dv)), h = Math.max(4, Math.ceil((T.h || 360) / dv));
-      if (cloudRT.width !== w || cloudRT.height !== h) cloudRT.setSize(w, h);
+      if (cloudRT.width !== w || cloudRT.height !== h) { cloudRT.setSize(w, h); U.hist.value = 0; }
+      const hw = rp ? w : 4, hh = rp ? h : 4; for (const t of [histA, histB]) if (t.width !== hw || t.height !== hh) { t.setSize(hw, hh); U.hist.value = 0; } // history targets: full march size only while reprojecting
       U.ctx.value.set(1 / w, 1 / h);
     },
     prepare() { sync(); }, // uniforms only (works in a logic-only STEP: no renderer calls)
@@ -281,9 +296,11 @@
       if (!ready || !G.R) return;
       lightSync();
       if (G.envDirty || envForce) onEnv();
-      if (!((+G.env.cloud || 0) > 0)) return;
-      const m = mapN && G.cloudMap.view, c = U.march.value > 0;
-      if (m || c) runPass(R => { if (m) { R.setRenderTarget(mapRT); mapQ.render(R); st.map++; } if (c) { R.setRenderTarget(cloudRT); marchQ.render(R); st.march++; } });
+      if (!((+G.env.cloud || 0) > 0)) { U.hist.value = 0; return; }
+      const m = mapN && G.cloudMap.view, c = U.march.value > 0, r = c && rp;
+      if (r && (U.cf.value.dot(U.pf.value) < .98 || U.cam.value.distanceToSquared(pc) > 4e4)) U.hist.value = 0; // camera cut / big turn: no history
+      if (m || c) runPass(R => { if (m) { R.setRenderTarget(mapRT); mapQ.render(R); st.map++; } if (c) { R.setRenderTarget(cloudRT); marchQ.render(R); st.march++; } if (r) { R.setRenderTarget(histA); resolveQ.render(R); R.setRenderTarget(histB); copyQ.render(R); st.rp++; } });
+      U.hist.value = r ? 1 : 0; U.pf.value.copy(U.cf.value); U.pr.value.copy(U.cr.value); U.pu.value.copy(U.cu.value); pc.copy(U.cam.value);
     },
     onEnv,
   };
