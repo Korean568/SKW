@@ -543,8 +543,8 @@
   }
  };
 
- let lod=-1,n=0,rn=0,fpn=-1,gkey='',HD=0,rend=null,PNH=null,PNW=null,FPN=null,WSK=null;const MR=[],GS={},GX=[],RS=[],PG=[],WG=[],MC={},FB={},WM=new Map(); // lod 만든 등급 (Q.level) · n 이번 프레임 칸 수 · fpn 1인칭 칸 · RS 칸 기록 (칸 번호 = PAL 칸) · PG 사람 묶음 6 (머리 LOD × 남/여) · WG 무기 묶음 (MR 번호) · MC 재질
- for(let s=0;s<MAXP;s++)RS.push({P:null,slot:-1,kind:'',fp:0,lod:0,hl:0,fe:0,vis:false,d:0,wb:-1,ab:-1,mesh:null,gun:null,aux:null}); // wb 무기 묶음 · ab 1인칭 조준경 묶음 (−1 없음) · d 카메라 거리
+ let lod=-1,n=0,rn=0,fpn=-1,gkey='',HD=0,rend=null,PNH=null,PNW=null,FPN=null,WSK=null,PM=null,fc=0;const MR=[],GS={},GX=[],RS=[],PG=[],WG=[],MC={},FB={},WM=new Map(),WF=[],MS=[],PV=[],FL=[],OWN=new Map(); // lod 만든 등급 (Q.level) · n 이번 프레임 칸 수 · fpn 1인칭 칸 · RS 칸 기록 (칸 번호 = PAL 칸) · PG 사람 묶음 6 (머리 LOD × 남/여) · WG 무기 묶음 (MR 번호) · MC 재질 · PM MC 를 채운 pmat3.make · fc sync 횟수 · MS 메시 묶음 (주인이 그려지는 동안 고정 → TRAA 이전 행렬이 같은 사람) · PV 칸별 PAL 0..17 행 보기 · FL 빈 MS 번호 · OWN 주인 → MS 번호 · WF 남는 예열 메시
+ for(let s=0;s<MAXP;s++)RS.push({P:null,slot:-1,kind:'',fp:0,lod:0,hl:0,fe:0,vis:false,d:0,wb:-1,ab:-1,ms:-1,mesh:null,gun:null,aux:null}); // wb 무기 묶음 · ab 1인칭 조준경 묶음 (−1 없음) · d 카메라 거리 · ms 주인의 메시 묶음 (−1 빈 칸: mesh · gun · aux = null)
  const wb=(g,det)=>{if(g==='knife')return 2;if(g==='radio')return 3;const k=gid(g);return k&&GI[k]!=null?GI[k]+(det?0:1):-1;}; // 무기 묶음 번호 (상세 / LOD) — 예전 pushG
  const sr=(s,P,k,fp,d,w,a)=>{const r=RS[s];r.P=P;r.slot=s;r.kind=k;r.fp=fp;r.d=d;r.wb=w;r.ab=a;r.hl=0;return r;};
  const at3=(g,o)=>{for(const a in o)g.setAttribute(a,new T3.BufferAttribute(o[a][0],o[a][1]));return g;};
@@ -596,17 +596,17 @@
   PAL.set(GP,(sl*NB+19)*16);
  };
  const tsl=()=>{ // 위치 노드 (스키닝 · 모프 뒤): 가려진 부품 정점은 한 점으로 (part & ~mask) · 무기는 gx 움직이는 부품 (뼈 17 공간, 행렬 = PAL 17)
-  if(PNH||!T3)return;const{Fn,uniform,attribute,positionLocal,vec3,uint,select,cos,sin,sign,max,If,clamp}=T3.TSL;
+  if(PNH||!T3)return;const{Fn,uniform,attribute,positionLocal,normalLocal,positionPrevious,vec3,uint,select,cos,sin,sign,max,If,clamp}=T3.TSL;
   const mu=uniform(0).onObjectUpdate(({object})=>object.userData.mask),hid=attribute('part','float').toUint().bitAnd(uint(32767).sub(mu.toUint())).notEqual(uint(0));
   const gu=uniform(new T3.Matrix4()).onObjectUpdate(({object})=>object.userData.gx),st=(a,b,x)=>{const t=clamp(x.sub(a).div(b-a),0,1);return t.mul(t).mul(t.mul(-2).add(3));};
   PNH=Fn(()=>select(hid,vec3(0,0,0),positionLocal))();
-  PNW=Fn(()=>{const p=positionLocal,m=attribute('mid','float'),Y0=gu.element(0),Y1=gu.element(1),Y2=gu.element(2),r=p.toVar();
-   If(m.equal(31),()=>{const c=cos(Y0.x),s=sin(Y0.x),qy=p.y.sub(.02);r.assign(vec3(c.mul(p.x).sub(s.mul(qy)),s.mul(p.x).add(c.mul(qy)).add(.02),p.z));}) // M134 총열 회전
-   .ElseIf(m.equal(35),()=>{const t=Y0.z.mul(1.45),c=cos(t),s=sin(t),qx=p.y.sub(.035),qy=p.z.sub(.38),y2=c.mul(qx).sub(s.mul(qy));r.assign(vec3(p.x.add(sign(p.x).mul(max(y2.negate(),0)).mul(.36).mul(Y0.z)),y2.add(.035),s.mul(qx).add(c.mul(qy)).add(.38)));}) // K14 양각대
-   .ElseIf(m.equal(36),()=>{const k=Y0.y,t=st(0,.22,k).mul(st(.78,1,k).oneMinus()).mul(-1.05),c=cos(t),s=sin(t),qy=p.y.sub(.07);r.assign(vec3(c.mul(p.x).sub(s.mul(qy)),s.mul(p.x).add(c.mul(qy)).add(.07),p.z.sub(st(.22,.4,k).mul(st(.6,.78,k).oneMinus()).mul(.08))));}) // K14 노리쇠
-   .ElseIf(m.equal(13).or(m.equal(37)),()=>{r.addAssign(vec3(0,Y0.w,Y1.x));}) // 조준경 · 링 위치
-   .ElseIf(m.equal(42).or(m.equal(43)),()=>{const t=Y2.y.mul(Math.PI),c=cos(t),s=sin(t),qx=p.x.add(.025),qy=p.z.add(.07);r.assign(vec3(c.mul(qx).add(s.mul(qy)).sub(.025),p.y,c.mul(qy).sub(s.mul(qx)).sub(.07)));}); // K7 개머리 접기
-   return select(hid,vec3(0,0,0),r);})();
+  PNW=Fn(B=>{const p=positionLocal,q=normalLocal,m=attribute('mid','float'),Y0=gu.element(0),Y1=gu.element(1),Y2=gu.element(2),r=p.toVar(),rn=q.toVar(); // rn = 법선도 같은 회전 (예전 gx(m, n, Y, 0): 축 이동 없이)
+   If(m.equal(31),()=>{const c=cos(Y0.x),s=sin(Y0.x),qy=p.y.sub(.02);r.assign(vec3(c.mul(p.x).sub(s.mul(qy)),s.mul(p.x).add(c.mul(qy)).add(.02),p.z));rn.assign(vec3(c.mul(q.x).sub(s.mul(q.y)),s.mul(q.x).add(c.mul(q.y)),q.z));}) // M134 총열 회전
+   .ElseIf(m.equal(35),()=>{const t=Y0.z.mul(1.45),c=cos(t),s=sin(t),qx=p.y.sub(.035),qy=p.z.sub(.38),y2=c.mul(qx).sub(s.mul(qy));r.assign(vec3(p.x.add(sign(p.x).mul(max(y2.negate(),0)).mul(.36).mul(Y0.z)),y2.add(.035),s.mul(qx).add(c.mul(qy)).add(.38)));rn.assign(vec3(q.x,c.mul(q.y).sub(s.mul(q.z)),s.mul(q.y).add(c.mul(q.z))));}) // K14 양각대
+   .ElseIf(m.equal(36),()=>{const k=Y0.y,t=st(0,.22,k).mul(st(.78,1,k).oneMinus()).mul(-1.05),c=cos(t),s=sin(t),qy=p.y.sub(.07);r.assign(vec3(c.mul(p.x).sub(s.mul(qy)),s.mul(p.x).add(c.mul(qy)).add(.07),p.z.sub(st(.22,.4,k).mul(st(.6,.78,k).oneMinus()).mul(.08))));rn.assign(vec3(c.mul(q.x).sub(s.mul(q.y)),s.mul(q.x).add(c.mul(q.y)),q.z));}) // K14 노리쇠
+   .ElseIf(m.equal(13).or(m.equal(37)),()=>{r.addAssign(vec3(0,Y0.w,Y1.x));}) // 조준경 · 링 위치 (법선 그대로)
+   .ElseIf(m.equal(42).or(m.equal(43)),()=>{const t=Y2.y.mul(Math.PI),c=cos(t),s=sin(t),qx=p.x.add(.025),qy=p.z.add(.07);r.assign(vec3(c.mul(qx).add(s.mul(qy)).sub(.025),p.y,c.mul(qy).sub(s.mul(qx)).sub(.07)));rn.assign(vec3(c.mul(q.x).add(s.mul(q.z)),q.y,c.mul(q.z).sub(s.mul(q.x))));}); // K7 개머리 접기
+   normalLocal.assign(rn);const w=select(hid,vec3(0,0,0),r);if(B.needsPreviousData())positionPrevious.assign(w);return w;})(); // TRAA 속도: 이전 위치도 gx 를 거친 자리 (안 하면 접힌 개머리 · 조준경 · 양각대가 늘 '움직임' 으로 보임)
  };
  const fpN=()=>{ // 1인칭 깊이 압축 (벽에 파묻히지 않게): 역 Z  z' = .9w + .1z · WebGL 표준 z' = −.9w + .1z · WebGPU 표준 z' = .1z
   if(FPN||!T3)return FPN;const{Fn,vec4,modelViewProjection}=T3.TSL,gl=!!(G.R&&G.R.coordinateSystem===T3.WebGLCoordinateSystem);
@@ -625,31 +625,40 @@
  };
  const ud=()=>({mask:32767,kd:0,X:new T3.Matrix4(),gx:new T3.Matrix4(),pal17:new T3.Matrix4(),head:new T3.Matrix4(),P:null,slot:-1}); // 사람 · 무기 메시의 userData (프레임마다 값만 바꿈)
  const warm3=()=>{ // 미리 컴파일할 숨은 한 벌 (G.warm): 종류 × 1인칭 × LOD 의 재질마다 (같은 재질이면 하나) — 모프 · 스킨 · 그림자 포함
-  if(!rend)return;const wg=WG.find(Boolean)||PG[2];
-  for(const k of[...Object.keys(KIND),'prop'])for(const fp of[0,1])for(const lo of[0,1]){const mt=mat(k,fp,lo);let w=WM.get(mt);
-   if(!w){if(k==='prop')w=new T3.Mesh(wg,mt);else{w=new T3.SkinnedMesh(PG[2],mt);w.bindMode='detached';w.bind(WSK,new T3.Matrix4());w.morphTargetInfluences[0]=.01;}
-    w.frustumCulled=false;w.castShadow=!fp;w.receiveShadow=true;w.userData=ud();w.userData.kd=KIND[k]||0;w.name='people:warm:'+k+fp+lo;WM.set(mt,w);G.warm&&G.warm(w);}
-   else w.geometry=k==='prop'?wg:PG[2];}
+  if(!rend)return;const wg=WG.find(Boolean)||PG[2],pm=G.pmat3&&G.pmat3.make||null;
+  if(pm!==PM){PM=pm;for(const k in MC)delete MC[k];for(const w of WM.values())WF.push(w);WM.clear();} // pmat3 가 사람 init 뒤에 왔거나 바뀜 → 재질을 다시 만듦 (init · setQuality 때만) · 예전 예열 메시는 새 재질로 다시 씀
+  for(const k of[...Object.keys(KIND),'prop'])for(const fp of[0,1])for(const lo of[0,1]){const mt=mat(k,fp,lo),pr=k==='prop';let w=WM.get(mt);
+   if(!w){const i=WF.findIndex(x=>!x.isSkinnedMesh===pr),nw=i<0;
+    if(!nw){w=WF.splice(i,1)[0];w.material=mt;}
+    else{if(pr)w=new T3.Mesh(wg,mt);else{w=new T3.SkinnedMesh(PG[2],mt);w.bindMode='detached';w.bind(WSK,new T3.Matrix4());w.morphTargetInfluences[0]=.01;}w.frustumCulled=false;w.receiveShadow=true;w.userData=ud();}
+    w.castShadow=!fp;w.userData.kd=KIND[k]||0;w.name='people:warm:'+k+fp+lo;WM.set(mt,w);if(nw&&G.warm)G.warm(w);}
+   w.geometry=pr?wg:PG[2];}
+  for(const w of WF){for(const v of WM.values())if(!v.isSkinnedMesh===!w.isSkinnedMesh){w.material=v.material;w.castShadow=v.castShadow;w.geometry=v.geometry;break;}} // 남는 예열 메시 = 지금 재질의 사본 (옛 재질은 더 컴파일하지 않음)
  };
  const cull=(F,x,y,z,r)=>{for(let k=0;k<4;k++){const p=F.planes[k];if(p.normal.x*x+p.normal.y*y+p.normal.z*z+p.constant<-r)return false;}return true;}; // 화면 옆 네 면만 (가까운 · 먼 면은 좌표계마다 다름)
  const wset=(g,w,r,o,sh)=>{g.geometry=w;g.material=mat('prop',r.fp,r.lod);g.matrixWorld.fromArray(PAL,o+272);const u=g.userData;u.gx.fromArray(PAL,o+304);u.pal17.fromArray(PAL,o+272);u.X.fromArray(PAL,o+288);u.mask=30720|PAL[o+301]&127;u.P=r.P;u.slot=r.slot;g.castShadow=sh;};
- const sync=()=>{ // 칸 기록 → three 메시 (prepare 끝, 렌더러 호출 없음 · 할당 없음): 머리 LOD × 성별 묶음 · 재질 · 모프 가중 · 부품 마스크 · 무기 행렬 · 손 컬링 · 그림자 거리
-  const Q=G.Q||{},cam=G.camera,shM=Q.peopleShadowM||0,t4=(Q.tier||1)<=4,F=rend.fr,M=rend.pm;
+ const sync=()=>{ // 칸 기록 → three 메시 (prepare 끝, 렌더러 호출 없음 · 할당 없음): 주인별 메시 묶음 · 머리 LOD × 성별 묶음 · 재질 · 모프 가중 · 부품 마스크 · 무기 행렬 · 손 컬링 · 그림자 거리
+  const Q=G.Q||{},cam=G.camera,shM=Q.peopleShadowM||0,t4=(Q.tier||1)<=4,F=rend.fr,M=rend.pm;fc++;
   cam.updateMatrixWorld();M.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);F.setFromProjectionMatrix(M);
-  for(let s=0;s<MAXP;s++){const r=RS[s],m=r.mesh,g=r.gun,a=r.aux;
-   if(s>=n||!r.P){if(r.vis||m.visible||g.visible||a.visible)m.visible=g.visible=a.visible=r.vis=false;continue;}
+  for(let s=0;s<n;s++){const r=RS[s],k=r.P?OWN.get(r.P):undefined;r.ms=-1;if(k!==undefined&&MS[k].P===r.P&&MS[k].f!==fc){MS[k].f=fc;r.ms=k;}} // 지난 프레임에도 그린 주인 → 같은 메시 묶음 (칸이 밀려도 이전 뼈 · 모델 행렬이 같은 사람 것: TRAA 잔상 없음)
+  for(let k=0;k<MAXP;k++){const q=MS[k];if(q.P&&q.f!==fc){if(OWN.get(q.P)===k)OWN.delete(q.P);q.P=null;q.s=-1;q.on=0;q.m.visible=q.g.visible=q.a.visible=false;FL.push(k);}} // 이번에 없는 주인 → 묶음을 비움
+  for(let s=0;s<MAXP;s++){const r=RS[s];
+   if(s>=n||!r.P||r.ms<0&&!FL.length){r.vis=false;if(r.mesh){r.ms=-1;r.mesh=r.gun=r.aux=null;}continue;}
+   if(r.ms<0){const k=FL.pop(),q=MS[k];q.P=r.P;q.f=fc;q.on=0;OWN.set(r.P,k);r.ms=k;} // 새 주인 → 빈 묶음
+   const q=MS[r.ms],m=q.m,g=q.g,a=q.a;q.s=s;r.mesh=m;r.gun=g;r.aux=a;
    const o=s*NB*16,pr=r.kind==='prop',j=r.P._j,sh=!r.fp&&r.d<shM;
    r.vis=!!r.fp||sh||(pr?cull(F,PAL[o+284],PAL[o+285],PAL[o+286],1.2):cull(F,j[0],j[1],j[2],1.6));
-   const fa=t4&&r.d>40,hl=fa?0:r.hl;r.fe=+(PAL[o+300]>.5);r.lod=+(!r.fp&&(hl===0||fa));
+   const fa=t4&&r.d>40,hl=fa?0:r.hl;r.hl=hl;r.fe=+(PAL[o+300]>.5);r.lod=+(!r.fp&&fa); // lod 1 = 먼 사람 (등급 ≤ 4 에서 40 m 밖: 머리 0 · 장비 없음) — 화면 크기로 고른 머리 LOD (hl) 와 따로
    if(pr)m.visible=false;else{m.visible=r.vis;if(r.vis){const u=m.userData;m.geometry=PG[hl*2+r.fe];m.material=mat(r.kind,r.fp,r.lod);inf(m.morphTargetInfluences,s);
     let k=msk(s);if(rend.maskFn)k=rend.maskFn(r.P,r,k);u.mask=k;u.kd=PAL[o+288];u.X.fromArray(PAL,o+288);u.gx.fromArray(PAL,o+304);u.pal17.fromArray(PAL,o+272);u.head.fromArray(PAL,o+64);u.P=r.P;u.slot=s;m.castShadow=sh;}}
    const gw=r.wb>=0?WG[r.wb]:null;g.visible=r.vis&&!!gw&&!(rend.gunFn&&rend.gunFn(r.P,r));if(g.visible)wset(g,gw,r,o,sh);
    const aw=r.ab>=0?WG[r.ab]:null;a.visible=r.vis&&!!aw;if(a.visible)wset(a,aw,r,o,sh);
+   if(m.visible&&!q.on)m.skeleton.boneMatrices.set(PV[s]);q.on=+m.visible; // 새 주인 · 컬링 뒤 다시 보임: 이번 프레임의 이전 뼈 행렬 = 지금 (속도 0 — 다른 사람 · 오래된 자세의 잔상 없음)
   }
  };
  G.people.posNode=k=>{tsl();return k==='prop'?PNW:PNH;}; // material.positionNode (mod_pmat3 · mod_gear3 가 씀): 'prop' = 무기 (gx 포함) · 그 밖 = 사람
  Object.defineProperty(G.people,'fpNode',{get:fpN,configurable:true}); // 1인칭 재질의 vertexNode (깊이 압축)
- G.people.data3=()=>({V,I,MR,HD,GI,GX,PG,WG,PAL,RS,n,MORPH,PART,CK,wpj,inf,msk,smw,mtg,pbit,build:lv=>{lod=-1;return build(lv);},sync}); // 시험용 (verify_people3)
+ G.people.data3=()=>({V,I,MR,HD,GI,GX,PG,WG,PAL,RS,MS,OWN,WM,WF,n,MORPH,PART,CK,wpj,inf,msk,smw,mtg,pbit,build:lv=>{lod=-1;return build(lv);},sync}); // 시험용 (verify_people3)
  G.register('people',{
   init(){
    if(G.Q)build(G.Q.level);
@@ -659,14 +668,14 @@
    WSK=new T3.Skeleton(BN,BI);WSK.update=()=>{};for(let i=0;i<18;i++)WSK.boneMatrices.set(I4.elements,i*16);
    rend=G.people.rend={pal:PAL,J,slots:RS,MORPH,PART,group:grp,maskFn:null,gunFn:null,fr:new T3.Frustum(),pm:new T3.Matrix4(),
     bone(P,i,out){if(P===F)P=FP;for(let s=0;s<n;s++)if(RS[s].P===P){const o=(s*NB+i)*16,e=out.elements;for(let k=0;k<16;k++)e[k]=PAL[o+k];if(i<17){const x=J[i*3],y=J[i*3+1],z=J[i*3+2];for(let k=0;k<3;k++)e[12+k]+=e[k]*x+e[4+k]*y+e[8+k]*z;}return out;}return null;}, // 뼈 i 의 월드 행렬 = PAL[i]·T(J[i]) (17 = 무기 틀)
-    geo(nm){const h=/^body\+head([012])(f?)$/.exec(nm);if(h)return PG[h[1]*2+(h[2]?1:0)]||null;if(KIND[nm]!=null)return PG[2+ +(KIND[nm]===5)]||null;if(nm==='scope')return WG[1]||null;if(nm==='knife')return WG[2]||null;if(nm==='radio')return WG[3]||null;
-     const q=nm.endsWith(':lod'),k=gid(q?nm.slice(0,-4):nm);return k&&GI[k]!=null?WG[GI[k]+q]||null:null;}};
-   const w0=WG.find(Boolean)||PG[2];
-   for(let s=0;s<MAXP;s++){const r=RS[s],sk=new T3.Skeleton(BN,BI),pv=PAL.subarray(s*NB*16,s*NB*16+288);sk.update=()=>{sk.boneMatrices.set(pv);}; // 뼈 행렬 = PAL 0..17 행 (이미 월드 · 뼈 · 바인드 역)
+    geo(nm,lo){const h=/^body\+head([012])(f?)$/.exec(nm);if(h)return PG[h[1]*2+(h[2]?1:0)]||null;if(KIND[nm]!=null)return PG[(lo?0:2)+ +(KIND[nm]===5)]||null;if(nm==='scope')return WG[1]||null;if(nm==='knife')return WG[2]||null;if(nm==='radio')return WG[3]||null; // geo(kind, lo): lo → body+head0 묶음 (먼 LOD) · 아니면 body+head1 · geo(gunId, lo) = '<gunId>:lod'
+     const q=nm.endsWith(':lod'),k=gid(q?nm.slice(0,-4):nm);return k&&GI[k]!=null?WG[GI[k]+ +(q||!!lo)]||null:null;}};
+   const w0=WG.find(Boolean)||PG[2];MS.length=PV.length=FL.length=0;OWN.clear();PM=G.pmat3&&G.pmat3.make||null;
+   for(let s=0;s<MAXP;s++){const sk=new T3.Skeleton(BN,BI),q={m:null,g:null,a:null,s:-1,P:null,f:0,on:0};PV.push(PAL.subarray(s*NB*16,s*NB*16+288));sk.update=()=>{if(q.s>=0)sk.boneMatrices.set(PV[q.s]);}; // 메시 묶음 q: 뼈 행렬 = 주인 칸 q.s 의 PAL 0..17 행 (이미 월드 · 뼈 · 바인드 역)
     const m=new T3.SkinnedMesh(PG[2],mat('rok',0,0));m.bindMode='detached';m.bind(sk,new T3.Matrix4());
     const g=new T3.Mesh(w0,mat('prop',0,0)),a=new T3.Mesh(w0,mat('prop',0,0));
     for(const o of[m,g,a]){o.frustumCulled=false;o.matrixAutoUpdate=false;o.matrixWorldAutoUpdate=false;o.visible=false;o.receiveShadow=true;o.userData=ud();grp.add(o);}
-    m.name='people:'+s;g.name='people:gun'+s;a.name='people:aux'+s;r.mesh=m;r.gun=g;r.aux=a;}
+    m.name='people:'+s;g.name='people:gun'+s;a.name='people:aux'+s;q.m=m;q.g=g;q.a=a;MS.push(q);FL.push(MAXP-1-s);}
    warm3();
   },
   onQuality(Q){build(Q.level);warm3();},

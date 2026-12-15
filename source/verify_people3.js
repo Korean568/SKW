@@ -155,23 +155,51 @@ if (has3) { // ── 5. 칸 → three 메시 (렌더러 없이: init · prepare
   const T = ctx.THREE3; G.scene = new T.Scene(); G.camera = new T.PerspectiveCamera(50, 16 / 9, .1, 3000); G.camera.position.set(0, 1.6, -3.2); G.camera.lookAt(0, 1.2, 0); G.camera.updateProjectionMatrix();
   const warm = []; G.warm = o => { warm.push(o); return o; }; G.Q = LV[2];
   G.mods.people.init(); G.mods.people.onQuality(G.Q); const R = P3.rend;
-  ok(!!R && R.slots.length === 128 && R.slots.every(r => r.mesh && r.mesh.isSkinnedMesh && r.gun && r.aux) && R.group.parent === G.scene, 'init: rend · 128 slots (SkinnedMesh + gun Mesh + aux Mesh) under G.scene · ' + warm.length + ' warm instances (' + warm.map(w => w.name.slice(12)).join(' ') + ')');
+  const MSI = P3.data3().MS; ok(!!R && R.slots.length === 128 && MSI.length === 128 && MSI.every(q => q.m.isSkinnedMesh && q.g.isMesh && q.a.isMesh && q.m.parent === R.group && !q.P) && R.slots.every(r => r.mesh === null && r.ms === -1) && R.group.parent === G.scene, 'init: rend · 128 mesh sets (SkinnedMesh + gun Mesh + aux Mesh) under G.scene · slot records free (mesh null) · ' + warm.length + ' warm instances (' + warm.map(w => w.name.slice(12)).join(' ') + ')');
   for (let f = 0; f < 3; f++) { G.time += 1 / 30; G.frame++; G.mods.people.prepare(); }
   const E3 = P3.data3(), RS = R.slots, m0 = RS[0].mesh, X = new T.Matrix4(), q = new T.Vector3();
-  const vis = RS.slice(0, E3.n).filter(r => r.vis).length, hidden = RS.slice(E3.n).every(r => !r.mesh.visible && !r.gun.visible && !r.aux.visible);
+  const vis = RS.slice(0, E3.n).filter(r => r.vis).length, hidden = RS.slice(E3.n).every(r => !r.mesh && !r.vis && r.ms === -1) && E3.MS.every(q => q.P || !q.m.visible && !q.g.visible && !q.a.visible) && RS.slice(0, E3.n).every(r => r.ms >= 0 && E3.MS[r.ms].P === r.P && r.mesh === E3.MS[r.ms].m);
   ok(G.errors.length === 0 && vis > 0 && hidden, `prepare + sync: ${vis}/${E3.n} slots visible (manual sphere cull) · unused slots hidden · errors ${JSON.stringify(G.errors)}`);
   const s0 = 0, inf0 = new Array(NM).fill(0); E3.inf(inf0, s0);
   ok(m0.geometry === E3.PG[RS[0].hl * 2 + RS[0].fe] && m0.morphTargetInfluences.every((v, i) => Math.abs(v - inf0[i]) < 1e-7) && m0.userData.mask === E3.msk(s0) && m0.bindMatrix.equals(new T.Matrix4()),
     `slot 0 (${RS[0].kind}, head LOD ${RS[0].hl}): combo geometry · morph influences [${inf0.map(v => +v.toFixed(3)).join(',')}] · mask ${m0.userData.mask} · bindMatrix = I`);
   m0.skeleton.update(); let bm = 0; for (let k = 0; k < 288; k++)bm = Math.max(bm, Math.abs(m0.skeleton.boneMatrices[k] - PAL[k]));
-  const g1 = RS.find(r => r.gun.visible), gm = g1 && g1.gun.matrixWorld.elements.every((v, k) => Math.abs(v - PAL[(g1.slot * NB + 17) * 16 + k]) < 1e-7);
+  const g1 = RS.find(r => r.gun && r.gun.visible), gm = g1 && g1.gun.matrixWorld.elements.every((v, k) => Math.abs(v - PAL[(g1.slot * NB + 17) * 16 + k]) < 1e-7);
   R.bone(P3.list[0], 0, X); q.setFromMatrixPosition(X); const j0 = P3.list[0]._j;
   ok(bm < 1e-7 && gm && Math.hypot(q.x - j0[0], q.y - j0[1], q.z - j0[2]) < 1e-5 && R.bone(P3.fp, 17, X) === X, `skeleton.update copies PAL rows 0..17 · gun matrixWorld = PAL 17 · bone(P,0) = pelvis world (${q.toArray().map(v => v.toFixed(3))}) · bone(fp,17)`);
   const fpr = RS[E3.n - 1], prr = RS[E3.n - 2];
   ok(fpr.fp === 1 && fpr.mesh.visible && fpr.mesh.material.side === T.DoubleSide && !!fpr.mesh.material.vertexNode && !fpr.mesh.castShadow && fpr.mesh.userData.mask === E3.msk(E3.n - 1) && (fpr.mesh.userData.mask & PART.torso) === 0 && prr.kind === 'prop' && !prr.mesh.visible && prr.gun.visible,
     'first person: DoubleSide · vertexNode (depth compression) · no shadow · mask hides torso/head/legs · floor prop = weapon mesh only');
-  R.gunFn = () => true; R.maskFn = (P, r, k) => k & ~PART.plate; G.mods.people.prepare(); ok(RS.every(r => !r.gun.visible) && (RS[0].mesh.userData.mask & PART.plate) === 0, 'hooks: rend.gunFn hides the loft gun · rend.maskFn clears part bits'); R.gunFn = R.maskFn = null;
-  ok(['body+head0', 'body+head2f', 'nk', 'nkf', 'scope', 'knife', 'radio', 'k2c1', 'k2c1:lod', 'akm'].every(k => R.geo(k) && R.geo(k).isBufferGeometry) && R.geo('nkf') === E3.PG[3] && R.geo('nope') === null, 'rend.geo(name): person combos, kinds, weapon bundles');
+  R.gunFn = () => true; R.maskFn = (P, r, k) => k & ~PART.plate; G.mods.people.prepare(); ok(RS.every(r => !r.gun || !r.gun.visible) && (RS[0].mesh.userData.mask & PART.plate) === 0, 'hooks: rend.gunFn hides the loft gun · rend.maskFn clears part bits'); R.gunFn = R.maskFn = null;
+  ok(['body+head0', 'body+head2f', 'nk', 'nkf', 'scope', 'knife', 'radio', 'k2c1', 'k2c1:lod', 'akm'].every(k => R.geo(k) && R.geo(k).isBufferGeometry) && R.geo('nkf') === E3.PG[3] && R.geo('nope') === null && R.geo('rok') === E3.PG[2] && R.geo('rok', 1) === E3.PG[0] && R.geo('nkf', 1) === E3.PG[1] && R.geo('k2c1', 1) === R.geo('k2c1:lod') && R.geo('k2c1', 1) !== R.geo('k2c1') && R.geo('k2c1', 0) === R.geo('k2c1'), 'rend.geo(name) and geo(kind, lo) / geo(gunId, lo): person combos (lo → body+head0), kinds, weapon bundles');
+  { // lod 1 = 먼 사람만 (등급 ≤ 4 · 40 m 밖) — 화면 크기 머리 LOD 0 은 lod 0 그대로
+    G.Q = { level: 2, tier: 4, peopleShadowM: 25 }; const far = P3.list[3], fp0 = far.p.slice(); far.p = [0, 0, 70]; for (let f = 0; f < 2; f++) { G.time += 1 / 30; G.frame++; G.mods.people.prepare(); }
+    const rs = R.slots.slice(0, P3.data3().n).filter(r => !r.fp && r.kind !== 'prop'), rf = rs.find(r => r.P === far), near0 = rs.filter(r => r !== rf && r.hl === 0);
+    const okT4 = rf && rf.lod === 1 && rf.hl === 0 && near0.length > 0 && near0.every(r => r.lod === 0 && r.d < 40) && rs.filter(r => r !== rf).every(r => r.lod === 0); const fd = rf ? rf.d.toFixed(0) : '?', fl = rf ? rf.lod : '?';
+    G.Q = LV[2]; for (let f = 0; f < 2; f++) { G.time += 1 / 30; G.frame++; G.mods.people.prepare(); } const okT7 = R.slots.slice(0, P3.data3().n).every(r => r.lod === 0);
+    far.p = fp0; for (let f = 0; f < 2; f++) { G.time += 1 / 30; G.frame++; G.mods.people.prepare(); }
+    ok(okT4 && okT7, `slot lod: 1 only beyond 40 m on tier ≤ 4 (far person d ${fd} m → lod ${fl}) · ${near0.length} near people with head LOD 0 keep lod 0 · tier 7: all lod 0`);
+  }
+  { // 메시 묶음은 주인을 따라감 (앞 사람이 빠져 칸이 밀려도) · 새 주인 / 다시 보임 → 이전 뼈 행렬 = 지금
+    const rsN = () => R.slots.slice(0, P3.data3().n), before = new Map(rsN().map(r => [r.P, r.mesh])), gb = new Map(rsN().map(r => [r.P, r.gun])), P0 = P3.list[0];
+    P0.vis = false; G.time += 1 / 30; G.frame++; G.mods.people.prepare(); const E5 = P3.data3(), rs1 = rsN();
+    const kept = rs1.every(r => before.get(r.P) === r.mesh && gb.get(r.P) === r.gun) && rs1[0].P === P3.list[1] && rs1[0].mesh === before.get(P3.list[1]);
+    const freed = E5.MS.find(q => q.m === before.get(P0)), hid = freed && !freed.P && !freed.m.visible && !freed.g.visible && !freed.a.visible;
+    let skOK = true; for (const r of rs1) if (r.mesh.visible) { const sk2 = r.mesh.skeleton; sk2.update(); for (let k = 0; k < 288; k++) if (Math.abs(sk2.boneMatrices[k] - PAL[r.slot * NB * 16 + k]) > 1e-7) { skOK = false; break; } }
+    const pv = []; for (const r of rs1) if (r.mesh.visible) pv.push([r, r.mesh.skeleton.boneMatrices.slice()]); for (const [r] of pv) for (let k = 0; k < 288; k++) r.mesh.skeleton.boneMatrices[k] = -7;
+    P0.vis = true; G.time += 1 / 30; G.frame++; G.mods.people.prepare(); const r0 = R.slots[0], rs2 = rsN();
+    let reset = r0.P === P0 && r0.mesh && r0.mesh.visible; if (reset) for (let k = 0; k < 288; k++) if (Math.abs(r0.mesh.skeleton.boneMatrices[k] - PAL[k]) > 1e-7) { reset = false; break; }
+    const others = rs2.filter(r => r.P !== P0).every(r => before.get(r.P) === r.mesh) && pv.filter(([r]) => r.P !== P0 && r.mesh.visible).every(([r]) => r.mesh.skeleton.boneMatrices[0] === -7);
+    ok(kept && hid && skOK && reset && others, `mesh sets follow their owner: hiding person 0 shifts ${rs1.length} slots but every person keeps its SkinnedMesh + gun (TRAA previous bones / matrix stay its own) · freed set hidden · skeleton.update reads the owner's current slot · a new owner's previous bones = current (no ghost), the others are untouched`);
+  }
+  { // pmat3 가 사람 init 뒤에 옴 → onQuality 에서 재질을 다시 만듦 (예열 메시는 다시 씀)
+    const made = {}, n0 = warm.length, w0 = P3.data3().WM.size + P3.data3().WF.length; G.pmat3 = { make: (k, o) => made[k + o.fp + o.lod] || (made[k + o.fp + o.lod] = Object.assign(new T.MeshStandardNodeMaterial(), { name: 'pm3:' + k + o.fp + o.lod })) };
+    G.mods.people.onQuality(G.Q); const n1 = warm.length; G.mods.people.onQuality(G.Q); const n2 = warm.length; G.time += 1 / 30; G.frame++; G.mods.people.prepare();
+    const E6 = P3.data3(), wl = [...E6.WM.values(), ...E6.WF], pm3 = m => m && /^pm3:/.test(m.name);
+    const okM = wl.every(w => pm3(w.material)) && E6.WM.size === 36 && R.slots.some(r => r.mesh && r.mesh.visible) && R.slots.filter(r => r.mesh && r.vis).every(r => (!r.mesh.visible || pm3(r.mesh.material)) && (!r.gun.visible || pm3(r.gun.material))) && [...E6.WM.keys()].every(m => m.positionNode === P3.posNode(/^pm3:prop/.test(m.name) ? 'prop' : 'rok'));
+    ok(okM && n1 - n0 === 36 - w0 && n2 === n1, `late G.pmat3: onQuality re-makes every material (36 kind × fp × lod variants, positionNode set) · slot meshes switch to them · ${n1 - n0} new warm instances (${w0} re-used) · a second onQuality adds none`);
+    delete G.pmat3; G.mods.people.onQuality(G.Q); G.time += 1 / 30; G.frame++; G.mods.people.prepare(); ok(R.slots.filter(r => r.mesh && r.mesh.visible).every(r => /^people:fb-/.test(r.mesh.material.name)) && [...P3.data3().WM.keys()].every(m => /^people:fb-/.test(m.name)) && warm.length === n2, 'G.pmat3 removed → back to the fallback materials without new warm instances');
+  }
   const pn = P3.posNode('rok'), pw = P3.posNode('prop'); ok(pn && pn.isNode && pw && pw.isNode && pn !== pw && P3.fpNode && P3.fpNode.isNode, 'TSL nodes: posNode(person) · posNode(prop) (mask + gx) · fpNode');
   const nObj = (() => { let c = 0; G.scene.traverse(() => c++); return c; })(); for (let f = 0; f < 20; f++) { G.time += 1 / 30; G.frame++; G.mods.people.prepare(); } let c2 = 0; G.scene.traverse(() => c2++);
   ok(c2 === nObj && G.errors.length === 0, `no Object3D created per frame (${nObj} objects before and after 20 frames)`);
