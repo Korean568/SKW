@@ -151,7 +151,6 @@
       }
       tn++ % 2 || run(TM, p, d, Z, 1, 0);
     },
-    emit() { },
     get alive() { let n = 0; for (let i = 0; i < N; i++) n += die[i] > G.time; return n; },
     ground: null, // (x, z) → ground height for debris · null: G.tkwMap.ground when on, else flat
     setMRT(node) { for (const m of [...mats, cMat]) if (m) { m.mrtNode = node || null; m.needsUpdate = true; } }, // post3: MRT override for the transparent fx materials (call at setQuality / segment start)
@@ -387,7 +386,7 @@
     Ls.length = w;
   };
   const fxTest = dt => { // ?fxtest=1: every kind on a fixed schedule in front of a fixed camera
-    if (FT === 2) { G.cam.pos = [-5.75, 1.62, -4.95]; G.cam.target = [-5.8, 1.52, -3.9]; } else { G.cam.pos = [0, 13, -58]; G.cam.target = [0, 7, 18]; } // fxtest=2: close-up of the muzzle cards
+    if (FT === 2) { G.cam.pos = [-5.75, 1.62, -4.95]; G.cam.target = [-5.8, 1.52, -3.9]; G.cam.near = .05; } else { G.cam.pos = [0, 13, -58]; G.cam.target = [0, 7, 18]; G.cam.near = .5; } // fxtest=2: close-up of the muzzle cards (near .05 like the first-person views)
     const f = ++tf, k = f % 120, fx = G.fx;
     if (FT === 2) { if (f % 6 === 0) fx.burst('muzzle', [-6, 1.5, -4], { dir: [.94, .06, .33], size: .025 }); return; }
     if (k === 2) { fx.burst('explosion', [-30, 0, 34]); fx.burst('flash', [-12, 2, 22], { dir: [0, 1, 0] }); fx.burst('launch', [4, .5, 16], { dir: [0, 1, 0] }); fx.burst('hit', [16, .5, 8]); fx.burst('smoke', [30, 0, 30]); }
