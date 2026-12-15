@@ -1,10 +1,12 @@
 'use strict';
 { // POST3 (P08): RenderPipeline rebuilt per tier · scene pass MRT · GTAO · SSR · godrays · TRAA / TAAU / FXAA / SMAA · bloom + local exposure · DOF · lens flare · grade (old ACES fit + split tone + S-curve) · LUT · CA · grain · lens dirt · TPDF dither
   const T3 = THREE3, TSL = T3.TSL;
-  const { Fn, uniform, float, vec2, vec3, vec4, mix, clamp, smoothstep, max, min, dot, pow, fract, floor, abs, sin, length, step, uv, screenCoordinate, select, texture, texture3D, pass, mrt, output, normalView, velocity, packNormalToRGB, unpackRGBToNormal, sample, rtt, metalness, roughness, getViewPosition, rand } = TSL;
+  const { Fn, uniform, float, vec2, vec3, vec4, mix, clamp, smoothstep, max, min, dot, pow, fract, floor, abs, sin, length, step, uv, screenCoordinate, select, texture, texture3D, pass, mrt, output, normalView, velocity, packNormalToRGB, unpackRGBToNormal, sample, rtt, metalness, roughness, getViewPosition, rand, uint, floatBitsToUint } = TSL;
   const UB = T3.UnsignedByteType, MATB = new TSL.BlendMode(T3.MaterialBlending), v3 = new T3.Vector3();
   const W = vec3(.2126, .7152, .0722), mx = c => max(c.r, max(c.g, c.b));
-  const sat = c => min(max(c, vec3(0)), vec3(64)), S = (tx, p) => sat(tx.sample(p).rgb); // NaN / Inf / negative guard (old S(): 0..64)
+  const fin = (x, b) => select(b.bitAnd(uint(0x7fffffff)).greaterThanEqual(uint(0x7f800000)), select(b.equal(uint(0x7f800000)), float(64), float(0)), clamp(x, 0, 64)); // exponent bits all 1 = Inf / NaN: +Inf → 64, NaN / −Inf → 0 · else 0..64
+  const satF = Fn(([c]) => { const b = floatBitsToUint(c).toVar(); return vec3(fin(c.x, b.x), fin(c.y, b.y), fin(c.z, b.z)); }).setLayout({ name: 'post3Sat', type: 'vec3', inputs: [{ name: 'c', type: 'vec3' }] }); // old S(): tested on the bits (min / max may keep NaN under relaxed / fast math)
+  const sat = c => satF(c), S = (tx, p) => sat(tx.sample(p).rgb); // NaN / Inf / negative guard (old S(): 0..64)
   const ign = p => fract(fract(dot(p, vec2(.06711056, .00583715))).mul(52.9829189)); // interleaved gradient noise (old ign)
   const U = { // uniforms shared by every graph (created once)
     exp: uniform(1), aoK: uniform(.85), ssrK: uniform(.8), god: uniform(1), flK: uniform(.35), flThr: uniform(2.5), dirt: uniform(.45),
@@ -14,7 +16,8 @@
   const blended = m => !!m && m.blending !== T3.NoBlending && (m.blending !== T3.NormalBlending || !!m.transparent); // three's own "is this draw blended" rule
   const mrtN = Fn(b => { const g = b.geometry, k = blended(b.material) ? 0 : 1; return g && g.hasAttribute && g.hasAttribute('normal') ? vec4(packNormalToRGB(normalView).mul(k), k) : vec4(0); }); // blended draws (smoke, glass) leave normal / velocity / metalrough untouched (alpha 0 under material blending)
   const mrtV = Fn(b => { const k = blended(b.material) ? 0 : 1; return vec4(velocity.mul(k), 0, k); });
-  const mrtMR = Fn(b => { const k = blended(b.material) ? 0 : 1; return vec4(max(metalness, smoothstep(.35, .05, roughness).mul(.5)).mul(k), roughness.mul(k), 0, k); }); // SSR by roughness: metals + smooth dielectrics reflect
+  const pbr = m => !!m && (!!m.isMeshStandardNodeMaterial || !!m.isMeshStandardMaterial); // only standard / physical materials assign metalness + roughness (unlit, Lambert, Phong, background read 0 = "smooth")
+  const mrtMR = Fn(b => { const k = blended(b.material) || !pbr(b.material) ? 0 : 1; return vec4(max(metalness, smoothstep(.35, .05, roughness).mul(.5)).mul(k), roughness.mul(k), 0, k); }); // SSR by roughness: metals + smooth dielectrics reflect
   const grade = (c0, e, q) => { // old mod_post fc: exposure + vignette → highlight desaturation → long shoulder → ACES fit → split tone → S-curve → gamma 2.2 (call inside Fn)
     const c = c0.mul(e).mul(float(1).sub(dot(q, q).mul(.16))).toVar(), l = dot(c, W).toVar();
     c.assign(mix(c, vec3(l), smoothstep(.6, 5, l).mul(.4)));
@@ -75,7 +78,7 @@
     if (lutAsked) return; lutAsked = 1;
     const names = Object.keys(MOODS), args = names.map(k => ({ n: 32, p: MOODS[k] }));
     const done = rs => { rs.forEach((r, i) => { luts[names[i]] = mkLut(r.data, r.n); }); if (lutName && luts[lutName]) { lutCur = luts[lutName]; lutUse(); } };
-    if (G.pool && G.pool.map) G.pool.map('lut.gen', args).then(done, e => G.err('[post3] lut.gen ' + (e && e.message || e)));
+    if (G.pool && G.pool.map) G.pool.map('lut.gen', args).then(done, e => { lutAsked = 0; if (!e || e.name !== 'AbortError') G.err('[post3] lut.gen ' + (e && e.message || e)); }); // retried on the next mood() / onQuality · pool.terminate() aborts are not errors
     else done(args.map(a => lutJob(a).result));
   };
 
@@ -117,7 +120,7 @@
       let lt = L;
       if (!L.isDirectionalLight) { lt = godPx || (godPx = new T3.DirectionalLight()); lt.shadow = L.shadow; lt.castShadow = true; } // CSM cascade (Object3D with .shadow) → a proxy light that is never added to the scene
       godN = own(T3.godrays(sDep, cam, lt)); godN.raymarchSteps.value = Q.godrays >= .5 ? 40 : 24; scales.push([godN, Q.godrays, setRS]);
-      const ub = godN.updateBefore.bind(godN); godN.updateBefore = f => U.god.value > 0 ? ub(f) : undefined; // dark sun / moon: no march (its shadow map is not updated either)
+      const ub = godN.updateBefore.bind(godN); godN.updateBefore = f => U.god.value > 0 || warming ? ub(f) : undefined; // dark sun / moon: no march (its shadow map is not updated either) · compiled in warm-ups
       godSrc = L; godDT = L.shadow.map.depthTexture;
     } else { godSrc = null; godDT = null; }
     let T = null;
