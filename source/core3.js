@@ -76,11 +76,12 @@ G.L = (ko, en) => { // language: ?lang= > localStorage 'skw-lang' > browser (sam
 { const u = navigator.userAgent || ''; G.os = /iPhone|iPad|iPod/.test(u) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) ? 'ios' : /Android/i.test(u) ? 'android' : 'desktop'; }
 const esc = s => String(s).replace(/[&<>\x22\x27]/g, c => '&#' + c.charCodeAt(0) + ';'); // quotes as \x escapes (build.js shrinkWgsl tokenizer)
 const step = G.params.has('step'), forceGL = G.params.has('gl') && G.params.get('gl') !== '0'; // ?gl=1 → WebGL2 backend
+const DEV_SRC = document.currentScript && document.currentScript.src || '', DEV = /\/core3\.js([?#]|$)/.test(DEV_SRC); // dev.html loads core3.js by URL (assets fetched next to it) · builds eval the code (assets are embedded blocks)
 G.diag = () => { // one technical line (error box · fatal screen · shot.js)
   const R = G.R, P = G.pool, hits = Object.values(G.legacyHits).reduce((a, b) => a + b, 0);
   return [navigator.userAgent, G.gpuInfo && `GPU ${G.gpuInfo.name} (${G.gpuInfo.vendor || '?'})`, G.Q && G.Q.name, G.targets && G.targets.w && `${G.targets.w}x${G.targets.h}`,
     G.gpuInfo && G.gpuInfo.backend, 'three r' + T3.REVISION, R && (G.revZ ? 'revZ' : 'stdZ'), G.texLimit && 'tex ' + G.texLimit,
-    P && `pool ${P.size}/${P.mode || '?'}`, hits && 'legacy ' + hits, G.tsOn ? 'ts' : G.tsWhy && 'ts-off ' + G.tsWhy, G.mode].filter(Boolean).join(' · ');
+    P && `pool ${P.size}/${P.mode || '?'}`, hits && 'legacy ' + hits, G.tsOn ? 'ts' : G.tsWhy && 'ts-off ' + G.tsWhy, G.lostWhy && 'lost', G.mode].filter(Boolean).join(' · ');
 };
 let cssDone = 0;
 const ensureCss = () => { // error box · fatal screen buttons (both template3.html and dev.html)
@@ -117,7 +118,7 @@ G.el = (tag, props = {}, parent = G.ui) => { const e = document.createElement(ta
 G.css = t => { G.el('style', { textContent: t }, document.head); };
 G.tr = s => s; // mod_i18n replaces it
 G.fatal = (title, html, detail) => { // fatal screen: title + tips (HTML) + Reload + one technical line
-  G.dead = true; console.error('[SKW fatal]', title, detail || ''); ensureCss(); eb && (eb.style.display = 'none');
+  G.dead = true; console.error('[SKW fatal]', title, detail || ''); ensureCss(); eb && (eb.style.display = 'none'); loadUI();
   try { G.R && G.R.setAnimationLoop(null); } catch (e) { }
   (document.getElementById('fatal') || G.el('div', { id: 'fatal' }, document.body)).innerHTML = `<div><h1>${title}</h1>${html}<p><button onclick="location.reload()">${G.L('다시 시작', 'Reload')}</button></p>`
     + `${detail ? `<p><code>${esc(String(detail).slice(0, 400))}</code></p>` : ''}${G.errors.length ? `<small>${esc(G.errors.slice(0, 3).join(' | ').slice(0, 600))}</small>` : ''}<small>${esc(G.diag())}</small></div>`;
@@ -245,9 +246,17 @@ G.U = { // shared TSL uniform nodes, written once per tick from G.env / G.sun / 
 G.scene = new T3.Scene();
 G.camera = new T3.PerspectiveCamera(50, 16 / 9, 1, 30000);
 G.zoo = new T3.Group(); G.zoo.name = 'zoo'; G.zoo.visible = false; G.scene.add(G.zoo); // warm-up zoo: one hidden instance per material / geometry variant
-G.sunLight = new T3.DirectionalLight(0xffffff, 1); G.sunLight.name = 'sun'; G.scene.add(G.sunLight, G.sunLight.target);
+const mkSun = () => { const L = new T3.DirectionalLight(0xffffff, 1); L.name = 'sun'; L.shadow.bias = -.0002; L.shadow.camera.near = 1; L.shadow.camera.far = 900; return L; };
+G.sunLight = mkSun(); G.scene.add(G.sunLight, G.sunLight.target); // sun by day, moon at night (syncEnv) · replaced by setQuality when the shadow setup changes (three caches the shadow node per light)
 G.hemi = new T3.HemisphereLight(0xb4c6dc, 0x3a342c, .7); G.hemi.name = 'hemi'; G.scene.add(G.hemi); // default ambient until sky3 sets an environment node
-G.godLight = G.sunLight;
+G.envNode = null;
+G.setEnvNode = node => { G.envNode = node || null; G.scene.environmentNode = G.envNode; return node; }; // sky3: PMREM / environment node of the sky (G.hemi goes to 0 while set)
+let csm = null, csmFar = 0, godSet = null; // CSMShadowNode when Q.csm > 1
+Object.defineProperty(G, 'godLight', { configurable: true, enumerable: true, get: () => godSet || (csm && csm.lights.length ? csm.lights[csm.lights.length - 1] : G.sunLight), set: v => { godSet = v || null; } }); // godrays light: CSM far cascade (after the first shadow render) or the sun · a module may set its own
+G.K_LIGHT = 25; // point-light scale: three intensity = I·K_LIGHT·(life/max)² with decay 2 (≈ the old (1−d/r)² falloff at 5 m) · tuned in polish
+G.K_SUN = 1; // sun / moon intensity multiplier (polish)
+G.lightPool = []; // fixed PointLight pool (Q.lights, created in setQuality; unused → intensity 0)
+G.spots = []; // shadowed SpotLight pool for modules to aim (Q.spots: 1 on t3–5, 2 on t6–8, 4 on t9–10; ≤ 2 at texLimit ≤ 16) · unused → intensity 0 (shadow not updated)
 const defSky = (() => { // built-in background while sky3 is absent / a placeholder: gradient + horizon band + glow toward the light
   const { Fn, vec3, mix, max, pow, dot, normalize, positionWorldDirection, smoothstep, clamp, exp } = TSL;
   return Fn(() => {
@@ -258,16 +267,129 @@ const defSky = (() => { // built-in background while sky3 is absent / a placehol
   })();
 })();
 G.revZ = false; G.texLimit = 16; G.gpuMs = 0;
-G.warm = o => { // register a hidden instance (Object3D / Material / BufferGeometry) for compile at boot, after setQuality, behind segment cards
-  if (!o) return o;
-  if (o.isObject3D) { if (!o.parent) G.zoo.add(o); }
-  return o;
-};
 G.track = p => { // in-flight work that G.ready / G.test.run must wait for · a rejection is reported once through G.err
   const q = Promise.resolve(p).then(() => { }, e => { G.err('[pending] ' + (e && (e.stack || e.message) || e)); }).finally(() => G.pending.delete(q));
   G.pending.add(q); return p;
 };
 G.settle = async () => { while (G.pending.size) await Promise.all([...G.pending]); };
+G.wdReset = () => { }; // WebGPU watchdog: give the GPU up to 60 s again (compile bursts: boot · setQuality · warm-up · segment cards) · replaced by the live loop on WebGPU
+const tsS = { n: 0, bad: 0, same: 0, last: -1 };
+G.tsOff = why => { if (!G.tsOn) return; G.tsOn = false; G.gpuMs = 0; G.tsWhy = why; console.info('[SKW] GPU 타이머 사용 안 함:', why); }; // distrusted GPU timer → FPS-based dynamic resolution (mod_gpu3)
+G.tsFeed = m => { // one GPU frame time (ms) → G.gpuMs (EMA .1) · 0 / negative / absurd values or a constant value turn the timer off (core.js rule) · tests feed fake values
+  tsS.n++;
+  if (!(m > 0 && m < 500)) { if (++tsS.bad >= 30 && tsS.bad * 2 > tsS.n) G.tsOff('invalid ' + m); return; }
+  tsS.same = m === tsS.last && m >= .3 ? tsS.same + 1 : 0; tsS.last = m;
+  if (tsS.same >= 120) return G.tsOff('constant ' + m);
+  G.gpuMs += (m - G.gpuMs) * (G.gpuMs ? .1 : 1);
+};
+
+let wGeo = null, wMat = null, rt64 = null, warmQ = Promise.resolve();
+const zooAdd = o => { o.traverse(x => { x.frustumCulled = false; }); G.zoo.add(o); }; // zoo objects must not be culled: compileAsync and the warm frame only see what is projected
+G.warm = o => { // register one hidden instance of a material / geometry variant: Object3D (added; a clone when it already has a parent) · Material (on a tiny plane) · BufferGeometry (with a plain material)
+  if (!o) return o;
+  if (o.isMaterial) zooAdd(new T3.Mesh(wGeo || (wGeo = new T3.PlaneGeometry(.01, .01)), o));
+  else if (o.isBufferGeometry) zooAdd(new T3.Mesh(o, wMat || (wMat = new T3.MeshStandardNodeMaterial())));
+  else if (o.isObject3D) { for (let p = o; p; p = p.parent) if (p === G.zoo) return o; zooAdd(o.parent ? o.clone() : o); }
+  return o;
+};
+const warmRun = async () => { // compileAsync(zoo) + one 64×64 offscreen frame through the real post pipeline with the zoo visible
+  const R = G.R; if (!R || G.dead || G.lostWhy || step && G.Q.tier <= 1) return; // skipped under ?step&q=LOW
+  G.wdReset(); syncCamera(); G.zoo.visible = true;
+  try {
+    await R.compileAsync(G.zoo, G.camera, G.scene);
+    if (step) testRT(); // compile against the output target the stepped frames use
+    const rt = rt64 || (rt64 = new T3.RenderTarget(64, 64, { depthBuffer: true })), P = G.mods.post;
+    if (live(P) && P.render) P.render(rt, { warm: true });
+    else { R.setRenderTarget(rt); R.render(G.scene, G.camera); R.setRenderTarget(null); }
+  } catch (e) { G.lostWhy || G.err('[warm] ' + (e && (e.stack || e.message) || e)); }
+  finally { G.zoo.visible = false; G.wdReset(); }
+};
+G.warmAsync = () => G.track(warmQ = warmQ.then(warmRun)); // boot · after every setQuality · modules behind segment cards (await it) · runs one at a time, never rejects
+
+const A3 = { list: null, bytes: new Map(), res: new Map(), jobs: new Map(), total: 0, done: 0, loader: null }; // G.assets state (DESIGN §1.4)
+const noAssets = G.params.has('noassets') && G.params.get('noassets') !== '0';
+const aBlock = n => document.getElementById('a:' + n); // build: <script type="application/octet-stream" id="a:tkw/heli_808">BASE64</script>
+const aGame = () => G.TKW_VERSION || G.mods.tkw ? 'tkw' : 'skw'; // dev asset filter: which game this page is
+const aDevKind = n => { // dev: 'glb' | 'tex' | null from assets/list.json, with the build's rule (common/ names only when their sidecar lists this game, <game>/ names only for this game)
+  const L = A3.list, d = String(n).split('/')[0]; if (!L || d !== 'common' && d !== aGame()) return null;
+  const g = L.games[n]; if (g && !g.includes(aGame())) return null;
+  return L.glb.includes(n) ? 'glb' : L.tex.includes(n) ? 'tex' : null;
+};
+const aListP = DEV && !noAssets ? fetch(new URL('assets/list.json', DEV_SRC)).then(r => r.ok ? r.json() : null).catch(() => null) // GET assets/list.json (srv.js) · 404 / error = no assets
+  .then(j => { A3.list = { glb: j && j.glb || [], tex: j && j.tex || [], games: j && j.games || {} }; }) : Promise.resolve();
+function loadUI() { // #load3 (template3.html / dev.html): asset progress during boot, removed when ready or dead
+  const el = document.getElementById('load3'); if (!el) return;
+  if (G.ready || G.dead) return el.remove();
+  el.textContent = G.L('불러오는 중', 'Loading') + (A3.total ? ` · ${A3.done} / ${A3.total}` : '');
+}
+const b64 = s => { s = s.trim(); if (Uint8Array.fromBase64) return Uint8Array.fromBase64(s); const t = atob(s), m = t.length, o = new Uint8Array(m); for (let i = 0; i < m; i++) o[i] = t.charCodeAt(i); return o; };
+const webpSize = b => { // [w, h] from the RIFF header (VP8 / VP8L / VP8X) · [0, 0] if unknown
+  if (b.length < 30 || b[8] !== 0x57 || b[9] !== 0x45 || b[10] !== 0x42 || b[11] !== 0x50) return [0, 0];
+  const c = String.fromCharCode(b[12], b[13], b[14], b[15]);
+  if (c === 'VP8X') return [1 + (b[24] | b[25] << 8 | b[26] << 16), 1 + (b[27] | b[28] << 8 | b[29] << 16)];
+  if (c === 'VP8L') return [1 + ((b[22] & 0x3F) << 8 | b[21]), 1 + ((b[24] & 0xF) << 10 | b[23] << 2 | (b[22] & 0xC0) >> 6)];
+  if (c === 'VP8 ') return [(b[26] | b[27] << 8) & 0x3FFF, (b[28] | b[29] << 8) & 0x3FFF];
+  return [0, 0];
+};
+const aLoader = () => { // one GLTFLoader for every asset · MeshoptDecoder on max(1, pool size − 1) workers · main thread when the pool runs inline (no worker that never answers)
+  if (A3.loader) return A3.loader;
+  const l = new T3.GLTFLoader(), M = T3.MeshoptDecoder, P = G.pool;
+  if (M && M.supported) { if (P && P.mode === 'workers') try { M.useWorkers(Math.max(1, (P.size | 0) - 1)); } catch (e) { } l.setMeshoptDecoder(M); }
+  return A3.loader = l;
+};
+const aV = new T3.Vector3(), aQ = new T3.Quaternion();
+const aGltf = async (n, b) => {
+  const g = await aLoader().parseAsync(b.byteOffset === 0 && b.byteLength === b.buffer.byteLength ? b.buffer : b.slice().buffer, '');
+  const scene = g.scene || g.scenes && g.scenes[0]; if (!scene) throw new Error('glb has no scene');
+  scene.name = scene.name || n; scene.updateMatrixWorld(true);
+  const nodes = new Map(), empties = {};
+  scene.traverse(o => {
+    for (const k of [o.name, o.userData && o.userData.name]) if (k && !nodes.has(k)) nodes.set(k, o);
+    if (o !== scene && o.type === 'Object3D' && o.name) { o.getWorldPosition(aV); o.getWorldQuaternion(aQ); const e = { p: [aV.x, aV.y, aV.z], q: [aQ.x, aQ.y, aQ.z, aQ.w] }, k = o.userData && o.userData.name || o.name; empties[k] = e; if (k !== o.name) empties[o.name] = e; } // Blender empties (pt_mz, pt_grip.L …) in asset space · Blender name and three's sanitized name
+  });
+  return { name: n, scene, nodes, anims: g.animations || [], empties, bbox: new T3.Box3().setFromObject(scene) };
+};
+const aTex = async (n, b) => { // WebP → ImageBitmap → Texture (downscaled to Q.texMax on t ≤ 4 and on touch devices) · _c / _color / _albedo = sRGB, the rest (orm, normal, mask) linear
+  const blob = new Blob([b], { type: 'image/webp' }), o = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }, Q = G.Q || {};
+  const lim = (Q.tier <= 4 || G.touch && G.touch.on || G.os !== 'desktop') && Q.texMax || 0, [w, h] = webpSize(b), big = lim && Math.max(w, h) > lim;
+  let bmp = await createImageBitmap(blob, big ? { ...o, resizeWidth: Math.max(1, Math.round(w * lim / Math.max(w, h))), resizeHeight: Math.max(1, Math.round(h * lim / Math.max(w, h))), resizeQuality: 'high' } : o);
+  if (lim && !w && Math.max(bmp.width, bmp.height) > lim) { const k = lim / Math.max(bmp.width, bmp.height), b2 = await createImageBitmap(bmp, { ...o, resizeWidth: Math.max(1, Math.round(bmp.width * k)), resizeHeight: Math.max(1, Math.round(bmp.height * k)), resizeQuality: 'high' }); bmp.close(); bmp = b2; }
+  const t = new T3.Texture(bmp); t.name = n; t.flipY = false; t.wrapS = t.wrapT = T3.RepeatWrapping; t.anisotropy = Math.max(1, Q.aniso || 1);
+  t.colorSpace = /_(c|col|color|albedo|basecolor|diffuse)$/i.test(n) ? T3.SRGBColorSpace : T3.NoColorSpace; t.needsUpdate = true;
+  return t;
+};
+const aJob = n => {
+  if (!G.assets.has(n)) return Promise.resolve(null); // missing asset / ?noassets=1 → null: the module keeps its procedural fallback
+  let j = A3.jobs.get(n); if (j) return j;
+  A3.total++; loadUI();
+  j = (async () => {
+    try {
+      const kind = DEV ? aDevKind(n) : null; let b = G.assets.bytes(n);
+      if (!b && DEV) { const r = await fetch(new URL(`assets/${kind}/${n}.${kind === 'tex' ? 'webp' : 'glb'}`, DEV_SRC)); if (!r.ok) throw new Error('HTTP ' + r.status); b = new Uint8Array(await r.arrayBuffer()); A3.bytes.set(n, b); }
+      const glb = b[0] === 0x67 && b[1] === 0x6C && b[2] === 0x54 && b[3] === 0x46, webp = b[8] === 0x57 && b[9] === 0x45 && b[10] === 0x42 && b[11] === 0x50; // 'glTF' · 'RIFF….WEBP'
+      const r = glb ? await aGltf(n, b) : webp ? await aTex(n, b) : null;
+      if (!r) throw new Error('not a glb / webp');
+      A3.res.set(n, r); return r;
+    } catch (e) { G.err(`[assets] ${n}: ${e && e.message || e}`); return null; }
+    finally { A3.done++; loadUI(); }
+  })();
+  A3.jobs.set(n, j); return j;
+};
+G.assets = { // DESIGN §1.4 · names 'common/k2' · 'tkw/heli_808' · 'common/concrete_c' (glb and webp share one name space)
+  has: n => !noAssets && !!(A3.bytes.has(n) || A3.res.has(n) || (DEV ? aDevKind(n) : aBlock(n))),
+  bytes(n) { // Uint8Array, sync from the embedded block (cached; block text dropped after decode) · dev: only after load() fetched it
+    if (noAssets) return null;
+    let b = A3.bytes.get(n); if (b || DEV) return b || null;
+    const el = aBlock(n); if (!el) return null;
+    b = b64(el.textContent); el.textContent = ''; el.remove(); A3.bytes.set(n, b); return b;
+  },
+  load: names => G.track(Promise.all([].concat(names || []).map(aJob))), // → Promise<[gltf | Texture | null per name]> · idempotent · in G.pending (G.ready / G.test.run wait for it)
+  gltf: n => { const r = A3.res.get(n); return r && r.scene ? r : null; }, // {name, scene, nodes: Map(name → Object3D), anims, empties: {pt_x: {p:[x,y,z], q:[x,y,z,w]}}, bbox: Box3} after load
+  clone: n => { const r = A3.res.get(n); return r && r.scene ? T3.SkeletonUtils.clone(r.scene) : null; }, // init / segment start only, never per frame
+  tex: n => { const r = A3.res.get(n); return r && r.isTexture ? r : null; }, // Texture after load
+  names: () => noAssets ? [] : DEV ? (A3.list ? [...A3.list.glb, ...A3.list.tex].filter(aDevKind) : []) : [...new Set([...A3.bytes.keys(), ...[...document.querySelectorAll('script[type="application/octet-stream"][id^="a:"]')].map(s => s.id.slice(2))])].sort(),
+  stats: () => ({ total: A3.total, done: A3.done, loaded: A3.res.size }),
+};
 
 G.targets = {};
 const hook = (h, ...a) => { for (const m of G.order) if (m[h]) m[h](...a); };
@@ -276,22 +398,56 @@ G.dyn = 1; // dynamic resolution factor (mod_gpu3 quantises it)
 G.resize = quiet => {
   const Q = G.Q, T = G.targets, R = G.R, dpr = Math.min(devicePixelRatio || 1, Q.dprCap), vw = Math.max(1, innerWidth), vh = Math.max(1, innerHeight);
   const cw0 = Math.max(16, Math.round(vw * dpr)), ch0 = Math.max(16, Math.round(vh * dpr)), mt = G.maxTex || 8192;
-  const s = Math.min(Q.scale * G.dyn, Math.sqrt(Q.maxPx / (cw0 * ch0)) * G.dyn, mt / cw0, mt / ch0), pr = dpr * Math.max(1, s);
+  const s = Math.min(Q.scale * G.dyn, Math.sqrt(Q.maxPx / (cw0 * ch0)) * G.dyn, mt / cw0, mt / ch0), P = G.mods.post, ps = live(P) && P.setScale;
+  const pr = dpr * (ps ? Math.max(1, s) : Math.max(.25, s)); // s > 1 supersample through the pixel ratio · s < 1 → post3 setScale (without post3 the canvas itself shrinks)
   if (R) { if (R.getPixelRatio() !== pr) R.setPixelRatio(pr); R.setSize(vw, vh, false); }
   else if (G.canvas) { G.canvas.width = Math.floor(vw * pr); G.canvas.height = Math.floor(vh * pr); }
   T.cw = Math.max(16, G.canvas ? G.canvas.width : Math.floor(vw * pr)); T.ch = Math.max(16, G.canvas ? G.canvas.height : Math.floor(vh * pr));
-  T.s = s; T.w = s < 1 ? Math.max(16, Math.round(cw0 * s) & ~1) : T.cw; T.h = s < 1 ? Math.max(16, Math.round(ch0 * s) & ~1) : T.ch;
-  const P = G.mods.post; if (live(P) && P.setScale) P.setScale(Math.min(1, s));
+  T.s = s; T.w = ps && s < 1 ? Math.max(16, Math.round(cw0 * s) & ~1) : T.cw; T.h = ps && s < 1 ? Math.max(16, Math.round(ch0 * s) & ~1) : T.ch;
+  if (ps) P.setScale(Math.min(1, s));
   if (step && G.test.rt) G.test.rt.setSize(T.cw, T.ch);
   if (G.ready && !quiet) hook('onResize');
 };
-G.setQuality = (name, manual) => { // tier switch: name / number / legacy name (G.tierOf; unknown → Medium) · manual = user pick
+const setLights = Q => { // fixed pools per tier: PointLights (Q.lights) · shadowed SpotLights (Q.spots, ≤ 2 at texLimit ≤ 16) — counts change only here
+  const nP = Math.max(0, Q.lights | 0), nS = Q.shadows ? Math.min(Q.spots | 0, G.texLimit <= 16 ? 2 : 4) : 0, P = G.lightPool, S = G.spots;
+  while (P.length > nP) { const L = P.pop(); G.scene.remove(L); L.dispose(); }
+  while (P.length < nP) { const L = new T3.PointLight(0xffffff, 0, 400, 2); L.name = 'pool' + P.length; P.push(L); G.scene.add(L); }
+  while (S.length > nS) { const L = S.pop(); G.scene.remove(L, L.target); L.dispose(); }
+  while (S.length < nS) {
+    const L = new T3.SpotLight(0xffffff, 0, 120, .35, .4, 2); L.name = 'spot' + S.length; L.castShadow = true;
+    L.shadow.mapSize.set(1024, 1024); L.shadow.bias = -.0002; L.shadow.normalBias = .03; L.shadow.autoUpdate = false; S.push(L); G.scene.add(L, L.target);
+  }
+  for (const L of S) L.shadow.radius = Q.pcf || 1;
+};
+let shKey = '';
+const setShadow = Q => { // sun shadow per tier: off · one ortho map (texel-snapped in syncShadow) · CSMShadowNode (Q.csm > 1)
+  const on = !!(Q.shadows && Q.shadowRes > 0), res = on ? Math.min(Q.shadowRes, G.maxTex || 8192) : 0, nc = on && Q.csm > 1 ? Math.min(Q.csm, G.texLimit <= 16 ? 3 : 4) : 0, key = `${on}|${nc}|${res}`;
+  if (key !== shKey) {
+    if (shKey) { // three caches the shadow node per light → a new shadow setup needs a new sun (same colour / intensity / colorNode)
+      const old = G.sunLight, L = mkSun();
+      L.color.copy(old.color); L.intensity = old.intensity; L.colorNode = old.colorNode || null; L.position.copy(old.position); L.target.position.copy(old.target.position);
+      if (csm) { for (const n of csm._shadowNodes || []) n.dispose(); csm = null; } // CSMShadowNode.dispose() does not free the cascade maps
+      G.scene.remove(old, old.target); old.dispose(); G.sunLight = L; G.scene.add(L, L.target);
+    }
+    shKey = key;
+    const L = G.sunLight; L.castShadow = on;
+    if (on) L.shadow.mapSize.set(res, res);
+    if (nc) {
+      const mf = (G.shadowRange || 240) * (Q.shadowDist || 1) * 4; L.shadow.camera.far = mf * 2.5 + 400; L.shadow.bias = -.00005; // cascades clone this shadow at their first build (bias × cascade index)
+      csm = new T3.CSMShadowNode(L, { cascades: nc, maxFar: mf, mode: 'practical', lightMargin: 200 }); csm.fade = true; L.shadow.shadowNode = csm; csmFar = mf;
+    }
+  }
+  G.sunLight.shadow.radius = Q.pcf || 1;
+  if (csm) for (const c of csm.lights) c.shadow.radius = Q.pcf || 1;
+};
+G.setQuality = (name, manual) => { // tier switch: name / number / legacy name (G.tierOf; unknown → Medium) · manual = user pick · rebuilds light pools + shadow maps, then warms the new variants
   let Q = G.tierOf(name) || G.TIERS[3];
   if (!manual && Q.tier > G.tierCap) Q = G.TIERS[G.clamp(G.tierCap | 0, 1, 10) - 1];
   G.Q = Q; G.qManual = !!manual;
   G.U.tier.value = Q.tier; G.U.level.value = Q.level;
+  G.wdReset(); setLights(Q); setShadow(Q);
   G.resize(1);
-  if (G.ready) { hook('onQuality', Q); hook('onResize'); }
+  if (G.ready) { hook('onQuality', Q); hook('onResize'); G.warmAsync(); }
 };
 
 G.cam = { pos: [0, 40, -200], target: [0, 10, 0], up: [0, 1, 0], fov: 50 * Math.PI / 180, near: 1 };
@@ -328,10 +484,10 @@ function syncCamera() { // G.cam (game data) → G.camera (THREE.PerspectiveCame
   const fov = c.fov * 180 / Math.PI, near = Math.max(.1, c.near || .1), far = c.far ?? 30000, aspect = (T.cw || 16) / (T.ch || 9);
   if (fov !== camLast.fov || near !== camLast.near || far !== camLast.far || aspect !== camLast.aspect) {
     camLast.fov = cam.fov = fov; camLast.near = cam.near = near; camLast.far = cam.far = far; camLast.aspect = cam.aspect = aspect; cam.updateProjectionMatrix();
+    if (csm && csm.camera) csm.updateFrustums(); // cascade splits follow the per-segment near / far
   }
   cam.updateMatrixWorld();
 }
-const tv = new T3.Vector3();
 function syncEnv() { // G.env / G.sun → G.U uniforms + sun / moon light
   const e = G.env, U = G.U, s = G.sun, L = G.sunLight;
   U.time.value = G.time; U.fogDen.value = e.fogDen; U.haze.value = e.haze; U.cloud.value = e.cloud; U.indoor.value = e.indoor || 0; U.exposure.value = e.exposure ?? 1;
@@ -341,16 +497,43 @@ function syncEnv() { // G.env / G.sun → G.U uniforms + sun / moon light
   if (night) { const M = G.env.moon || G.tkwMap && G.tkwMap.moon; d = V3.norm(M && M.dir || [-.45, .62, .5]); c = [.048, .056, .08]; }
   U.sunDir.value.set(d[0], d[1], d[2]); U.sunCol.value.set(c[0], c[1], c[2]);
   const m = Math.max(c[0], c[1], c[2], 1e-6), ind = G.clamp(e.indoor || 0, 0, 1);
-  L.color.setRGB(c[0] / m, c[1] / m, c[2] / m); L.intensity = m * (1 - ind) * (G.K_SUN ?? 1);
-  tv.set(G.shadowFocus[0], G.shadowFocus[1], G.shadowFocus[2]); L.target.position.copy(tv); L.position.set(tv.x + d[0] * 450, tv.y + d[1] * 450, tv.z + d[2] * 450);
-  L.target.updateMatrixWorld(); L.updateMatrixWorld();
+  const I = m * (1 - ind) * (G.K_SUN ?? 1);
+  L.color.setRGB(c[0] / m, c[1] / m, c[2] / m); L.intensity = m < .02 || I < .02 ? 0 : I; // dark sun / moon / indoor: intensity 0 (syncShadow stops its map) · no recompile
   G.scene.environmentIntensity = 1 - .88 * ind; G.hemi.intensity = G.envNode ? 0 : .7 * (1 - .88 * ind) * (night ? .25 : 1);
 }
-function syncLights() { // CPU light list: decay, drop dead, sort (G.lights stays a plain array: tests do .length = 0)
-  G.lights = G.lights.filter(l => (l.life -= G.dt) > 0);
-  G.lights.sort((a, b) => b.intensity * b.life / b.max - a.intensity * a.life / a.max);
+const white = [1, 1, 1], lightOrder = (a, b) => b.intensity * b.life / b.max - a.intensity * a.life / a.max;
+function syncLights() { // CPU light list: decay, drop dead (in place: G.lights stays the same plain array, tests do .length = 0), sort → top Q.lights into the fixed PointLight pool
+  const A = G.lights, P = G.lightPool, K = G.K_LIGHT; let n = 0;
+  for (let i = 0; i < A.length; i++) { const l = A[i]; if ((l.life -= G.dt) > 0) A[n++] = l; }
+  A.length = n; if (n > 1) A.sort(lightOrder);
+  for (let i = 0; i < P.length; i++) {
+    const L = P[i], l = A[i];
+    if (!l) { L.intensity = 0; continue; }
+    const f = l.max > 0 ? l.life / l.max : 1, c = l.rgb || white;
+    L.position.set(l.pos[0], l.pos[1], l.pos[2]); L.color.setRGB(c[0], c[1], c[2]); L.distance = l.radius || 400; L.intensity = (l.intensity ?? 30) * K * f * f;
+  }
 }
-function syncShadow() { }
+const sx = new T3.Vector3(), sy = new T3.Vector3(), sz = new T3.Vector3(), sUp = new T3.Vector3();
+function syncShadow() { // sun placement + shadow camera: texel-snapped ortho box around G.shadowFocus (±Range·Q.shadowDist) · CSM: splits to maxFar · dark sun / unused spots: maps not updated
+  const L = G.sunLight, sh = L.shadow, Q = G.Q, d = G.U.sunDir.value, f = G.shadowFocus, lit = L.intensity > 0;
+  sz.copy(d).normalize(); sUp.set(0, Math.abs(sz.y) > .99 ? 0 : 1, Math.abs(sz.y) > .99 ? 1 : 0);
+  if (csm) {
+    const mf = (G.shadowRange || 240) * (Q.shadowDist || 1) * 4;
+    if (mf !== csmFar) { csmFar = csm.maxFar = mf; if (csm.camera) csm.updateFrustums(); }
+    L.target.position.set(f[0], f[1], f[2]); L.position.set(f[0] + sz.x * 450, f[1] + sz.y * 450, f[2] + sz.z * 450);
+    for (const c of csm.lights) { const s = c.shadow, cc = s.camera; s.autoUpdate = lit; s.normalBias = (cc.right - cc.left) / s.mapSize.width * .7; }
+  } else if (L.castShadow) {
+    const R = (G.shadowRange || 240) * (Q.shadowDist || 1), res = sh.mapSize.width || 1024, tx = 2 * R / res, cam = sh.camera;
+    sx.crossVectors(sUp, sz).normalize(); sy.crossVectors(sz, sx); // shadow camera basis (Matrix4.lookAt with up = sUp): snap the focus in x / y to whole texels
+    const fx = Math.round((f[0] * sx.x + f[1] * sx.y + f[2] * sx.z) / tx) * tx, fy = Math.round((f[0] * sy.x + f[1] * sy.y + f[2] * sy.z) / tx) * tx, fz = f[0] * sz.x + f[1] * sz.y + f[2] * sz.z;
+    L.target.position.set(sx.x * fx + sy.x * fy + sz.x * fz, sx.y * fx + sy.y * fy + sz.y * fz, sx.z * fx + sy.z * fy + sz.z * fz);
+    L.position.copy(L.target.position).addScaledVector(sz, 450); cam.up.copy(sUp);
+    if (cam.right !== R) { cam.left = cam.bottom = -R; cam.right = cam.top = R; cam.updateProjectionMatrix(); }
+    sh.normalBias = tx * .7;
+  } else { L.target.position.set(f[0], f[1], f[2]); L.position.set(f[0] + sz.x * 450, f[1] + sz.y * 450, f[2] + sz.z * 450); }
+  sh.autoUpdate = lit;
+  for (const s of G.spots) s.shadow.autoUpdate = s.intensity > 0;
+}
 
 let rFirst = 1;
 const stepFrame = () => { const R = G.R, nf = R._nodes.nodeFrame; R.info.reset(); nf.update(); R.info.frame = nf.frameId; }; // step mode: what three's rAF would do once per frame
@@ -381,7 +564,7 @@ const testRT = () => { // step: offscreen target at canvas size (never present t
 G.test = {
   async run(n = 1, dt = 1 / 30) { await G.settle(); for (let i = 0; i < n; i++) G.tick(dt); await G.test.snap(); return G.errors; },
   async snap() {
-    if (!G.R || G.dead) return G.errors;
+    if (!G.R || G.dead || G.lostWhy) return G.errors;
     const rt = testRT(), w = rt.width, h = rt.height, gl = !!G.R.backend.isWebGLBackend;
     const src = await G.R.readRenderTargetPixelsAsync(rt, 0, 0, w, h);
     const cv = G.test.cv || (G.test.cv = document.body.insertBefore(Object.assign(document.createElement('canvas'), { id: 'snap' }), G.ui));
@@ -476,8 +659,9 @@ G.boot = async () => {
     const glp = G.params.has('nogpu') ? null : glProbe();
     if (G.params.has('nogpu') || !navigator.gpu && !glp)
       return G.fatal(G.L('WebGPU · WebGL2 를 사용할 수 없습니다', 'WebGPU / WebGL2 not available'), (isSecureContext ? '' : G.L('<p><b>보안 연결(https 또는 localhost)</b>에서만 WebGPU 가 켜집니다.</p>', '<p>WebGPU only works over a <b>secure connection (https or localhost)</b>.</p>')) + tip, G.params.has('nogpu') ? 'nogpu' : 'no WebGPU adapter, no webgl2');
-    consoleRoute();
+    consoleRoute(); loadUI();
     G.bindCanvas(document.getElementById('c'));
+    G.onCanvas('webglcontextlost', e => { e.preventDefault(); G.lost('[GPU] WebGL context lost'); }); // WebGL2 backend (three also reports it through onDeviceLost; G.lost runs once)
     addEventListener('keydown', e => { G.keys[e.code] = 1; if (e.code === 'Tab' || e.code === 'Space') e.preventDefault(); });
     addEventListener('keyup', e => { G.keys[e.code] = 0; });
     addEventListener('blur', () => { G.keys = {}; });
@@ -501,28 +685,42 @@ G.boot = async () => {
     G.maxTex = wg ? dev.limits.maxTextureDimension2D : gl ? gl.getParameter(gl.MAX_TEXTURE_SIZE) : 8192;
     G.tsOn = wg && !step && !!R.backend.trackTimestamp;
     R.onDeviceLost = i => G.lost(`[GPU] ${i && i.api || ''} ${i && i.message || ''}${i && i.reason ? ' (' + i.reason + ')' : ''}`);
+    R.shadowMap.enabled = true; R.shadowMap.type = T3.PCFShadowMap; // PCF with shadow.radius = Q.pcf · castShadow per light is fixed per tier (setQuality)
     const g = live(G.mods.gpu) && G.mods.gpu.detect ? await G.mods.gpu.detect(A, R) : null;
     G.gpuInfo = Object.assign({ name: wg ? (A && A.info && (A.info.description || A.info.device || A.info.vendor)) || 'WebGPU' : 'WebGL2', vendor: A && A.info && A.info.vendor || '', tier: 'Medium' }, g || {});
     G.gpuInfo.backend = wg ? 'webgpu' : 'webgl2';
     fills();
     const q = G.tierOf(G.params.get('q'));
     G.setQuality(q || G.gpuInfo.tier, !!q);
+    await aListP; // dev: assets/list.json before the modules ask G.assets.has()
     for (const m of G.order) m.init && await m.init();
     await G.settle();
     if (!G.scene.backgroundNode && !G.scene.background) G.scene.backgroundNode = defSky;
-    G.ready = true; hook('onQuality', G.Q); hook('onResize');
+    await G.warmAsync(); await G.settle(); // warm-up zoo: every registered variant compiled + one 64×64 frame before the first real frame
+    G.ready = true; loadUI(); hook('onQuality', G.Q); hook('onResize');
     let rz = 0;
     addEventListener('resize', () => { if (step) G.dead || G.resize(); else rz = 1; });
     G.params.has('debug') && errSoon();
     await new Promise(r => setTimeout(r, 0));
     if (step) return;
-    let last = -1;
+    if (wg) { // watchdog (core.js rule, WebGPU only, never under ?step): counted 2 s checks while visible · 60 s after a compile burst until the GPU answers once, then 12 s
+      let wp = 0, wn = 0, armed = 0, gen = 0;
+      G.wdReset = () => { wn = 0; armed = 0; gen++; };
+      setInterval(() => {
+        if (G.dead || G.lostWhy || document.hidden) { wn = 0; return; }
+        if (!wp) { wp = 1; wn = 0; const my = gen; dev.queue.onSubmittedWorkDone().then(() => { wp = 0; armed = armed || +(my === gen); }, () => { wp = 0; }); }
+        else if (++wn > (armed ? 6 : 30)) G.lost(`watchdog: onSubmittedWorkDone >${wn * 2}s${armed ? '' : ' (compile)'}`);
+      }, 2000);
+    }
+    let last = -1, tsBusy = 0;
+    const tsDone = v => { tsBusy = 0; const r = v[0], c = v[1]; if (G.tsOn && r !== undefined) G.tsFeed(r + (c || 0)); }, tsFail = () => { tsBusy = 0; };
     R.setAnimationLoop(t => {
       if (G.dead || !(t > 0)) return;
       const raw = last < 0 ? 1 / 60 : (t - last) / 1000; last = t; if (raw <= 0) return;
       G.fps += (1 / raw - G.fps) * .06;
       if (rz) { rz = 0; try { G.resize(); } catch (e) { G.err(e.stack || e); } }
       try { G.tick(Math.min(raw, .05)); } catch (e) { G.err(e.stack || e); }
+      if (G.tsOn && !tsBusy && !(G.frame & 3) && !G.lostWhy) { tsBusy = 1; Promise.all([R.resolveTimestampsAsync('render'), R.resolveTimestampsAsync('compute')]).then(tsDone, tsFail); } // G.gpuMs: last frame's render + compute GPU time, every 4th frame
     });
   } catch (e) { console.error(e); G.fatal(G.L('초기화 실패', 'Initialization failed'), G.L('<p>계속되면 이 화면을 캡처해서 보내 주세요.</p>', '<p>If this keeps happening, please send a screenshot of this screen.</p>') + tip, e && (e.stack || e.message) || e); }
 };
