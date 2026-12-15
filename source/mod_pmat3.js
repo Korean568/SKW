@@ -275,10 +275,11 @@
     let m = P3.cache[key]; if (!m) { m = P3.cache[key] = key.startsWith('far') ? far(k === 'prop') : build(k, fp); P3.made++; } return m;
   };
   P3.stats = () => ({ made: P3.made, keys: Object.keys(P3.cache), fv3: P3.fv3, pv: P3.pv, tex: N ? { noise: N.NT.value && N.NT.value.name, weave: N.WT.value && N.WT.value.name } : null });
+  let sg = 0; // swap generation: only the latest swap's textures land (t2 → t1 → t2: the cached 1024² resolves at once, the stale 512² job later must not replace it)
   const swap = Q => { // pool detail textures → the shared texture nodes (no recompile: same format; the bindings follow the node value)
-    if (!T3 || !G.pool || !G.pool.tex || !N) return; const n = G.pool.texSize ? G.pool.texSize(Q) : undefined;
-    G.pool.tex('noise', n).then(t => { if (t && N) { N.NT.value = t; N.NI.value = 1 / t.image.width; } }).catch(() => { });
-    G.pool.tex('weave', n).then(t => { if (t && N) N.WT.value = t; }).catch(() => { }); };
+    if (!T3 || !G.pool || !G.pool.tex || !N) return; const n = G.pool.texSize ? G.pool.texSize(Q) : undefined, g = ++sg;
+    G.pool.tex('noise', n).then(t => { if (t && N && g === sg) { N.NT.value = t; N.NI.value = 1 / t.image.width; } }).catch(() => { });
+    G.pool.tex('weave', n).then(t => { if (t && N && g === sg) N.WT.value = t; }).catch(() => { }); };
   const pvx = () => { // WebGL2: flat varyings (mid, part) take the FIRST vertex like WebGPU (GL default = last) — where a loft changes mid between rings the band triangles have mixed mids, so the GL default striped necks / hems with the neighbour's material
     const be = G.R && G.R.backend, gl = be && be.isWebGLBackend && be.gl; if (!gl) return; const x = gl.getExtension('WEBGL_provoking_vertex'); P3.pv = x ? 1 : 0; if (x) x.provokingVertexWEBGL(x.FIRST_VERTEX_CONVENTION_WEBGL); };
   if (G.register) G.register('pmat3', { init() { if (T3 && G.scene) { kit(); pvx(); swap(G.Q); } }, onQuality(Q) { pvx(); swap(Q); } }, 'story');
