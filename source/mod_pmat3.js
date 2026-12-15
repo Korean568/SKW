@@ -2,7 +2,7 @@
 {
   const T3 = typeof THREE3 !== 'undefined' ? THREE3 : null, YC = 1.635; // YC = head centre height in bind space (mod_people)
   const KN = ['rok', 'mask', 'nk', 'civ', 'nko', 'nkf', 'vil', 'suit', 'prop'], KD = { rok: 0, mask: 1, nk: 2, civ: 3, nko: 4, nkf: 5, vil: 6, suit: 7 }; // same numbers as mod_people KIND (= X[0].x)
-  const P3 = G.pmat3 = { kinds: KN.slice(), fv3: !(G.params && G.params.get && G.params.get('fv3') === '0'), made: 0, cache: {}, tex: null, make: null, stats: null }; // fv3 false = ?fv3=0 simple path (A/B)
+  const P3 = G.pmat3 = { kinds: KN.slice(), fv3: !(G.params && G.params.get && G.params.get('fv3') === '0'), made: 0, cache: {}, tex: null, make: null, stats: null, pv: null }; // pv (WebGL2) = WEBGL_provoking_vertex first-vertex convention on (1) / missing (0) // fv3 false = ?fv3=0 simple path (A/B)
   if (G.pool && G.pool.want) { G.pool.want.add('noise'); G.pool.want.add('weave'); } // pool boot jobs (tex.gen) for the detail textures
   let N = null; // lazily built TSL kit (shared uniforms, texture nodes, helpers)
   const kit = () => {
@@ -18,7 +18,12 @@
     const I4 = new T3.Matrix4(), ou = k => uniform(new T3.Matrix4()).onObjectUpdate(({ object }) => object.userData && object.userData[k] || I4); // per-object rows of PAL (mod_people userData)
     const UX = ou('X'), UY = ou('gx'), UH = ou('head'); // X = row 18 (kind, seed, skin, hg | eyeClose, gazeX, gazeY, jaw | fp, bulk, faceW, curl | female, pm, scarf, conv) · gx = row 19 (gun parts · dot, glint | glint z, fold, mouthW, vr | brow raise, knit, smile, squint) · head = row 4 (head bone)
     const UN = uniform(0).onFrameUpdate(() => { const e = G.env; return e && e.sunEl < -2 && !((e.indoor || 0) > .5) ? 1 : 0; }); // night (sun light = moon) → moon rim
-    const MID = varying(attribute('mid', 'float'), 'vPmMid').setInterpolation('flat'), PRT = varying(attribute('part', 'float'), 'vPmPart').setInterpolation('flat'), BP = attribute('bpos', 'vec3'); // material id (0–43, ears .125) · part bits · bind-space position
+    pvx(); const GLB = !!(G.R && G.R.backend && G.R.backend.isWebGLBackend) && P3.pv !== 1, mA = attribute('mid', 'float'), pA = attribute('part', 'float'), BP = attribute('bpos', 'vec3'); // GLB: WebGL2 flat varyings take the LAST vertex (WebGPU / the old engine: the first) and WEBGL_provoking_vertex is missing
+    const tb = p => fract(p.div(16384).add(.25 / 16384)).greaterThanEqual(.5), mF = varying(mA, 'vPmMid').setInterpolation('flat'); // tb = part bit 8192 (torso, max bone ≤ 4) · mF = material id (0–43, ears .125), flat
+    let MID = mF, TOR = null; // where a loft changes mid between rings the band triangles mix two ids: WebGPU takes the first vertex; under GLB the last one striped necks / hems → convention-free split at the band's middle instead:
+    if (GLB) { const s1 = varying(mA, 'vPmMs'), s2 = varying(mA.mul(mA), 'vPmM2'), e = s1.sub(mF), D = e.add(s2.sub(s1.mul(s1)).div(select(abs(e).lessThan(1e-4), float(1e-4), e))); // two smooth moments: s1 − f = w·D, s2 − s1² = w(1 − w)·D² (D = other id − f, w = its weight)
+      MID = select(abs(e).lessThan(1e-4).or(e.div(D).lessThanEqual(.5)), mF, floor(mF.add(D).mul(8).add(.5)).div(8)); TOR = varying(select(tb(pA), float(1), float(0)), 'vPmTor').greaterThanEqual(.5); } // nearest id (ids are multiples of 1/8) · torso bit: smooth 0/1 split at .5
+    else TOR = tb(varying(pA, 'vPmPart').setInterpolation('flat'));
     const C = v => typeof v === 'number' ? float(v) : v, V3 = (x, y, z) => vec3(x, y === undefined ? x : y, z === undefined ? x : z);
     const ss = (a, b, x) => { const t = (typeof a === 'number' && typeof b === 'number' ? x.sub(a).mul(1 / (b - a)) : x.sub(a).div(C(b).sub(a))).clamp(0, 1); return t.mul(t).mul(t.mul(-2).add(3)); }; // smoothstep (e0 > e1 allowed, like the old ss)
     const gs = (a, b) => exp((b === 0 ? a.mul(a) : a.mul(a).add(b.mul(b))).negate()), f1 = b => select(b, float(1), float(0));
@@ -42,7 +47,7 @@
       const hw = select(dq.greaterThan(0), cameraPosition.add(rd.mul(bq.negate().sub(sqrt(dq.max(0))))), cw.add(normalize(oc.add(rd.mul(bq.negate()))).mul(r))), nw = normalize(hw.sub(cw));
       return { XE, q, sq, ex, e2, ey, lo2, up, sx, nw, M0, M1, M2 }; };
     N = { S, Fn, If, float, vec2, vec3, vec4, mix, select, max, min, abs, sign, fract, floor, sin, cos, exp, pow, sqrt, length, normalize, dot, cross, atan, step, fwidth, positionWorld, positionViewDirection, normalView, normalWorld, cameraPosition, cameraViewMatrix, transformDirection, Discard,
-      NT, WT, NI, UT, UL, UIN, USD, USC, UX, UY, UH, UN, MID, PRT, BP, C, V3, ss, gs, f1, n3, chain, hgt, bump, scf, vc, eye };
+      NT, WT, NI, UT, UL, UIN, USD, USC, UX, UY, UH, UN, MID, TOR, BP, C, V3, ss, gs, f1, n3, chain, hgt, bump, scf, vc, eye };
     P3.tex = { noise: NT, weave: WT, ni: NI };
     return N;
   };
@@ -50,10 +55,10 @@
   const vars = () => { const { float, vec3 } = N; return { al: vec3(.03).toVar('pmAl'), gl: float(.5).toVar('pmGl'), tc: vec3(0).toVar('pmTc'), ao: float(1).toVar('pmAo'), cf: float(0).toVar('pmCf'), mt: float(0).toVar('pmMt'), cc: float(0).toVar('pmCc'), ccr: float(.3).toVar('pmCcr'), tk: vec3(0).toVar('pmTk'), sh: vec3(0).toVar('pmSh') }; }; // material outputs: written once at the end of the colour Fn (top level), read by the other slots
   const shade = (kd, fp, nv3, V) => { // colour Fn: the old fs switch on the material id. kd = JS kind number (0–7) or 'prop' (weapons). fp = viewmodel. nv3 = new path (clearcoat / sheen / SSS values)
     const { Fn, If, float, vec2, vec3, vec4, mix, select, max, min, abs, fract, floor, sin, cos, sqrt, pow, atan, cross, length, normalize, dot, step, fwidth, positionWorld, normalWorld, cameraPosition, Discard,
-      UT, UL, UIN, USD, USC, UX, UY, UH, MID, PRT, BP, V3, ss, gs, f1, n3, chain, hgt, scf, vc, eye } = N, pr = kd === 'prop';
+      UT, UL, UIN, USD, USC, UX, UY, UH, MID, TOR, BP, V3, ss, gs, f1, n3, chain, hgt, scf, vc, eye } = N, pr = kd === 'prop';
     return Fn(() => {
       const m = MID, b = BP, h = b.sub(V3(0, YC, .012)), ax = abs(h.x), X = UX, Y = UY, X0 = X.element(0), X1 = X.element(1), X2 = X.element(2), X3 = X.element(3), Y1 = Y.element(1), Y2 = Y.element(2), sd = X0.y, fe = X3.x, qt = UT;
-      const Nw = normalWorld.toVar('pmN'), E = normalize(cameraPosition.sub(positionWorld)), px = length(fwidth(b)).toVar('pmPx'), tor = fract(PRT.div(16384).add(.25 / 16384)).greaterThanEqual(.5); // normal first (top level: its derivatives / implicit-LOD samples stay in uniform control flow) · tor = part bit 8192 (torso, max bone ≤ 4)
+      const Nw = normalWorld.toVar('pmN'), E = normalize(cameraPosition.sub(positionWorld)), px = length(fwidth(b)).toVar('pmPx'), tor = TOR; // normal first (top level: its derivatives / implicit-LOD samples stay in uniform control flow) · tor = part bit 8192 (torso, max bone ≤ 4)
       const al = vec3(.03).toVar(), gl = float(.5).toVar(), tc = vec3(0).toVar(), sk = float(0).toVar(), ao = float(1).toVar(), hi = float(0).toVar(), cf = float(0).toVar(), tl = float(0).toVar(), mt = float(0).toVar(), cc = float(0).toVar(), ccr = float(.3).toVar(), hd = float(0).toVar();
       const hc = V3(.022, .018, .016), hh = pr ? float(0) : hgt(b, m).toVar('pmHh');
       if (pr) { // ---- weapons (19–43 guns, 17 knife, 18 radio, 10/11/13 old guns + scope) ----
@@ -223,9 +228,9 @@
     })();
   };
   const normalFn = (kd, fp, nv3) => { // view-space normal: hand height field, elbow / knee wrinkles (rok / mask), quilting (vil), cloth micro-wrinkles + pool weave (level ≥ 1), pores (t ≥ 6, new path), analytic eyeball (t ≥ 2)
-    const { Fn, float, vec2, vec3, vec4, select, abs, fract, cos, normalize, mix, atan, min, fwidth, length, transformDirection, cameraViewMatrix, normalView, NT, WT, UT, UL, UX, UY, MID, PRT, BP, V3, ss, f1, n3, hgt, bump, eye, step } = N, pr = kd === 'prop';
+    const { Fn, float, vec2, vec3, vec4, select, abs, fract, cos, normalize, mix, atan, min, fwidth, length, transformDirection, cameraViewMatrix, normalView, NT, WT, UT, UL, UX, UY, MID, TOR, BP, V3, ss, f1, n3, hgt, bump, eye, step } = N, pr = kd === 'prop';
     return Fn(() => {
-      const m = MID, b = BP, N0 = normalView, h = b.sub(V3(0, YC, .012)), ax = abs(h.x), up = m.lessThan(2.5), tor = fract(PRT.div(16384).add(.25 / 16384)).greaterThanEqual(.5);
+      const m = MID, b = BP, N0 = normalView, h = b.sub(V3(0, YC, .012)), ax = abs(h.x), up = m.lessThan(2.5), tor = TOR;
       const isC = m.greaterThan(1.5).and(m.lessThan(3.5)).or(m.equal(8)).or(m.greaterThan(14.5)), cK = pr ? 0 : [.35, .35, 1, 1, .35, .35, 1, .7][kd];
       const cfN = pr ? select(m.equal(29), float(.8), select(m.equal(22).or(m.equal(43)), float(.2), float(0))) : select(isC, float(cK), select(m.equal(5), float(.6), select(m.equal(1).and(b.y.lessThan(1.2)), float(kd < 1.5 ? .3 : 0), select(m.equal(9).or(m.equal(14)).and(UX.element(3).z.greaterThan(.5)), float(1), float(0)))));
       let H = pr ? float(0) : hgt(b, m);
@@ -269,10 +274,12 @@
     if (!T3) return null; kit(); o = o || {}; const fp = o.fp ? 1 : 0, k = KN.includes(kind) ? kind : 'rok', key = fp ? k + ':fp' : o.lod ? (k === 'prop' ? 'far:prop' : 'far') : k;
     let m = P3.cache[key]; if (!m) { m = P3.cache[key] = key.startsWith('far') ? far(k === 'prop') : build(k, fp); P3.made++; } return m;
   };
-  P3.stats = () => ({ made: P3.made, keys: Object.keys(P3.cache), fv3: P3.fv3, tex: N ? { noise: N.NT.value && N.NT.value.name, weave: N.WT.value && N.WT.value.name } : null });
+  P3.stats = () => ({ made: P3.made, keys: Object.keys(P3.cache), fv3: P3.fv3, pv: P3.pv, tex: N ? { noise: N.NT.value && N.NT.value.name, weave: N.WT.value && N.WT.value.name } : null });
   const swap = Q => { // pool detail textures → the shared texture nodes (no recompile: same format; the bindings follow the node value)
     if (!T3 || !G.pool || !G.pool.tex || !N) return; const n = G.pool.texSize ? G.pool.texSize(Q) : undefined;
     G.pool.tex('noise', n).then(t => { if (t && N) { N.NT.value = t; N.NI.value = 1 / t.image.width; } }).catch(() => { });
     G.pool.tex('weave', n).then(t => { if (t && N) N.WT.value = t; }).catch(() => { }); };
-  if (G.register) G.register('pmat3', { init() { if (T3 && G.scene) { kit(); swap(G.Q); } }, onQuality(Q) { swap(Q); } }, 'story');
+  const pvx = () => { // WebGL2: flat varyings (mid, part) take the FIRST vertex like WebGPU (GL default = last) — where a loft changes mid between rings the band triangles have mixed mids, so the GL default striped necks / hems with the neighbour's material
+    const be = G.R && G.R.backend, gl = be && be.isWebGLBackend && be.gl; if (!gl) return; const x = gl.getExtension('WEBGL_provoking_vertex'); P3.pv = x ? 1 : 0; if (x) x.provokingVertexWEBGL(x.FIRST_VERTEX_CONVENTION_WEBGL); };
+  if (G.register) G.register('pmat3', { init() { if (T3 && G.scene) { kit(); pvx(); swap(G.Q); } }, onQuality(Q) { pvx(); swap(Q); } }, 'story');
 }
