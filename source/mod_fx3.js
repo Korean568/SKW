@@ -210,6 +210,7 @@
     const ee = pl.mul(alb.mul(.25).add(.035)).add(vec3(1, .45, .15).mul(exp(age.mul(-5)).mul(3).mul(sgf))).mul(tr).add(skyBase(f.negate()).mul(alb.mul(shade).mul(tr).mul(1.3).mul(saturate(dist.div(500).sub(.4))))).add(fogIn(pa));
     const sdir = U.sunDir, vZ = cameraViewMatrix.mul(vec4(wp, 1)).z;
     const v0 = varying(vec4(qd.x, qd.y, len, t)), v1 = varying(select(ln.or(gl), cL, cV)), v2 = varying(vec4(dd, uu.y)), v3 = varying(vec4(ee, tr));
+    const lc = varying(select(ty.equal(1).and(sg.not()).and(is.y.lessThan(8)), float(1), float(0))); // small smoke (< .8 noise cells at full size: muzzle / hit puffs): noise in sprite space, else world space
     const v4 = varying(vec4(ty, seed, sz, vZ)), v5 = varying(vec4(dot(sdir, rr), dot(sdir, uu), dot(sdir, f), shade)), v6 = varying(vec4(wp, rr.y));
     const uq = v0.xy, L = v0.z, tt = v0.w, AA = v1.w, fw = fwidth(uq.x).toVar(), tyF = round(v4.x), sgF = tyF.equal(1).and(L.greaterThan(1.0001)), isFire = tyF.equal(0);
     const y = uq.y.mul(L), uvc = vec2(uq.x, select(sgF, float(0), sign(y).mul(max(abs(y).sub(L).add(1), 0)))), r2 = dot(uvc, uvc), mm = max(r2.oneMinus(), 0); // capsule coordinates (trail segments: cross-section only)
@@ -219,7 +220,8 @@
     const glowO = vec4(v1.xyz.mul(AA).mul(mm.mul(mm)).mul(exp(r2.mul(-40)).add(exp(r2.mul(-8)).mul(.04)).add(.006)), 0); // monotonic falloff, no ring
     const sfo = soft ? saturate(v4.w.sub(perspectiveDepthToViewZ(viewportDepthTexture(screenUV, null, depthCopy()), cameraNear, cameraFar)).div(v4.z.mul(.5))) : float(1); // soft particles (t >= 5): fade where the scene is close behind
     const fq = select(sgF, vec4(.2, .2, .2, 0), select(isFire, vec4(.22, .1, .22, 14), vec4(.1, .1, .1, 4))), wd = U.wind.xy.mul(U.wind.z.mul(.6).mul(select(tyF.equal(1), float(1), float(0))));
-    const Pw = v6.xyz.sub(vec3(wd.x, fq.w, wd.y).mul(U.time)).mul(fq.xyz), ro = fw.mul(v4.z).mul(fq.x), n1 = n3(Pw).toVar(), n2 = n3(Pw.mul(2.7).add(9)); // ro: noise cells per pixel → fine octave fades out
+    const loc = lc.greaterThan(.5), Pl = vec3(uq.x, y, v4.y.mul(37)).mul(1.3).add(vec3(0, U.time.mul(-.35), U.time.mul(.2))); // sprite space: ≈ 1.3 cells across the radius, slow churn, seed offset
+    const Pw = select(loc, Pl, v6.xyz.sub(vec3(wd.x, fq.w, wd.y).mul(U.time)).mul(fq.xyz)), ro = fw.mul(select(loc, float(1.3), v4.z.mul(fq.x))), n1 = n3(Pw).toVar(), n2 = n3(Pw.mul(2.7).add(9)); // ro: noise cells per pixel → fine octave fades out
     const n = saturate(mix(.5, n1, saturate(ro.mul(-2).add(1.5))).mul(.5).add(mix(.5, n2, saturate(ro.mul(-5.4).add(1.5))).mul(.5)).mul(1.7).sub(.35)).toVar(); // the noise volume erodes the soft mask: overlapping sprites erode as one mass
     const al = smoothstep(0, .22, mm.mul(mm).sub(n.mul(tt.mul(.55).add(.55)).mul(select(sgF, float(.6), float(1))))).toVar();
     const hF = smoothstep(0, .5, mm).mul(saturate(float(1.16).sub(n.mul(1.3)).sub(tt.mul(1.5)))).mul(min(AA, 1)); // fire: noise flame × youth → temperature ramp, soot when cooling
