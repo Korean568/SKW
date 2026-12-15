@@ -65,7 +65,7 @@
       if (m === 'set') sync();
       const o = ov(); o && (o.style.visibility = m === 'set' && from === 'title' ? 'hidden' : ''); // 타이틀에서 연 설정: 타이틀 글자를 가림
       sel = m === 'set' ? bk() : 0; hi(); // 설정은 '돌아가기'에서 시작 (Enter · Space = 돌아가기 — 업데이트 버튼이 먼저 눌리지 않게)
-      const dw = !!m && !!story(), P = G.post; if (dw !== dofK && P && P.dof) { dofK = dw; P.dof(dw, .4); } // 엔진 3: 게임 중 메뉴(일시정지 · 설정) 뒤 장면 흐림 (post3 DOF — 6단계 이상, 아래는 아무 일 없음) · 끌 때는 켠 것만 (처음 화면의 DOF 는 그 장면 모듈 몫)
+      const dw = !!m && !!story(), P = G.post; if (dw !== dofK && P && P.dof) { dofK = dw; dw ? P.dof(true, .4) : P.dof(false); } // 엔진 3: 게임 중 메뉴(일시정지 · 설정) 뒤 장면 흐림 (post3 DOF — 6단계 이상, 아래는 아무 일 없음) · 끌 때는 켠 것만 · 초점은 그대로 (처음 화면의 DOF 는 그 장면 모듈 몫 — toTitle 은 여기서 끈 뒤 G.story.title() 을 부름)
     }
     const items = () => [...(menu === 'pause' ? ui.p : ui.s).querySelectorAll('[data-a]')].filter(e => e.offsetParent); // 숨긴 버튼(지금 적용 등)은 건너뜀
     const bk = () => Math.max(0, items().findIndex(e => e.dataset.a === 'back'));
