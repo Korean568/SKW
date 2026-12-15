@@ -12,6 +12,9 @@
 #   tkw: 브라우저판은 저장소의 third/index.html 을 GitHub Pages 가 그대로 보여 준다 (https://korean568.github.io/SKW/third/).
 #        여기서는 소스(source/build.js --tkw)로 다시 빌드해 커밋된 third/index.html 과 내용이 같은지만 확인하고 (앱과 웹의 버전이 맞게)
 #        아티팩트 third-korean-wars-web 으로 올린다. itch.io 에는 올리지 않는다
+#   엔진 3 (three r187, 스토리 · TKW 빌드): source/vendor/three3.js 와 source/assets/** (glb · webp) 는 커밋된 입력이다.
+#        CI 는 three 를 npm 으로 받거나 다시 묶지 않고 Blender 도 돌리지 않는다 (esbuild 는 desktop/node_modules 의 0.28.2 — 게임 코드 · 래퍼만 minify)
+#        → 같은 커밋이면 어느 기계에서나 같은 게임 (자산 블록 · three3 는 바이트 그대로, gzip 만 기계마다 다를 수 있어 풀어서 비교)
 name: Web build (itch.io HTML5)
 
 on:
@@ -54,7 +57,10 @@ jobs:
 
       - name: Build web version (web/dist)
         if: env.SKW_GAME != 'tkw'
-        run: node web/scripts/build-web.js
+        run: |
+          set -e
+          node web/scripts/build-web.js
+          node tools/sizegate.js --html web/dist/index.html
 
       - name: Version
         id: v
@@ -77,12 +83,26 @@ jobs:
           if-no-files-found: error
           path: out/
 
+      # 엔진 3 입력 확인: 커밋된 source/vendor/three3.js 가 지금의 three3-entry.js 로 묶은 것인지 (머리 주석의 sha256) — 다르면 node source/vendor/build-three3.js 후 커밋
+      - name: Check vendored three bundle (engine 3)
+        run: |
+          set -e
+          node -e '
+            const fs = require("fs"), c = require("crypto");
+            const sha = c.createHash("sha256").update(fs.readFileSync("source/vendor/three3-entry.js")).digest("hex"), h = fs.readFileSync("source/vendor/three3.js", "utf8").slice(0, 600);
+            if (!h.includes("three@0.187.0") || !h.includes("sha256 " + sha)) { console.log("::error::source/vendor/three3.js 가 three3-entry.js 와 맞지 않습니다 — node source/vendor/build-three3.js 후 커밋"); process.exit(1); }
+            const n = (fs.readFileSync("source/vendor/three3.js", "utf8").match(/Math\.random\(/g) || []).length;
+            if (n) { console.log("::error::source/vendor/three3.js 에 Math.random " + n + "개 (G-RAND)"); process.exit(1); }
+            console.log("three3.js = three@0.187.0 · entry sha256 " + sha.slice(0, 12));
+          '
+
       # 제 3차 한국전쟁: 소스로 빌드 → 커밋된 third/index.html 과 같은 게임인지 (압축을 푼 내용으로 비교 — gzip 바이트는 기계마다 다를 수 있음)
       - name: Build Third Korean Wars and check third/index.html
         if: env.SKW_GAME == 'tkw'
         run: |
           set -e
           NODE_PATH="$PWD/desktop/node_modules" node source/build.js "$RUNNER_TEMP/third.html" --tkw
+          node tools/sizegate.js --html "$RUNNER_TEMP/third.html"
           node -e '
             const fs = require("fs"), z = require("zlib");
             const body = (f) => { const h = fs.readFileSync(f, "utf8"), m = h.match(/"(H4sI[A-Za-z0-9+\/=]+)"/); return m ? h.replace(m[1], "") + "\n" + z.gunzipSync(Buffer.from(m[1], "base64")) : h; };

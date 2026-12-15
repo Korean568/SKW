@@ -10,7 +10,7 @@
 //   ext0   : ?ext=0 — gather 없이 1.05 흐름 (go('gather') = square · HOLD 없음)
 // 실행: cd source && NODE_PATH=$(npm root -g) node verify_story2.js  (SwiftShader · q=LOW · 한 번에 몇 분)
 const { chromium } = require('playwright');
-const FLAGS = ['--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--autoplay-policy=no-user-gesture-required'];
+const { FLAGS } = require('./flags3'); // 엔진 3 SwiftShader 플래그 (SKW_BACKEND=gl → WebGL2)
 const MODS = 'gpu,sky,post,mesh,fx,audio,i18n,logo,brand,people,guns,arms,hazard,cabin,fps,village,story2,story,voice,desktop,touch,en1,en2,enui,enarms';
 const STEP = `{const dt=.05;G.time+=dt;G.dt=dt;G.frame++;G.lights.length=0;for(const m of G.order)m.update&&m.update(dt);G.mods.people.prepare&&G.mods.people.prepare();}`;
 const only = process.argv.slice(2).filter(a => !a.startsWith('--'));

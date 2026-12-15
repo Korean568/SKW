@@ -4,7 +4,7 @@
 // 바닥 총 통계(스토리 1 · 400회: 7개 · 기내 2~3 · 중화기 ≤ 1 · 약 47%) · drops=all 거리 · 스토리 3 없음 · 로직 프레임 비용 · people.prepare 비용 · G.errors
 // · M134 '개사기' (자석 조준 9° · 65 피해): 일부러 6° 빗겨 쏴도 명중 (죽지 않는 표적으로 명중률 · 자석 끄면 · 실제 처치)
 const { chromium } = require('playwright');
-const FLAGS = ['--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--autoplay-policy=no-user-gesture-required'];
+const { FLAGS } = require('./flags3'); // 엔진 3 SwiftShader 플래그 (SKW_BACKEND=gl → WebGL2)
 // 1.06: 1.05 의 동작으로 고정 — ext=0 (확장 구간 끔) · diff=easy (쉬움 = 1.05 보통과 비트 단위로 같음 · 저장소를 읽지도 쓰지도 않음 · 새 손잡이 수류탄 · RPG · 제압 모두 꺼짐)
 const X106 = 'ext=0&diff=easy';
 const MODS = 'gpu,sky,post,mesh,fx,audio,i18n,logo,brand,people,guns,arms,hazard,cabin,fps,village,story2,palace,story3,ruins,story4,story,voice,desktop,touch,en1,en2,en3,en4,enui,enarms';

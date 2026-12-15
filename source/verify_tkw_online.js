@@ -22,7 +22,7 @@ const { chromium } = require('playwright');
 const SIG = process.env.SKW_SIG;
 if (!SIG) { console.log('SKW_SIG 가 없습니다 (peer · express 를 설치한 폴더 — 저장소 밖)'); process.exit(2); }
 const { ExpressPeerServer } = require(SIG + '/node_modules/peer'), express = require(SIG + '/node_modules/express'), http = require('http');
-const FLAGS = ['--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--autoplay-policy=no-user-gesture-required', '--allow-loopback-in-peer-connection'];
+const FLAGS = require('./flags3').NET_FLAGS; // 엔진 3 SwiftShader 플래그 + 같은 기계 WebRTC (SKW_BACKEND=gl → WebGL2)
 const STEP = `{const dt=.05;G.time+=dt;G.dt=G.paused?0:dt;G.frame++;G.lights.length=0;if(!G.paused)for(const m of G.order)m.update&&m.update(dt);for(const k of ['people','tkwbase','tkwair','tkwnet'])G.mods[k]&&G.mods[k].prepare&&G.mods[k].prepare();}`;
 const TMODS = 'gpu,sky,post,mesh,fx,audio,i18n,people,guns,arms,ruins,touch,enui,enarms,net,tkwemb,tkw,tkwmap,tkwbase,tkwair,tkwnet,entkw,entkwair,entkwnet';
 const only = process.argv.slice(2).filter(a => !a.startsWith('--')), want = k => !only.length || only.includes(k);
@@ -49,7 +49,7 @@ const SHOT = (process.env.TKW_SHOT || require('path').join(require('os').tmpdir(
     const vw = o.vw || { width: 1280, height: 720 }, c = await b.newContext({ deviceScaleFactor: 1, viewport: vw }), p = await c.newPage(); p.logs = []; p.nm = name; p.ctx = c;
     p.on('console', m => m.type() === 'error' && p.logs.push(m.text())); p.on('pageerror', e => p.logs.push('PE ' + e.message));
     await p.addInitScript(SPY(o.seed || 1));
-    const q = `?step&desktop&q=LOW&lang=${o.lang || 'ko'}${o.sig === false ? '' : `&netsig=ws://127.0.0.1:${SP}/peerjs&netice=none`}&mods=${o.mods || TMODS}${o.q || ''}${RLY && o.sig !== false && !/netp2p=/.test(o.q || '') ? '&netp2p=0' : ''}`;
+    const q = `?step&desktop&q=LOW&lang=${o.lang || 'ko'}${o.sig === false ? '' : `&netsig=ws://127.0.0.1:${SP}/peerjs&netice=none`}&mods=${o.mods || TMODS}${o.q || ''}${RLY && o.sig !== false && !/netp2p=/.test(o.q || '') ? '&netp2p=0' : ''}${live.length ? '&noassets=1' : ''}`; // 엔진 3: 구간의 첫 페이지 (열린 페이지 없음) 만 Blender 모델 · 나머지는 ?noassets=1 (절차 모델 · SwiftShader 부담 줄임)
     await p.goto(`http://127.0.0.1:${PORT}/source/dev.html${q}`);
     await p.waitForFunction(() => window.G && (G.ready || G.dead), null, { timeout: 180000 });
     await p.evaluate('window.__st=()=>' + STEP);
