@@ -82,8 +82,8 @@
    const y=p[1]-YC,o=(p[0]-e*.0765)*e;p[0]-=e*.0028*g2((y+.006)/.011,(p[2]+.001)/.0062)*ss(0,.004,o);
    p[2]+=-y*.22;p[0]+=e*(RG(y)[1]-.0765+Math.max(0,.004-p[2])*.5+.0012);},1,1);
  };
- const body=lo=>{
-  const n=lo?10:16;
+ const body=lv=>{ // lv = Q.level: 몸 고리 조각 0 → 10 · 1 → 16 · 2 (등급 6+) → 24
+  const lo=!lv,n=lv>1?24:lo?10:16;
   // 상의: 목 → 깃 → 어깨 → 가슴 → 허리띠 위 블라우징 → 밑단
   loft([[1.56,.05,.054],[1.503,.052,.056],[1.5,.066,.068],[1.475,.08,.074],[1.455,.135,.086],[1.43,.19,.098],[1.395,.186,.108],[1.35,.172,.118],[1.32,.172,.122,0,.01],[1.22,.164,.116,0,.005],
    [1.1,.158,.113],[1.06,.148,.106],[1.02,.156,.11],[.93,.172,.122],[.885,.176,.124],[.88,.166,.118],[.83,.16,.112],[.8,.12,.09]],n,0,0,[[1.05,1,0,.06],[1.24,2,1,.06],[1.49,3,2,.03],[1.6,4,3,.03]],y=>y>1.51?1:y>.882?2:3);
@@ -151,272 +151,62 @@
   loft([[-.075,.016,.031],[-.072,.0205,.039],[-.068,.021,.04],[.115,.021,.04],[.121,.0205,.039],[.124,.016,.031]],16,0,0,W17,()=>18,0,0,sq);
   loft([[.12,.007],[.128,.0068],[.18,.0052],[.19,.0048]],8,0,-.024,W17,()=>12);loft([[.12,.0075],[.136,.0075],[.138,.006]],8,0,.022,W17,()=>12);
  };
- const WGSL=/*wgsl*/`
-struct VI{@location(0)p:vec3f,@location(1)n:vec3f,@location(2)b:vec4f,@location(3)i:u32};
-struct VO{@builtin(position)c:vec4f,@location(0)w:vec3f,@location(1)n:vec3f,@location(2)b:vec3f,@location(3)@interpolate(flat)m:vec4f,@location(4)@interpolate(flat)q:vec4f,@location(5)@interpolate(flat)e:vec4f,@location(6)@interpolate(flat)u:vec4f,@location(7)@interpolate(flat)ii:u32};
-@group(1)@binding(0)var<storage,read>pal:array<mat4x4f>; // 사람마다 NB칸: 뼈 18 + 파라미터 + 총 파라미터 (사람: 19번 칸 [2].z 입 너비 · [3] 표정 — 눈썹 올림 · 미간 · 미소 · 찡그림). 조각 셰이더도 읽음 (눈 · 표정)
-// 총 움직이는 부품 (재질로 고름, 스키닝 전 뼈 공간): 31 M134 총열 회전 · 35 K14 양각대 펼침 · 36 K14 노리쇠 · 13/37 조준경 위치. w = 1 위치 / 0 법선
-fn gx(m:f32,v:vec3f,Y:mat4x4f,w:f32)->vec3f{var p=v;
-if(m==31.0){let a=Y[0].x;let c=cos(a);let s=sin(a);let q=vec2f(p.x,p.y-.02*w);p=vec3f(c*q.x-s*q.y,s*q.x+c*q.y+.02*w,p.z);}
-else if(m==35.0){let t=Y[0].z*1.45;let c=cos(t);let s=sin(t);let q=vec2f(p.y-.035*w,p.z-.38*w);let y2=c*q.x-s*q.y;p=vec3f(p.x+w*sign(p.x)*max(-y2,0.0)*.36*Y[0].z,y2+.035*w,s*q.x+c*q.y+.38*w);}
-else if(m==36.0){let k=Y[0].y;let t=-1.05*ss(0.0,.22,k)*(1.0-ss(.78,1.0,k));let c=cos(t);let s=sin(t);let q=vec2f(p.x,p.y-.07*w);p=vec3f(c*q.x-s*q.y,s*q.x+c*q.y+.07*w,p.z-w*.08*ss(.22,.4,k)*(1.0-ss(.6,.78,k)));}
-else if(m==13.0||m==37.0){p+=w*vec3f(0.0,Y[0].w,Y[1].x);}
-else if(m==42.0||m==43.0){let t=3.14159*Y[2].y;let c=cos(t);let s=sin(t);let q=vec2f(p.x+.025*w,p.z+.07*w);p=vec3f(c*q.x+s*q.y-.025*w,p.y,c*q.y-s*q.x-.07*w);} // K7 개머리 접기 (경첩: 오른쪽 x −.025, z −.07)
-return p;}
-fn wp(i:VI)->vec4f{ // 스키닝한 월드 위치 (w = 보임 여부)
-let o=i.i*${NB}u;let X=pal[o+18u];let m=i.b.w;var p=i.p;if(m>12.5){p=gx(m,p,pal[o+19u],1.0);}if(X[2].x>1.5&&m<2.5&&p.y>1.47&&max(i.b.x,i.b.y)<4.5){p=vec3f(p.x*.6,1.47,p.z*.6);} /* 1인칭 몸통: 목은 깃 높이로 */let mx=max(i.b.x,i.b.y);let kd=X[0].x;let sg=sign(p.x);let hy=p.y-${YC};
-if(m==8.0&&kd>3.5&&kd<5.5&&hy>.07){let s=1.0+(.15-.05*X[3].x)*ss(.078,.106,hy);p.x*=s;p.z=.008+(p.z-.008)*s;p.y+=.012*ss(.078,.13,hy);} // 장교 정모: 높고 넓은 테
-if(m>2.5&&m<4.5&&mx>10.5){let c=sg*.09;var kx=1.0;var kz=1.0; // 다리: 장교 승마바지 · 장화 / 인민·정장 바짓단
- if(kd>3.5&&kd<4.5){let f=gs((p.y-.74)/.1,0.0);kx=1.0+.32*f*step(0.0,(p.x-c)*sg)-.05*ss(.47,.42,p.y)*ss(.25,.3,p.y);kz=1.0+.1*f;}
- if(kd>5.5){kx=1.0+.34*ss(.31,.25,p.y)*ss(.075,.13,p.y);kz=kx;}
- p.x=c+(p.x-c)*kx;p.z*=kz;}
-if(X[3].x>.5){ // 여성 체형: 좁은 어깨 · 허리, 넓은 엉덩이, 가는 팔다리, 작은 손발 · 머리, 부드러운 턱
- if(m<.5||(m>5.5&&m<9.5)||m==14.0){p=vec3f(0.0,${YC},.012)+(p-vec3f(0.0,${YC},.012))*.955;if(m<.5){p.x*=1.0-.05*ss(-.02,-.09,hy);let q2=p.y-${YC};if(q2<-.057){p.y=${YC}-.057+(q2+.057)*.86;}p.z-=.004*ss(-.07,-.11,hy);}}// 여: 턱을 덜 좁히고(뾰족한 V 턱 방지) 아래 얼굴을 짧게 · 턱끝을 살짝 뒤로
- else if(m<4.5||m==16.0){
-  if(mx>4.5&&mx<10.5){let c=sg*.172;let k=mix(.87,.8,ss(.92,.88,p.y));p.x=c+(p.x-c)*k-sg*.016;p.z*=k;if(p.y<.89){p.y=.89+(p.y-.89)*.88;}}
-  else if(mx>10.5){let c=sg*.09;p.x=c+(p.x-c)*.87-sg*.014*ss(.65,.9,p.y);p.z=select(p.z*.88,.035+(p.z-.035)*.86,p.y<.1);}
-  else{let y=p.y;p.x*=1.0-.11*ss(1.33,1.46,y)-.06*gs((y-1.28)/.07,0.0)-.15*gs((y-1.07)/.09,0.0)+.1*gs((y-.855)/.07,0.0);
-   p.z*=1.0-.08*gs((y-1.07)/.09,0.0)+.06*gs((y-.84)/.06,0.0);p.z+=.012*step(0.0,p.z)*gs((y-1.3)/.045,(abs(p.x)-.068)/.045);}
- }
-}
-if(m<.5){p.x*=X[2].z;let hy2=p.y-${YC};let Z=pal[o+19u];let wl=gs((hy2+.066)/.0095,0.0)*ss(.04,.08,p.z); // 얼굴 폭 · 입 너비 · 미소(입꼬리 올림)
- p.x*=1.0+.1*Z[2].z*wl;p.y+=.0035*Z[3].z*wl*ss(.006,.022,abs(p.x));
- let jy=p.y-(${YC}-.012);let jz=p.z+.008;let ja=X[1].w*.16;let wj=ss(-.0625,-.071,hy2)*ss(-.03,.02,p.z);let cj=cos(ja);let sj=sin(ja); // 턱: 턱관절 축으로 회전 (입이 실제로 벌어짐)
- p=mix(p,vec3f(p.x,${YC}-.012+jy*cj-jz*sj,-.008+jy*sj+jz*cj+ja*.03),wj);}
-else if(m<3.5){p+=normalize(i.n)*(X[2].y+select(0.0,.009,kd>5.5&&kd<6.5&&m>1.5&&mx<10.5));} // 체격 (인민: 솜옷 부피)
-if(m>.5&&m<1.5&&p.y<.79&&X[2].w>.01){ // 손가락 말아 쥠: 손바닥 쪽(몸 안쪽)으로 R 만큼 떨어진 축을 감싸며 굽힘 (총·칼을 잡으면 손잡이를 감싼 주먹)
-let k=sign(p.x);let R=.026/X[2].w;let s=.79-p.y;let t=(k*.172-p.x)*k;let th=min(s/R,4.2);let ex=s-th*R;
-let q=vec2f(k*(.172-R),.79)+(R-t)*vec2f(k*cos(th),-sin(th))+ex*vec2f(-k*sin(th),-cos(th));p=vec3f(q,p.z);}
-let pm=u32(X[3].y);let pb=select(select(select(select(select(select(0u,64u,m==38.0||m==39.0),16u,m==26.0||m==34.0),8u,m==16.0),4u,m==14.0),2u,m==15.0),1u,m==5.0); // 선택 부품: 1 방탄판 · 2 치마 · 4 쪽머리 · 8 권총집 · 16 로켓(장전) · 64 K2C 도트
-let fb=X[2].x>1.5;let hd=(m>5.5&&m<9.5&&(abs(m-X[0].w)>.5||fb))||(abs(m-.125)<.06&&(X[3].x>.5||X[3].z>.5))||((pm&pb)!=pb)||(X[2].x>.5&&(select(mx<4.5,m<.5,fb)||(mx>10.5&&mx<16.5))); // 1인칭: 팔·총만 (fb = 몸통도 — 스토리 5 결말에서 가슴을 내려다봄)
-let w=mix(pal[o+u32(i.b.x)]*vec4f(p,1.0),pal[o+u32(i.b.y)]*vec4f(p,1.0),i.b.z);
-return vec4f(w.xyz,select(1.0,0.0,hd));
-}
-@vertex fn vs(i:VI)->VO{
-let o=i.i*${NB}u;let X=pal[o+18u];let Y=pal[o+19u];let w=wp(i);var n0=i.n;if(i.b.w>30.5){n0=gx(i.b.w,n0,Y,0.0);}
-let n=normalize(mix(pal[o+u32(i.b.x)]*vec4f(n0,0.0),pal[o+u32(i.b.y)]*vec4f(n0,0.0),i.b.z).xyz);
-var c=g.viewProj*vec4f(w.xyz,1.0);
-if(X[2].x>.5){c.z=c.w*.9+c.z*.1;} // 1인칭: 깊이를 카메라 쪽으로 압축 → 벽에 파묻히지 않음
-if(w.w<.5){c=vec4f(0.0,0.0,2.0,1.0);}
-return VO(c,w.xyz,n,i.p,vec4f(i.b.w,X[0].xyz),X[1],vec4f(X[3].xyz,max(i.b.x,i.b.y)+select(0.0,select(32.0,64.0,X[2].x>1.5),X[2].x>.5)),vec4f(Y[1].y,Y[1].z,Y[1].w,Y[2].x),i.i);
-}
-@vertex fn vsS(i:VI)->@builtin(position)vec4f{let w=wp(i);var c=g.shadowVP*vec4f(w.xyz,1.0);if(w.w<.5){c=vec4f(0.0,0.0,2.0,1.0);}return c;}
-fn ss(a:f32,b:f32,x:f32)->f32{let t=clamp((x-a)/(b-a),0.0,1.0);return t*t*(3.0-2.0*t);}
-fn gs(a:f32,b:f32)->f32{return exp(-a*a-b*b);}
-fn scf(sd:f32)->vec3f{return mix(vec3f(.46,.45,.41),vec3f(.25,.28,.33),step(.6,fract(sd*11.0)));} // 머릿수건 (흰 무명 · 바랜 하늘색)
-fn vc(kd:f32,sd:f32,up:bool)->vec3f{ // 인민(6) · 인민복(7) 옷 색 (시드별: 회색 · 남색 · 갈색 · 바랜 풀색)
-let k=fract(sd*7.0);let q=fract(sd*13.0);
-if(kd>6.5){return mix(vec3f(.04,.042,.046),vec3f(.022,.022,.024),step(.5,q));}
-if(!up){return mix(vec3f(.05,.05,.056),vec3f(.085,.074,.06),q);}
-return select(select(select(vec3f(.17,.17,.155),vec3f(.045,.058,.09),k>.25),vec3f(.12,.085,.05),k>.5),vec3f(.1,.115,.075),k>.75);
-}
-fn hgt(b:vec3f,m:f32)->f32{ // 손 높이장(m): 손가락 사이 홈 · 손가락 둥글기 · 손등 관절 · 가운데 마디 · 손등 힘줄
-if(m<.5||m>1.5||b.y>.9){return 0.0;}
-let y=b.y;let fz=fract((b.z+.017)/.022+.5)-.5;let ds=ss(-.006,.01,abs(b.x)-.172+.022*ss(.785,.69,y));let fg=ss(.8,.775,y);
-return fg*(.0016*(.25-fz*fz)*4.0-.0012*ss(.2,.5,abs(fz)))+ds*(.003*gs((y-.787)/.009,fz/.28)+.0018*gs((y-.742)/.007,fz/.3)+.001*(1.0-fg)*ss(.87,.8,y)*gs(fz/.18,0.0));
-}
-fn n3(p:vec3f)->f32{ // 3D 값 잡음 (잡음 텍스처 2탭)
-let z=floor(p.z);let u=(p.xy+.5)/256.0;let o=vec2f(.141,.273);
-return mix(textureSampleLevel(noiseTex,linSamp,u+z*o,0.0).r,textureSampleLevel(noiseTex,linSamp,u+(z+1.0)*o,0.0).r,fract(p.z));
-}
-@fragment fn fs(i:VO,@builtin(front_facing) ff:bool)->@location(0)vec4f{
-let m=i.m.x;let kd=i.m.y;let sd=i.m.z;let b=i.b;let h=b-vec3f(0.0,${YC},.012);let ax=abs(h.x);let fe=i.e.x;let tor=i.e.w<4.5;
-var N=normalize(i.n);if(!ff){N=-N;}let E=normalize(g.cam.xyz-i.w);if(!(dot(N,N)>.5)){N=E;}let Ls=g.sun.xyz;let px=length(fwidth(b));let fpv=i.e.w>31.0; // 법선 0 (렌즈 원판 가운데) → NaN 검은 점 방지
-let hh=hgt(b,m);let dwx=dpdx(i.w);let dwy=dpdy(i.w);let dhx=dpdx(hh);let dhy=dpdy(hh);
-var al=vec3f(.03);var gl=.5;var tc=vec3f(0.0);var sk=0.0;var ao=1.0;var hi=0.0;var cf=0.0;var tl=0.0; // tl = 역광 투과 (귀)
-let hc=vec3f(.022,.018,.016);
-if(m>18.5){ // 총 재질 19–43 (뼈 공간 b 로 무늬; px 로 무늬를 흐림)
- if(fpv&&i.u.x>.3&&(m==38.0||m==22.0)&&length(b.xy-vec2f(0.0,.155))<.0175&&((b.z<.003&&b.z>-.013)||(m==38.0&&b.z>.097))){discard;} // K2C 정조준: 도트 관의 마개·고무 덮개를 비워 관 속으로 앞 렌즈의 점이 보이게
- let fa=clamp(1.0-px*400.0,0.0,1.0);let st=.85+.3*n3(b*900.0);gl=.3;
- if(m<19.5||m==38.0||m==42.0){al=vec3f(.05,.05,.054)*st;gl=.36;}                 // 19 무광 수지 · 38 도트 몸통 · 42 K7 개머리 (낮에도 모양이 읽히게 살짝 밝게)
- else if(m<20.5||m==35.0||m==36.0||m==37.0||m==41.0){al=vec3f(.054,.056,.06)*(.9+.2*n3(b*vec3f(80.0,80.0,900.0)));gl=.5;if(m==36.0){al*=1.4;gl=.6;}
-  if(m==41.0&&fpv&&length(b.xy-vec2f(0.0,.157))<.0045){discard;}} // 20 파커라이징 · 35 양각대 · 36 노리쇠 · 37 링 · 41 M16 조리개 (1인칭: 구멍)
- else if(m<21.5){al=vec3f(.046,.049,.056);gl=.62;al*=1.0-.45*fa*step(.5,fract(b.z*105.0))*step(.004,abs(fract(b.y*70.0)-.5));} // 21 레일 (가로 홈)
- else if(m<22.5||m==43.0){al=vec3f(.025,.025,.027);gl=.18;cf=.2;}                                   // 22 고무
- else if(m<23.5){al=vec3f(.085,.083,.058)*(.92+.16*n3(b*600.0));gl=.32;}                    // 23 AUG 올리브
- else if(m<24.5){let r=fract(b.y*95.0);al=mix(vec3f(.2,.1,.025),vec3f(.32,.2,.06),fa*ss(.3,.7,r)*step(b.y,-.06));gl=.75;tc=vec3f(.05,.025,.004)*ss(.4,1.0,1.0-abs(dot(N,E)));} // 24 호박색 탄창 (탄 줄)
- else if(m<25.5){al=vec3f(.22,.09,.035)*(.65+.55*n3(b*vec3f(420.0,420.0,18.0)));gl=.55;}   // 25 RPG 목재 니스
- else if(m<26.5){al=vec3f(.3,.27,.12)*(.85+.25*n3(b*200.0));gl=.4;}                      // 26 탄두 카키
- else if(m<27.5||m==31.0){al=vec3f(.06,.062,.066)*st;gl=.55;}                              // 27 · 31 건메탈
- else if(m<28.5){al=vec3f(.45,.32,.1);gl=.8;}                                              // 28 황동
- else if(m<29.5){al=vec3f(.07,.075,.045)*(.9+.2*n3(b*500.0));gl=.08;cf=.8;}                // 29 멜빵
- else if(m<30.5){al=vec3f(.07,.03,.025)*st;gl=.38;}                                        // 30 자두색 손잡이
- else if(m<32.5){al=vec3f(.35,.02,.02);gl=.5;}                                             // 32 빨간 단추
- else if(m==34.0){al=vec3f(.08,.08,.085);gl=.5;}                                           // 34 로켓 강철
- else if(m==40.0){al=vec3f(.09,.09,.095)*st;gl=.45;}                                       // 40 밝은 회색 STANAG
- else{al=vec3f(.004);gl=.9;tc=mix(vec3f(.02,.05,.03),vec3f(.07,.03,.1),abs(N.x))*.5;     // 33 · 39 렌즈 (코팅 반사)
-  if(m==39.0&&fpv&&i.u.x>.3){if(b.z<.05||length(b.xy-vec2f(0.0,.155))>.0016){discard;}al=vec3f(0.0);tc=vec3f(6.0,.15,.08);}} // K2C 정조준: 렌즈는 비우고 빨간 점만
- if(i.m.y<-.5&&i.u.y>.001){tc+=vec3f(1.0,.93,.8)*i.u.y*60.0*ss(.02,0.0,length(b-vec3f(0.0,i.u.z,i.u.w)));} // 바닥 총 반짝임
-}else if(m>16.5){if(m<17.5){ // 단검 날: 새틴 강철 (길이 방향 헤어라인 · 밝은 날 연마면 · 주변 반사)
- al=vec3f(.15,.155,.16)*(.94+.06*sin(b.y*1900.0)*clamp(1.0-px*900.0,0.0,1.0));gl=.62;al=mix(al,vec3f(.3,.31,.32),ss(.0016,.0006,abs(b.x)));
- tc=(ambAt(reflect(-E,N))*.55+pointLights(i.w,reflect(-E,N))*.1)*al*1.5;}
-else{al=vec3f(.085,.095,.058)*(.85+.3*n3(b*300.0));gl=.32;cf=.15; // 무전기: 짙은 올리브 수지, 바깥 면에 스피커 홈
- if(b.x>.018&&b.y>.02&&b.y<.1&&abs(b.z)<.026&&fract(b.y*110.0)<.4){al*=.35;}}
-}else if(m<1.5){ // 피부
-al=mix(vec3f(.5,.36,.28),vec3f(.38,.25,.18),i.m.w);if(kd==6.0){al*=vec3f(.92,.82,.74);}sk=1.0;gl=.3; // 인민: 햇볕에 그을린 피부
-if(m>.5){ao=mix(1.0,.6,ss(1.4,1.52,b.y));let hn=b.y<1.2||kd==1.0; // hn = 손 (목은 얼굴과 같은 피부 — 마스크 대령만 검은 목 가리개)
-if(kd<1.5&&hn){al=vec3f(.03,.03,.033);sk=0.0;gl=.4;cf=.3;} // 검은 전술 장갑
-al*=1.0-.25*ss(.8,.77,b.y)*(1.0-ss(0.0,.003+px,abs(fract((b.z+.017)/.022+.5)-.5)*.022));
-if(kd>1.5&&hn){al*=vec3f(.8,.74,.7)*mix(vec3f(1.0),vec3f(1.06,.9,.86),clamp(hh*300.0,0.0,1.0));gl=.22;} // 손: 얼굴보다 어둡고 붉은 손등 · 관절은 더 붉게
-let r1=cross(dwy,N);let r2=cross(N,dwx);let dt=dot(dwx,r1);if(abs(dt)>1e-14){N=normalize(abs(dt)*N-sign(dt)*(dhx*r1+dhy*r2));} // 높이장 → 법선 (표면 기울기)
-}else{
-let fr=ss(.03,.06,h.z);let aa=px*.7+.0002;let er=abs(m-.125)<.06;let ne=f32(!er); // er = 귀
-let o=i.ii*${NB}u;let XP=pal[o+18u];let ZP=pal[o+19u];let XE=ZP[3];let qt=g.qual.x;let fd=clamp(1.0-px*1500.0,0.0,1.0); // XE = 표정 (눈썹 올림 · 미간 · 미소 · 찡그림) · fd = 세부 페이드
-al=mix(al,al*vec3f(1.08,.86,.84),fr*gs((ax-.04)/.02,(h.y+.035-.005*XE.z)/.02)*(1.0+.12*fe+.4*max(XE.z,0.0))); // 볼 (미소: 올라가고 붉어짐)
-let bd=f32(fe<.5&&(kd!=3.0||sd>.5)&&ZP[2].w<.5); // ZP[2].w = 모습 변형 (1 국정원 요원: 젊음 — 수염 자국 없음)
-al=mix(al,al*vec3f(.74,.78,.84),.3*fr*ss(-.04,-.075,h.y)*bd); // 수염 자국
-if(qt>2.5){al*=1.0-.3*bd*ss(.5,.72,n3(b*2600.0))*clamp(1.0-px*2500.0,0.0,1.0)*fr*ss(-.04,-.075,h.y)*ss(.012,.02,abs(h.y+.067)+ax*.3);} // 수염 점 (3+)
-if(qt>3.5){gl=mix(gl,.48,fr*min(ss(.012,.04,h.y)*ss(.05,.02,ax)+gs(h.x/.011,(h.y+.028)/.02),1.0));} // T 존 광택 (이마 · 코)
-// 짧은 머리: 이마선 위 · 귀 위 · 뒤통수 (이마선은 잡음으로 흐트림)
-var hl=mix(mix(-.05,.012,ss(-.05,-.025,h.z)),.074,ss(.02,.075,h.z));if(fe>.5){hl=mix(mix(-.092,-.034,ss(-.045,.03,h.z)),.069,ss(.04,.08,h.z));} // 여: 귀를 덮고 얼굴 옆을 감싸 뒤로 넘긴 머리 (관자놀이에서 각지게 끊기지 않게)
-let hr=ss(-.003,.004,h.y-hl+.004*(n3(b*600.0)-.5))*ne;al=mix(al,hc,hr*.88);gl=mix(gl,.15,hr);
-if(i.e.z>.5){let sr=ss(-.002,.003,h.y-mix(mix(-.11,-.085,ss(-.06,-.01,h.z)),.058,ss(.035,.078,h.z)));al=mix(al,scf(sd),sr);sk*=1.0-sr;gl=mix(gl,.06,sr);cf=sr;} // 머릿수건: 얼굴을 감싸고 턱 아래로
-ao*=1.0-.3*ss(.01,.035,h.y)*fr-.22*fr*gs((ax-.031)/.02,(h.y-.012)/.012)-.4*fr*gs((ax-.008)/.005,(h.y+.046)/.004);
-if(er){let ey2=h.y+.006;let ez=b.z+(b.y-${YC})*.22;ao*=1.0-.45*gs(ey2/.011,(ez+.001)/.0065)-.22*ss(.72,1.0,length(vec2f((ey2-.001)/.03,ez/.0152)));al*=vec3f(1.05,.9,.88);tl=1.0;} // 귀: 귓바퀴 안 그늘 · 가장자리 어둡게 · 붉은 기 · 역광 투과 (6+)
-// 눈: 아몬드 눈매. 2+ = 분석적 안구 (월드 공간 광선·구 교차 → 공막 · 홍채 · 동공 · 각막 반사, 시선 = 안구 회전) · 1 = 칠한 눈. 눈꺼풀은 시선 위아래를 따라감 · 찡그림은 아래 눈꺼풀을 올림
-let sq=XE.w;let ex=(ax-.031)/.0145;let e2=max(1.0-ex*ex,0.0);let ey=h.y-.005-ex*.0012;let op=(1.0-i.q.x)*(1.0-.22*max(sq,0.0));
-let lo2=.004*op*e2*(1.0-.3*max(sq,0.0))+.0004;let up=(.0058+.0018*i.q.z)*op*e2+.0004-ey;let ie=ss(0.0,aa,min(up,ey+lo2))*fr*step(abs(ex),1.0)*ne;
-if(ie>0.0){
- if(qt>1.5){
-  let M=pal[o+4u];let sx=sign(h.x);
-  var cb=vec3f(sx*.031*XP[2].z,${YC}+.005,.087);if(XP[3].x>.5){cb=vec3f(0.0,${YC},.012)+(cb-vec3f(0.0,${YC},.012))*.955;}
-  let M3=mat3x3f(M[0].xyz,M[1].xyz,M[2].xyz);let r=.0118*length(M3[0]);let cw=(M*vec4f(cb,1.0)).xyz;
-  let rd=normalize(i.w-g.cam.xyz);let oc=g.cam.xyz-cw;let bq=dot(oc,rd);let dq=bq*bq-dot(oc,oc)+r*r;
-  let hw=select(cw+normalize(oc+rd*(-bq))*r,g.cam.xyz+rd*(-bq-sqrt(max(dq,0.0))),dq>0.0);
-  let nw=normalize(hw-cw);let nb=normalize(transpose(M3)*nw);
-  let gy=i.q.y*.4-sx*.035-sx*atan(.031*XP[3].w);let gp=i.q.z*.25;let ga=vec3f(sin(gy)*cos(gp),sin(gp),cos(gy)*cos(gp)); // 시선 (모임: 가까이 볼수록 코 쪽으로)
-  let t1=normalize(cross(vec3f(0.0,1.0,0.0),ga));let t2=cross(ga,t1);let q2=vec2f(dot(nb,t1),dot(nb,t2));
-  let rr=select(9.0,length(q2)/.52,dot(nb,ga)>0.0);let an=atan2(q2.y,q2.x);
-  var fb=.5;if(qt>2.5){fb=n3(vec3f(cos(an)*9.0+sd*31.0,sin(an)*9.0,rr*4.0))*n3(vec3f(an*11.0,rr*1.5,sd*17.0+3.0));} // 홍채 결 (3+)
-  var irc=vec3f(.052,.03,.016)*(.45+1.3*fb)*mix(1.3,.7,ss(.35,.95,rr));irc=mix(irc,vec3f(.13,.085,.04),.35*ss(.42,.48,rr)*ss(.6,.52,rr));
-  let pu=.33+.09*g.wind.w; // 동공: 실내에서 큼
-  var ec=vec3f(.6,.56,.52)*(1.0-.3*ss(.35,1.0,abs(ex)))*mix(vec3f(1.0),vec3f(1.04,.82,.8),.6*ss(.55,1.0,abs(ex)));
-  ec=mix(ec,irc,ss(1.03,.97,rr));if(qt>2.5){ec*=1.0-.6*ss(.84,.98,rr)*ss(1.07,1.0,rr);}ec=mix(ec,vec3f(.005),ss(pu+.025,pu-.01,rr)); // 홍채 · 테두리(3+) · 동공
-  ec*=.3+.7*ss(0.0,.003,up); // 위 눈꺼풀 그늘
-  al=mix(al,ec,ie);N=normalize(mix(N,nw,ie));gl=mix(gl,.97,ie);tc+=ambAt(reflect(-E,nw))*.04*ie;ao*=1.0-.2*ie;
- }else{
-  let ir=vec2f(h.x-sign(h.x)*.031-i.q.y*.004,ey-i.q.z*.002-.0008);
-  al=mix(al,mix(vec3f(.5,.46,.42),vec3f(.03,.018,.012),ss(.0066,.0056,length(ir)))*(.4+.6*ss(0.0,.004,up)),ie);
-  hi=ie*ss(.0012,.0005,length(ir-vec2f(.0019,.0017)));gl=mix(gl,.8,ie);
- }
-}
-sk*=1.0-ie;
-al=mix(al,hc*select(1.0,.55,fe>.5),ss(aa+.0014+.0009*fe,0.0,abs(up+.0003-.0004*fe*ss(.6,1.05,ex)))*fr*step(abs(ex),1.08+.08*fe)*.92*ne); // 위 속눈썹 선 (여: 더 진하고 굵게 · 눈꼬리 살짝 올림)
-al=mix(al,al*vec3f(.75,.62,.6),ss(aa+.0007,0.0,abs(ey+lo2))*fr*step(abs(ex),1.0)*.6*ne); // 아래 눈꺼풀 선
-al=mix(al,al*vec3f(.8,.72,.7),ss(.0011+aa,0.0,abs(up+.0028+.0006*e2))*fr*e2*.45*ne); // 쌍꺼풀 주름 (눈꺼풀 위)
-// 눈썹: 털 결(3+) · 올림 · 미간 모음
-let bx=(ax-.032)/.02;let by=h.y-.0225-.0015*fe-(.0045+.0018*fe)*(1.0-bx*bx)-.004*XE.x*(1.0+.5*ss(.04,.015,ax))+.003*XE.y*ss(.045,.015,ax);
-var bs=1.0;if(qt>2.5){bs=mix(1.0,.45+.75*n3(vec3f(h.x*1500.0+h.y*700.0,h.y*260.0,sd*7.0)),fd);}
-al=mix(al,hc,ss(select(.0034,.0024,fe>.5),.0012,abs(by))*ss(.053,.044,ax)*ss(.008-.002*XE.y,.014-.002*XE.y,ax)*fr*.85*bs*ne);
-// 입술: 윗입술(큐피드 활 홈) · 도톰하고 밝은 아랫입술(광택) · 입꼬리 그늘 · 쉬는 입선은 입꼬리 쪽으로 살짝 내려감
-let ly=h.y+.0668+.0009*ss(.004,.022,ax);let lw=ss(.027,.018,ax)*fr*ne;
-let uh=(.0072-.0012*gs(ax/.0032,0.0)+.0005*gs((ax-.0062)/.004,0.0))*(1.0-.45*ss(.012,.026,ax));let lh=.0105*(1.0-.4*ss(.012,.026,ax));
-let uM=ss(uh+.0005,uh-.002,ly)*ss(-.002,0.0,ly);let lM=ss(-lh-.0005,-lh+.0025,ly)*ss(.002,0.0,ly);
-al=mix(al,al*select(vec3f(.8,.5,.52),vec3f(.76,.44,.46),fe>.5),uM*lw*.85);al=mix(al,al*select(vec3f(.88,.6,.6),vec3f(.84,.52,.54),fe>.5),lM*lw*.85);gl=mix(gl,.42,lM*lw);
-al*=1.0-.65*ss(.0013+aa,0.0,abs(ly))*lw;al*=1.0-.3*gs((ax-.024)/.0035,ly/.0035)*fr*ne;
-// 입 속 (말할 때): 어두운 입안 · 윗니(사이 간격은 사람마다 조금씩) · 혀. 모든 가림은 가로 · 세로 둘 다 한정, 계산한 경계의 smoothstep 은 e0 ≠ e1 보장
-{let mo=i.q.w;let dd=.013*mo;let gb=.0097*dd/(.0097+dd)*.5;let lm=h.y+.0668;let mw=ss(.026,.019,ax)*ss(.012,.006,abs(lm))*fr*step(.02,mo)*f32(kd!=1.0)*ne;
- let gt=max(gb*sqrt(max(1.0-(ax/.024)*(ax/.024),0.0)),1e-5);let mi=ss(gt,gt*.55,abs(lm))*mw;let rl=clamp((lm+gt)/(2.0*gt+1e-5),0.0,1.0);
- let tk=h.x/.0048;let tx=tk+.22*(fract(sin(floor(tk)*91.7+sd*13.1)*437.5)-.5);
- var mc=vec3f(.035,.01,.01);mc=mix(mc,vec3f(.45,.42,.37)*(1.0-.5*ss(.35,.5,abs(fract(tx)-.5)))*(1.0-.5*ss(.006,.02,ax)),ss(.62,.7,rl)*ss(.15,.3,mo)*ss(.021,.012,ax));
- mc=mix(mc,vec3f(.17,.05,.05),ss(.35,.15,rl)*ss(.016,.006,ax));
- al=mix(al,mc,mi);sk*=1.0-mi;ao*=1.0-.5*mi;gl=mix(gl,.5,mi);}
-if(kd<1.5&&ZP[2].w<.5){let st=ss(.0055+aa,.004,abs((h.z+.012)*.936+(h.y-.04)*.351))*step(h.y,.045)*step(.03,ax+step(h.y,-.085))*ne;al=mix(al,vec3f(.02),st);sk*=1.0-st;} // 헬멧 턱끈
-if(kd==1.0){let mk=ss(-.008,-.013,h.y-ax*.12)*ss(-.03,-.012,h.z)*ne;al=mix(al,vec3f(.012),mk);sk*=1.0-mk;cf=mk;gl=mix(gl,.1,mk);} // 검은 마스크
-}}else if(m<3.5||m==8.0||m>14.5){ // 천 (모자 8 · 치마 15 · 권총집 16 포함)
-cf=1.0;gl=.08;let up=m<2.5;let jk=up||(m<3.5&&tor); // jk = 상의 (허리 아래 밑단까지)
-if(kd<1.5){ // 특전사 흑색 대테러복: 숯색 (형태가 읽히게 순흑 아님) · 은은한 광택 · 어깨끈 · 회색 태극기(오른팔) · 부대 마크(왼팔)
-al=vec3f(.042,.044,.05);gl=.3;cf=.35;let vr=pal[i.ii*${NB}u+19u][2].w; // vr 1 = 국정원 요원 김민수 (제 3차 한국전쟁)
-if(vr>.5&&vr<2.5){al=select(vec3f(.03,.031,.036),vec3f(.026,.034,.056),jk);gl=.2;cf=.6;if(jk&&b.y>1.44&&b.z>.02){al=vec3f(.02,.022,.03);} // 짙은 남색 겉옷 · 숯색 바지 · 깃
-}else if(up){if(b.y>1.385&&abs(abs(b.x)-.088)<.03){al=vec3f(.03,.031,.034);gl=.36;cf=.5;}
-let u=vec2f(b.z,b.y-1.3);
-if(abs(b.x)>.2&&abs(u.x)<.026&&abs(u.y)<.02-max(-u.y-.008,0.0)*.8*step(0.0,b.x)){al=vec3f(.075,.076,.078);cf=.4;
-if(b.x<0.0){if(length(u)<.0075){al=select(vec3f(.03),vec3f(.15),u.y+u.x*.6>0.0);}if(abs(abs(u.x)-.017)<.004&&abs(abs(u.y)-.011)<.004&&fract(b.y*500.0)>.4){al=vec3f(.02);}}
-else if((abs(u.x)<.003&&abs(u.y)<.015)||(abs(u.y-.006)<.003&&abs(u.x)<.014-abs(u.y-.006))){al=vec3f(.17,.17,.16);}}
-if(vr>2.5&&!tor&&b.x>0.0&&abs(b.y-1.225)<.022){al=vec3f(.46,.46,.43);gl=.12;cf=.7;}} // vr 3 = 군사경찰 특수임무대 (SDT, 제 3차 한국전쟁): 대테러복 그대로 + 왼팔 부대 마크 아래 흰 완장
-let fz=ss(.07,0.0,abs(b.y-select(.5,1.13,up)));N=normalize(N+vec3f(0.0,sin(b.y*95.0+n3(b*9.0)*6.0)*.35*fz,0.0)); // 팔꿈치 · 무릎 주름
-}else if(kd<2.5){ // KPA 카키: 가죽 허리띠 · 멜빵 · 탄입대 · 깃 표지
-al=vec3f(.125,.12,.068);
-if(up){
-let bt=step(abs(b.y-1.045),.024)*f32(tor);let st=step(abs(b.x*.8+(b.y-1.25)*.6-.02),.016)*step(1.07,b.y)*step(b.y,1.44)*f32(tor);
-let po=step(abs(abs(b.x)-.1),.045)*step(abs(b.y-1.03),.06)*step(.05,b.z);
-al=mix(al,vec3f(.085,.08,.05),po);al=mix(al,vec3f(.09,.042,.02),max(bt,st));gl=mix(gl,.45,max(bt,st));cf=1.0-max(bt,st);
-al=mix(al,vec3f(.5,.38,.12),bt*step(abs(b.x),.022)*step(0.0,b.z)); // 버클
-al=mix(al,vec3f(.25,.02,.02),step(1.478,b.y)*step(.03,b.z)*step(.012,abs(b.x)));
-}else if(m==8.0){al=mix(al,vec3f(.22,.02,.02),step(h.y,.066));if(h.z>.1&&h.y<.055){al=vec3f(.015);gl=.7;cf=0.0;}}
-}else if(kd<3.5){ // 민간인: 시드별 셔츠 · 바지
-let k=fract(sd*7.0);
-al=select(mix(vec3f(.03,.035,.05),vec3f(.12,.1,.08),fract(sd*13.0)),mix(mix(vec3f(.45,.47,.5),vec3f(.1,.16,.3),k),vec3f(.35,.12,.1),step(.75,k)*.8),up);
-}else if(kd<5.5){ // 인민군 장교 (4 남 · 5 여): 고급 모직 카키, 가죽 띠·멜빵, 붉은 깃 표지, 금빛 견장, 정모
-al=select(vec3f(.098,.102,.06),vec3f(.045,.046,.054),pal[i.ii*${NB}u+19u][2].w>1.5);gl=.16;cf=.35; // vr 2 = 후조선 장교 고선옥: 검은 모직 (붉은 깃 · 금빛 그대로)
-if(m==16.0){al=vec3f(.07,.033,.014);gl=.5;cf=.25;if(b.y>.988){al=vec3f(.02);gl=.6;} // 권총집 · 손잡이
- if(b.y>1.3){let sx=abs(b.x);al=vec3f(.4,.29,.07);gl=.75;cf=.15;if(abs(b.z)<.006){al=vec3f(.3,.03,.02);} // 견장: 금빛 바탕 · 붉은 줄 · 별 · 단추
-  if(length(vec2f(sx-.13,abs(b.z)-.015))<.006||length(vec2f(sx-.095,b.z))<.006){al=vec3f(.62,.6,.55);}}}
-else if(m==8.0){al=mix(al,vec3f(.3,.025,.02),step(h.y,.077)*step(.033,h.y)); // 붉은 띠 · 검은 챙 · 모표 · 금빛 턱끈
- if(h.z>.1&&h.y<.055){al=vec3f(.012);gl=.8;cf=0.0;}
- let bd=length(vec2f(h.x,h.y-.064));if(h.z>.07&&bd<.014){al=vec3f(.45,.33,.08);gl=.8;cf=.1;if(bd<.0065){al=vec3f(.35,.03,.02);}}
- if(h.z>.08&&abs(h.y-.045)<.003){al=vec3f(.4,.3,.08);gl=.8;cf=0.0;}}
-else if(jk){
- let bt=step(abs(b.y-1.045),.026)*f32(tor);let st=step(abs(b.x*.8+(b.y-1.25)*.6-.02),.014)*step(1.07,b.y)*step(b.y,1.44)*f32(tor);let lt=max(bt,st);
- al=mix(al,vec3f(.075,.036,.015),lt);gl=mix(gl,.5,lt);cf=mix(cf,.2,lt);
- al=mix(al,vec3f(.5,.38,.12),bt*step(abs(b.x),.024)*step(0.0,b.z)); // 버클
- al=mix(al,vec3f(.3,.025,.02),step(1.478,b.y)*step(.03,b.z)*step(.012,abs(b.x))); // 붉은 깃 표지
- if(b.z>.05&&b.y>1.08&&b.y<1.45&&length(vec2f(b.x,(fract((b.y-1.02)/.1+.5)-.5)*.1))<.0072&&lt<.5){al=vec3f(.45,.34,.1);gl=.8;cf=0.0;} // 금단추
-}else if(m<3.5&&!tor){if(b.y<.465){al=vec3f(.014);gl=.75;cf=0.0;}else if(fe>.5&&b.y<.56){al=vec3f(.16,.115,.095);gl=.3;cf=.2;}} // 장화 · (여) 스타킹
-}else{ // 6 인민: 누빈 솜옷 · 헐렁한 바지 · 천 모자 / 7 인민복 정장: 네 주머니 · 단추 · 흰 셔츠 깃 · 약장
-al=vc(kd,sd,jk||m==8.0);
-if(kd<6.5){gl=.05;if(jk){let qf=fract(b.y/.065+.5)-.5;let qd=abs(qf)*.065;al*=1.0-.35*ss(.0025+px,0.0,qd);N=normalize(N+vec3f(0.0,sign(qf)*.4*ss(.014,0.0,qd),0.0));if(b.z>.05&&abs(b.x)<.005){al*=.6;}}
- al*=.8+.4*n3(b*vec3f(14.0,9.0,14.0));}
-else{gl=.1;cf=.7;if(up&&!tor&&b.y<.915){al=vec3f(.6,.6,.58)*(1.0-.6*ss(.004,0.0,.915-b.y));cf=.4;} // 흰 셔츠 소맷부리
- if(jk){
- let lw2=b.y<1.15;let pk=vec2f(abs(b.x)-select(.085,.1,lw2),b.y-select(1.3,.95,lw2));let e=max(abs(pk.x)-.045,abs(pk.y)-.045);
- al*=1.0-.45*ss(.003+px,0.0,min(abs(e),abs(pk.y-.028)+step(0.0,e)))*step(.04,b.z);
- if(b.z>.05&&b.y>.96&&b.y<1.46&&length(vec2f(b.x,(fract((b.y-1.0)/.1+.5)-.5)*.1))<.007){al=vec3f(.05);gl=.7;}
- if(b.y>1.497){al=vec3f(.55,.55,.53);cf=.3;}
- if(fract(sd*3.0)>.5&&b.z>.08&&b.x>.05&&b.x<.13&&abs(b.y-1.345)<.016){let c=fract(b.x*55.0+floor(b.y*62.0)*.37);al=mix(vec3f(.35,.04,.03),mix(vec3f(.4,.3,.06),vec3f(.05,.12,.3),step(.5,c)),step(.3,c));gl=.5;}}}
-}
-if(kd>3.5&&tor&&m>2.5&&m<3.5){ao*=mix(1.0,.5,ss(.845,.8,b.y));} // 상의 밑단 아래는 그늘
-if(m<3.5&&(kd<2.5||(kd>3.5&&kd<5.5&&up))){ // 주머니 재봉선
-let pk=select(vec2f(abs(b.x)-.1,b.y-.7),vec2f(abs(b.x)-.09,b.y-1.31),up);let e=max(abs(pk.x)-.045,abs(pk.y+.01)-.055);
-al*=1.0-.3*ss(.004+px,0.0,min(abs(e),abs(pk.y-.02)+step(0.0,e)))*step(.02,b.z+f32(!up));
-}
-}else if(m<4.5){al=vec3f(.018);gl=.55; // 군화 · 끈 / 인민·정장: 바짓단 · 천신 · 구두
-if(kd>5.5){if(b.y>.1){al=vc(kd,sd,false);gl=.06;cf=1.0;}else if(kd<6.5){al=select(vec3f(.035,.033,.03),vec3f(.2,.19,.17),b.y<.016);gl=.1;cf=.6;}else{al=vec3f(.01);gl=.8;}}
-else if(kd<3.5){let bx=abs(b.x)-.09;if(b.y>.11&&b.y<.26&&b.z>.03&&abs(bx)<.02&&fract(b.y*85.0)>.55){al=vec3f(.05,.048,.045);gl=.2;}}else{gl=.75;}}
-else if(m==5.0){al=vec3f(.03,.031,.035);gl=.22;cf=.6; // 플레이트 캐리어 코듀라 · 몰리 웨빙 · 파우치 덮개
-if(b.y<1.37&&abs(b.z)>.12&&b.z<.15&&fract(b.y*40.0)>.62){al*=.6;}
-if(b.z>.15&&b.y-select(1.215,1.335,b.x>.09)>0.0){al*=1.3;al*=1.0-.5*ss(.004,0.0,b.y-select(1.215,1.335,b.x>.09));}}
-else if(m==6.0){al=vec3f(.034,.035,.04);gl=.55; // 헬멧 셸 · 정수리 벨크로 · 레일 · 마운트
-if(h.y>.112&&ax<.04){al=vec3f(.04);gl=.15;}if(ax>.1){gl=.75;al*=.7;}if(h.z>.115&&ax<.027&&abs(h.y-.074)<.019){al=vec3f(.055,.056,.06);gl=.8;}}
-else if(m==7.0){al=vec3f(.07,.085,.045);gl=.4;} // 철모
-else if(m==9.0||m==14.0){al=hc;gl=.35;if(i.e.z>.5){al=scf(sd);gl=.06;cf=1.0;} // 머리카락 · 쪽 / 머릿수건
- else if(g.qual.x>4.5){let R=normalize(pal[i.ii*${NB}u+4u][0].xyz);let tg=normalize(cross(R,N)+vec3f(0.0,1e-4,0.0));let th=dot(tg,normalize(Ls+E));tc+=g.sunCol.rgb*pow(sqrt(max(1.0-th*th,0.0)),80.0)*.012*ss(-.1,.4,dot(N,Ls))*(1.0-g.wind.w);}} // 머리결 띠 광택 (5+)
-else if(m==10.0){al=vec3f(.035,.036,.04);gl=.65;} // 총: 강철 · 목재 · 수지
-else if(m==13.0){al=vec3f(.022,.022,.025);gl=.55;if(abs(b.z-.06)>.124&&length(b.xy-vec2f(0.0,.105))<.0185){al=vec3f(.002);gl=.8;tc=mix(vec3f(.01,.03,.02),vec3f(.05,.02,.08),abs(N.x))*.6;}} // 조준경 · 렌즈(코팅 반사)
-else if(m==11.0){al=vec3f(.12,.034,.015)*(.65+.55*n3(b*vec3f(300.0,300.0,30.0)));gl=.45;} // AKM 적갈색 목재 (결은 Z 방향)
-else{al=vec3f(.02);gl=.3;}
-if(cf>0.0&&g.sun.w>.5){ // 천: 잔주름 + 직조
-N=normalize(N+(vec3f(n3(b*70.0),n3(b*70.0+9.0),n3(b*70.0+17.0))-.5)*.5*cf);
-al*=1.0+.14*cf*sin(b.x*2400.0+b.y*1300.0)*sin(b.y*2400.0-b.z*2400.0)*clamp(1.0-px*1500.0,0.0,1.0);
-}
-if(i.e.w>63.0){ // 1인칭 몸통 (스토리 5 결말): 심장 쪽 총상 — 가슴 왼쪽 피 얼룩 · 움켜쥔 왼손(장갑)에 묻은 피
- let bw=select(ss(.17,.06,length(vec2f(b.x-.07,(b.y-1.3)*.85))+.05*(n3(b*55.0)-.5))*step(0.0,b.z),ss(.87,.8,b.y)*step(.1,b.x)*(.15+.55*ss(.4,.66,n3(b*42.0))+.3*ss(.78,.7,b.y)),m<1.5); // 가슴: 손가락 둘레로 번진 얼룩 · 손: 얼룩덜룩 (손가락 쪽 진하게 — 통째로 붉은 장갑처럼 보이지 않게)
- if(m>1.5&&m<5.5){al*=1.5*mix(.55,1.0,ss(.95,1.32,b.y));if(m==5.0&&b.z>.1&&fract(b.y*26.0)>.72){al*=.6;}} // 검은 조끼 · 옷: 내려다볼 때 형태가 읽히게 밝힘 · 아래로 갈수록 그늘 · 앞판 몰리 웨빙 줄
- al=mix(al,vec3f(.17,.008,.006)*(.6+.6*n3(b*150.0)),bw);gl=mix(gl,.7,bw);cf*=1.0-bw;
-}
-// 조명: 랩 확산(피부는 넓게 + 붉은 산란) · 환경광 · 점광 · 정반사 · 천 광택
-let nl=dot(N,Ls);let S=g.sunCol.rgb*sunAt(i.w,N);let nv=max(dot(N,E),0.0);
-let wv=mix(vec3f(.15),vec3f(.45,.28,.22)*mix(.35,1.0,ss(.05,.4,nv)),sk);let df=S*clamp((vec3f(nl)+wv)/(1.0+wv),vec3f(0.0),vec3f(1.0)); // 랩 확산: 피부는 채널별 (빨강이 넓게) — 스치는 각에서는 줄임 (턱 윤곽 붉은 테 방지)
-let pl=pointLights(i.w,N)+pointLights(i.w,-N)*.25*sk;let am=ambAt(N)*ao;
-var c=al*(df*(.5+.5*ao)+am*select(1.0,1.6,fpv)+pl);
-if(i.e.w>63.0){c+=al*vec3f(1.0,.8,.62)*.9*max(dot(N,normalize(E+vec3f(0.0,.5,0.0))),0.0);} // 1인칭 몸통: 눈 쪽 채움광 (모든 품질에서 같게 — 점광 예산과 무관)
-let sp=8.0+200.0*gl*gl;
-c+=(S*step(0.0,nl)*pow(max(dot(N,normalize(Ls+E)),0.0),sp)*(sp+2.0)*.04+pointLights(i.w,reflect(-E,N))*.3)*gl*gl*ao;
-c+=(am+df*.6+pl*.6)*pow(1.0-nv,3.0)*(al*.6+.03)*mix(.5,1.6,cf)*(1.0-.6*sk);
-if(tl>0.0&&g.qual.x>5.5){c+=al*vec3f(1.0,.28,.16)*S*pow(max(dot(-E,Ls),0.0),3.0)*.5;} // 귀 역광 투과 (6+)
-c+=tc+hi*(S*.25+ambAt(vec3f(0.0,1.0,0.0))*2.0+pl);
-return vec4f(fogAt(c,i.w),1.0);
-}`;
+ const T3=typeof THREE3!=='undefined'?THREE3:null; // 엔진 3 렌더 (three r187 IIFE 전역 THREE3 · P10a) — 없으면 CPU 절반만 (Node 시험 · 렌더러 없는 실행)
+ const MORPH=['faceW','mouthW','smile','jaw','female','bulk','quilt','curl1','curl2','curl3','curlF1','curlF2','curlF3','capM','capF','breech','breechF','flare','flareF','neck','neckF','bulkC1','bulkC2','bulkC3','bulkCF1','bulkCF2','bulkCF3'],NM=MORPH.length,CK=[.2,.6,1]; // 모프 타깃 (상대값 · 가중 1 에서 예전 WGSL wp() 공식) · CK = 손가락 말기 키 (기본 .2 · 스토리 5 결말 .6 · 총 1, 사이는 선형)
+ const PART={plate:1,skirt:2,bun:4,holster:8,rocket:16,dot:64,hc:128,steel:256,cap:512,hair:1024,ears:2048,head:4096,torso:8192,legs:16384}; // 정점 부품 비트 (1–64 = 예전 pm 비트) · 정점은 (part & ~mask) == 0 일 때만 그림
+ const pbit=(m,mx)=>(m===5?1:m===15?2:m===14?4:m===16?8:m===26||m===34?16:m===38||m===39?64:m>5.5&&m<9.5?64<<(m-5):0)|(abs(m-.125)<.06?2048:0)|(m<.5?4096:0)|(mx<4.5?8192:mx>10.5&&mx<16.5?16384:0); // m 재질 · mx 바인드 최대 뼈 (원래 2가중치)
+ const wpj=(o,A,i,Q)=>{ // 예전 WGSL wp() 의 바인드 공간 변형 JS 이식 (gx · 보임 · 스키닝 제외): A[i..i+9] = 위치 · 누적 법선 · 뼈 A · B · 가중 B · 재질. Q = {k 종류 · f 여성 · w 얼굴 폭 · mw 입 너비 · sm 미소 · ja 턱 · b 체격 · c 손가락 · x 1인칭}
+  let x=A[i],y=A[i+1],z=A[i+2];const m=A[i+9],mx=Math.max(A[i+6],A[i+7]),kd=Q.k;
+  if(Q.x>1.5&&m<2.5&&y>1.47&&mx<4.5){x*=.6;y=1.47;z*=.6;} // 1인칭 몸통: 목을 깃 높이로
+  const sg=Math.sign(x),hy=y-YC;
+  if(m===8&&kd>3.5&&kd<5.5&&hy>.07){const s=1+(.15-.05*Q.f)*ss(.078,.106,hy);x*=s;z=.008+(z-.008)*s;y+=.012*ss(.078,.13,hy);} // 장교 정모: 높고 넓은 테
+  if(m>2.5&&m<4.5&&mx>10.5){const c=sg*.09;let kx=1,kz=1; // 다리: 장교 승마바지 · 인민 · 정장 바짓단
+   if(kd>3.5&&kd<4.5){const f=g2((y-.74)/.1,0);kx=1+.32*f*((x-c)*sg>=0?1:0)-.05*ss(.47,.42,y)*ss(.25,.3,y);kz=1+.1*f;}
+   if(kd>5.5){kx=1+.34*ss(.31,.25,y)*ss(.075,.13,y);kz=kx;}
+   x=c+(x-c)*kx;z*=kz;}
+  if(Q.f>.5){ // 여성 체형: 좁은 어깨 · 허리, 넓은 엉덩이, 가는 팔다리, 작은 손발 · 머리, 부드러운 턱
+   if(m<.5||m>5.5&&m<9.5||m===14){x*=.955;y=YC+(y-YC)*.955;z=.012+(z-.012)*.955;if(m<.5){x*=1-.05*ss(-.02,-.09,hy);const q=y-YC;if(q<-.057)y=YC-.057+(q+.057)*.86;z-=.004*ss(-.07,-.11,hy);}}
+   else if(m<4.5||m===16){
+    if(mx>4.5&&mx<10.5){const c=sg*.172,k=L(.87,.8,ss(.92,.88,y));x=c+(x-c)*k-sg*.016;z*=k;if(y<.89)y=.89+(y-.89)*.88;}
+    else if(mx>10.5){const c=sg*.09;x=c+(x-c)*.87-sg*.014*ss(.65,.9,y);z=y<.1?.035+(z-.035)*.86:z*.88;}
+    else{x*=1-.11*ss(1.33,1.46,y)-.06*g2((y-1.28)/.07,0)-.15*g2((y-1.07)/.09,0)+.1*g2((y-.855)/.07,0);z*=1-.08*g2((y-1.07)/.09,0)+.06*g2((y-.84)/.06,0);z+=.012*(z>=0?1:0)*g2((y-1.3)/.045,(abs(x)-.068)/.045);}
+   }
+  }
+  if(m<.5){x*=Q.w;const h2=y-YC,wl=g2((h2+.066)/.0095,0)*ss(.04,.08,z); // 얼굴 폭 · 입 너비 · 미소 · 턱 (턱관절 축 회전)
+   x*=1+.1*Q.mw*wl;y+=.0035*Q.sm*wl*ss(.006,.022,abs(x));
+   const jy=y-(YC-.012),jz=z+.008,ja=Q.ja*.16,wj=ss(-.0625,-.071,h2)*ss(-.03,.02,z),cj=cos(ja),sj=sin(ja);y=L(y,YC-.012+jy*cj-jz*sj,wj);z=L(z,-.008+jy*sj+jz*cj+ja*.03,wj);}
+  else if(m<3.5){const l=H(A[i+3],A[i+4],A[i+5])||1,b=Q.b+(kd>5.5&&kd<6.5&&m>1.5&&mx<10.5?.009:0);x+=A[i+3]/l*b;y+=A[i+4]/l*b;z+=A[i+5]/l*b;} // 체격 (인민 솜옷 부피)
+  if(m>.5&&m<1.5&&y<.79&&Q.c>.01){const k=Math.sign(x),R=.026/Q.c,s=.79-y,t=(k*.172-x)*k,th=Math.min(s/R,4.2),ex=s-th*R;x=k*(.172-R)+(R-t)*k*cos(th)-ex*k*sin(th);y=.79-(R-t)*sin(th)-ex*cos(th);} // 손가락 말아 쥠
+  o[0]=x;o[1]=y;o[2]=z;return o;
+ };
+ const EB=.006,Z3=[0,0,0],QW={k:0,f:0,w:1,mw:0,sm:0,ja:0,b:0,c:0,x:0},wv=(A,i,q)=>wpj([0,0,0],A,i,Object.assign({},QW,q)); // q 만 바꾼 wpj (묶음을 만들 때만 할당)
+ const mtg=(A,i,hd,sx,D)=>{ // 정점 i 의 모프 NM 개 → D (NM×3) · 돌려줌 = 바탕 위치 (여성 머리 묶음은 여성 체형을 미리 입힘). hd 머리 묶음 · sx 여성 머리
+  const f0=hd?sx:0,b0=wv(A,i,{f:f0}),bF=wv(A,i,{f:1}),m=A[i+9],lg=m>2.5&&m<4.5&&Math.max(A[i+6],A[i+7])>10.5,cp=m===8;
+  const c=CK.map(c=>wv(A,i,{f:f0,c})),e=CK.map(c=>wv(A,i,{f:1,c}));
+  const jb=(f,c)=>{if(m!==1)return Z3;const p=wv(A,i,{f,c,b:EB}),q=wv(A,i,{f,c,b:-EB});return [(p[0]-q[0])/EB/2,(p[1]-q[1])/EB/2,(p[2]-q[2])/EB/2];},j=[0,...CK].map(c=>jb(f0,c)),jF=[0,...CK].map(c=>jb(1,c)); // 체격 × 손가락 교차항: 말린 손가락에서 체격 법선 밀기의 기울기 (체격 범위 ±EB 할선)
+  const T=[wv(A,i,{f:f0,w:2}),b0,wv(A,i,{f:f0,mw:1}),b0,wv(A,i,{f:f0,sm:1}),b0,wv(A,i,{f:f0,ja:1}),b0,hd?b0:bF,b0,wv(A,i,{f:f0,b:1}),b0,lg?b0:wv(A,i,{f:f0,k:6}),b0,
+   c[0],b0,c[1],c[0],c[2],c[1],e[0],bF,e[1],e[0],e[2],e[1],cp?wv(A,i,{f:f0,k:4}):b0,b0,cp?wv(A,i,{f:1,k:4}):bF,bF,lg?wv(A,i,{f:f0,k:4}):b0,b0,lg?wv(A,i,{f:1,k:4}):bF,bF,
+   lg?wv(A,i,{f:f0,k:7}):b0,b0,lg?wv(A,i,{f:1,k:7}):bF,bF,wv(A,i,{f:f0,x:2}),b0,wv(A,i,{f:1,x:2}),bF,j[1],j[0],j[2],j[1],j[3],j[2],jF[1],jF[0],jF[2],jF[1],jF[3],jF[2]];
+  for(let t=0;t<NM;t++)for(let k=0;k<3;k++)D[t*3+k]=T[t*2][k]-T[t*2+1][k];
+  return b0;
+ };
+ const inf=(o,s)=>{ // 칸 s 의 모프 가중 (PAL 18 · 19 행에서 · 할당 없음): 0 얼굴 폭 X[2].z−1 · 1 입 너비 · 2 미소 · 3 턱 X[1].w · 4 여성 · 5 체격 · 6 솜옷 · 7–9 / 10–12 손가락 (남 / 여) · 13/14 정모 · 15/16 승마바지 · 17/18 바짓단 · 19/20 1인칭 목 · 21–23 / 24–26 체격 × 손가락 (남 / 여)
+  const x=(s*NB+18)*16,y=x+16,kd=PAL[x],fe=PAL[x+12]>.5,c=PAL[x+11],F=fe?3:0;for(let k=0;k<NM;k++)o[k]=0;
+  o[0]=PAL[x+10]-1;o[1]=PAL[y+10];o[2]=PAL[y+14];o[3]=PAL[x+7];o[4]=+fe;o[5]=PAL[x+9];o[6]=+(kd>5.5&&kd<6.5);
+  if(c>.01){const b=PAL[x+9];o[7+F]=Math.min(c/CK[0],1);o[8+F]=cl((c-CK[0])/(CK[1]-CK[0]),0,1);o[9+F]=Math.max((c-CK[1])/(CK[2]-CK[1]),0);o[21+F]=b*o[7+F];o[22+F]=b*o[8+F];o[23+F]=b*o[9+F];}
+  if(kd>3.5&&kd<5.5)o[fe?14:13]=1;if(kd>3.5&&kd<4.5)o[fe?16:15]=1;if(kd>5.5)o[fe?18:17]=1;if(PAL[x+8]>1.5)o[fe?20:19]=1;return o;
+ };
+ const msk=s=>{ // 칸 s 의 보임 비트 (예전 WGSL hd 판정과 같음): pm 비트 · 머리쓰개 hg (1인칭 몸통이면 없음) · 귀 (여성 · 머릿수건이면 없음) · 1인칭 (몸통 깃발이면 머리 · 다리 없음, 아니면 몸통 · 머리 · 다리 없음)
+  const x=(s*NB+18)*16,hg=Math.round(PAL[x+3]),fp=PAL[x+8],fb=fp>1.5;let k=30720|PAL[x+13]&127;
+  if(!fb&&hg>5&&hg<10)k|=64<<(hg-5);if(PAL[x+12]>.5||PAL[x+14]>.5)k&=~2048;if(fp>.5)k&=fb?~20480:~24576;return k;
+ };
+ const smw=(i0,n,t0,t1,lam,SI,SW,o)=>{ // 정점 i0.. (n 개, V) · 면 I[t0..t1) → 4가중치 (원래 높이 2가중치에 Laplacian 1회: w' = (1−λ)w + λ·이웃 평균, 큰 4개 · 합 1; 치마 15 는 그대로 — 가운데 정점이 한쪽 다리로 끌림) → SI · SW [o*4..]
+  const W=new Float32Array(n*18),S=new Float32Array(n*18),C=new Float32Array(n),q=[];
+  for(let v=0;v<n;v++){const a=(i0+v)*10;W[v*18+V[a+6]]+=1-V[a+8];W[v*18+V[a+7]]+=V[a+8];}
+  if(lam>0)for(let t=t0;t<t1;t+=3)for(let e=0;e<3;e++){const a=I[t+e]-i0,b=I[t+(e+1)%3]-i0;for(let k=0;k<18;k++){S[a*18+k]+=W[b*18+k];S[b*18+k]+=W[a*18+k];}C[a]++;C[b]++;}
+  for(let v=0;v<n;v++){q.length=0;for(let k=0;k<18;k++){const w=C[v]&&V[(i0+v)*10+9]!==15?(1-lam)*W[v*18+k]+lam*S[v*18+k]/C[v]:W[v*18+k];if(w>1e-6)q.push([w,k]);}q.sort((a,b)=>b[0]-a[0]||a[1]-b[1]);
+   let s=0;for(let j=0;j<4&&j<q.length;j++)s+=q[j][0];for(let j=0;j<4;j++){SI[(o+v)*4+j]=j<q.length?q[j][1]:0;SW[(o+v)*4+j]=j<q.length?q[j][0]/s:0;}}
+ };
 
  /* ───── 뼈대 풀이 (모델 공간 4x4, 할당 없음) ───── */
  const B=new Float32Array(18*16),T=new Float32Array(16),PAL=new Float32Array(MAXP*NB*16),TA=new Float32Array(NA),IB=new Uint32Array(MAXP*4+2),GL=[[],[],[],[]],GP=new Float32Array(16),HS=new Uint32Array(MAXP),HP=new Float32Array(MAXP),HQ=[],HO=[];
@@ -753,111 +543,173 @@ return vec4f(fogAt(c,i.w),1.0);
   }
  };
 
- let sm,bgl,bg,pb,ib,vb,xb,pipe,pipeN,spipe,lod=-1,n=0,fpn=-1,gkey='',HD=0;const PP={},PN={},MR=[],off=[],GS={},GX=[];
- const mkp=(vs,ds,fragment,count=1,cull='back')=>G.dev.createRenderPipeline({
-  layout:G.layout(bgl),vertex:{module:sm,entryPoint:vs,buffers:[
-   {arrayStride:40,attributes:[{shaderLocation:0,offset:0,format:'float32x3'},{shaderLocation:1,offset:12,format:'float32x3'},{shaderLocation:2,offset:24,format:'float32x4'}]},
-   {arrayStride:4,stepMode:'instance',attributes:[{shaderLocation:3,offset:0,format:'uint32'}]}]},
-  fragment,primitive:{cullMode:cull},multisample:{count},depthStencil:{format:G.DEPTH,depthWriteEnabled:true,...ds}});
- const draw=(p,pl,s,pn)=>{ // s = 1: 그림자 (1인칭 팔·총 제외: 1인칭은 각 묶음의 마지막 칸)
-  if(!n||!pl)return;
-  p.setPipeline(pl);p.setBindGroup(1,bg);p.setVertexBuffer(0,vb);p.setVertexBuffer(1,ib);p.setIndexBuffer(xb,'uint16');
-  for(let k=0;k<GL.length;k++){const g=GL[k],f=fpn>=0&&g[g.length-1]===fpn,c=g.length-(f?1:0);if(c>0)p.drawIndexed(MR[k][1],c,MR[k][0],0,off[k]);
-   // 1인칭 팔·무기는 뒷면 제거 없이 따로 그림: 주먹(손가락을 접어 만든 면)이 가까이서 뒤집혀 구멍 나 보이던 것 방지
-   if(f&&!s&&pn){p.setPipeline(pn);p.drawIndexed(MR[k][1],1,MR[k][0],0,off[k]+c);p.setPipeline(pl);}}
+ let lod=-1,n=0,rn=0,fpn=-1,gkey='',HD=0,rend=null,PNH=null,PNW=null,FPN=null,WSK=null;const MR=[],GS={},GX=[],RS=[],PG=[],WG=[],MC={},FB={},WM=new Map(); // lod 만든 등급 (Q.level) · n 이번 프레임 칸 수 · fpn 1인칭 칸 · RS 칸 기록 (칸 번호 = PAL 칸) · PG 사람 묶음 6 (머리 LOD × 남/여) · WG 무기 묶음 (MR 번호) · MC 재질
+ for(let s=0;s<MAXP;s++)RS.push({P:null,slot:-1,kind:'',fp:0,lod:0,hl:0,fe:0,vis:false,d:0,wb:-1,ab:-1,mesh:null,gun:null,aux:null}); // wb 무기 묶음 · ab 1인칭 조준경 묶음 (−1 없음) · d 카메라 거리
+ const wb=(g,det)=>{if(g==='knife')return 2;if(g==='radio')return 3;const k=gid(g);return k&&GI[k]!=null?GI[k]+(det?0:1):-1;}; // 무기 묶음 번호 (상세 / LOD) — 예전 pushG
+ const sr=(s,P,k,fp,d,w,a)=>{const r=RS[s];r.P=P;r.slot=s;r.kind=k;r.fp=fp;r.d=d;r.wb=w;r.ab=a;r.hl=0;return r;};
+ const at3=(g,o)=>{for(const a in o)g.setAttribute(a,new T3.BufferAttribute(o[a][0],o[a][1]));return g;};
+ const pgeo=()=>{ // 사람 묶음: 몸 + 머리 (0 · 0f · 1 · 1f · 2 · 2f) 를 정점 풀 하나에 (모프 · 4가중치) · 색인 조합 6 개가 속성을 함께 씀 (프로그램 · 모프 텍스처 하나)
+  const SRC=[[0,0,0],[HD,1,0],[HD,1,1],[HD+1,1,0],[HD+3,1,1],[HD+2,1,0],[HD+4,1,1]],B0=[];let nv=0;for(const s of SRC){B0.push(nv);nv+=MR[s[0]][3];}
+  const P3=new Float32Array(nv*3),N3=new Float32Array(nv*3),BP=new Float32Array(nv*3),SI=new Uint16Array(nv*4),SW=new Float32Array(nv*4),MI=new Float32Array(nv),PT=new Float32Array(nv),MD=MORPH.map(()=>new Float32Array(nv*3)),D=new Float64Array(NM*3);
+  SRC.forEach(([k,hd,sx],j)=>{const[t0,tn,v0,vn]=MR[k],o0=B0[j];smw(v0,vn,t0,t0+tn,.5,SI,SW,o0);
+   for(let v=0;v<vn;v++){const i=(v0+v)*10,o=o0+v,b=mtg(V,i,hd,sx,D),l=H(V[i+3],V[i+4],V[i+5]);
+    for(let c=0;c<3;c++){P3[o*3+c]=b[c];BP[o*3+c]=V[i+c];N3[o*3+c]=l?V[i+3+c]/l:+(c===1);}
+    MI[o]=V[i+9];PT[o]=pbit(V[i+9],Math.max(V[i+6],V[i+7]));for(let t=0;t<NM;t++)for(let c=0;c<3;c++)MD[t][o*3+c]=D[t*3+c];}});
+  const g=at3(new T3.BufferGeometry(),{position:[P3,3],normal:[N3,3],skinIndex:[SI,4],skinWeight:[SW,4],mid:[MI,1],bpos:[BP,3],part:[PT,1]});
+  g.morphAttributes.position=MD.map((a,t)=>{const b=new T3.BufferAttribute(a,3);b.name=MORPH[t];return b;});g.morphTargetsRelative=true;
+  const ix=(j,k)=>{const[t0,tn,v0]=MR[k],r=new Uint32Array(tn);for(let t=0;t<tn;t++)r[t]=I[t0+t]-v0+B0[j];return r;},bi=ix(0,0);
+  for(let h=0;h<6;h++){let j=1+h;if(!MR[SRC[j][0]][1]&&h>3)j-=2; // head2 없음 (level 0) → head1
+   const hi=ix(j,SRC[j][0]),x=new Uint32Array(bi.length+hi.length),q=h?new T3.BufferGeometry():g;x.set(bi);x.set(hi,bi.length);
+   if(h){for(const a in g.attributes)q.setAttribute(a,g.attributes[a]);q.morphAttributes.position=g.morphAttributes.position;q.morphTargetsRelative=true;}
+   q.setIndex(new T3.BufferAttribute(x,1));q.name='people:body+head'+(h>>1)+(h&1?'f':'');PG[h]=q;GS['body+head'+(h>>1)+(h&1?'f':'')]=[nv,x.length/3];}
  };
- const build=lo=>{ // 메시 묶음: 몸 · 조준경 · 단검 · 무전기 + 총마다 상세·LOD (G.gunModels 가 바뀌면 다시 만듦)
+ const wgeo=k=>{ // 무기 묶음 (뼈 17 의 단단한 메시 — 행렬 = PAL 17 행, 움직이는 부품은 위치 노드의 gx)
+  const[t0,tn,v0,vn]=MR[k],P3=new Float32Array(vn*3),N3=new Float32Array(vn*3),SI=new Uint16Array(vn*4),SW=new Float32Array(vn*4),MI=new Float32Array(vn),PT=new Float32Array(vn),x=new Uint32Array(tn);
+  for(let v=0;v<vn;v++){const i=(v0+v)*10,l=H(V[i+3],V[i+4],V[i+5]);for(let c=0;c<3;c++){P3[v*3+c]=V[i+c];N3[v*3+c]=l?V[i+3+c]/l:+(c===1);}SI[v*4]=17;SW[v*4]=1;MI[v]=V[i+9];PT[v]=pbit(V[i+9],17);}
+  for(let t=0;t<tn;t++)x[t]=I[t0+t]-v0;
+  const g=at3(new T3.BufferGeometry(),{position:[P3,3],normal:[N3,3],skinIndex:[SI,4],skinWeight:[SW,4],mid:[MI,1],bpos:[P3.slice(),3],part:[PT,1]});g.setIndex(new T3.BufferAttribute(x,1));g.name='people:w'+k;return g;
+ };
+ const build=lv=>{ // 메시 묶음 (V · I): 0 몸 · 1 조준경 · 2 단검 · 3 무전기 · 4+2i 총 i 상세 · 5+2i LOD · HD+ 머리 0 · 1 · 2 · 1f · 2f. lv = Q.level (몸 고리 조각 0: 10 · 1: 16 · 2: 24). three 가 있으면 BufferGeometry 도
   const ks=Object.keys(GM).filter(k=>GM[k]&&GM[k].build),key=ks.join();
-  if(lo===lod&&key===gkey)return;lod=lo;gkey=key;V=[];I=[];
-  const F0=[()=>body(lo),scope,knife,radio];GN.length=0;
+  if(lv===lod&&key===gkey)return 0;const lo=+(lv<1),nl=lv!==lod;lod=lv;gkey=key;V=[];I=[];
+  const F0=[()=>body(lv),scope,knife,radio];GN.length=0;
   for(const k of ks){GI[k]=F0.length;GN.push(k);F0.push(()=>GM[k].build(K,lo,0),()=>GM[k].build(K,lo,1));}
   if(!ks.length)F0.push(()=>gun(0),()=>gun(0),()=>gun(1),()=>gun(1),()=>gun(2),()=>gun(2)),['akm','k2c1','k5'].forEach((k,i)=>GI[k]=4+2*i); // mod_guns 없음: 옛 3종
-  HD=F0.length;F0.push(()=>head(0,lo),()=>head(1,lo),()=>head(2,lo),()=>head(1,lo,1),()=>head(2,lo,1));// HD+3 · HD+4 = 여성 상세 머리 // 머리 LOD 묶음은 총 뒤에 (GI · pushG · 1인칭 칸 그대로)
-  while(GL.length<F0.length)GL.push([]);GL.length=F0.length;
-  F0.forEach((f,k)=>{const s=I.length,v=V.length;try{f();}catch(e){G.err('people: gun build '+(e.stack||e));V.length=v;I.length=s;}MR[k]=[s,I.length-s];
+  HD=F0.length;F0.push(()=>head(0,lo),()=>head(1,lo),()=>head(2,lo),()=>head(1,lo,1),()=>head(2,lo,1)); // HD+3 · HD+4 = 여성 상세 머리
+  F0.forEach((f,k)=>{const s=I.length,v=V.length;try{f();}catch(e){G.err('people: gun build '+(e.stack||e));V.length=v;I.length=s;}MR[k]=[s,I.length-s,v/10,(V.length-v)/10];
    let x0=0,x1=0;for(let i=v;i<V.length;i+=10){const x=V[i+9]===42||V[i+9]===43?-.05-V[i]:V[i];x0=Math.min(x0,x);x1=Math.max(x1,x);}GX[k]=[x0,x1]; // 바닥 총(개머리 접힘)의 좌우 폭 → 옆으로 눕힌 높이
    const nm=k>=HD?'head'+(k-HD):k<4?['body','scope','knife','radio'][k]:(ks[(k-4)>>1]||['akm','k2c1','k5'][(k-4)>>1])+((k-4)&1?':lod':'');GS[nm]=[(V.length-v)/10,(I.length-s)/3];});
   GS.total=[V.length/10,I.length/3];
-  if(V.length/10>65535)G.err('people: vertex budget '+V.length/10);
   for(let t=0;t<I.length;t+=3){ // 면 법선을 정점에 누적 → 매끈한 법선
    const a=I[t]*10,b=I[t+1]*10,c=I[t+2]*10,e=[0,1,2].map(k=>V[b+k]-V[a+k]),f=[0,1,2].map(k=>V[c+k]-V[a+k]),nn=V3.cross(e,f);
    for(const q of[a,b,c])for(let k=0;k<3;k++)V[q+3+k]+=nn[k];
   }
-  const d=G.dev,U=GPUBufferUsage;vb&&vb.destroy();xb&&xb.destroy();
-  const v=new Float32Array(V),x=new Uint16Array(I.length+1&~1);x.set(I);
-  vb=d.createBuffer({size:v.byteLength,usage:U.VERTEX|U.COPY_DST});d.queue.writeBuffer(vb,0,v);
-  xb=d.createBuffer({size:x.byteLength,usage:U.INDEX|U.COPY_DST});d.queue.writeBuffer(xb,0,x);
+  if(T3){for(const g of WG)g&&g.dispose();WG.length=0;for(let k=1;k<HD;k++)WG[k]=MR[k][1]?wgeo(k):null; // 무기: 총 키가 바뀌어도 새로
+   if(nl||!PG.length){for(const g of PG)g.dispose();PG.length=0;pgeo();}} // 사람: 등급이 바뀔 때만 (같은 속성 = 같은 프로그램)
+  return 1;
  };
  const K={loft};
- const pushG=(g,sl,det)=>{ // 총 묶음에 칸 추가 (상세 / LOD)
-  if(g==='knife')return GL[2].push(sl);if(g==='radio')return GL[3].push(sl);
-  const k=gid(g);if(k&&GI[k]!=null)GL[GI[k]+(det?0:1)].push(sl);
- };
  const gpar=(sl,g,Q,pr)=>{ // 팔레트 20번째 칸: [회전각, 노리쇠, 양각대, 조준경 dy, dz, 도트, 반짝임, 반짝임 점 y, z, 개머리 접기]
   const M=gm(g),pt=M&&M.pt||{},mo=pt.mount,sc=Q.scope&&mo;GP.fill(0);
   GP[0]=Q.spin||0;GP[1]=Q.cyc||0;GP[2]=Q.bip||0;GP[3]=sc?mo[1]-.125:0;GP[4]=sc?mo[2]-.07:0;GP[5]=Q===F?(F.dot??F.aim??0):0;GP[9]=Q.fold??(pr?1:0); // 9: 접철 개머리 (바닥 총은 접힘)
   if(pr){const gl=pt.gl||[0,.1,0];GP[6]=Q.glint!=null?Q.glint:Math.max(0,sin(G.time*1.9+Math.atan2(Q.M[8],Q.M[10])*5))**20;GP[7]=gl[1];GP[8]=gl[2];}
   PAL.set(GP,(sl*NB+19)*16);
  };
+ const tsl=()=>{ // 위치 노드 (스키닝 · 모프 뒤): 가려진 부품 정점은 한 점으로 (part & ~mask) · 무기는 gx 움직이는 부품 (뼈 17 공간, 행렬 = PAL 17)
+  if(PNH||!T3)return;const{Fn,uniform,attribute,positionLocal,vec3,uint,select,cos,sin,sign,max,If,clamp}=T3.TSL;
+  const mu=uniform(0).onObjectUpdate(({object})=>object.userData.mask),hid=attribute('part','float').toUint().bitAnd(uint(32767).sub(mu.toUint())).notEqual(uint(0));
+  const gu=uniform(new T3.Matrix4()).onObjectUpdate(({object})=>object.userData.gx),st=(a,b,x)=>{const t=clamp(x.sub(a).div(b-a),0,1);return t.mul(t).mul(t.mul(-2).add(3));};
+  PNH=Fn(()=>select(hid,vec3(0,0,0),positionLocal))();
+  PNW=Fn(()=>{const p=positionLocal,m=attribute('mid','float'),Y0=gu.element(0),Y1=gu.element(1),Y2=gu.element(2),r=p.toVar();
+   If(m.equal(31),()=>{const c=cos(Y0.x),s=sin(Y0.x),qy=p.y.sub(.02);r.assign(vec3(c.mul(p.x).sub(s.mul(qy)),s.mul(p.x).add(c.mul(qy)).add(.02),p.z));}) // M134 총열 회전
+   .ElseIf(m.equal(35),()=>{const t=Y0.z.mul(1.45),c=cos(t),s=sin(t),qx=p.y.sub(.035),qy=p.z.sub(.38),y2=c.mul(qx).sub(s.mul(qy));r.assign(vec3(p.x.add(sign(p.x).mul(max(y2.negate(),0)).mul(.36).mul(Y0.z)),y2.add(.035),s.mul(qx).add(c.mul(qy)).add(.38)));}) // K14 양각대
+   .ElseIf(m.equal(36),()=>{const k=Y0.y,t=st(0,.22,k).mul(st(.78,1,k).oneMinus()).mul(-1.05),c=cos(t),s=sin(t),qy=p.y.sub(.07);r.assign(vec3(c.mul(p.x).sub(s.mul(qy)),s.mul(p.x).add(c.mul(qy)).add(.07),p.z.sub(st(.22,.4,k).mul(st(.6,.78,k).oneMinus()).mul(.08))));}) // K14 노리쇠
+   .ElseIf(m.equal(13).or(m.equal(37)),()=>{r.addAssign(vec3(0,Y0.w,Y1.x));}) // 조준경 · 링 위치
+   .ElseIf(m.equal(42).or(m.equal(43)),()=>{const t=Y2.y.mul(Math.PI),c=cos(t),s=sin(t),qx=p.x.add(.025),qy=p.z.add(.07);r.assign(vec3(c.mul(qx).add(s.mul(qy)).sub(.025),p.y,c.mul(qy).sub(s.mul(qx)).sub(.07)));}); // K7 개머리 접기
+   return select(hid,vec3(0,0,0),r);})();
+ };
+ const fpN=()=>{ // 1인칭 깊이 압축 (벽에 파묻히지 않게): 역 Z  z' = .9w + .1z · WebGL 표준 z' = −.9w + .1z · WebGPU 표준 z' = .1z
+  if(FPN||!T3)return FPN;const{Fn,vec4,modelViewProjection}=T3.TSL,gl=!!(G.R&&G.R.coordinateSystem===T3.WebGLCoordinateSystem);
+  return FPN=Fn(()=>{const c=modelViewProjection.toVar();return vec4(c.x,c.y,G.revZ?c.w.mul(.9).add(c.z.mul(.1)):gl?c.w.mul(-.9).add(c.z.mul(.1)):c.z.mul(.1),c.w);})();
+ };
+ const fb3=(k,fp)=>{ // pmat3 가 없을 때: mid 색 MeshStandardNodeMaterial (사람 · 무기 × 1인칭)
+  const key=(k==='prop'?'w':'h')+fp;if(FB[key])return FB[key];const{attribute,select,vec3,uniform}=T3.TSL,m=attribute('mid','float'),kd=uniform(0).onObjectUpdate(({object})=>object.userData.kd||0);
+  const cloth=select(kd.lessThan(1.5),vec3(.035,.037,.04),select(kd.lessThan(2.5),vec3(.2,.18,.1),select(kd.lessThan(3.5),vec3(.16,.16,.18),select(kd.lessThan(5.5),vec3(.17,.16,.09),select(kd.lessThan(6.5),vec3(.26,.24,.2),vec3(.05,.05,.055))))));
+  const col=select(m.lessThan(1.5),vec3(.55,.4,.31),select(m.lessThan(3.5),cloth,select(m.lessThan(4.5),vec3(.03,.025,.02),select(m.lessThan(5.5),vec3(.12,.13,.09),select(m.lessThan(9.5),vec3(.09,.1,.07),select(m.lessThan(16.5),vec3(.04,.035,.03),vec3(.06,.06,.065)))))));
+  const t=new T3.MeshStandardNodeMaterial({roughness:.75,metalness:0});t.colorNode=select(m.equal(9).or(m.equal(14)),vec3(.02,.017,.015),col);t.name='people:fb-'+key;return FB[key]=t;
+ };
+ const mat=(k,fp,lo)=>{ // 재질 (종류 · 1인칭 · 먼 LOD): G.pmat3.make 가 있으면 그것, 없으면 fb3. 위치 노드 · 1인칭 깊이 노드는 여기서 붙임. 새 재질은 warm3 (init · onQuality) 에서만 생김
+  if(KIND[k]==null&&k!=='prop')k='rok';const key=k+fp+lo;let m=MC[key];if(m)return m;
+  m=G.pmat3&&G.pmat3.make&&G.pmat3.make(k,{fp,lod:lo})||fb3(k,fp);if(fp&&MC[k+0+lo]===m)m=m.clone();
+  m.positionNode=G.people.posNode(k);if(fp){if(!m.vertexNode)m.vertexNode=fpN();m.side=T3.DoubleSide;}return MC[key]=m;
+ };
+ const ud=()=>({mask:32767,kd:0,X:new T3.Matrix4(),gx:new T3.Matrix4(),pal17:new T3.Matrix4(),head:new T3.Matrix4(),P:null,slot:-1}); // 사람 · 무기 메시의 userData (프레임마다 값만 바꿈)
+ const warm3=()=>{ // 미리 컴파일할 숨은 한 벌 (G.warm): 종류 × 1인칭 × LOD 의 재질마다 (같은 재질이면 하나) — 모프 · 스킨 · 그림자 포함
+  if(!rend)return;const wg=WG.find(Boolean)||PG[2];
+  for(const k of[...Object.keys(KIND),'prop'])for(const fp of[0,1])for(const lo of[0,1]){const mt=mat(k,fp,lo);let w=WM.get(mt);
+   if(!w){if(k==='prop')w=new T3.Mesh(wg,mt);else{w=new T3.SkinnedMesh(PG[2],mt);w.bindMode='detached';w.bind(WSK,new T3.Matrix4());w.morphTargetInfluences[0]=.01;}
+    w.frustumCulled=false;w.castShadow=!fp;w.receiveShadow=true;w.userData=ud();w.userData.kd=KIND[k]||0;w.name='people:warm:'+k+fp+lo;WM.set(mt,w);G.warm&&G.warm(w);}
+   else w.geometry=k==='prop'?wg:PG[2];}
+ };
+ const cull=(F,x,y,z,r)=>{for(let k=0;k<4;k++){const p=F.planes[k];if(p.normal.x*x+p.normal.y*y+p.normal.z*z+p.constant<-r)return false;}return true;}; // 화면 옆 네 면만 (가까운 · 먼 면은 좌표계마다 다름)
+ const wset=(g,w,r,o,sh)=>{g.geometry=w;g.material=mat('prop',r.fp,r.lod);g.matrixWorld.fromArray(PAL,o+272);const u=g.userData;u.gx.fromArray(PAL,o+304);u.pal17.fromArray(PAL,o+272);u.X.fromArray(PAL,o+288);u.mask=30720|PAL[o+301]&127;u.P=r.P;u.slot=r.slot;g.castShadow=sh;};
+ const sync=()=>{ // 칸 기록 → three 메시 (prepare 끝, 렌더러 호출 없음 · 할당 없음): 머리 LOD × 성별 묶음 · 재질 · 모프 가중 · 부품 마스크 · 무기 행렬 · 손 컬링 · 그림자 거리
+  const Q=G.Q||{},cam=G.camera,shM=Q.peopleShadowM||0,t4=(Q.tier||1)<=4,F=rend.fr,M=rend.pm;
+  cam.updateMatrixWorld();M.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);F.setFromProjectionMatrix(M);
+  for(let s=0;s<MAXP;s++){const r=RS[s],m=r.mesh,g=r.gun,a=r.aux;
+   if(s>=n||!r.P){if(r.vis||m.visible||g.visible||a.visible)m.visible=g.visible=a.visible=r.vis=false;continue;}
+   const o=s*NB*16,pr=r.kind==='prop',j=r.P._j,sh=!r.fp&&r.d<shM;
+   r.vis=!!r.fp||sh||(pr?cull(F,PAL[o+284],PAL[o+285],PAL[o+286],1.2):cull(F,j[0],j[1],j[2],1.6));
+   const fa=t4&&r.d>40,hl=fa?0:r.hl;r.fe=+(PAL[o+300]>.5);r.lod=+(!r.fp&&(hl===0||fa));
+   if(pr)m.visible=false;else{m.visible=r.vis;if(r.vis){const u=m.userData;m.geometry=PG[hl*2+r.fe];m.material=mat(r.kind,r.fp,r.lod);inf(m.morphTargetInfluences,s);
+    let k=msk(s);if(rend.maskFn)k=rend.maskFn(r.P,r,k);u.mask=k;u.kd=PAL[o+288];u.X.fromArray(PAL,o+288);u.gx.fromArray(PAL,o+304);u.pal17.fromArray(PAL,o+272);u.head.fromArray(PAL,o+64);u.P=r.P;u.slot=s;m.castShadow=sh;}}
+   const gw=r.wb>=0?WG[r.wb]:null;g.visible=r.vis&&!!gw&&!(rend.gunFn&&rend.gunFn(r.P,r));if(g.visible)wset(g,gw,r,o,sh);
+   const aw=r.ab>=0?WG[r.ab]:null;a.visible=r.vis&&!!aw;if(a.visible)wset(a,aw,r,o,sh);
+  }
+ };
+ G.people.posNode=k=>{tsl();return k==='prop'?PNW:PNH;}; // material.positionNode (mod_pmat3 · mod_gear3 가 씀): 'prop' = 무기 (gx 포함) · 그 밖 = 사람
+ Object.defineProperty(G.people,'fpNode',{get:fpN,configurable:true}); // 1인칭 재질의 vertexNode (깊이 압축)
+ G.people.data3=()=>({V,I,MR,HD,GI,GX,PG,WG,PAL,RS,n,MORPH,PART,CK,wpj,inf,msk,smw,mtg,pbit,build:lv=>{lod=-1;return build(lv);},sync}); // 시험용 (verify_people3)
  G.register('people',{
   init(){
-   const d=G.dev,U=GPUBufferUsage;
-   sm=G.shader(WGSL,'people');
-   bgl=d.createBindGroupLayout({entries:[{binding:0,visibility:GPUShaderStage.VERTEX|GPUShaderStage.FRAGMENT,buffer:{type:'read-only-storage'}}]});
-   pb=d.createBuffer({size:PAL.byteLength,usage:U.STORAGE|U.COPY_DST});ib=d.createBuffer({size:IB.byteLength,usage:U.VERTEX|U.COPY_DST});
-   bg=d.createBindGroup({layout:bgl,entries:[{binding:0,resource:{buffer:pb}}]});
-   spipe=mkp('vsS',{depthCompare:'less',depthBias:2,depthBiasSlopeScale:2});
+   if(G.Q)build(G.Q.level);
+   if(!T3||!G.scene)return; // 렌더러 없는 실행: CPU 절반만 (prepare 그대로)
+   if(!PG.length)build(1); // G.Q 가 아직 없으면 보통 등급으로
+   const grp=new T3.Group(),BN=[],BI=[],I4=new T3.Matrix4();grp.name='people';grp.matrixAutoUpdate=false;G.scene.add(grp);for(let i=0;i<18;i++){BN.push(new T3.Bone());BI.push(new T3.Matrix4());}
+   WSK=new T3.Skeleton(BN,BI);WSK.update=()=>{};for(let i=0;i<18;i++)WSK.boneMatrices.set(I4.elements,i*16);
+   rend=G.people.rend={pal:PAL,J,slots:RS,MORPH,PART,group:grp,maskFn:null,gunFn:null,fr:new T3.Frustum(),pm:new T3.Matrix4(),
+    bone(P,i,out){if(P===F)P=FP;for(let s=0;s<n;s++)if(RS[s].P===P){const o=(s*NB+i)*16,e=out.elements;for(let k=0;k<16;k++)e[k]=PAL[o+k];if(i<17){const x=J[i*3],y=J[i*3+1],z=J[i*3+2];for(let k=0;k<3;k++)e[12+k]+=e[k]*x+e[4+k]*y+e[8+k]*z;}return out;}return null;}, // 뼈 i 의 월드 행렬 = PAL[i]·T(J[i]) (17 = 무기 틀)
+    geo(nm){const h=/^body\+head([012])(f?)$/.exec(nm);if(h)return PG[h[1]*2+(h[2]?1:0)]||null;if(KIND[nm]!=null)return PG[2+ +(KIND[nm]===5)]||null;if(nm==='scope')return WG[1]||null;if(nm==='knife')return WG[2]||null;if(nm==='radio')return WG[3]||null;
+     const q=nm.endsWith(':lod'),k=gid(q?nm.slice(0,-4):nm);return k&&GI[k]!=null?WG[GI[k]+q]||null:null;}};
+   const w0=WG.find(Boolean)||PG[2];
+   for(let s=0;s<MAXP;s++){const r=RS[s],sk=new T3.Skeleton(BN,BI),pv=PAL.subarray(s*NB*16,s*NB*16+288);sk.update=()=>{sk.boneMatrices.set(pv);}; // 뼈 행렬 = PAL 0..17 행 (이미 월드 · 뼈 · 바인드 역)
+    const m=new T3.SkinnedMesh(PG[2],mat('rok',0,0));m.bindMode='detached';m.bind(sk,new T3.Matrix4());
+    const g=new T3.Mesh(w0,mat('prop',0,0)),a=new T3.Mesh(w0,mat('prop',0,0));
+    for(const o of[m,g,a]){o.frustumCulled=false;o.matrixAutoUpdate=false;o.matrixWorldAutoUpdate=false;o.visible=false;o.receiveShadow=true;o.userData=ud();grp.add(o);}
+    m.name='people:'+s;g.name='people:gun'+s;a.name='people:aux'+s;r.mesh=m;r.gun=g;r.aux=a;}
+   warm3();
   },
-  onQuality(Q){
-   const d=G.dev,U=GPUBufferUsage,lo=+(Q.level<1);
-   pipe=PP[Q.msaa]||(PP[Q.msaa]=mkp('vs',{depthCompare:'greater'},{module:sm,entryPoint:'fs',targets:[{format:G.HDR}]},Q.msaa));
-   pipeN=PN[Q.msaa]||(PN[Q.msaa]=mkp('vs',{depthCompare:'greater'},{module:sm,entryPoint:'fs',targets:[{format:G.HDR}]},Q.msaa,'none'));
-   build(lo);
-  },
+  onQuality(Q){build(Q.level);warm3();},
   stats:()=>GS,
   prepare(){
    try{
-    if(G.Q)build(+(G.Q.level<1)); // mod_guns 가 나중에 실려도 묶음을 다시 만듦 (키가 같으면 아무 일 없음)
-    const t=G.time,dt=G.dt,c=G.cam,lv=G.Q?G.Q.level:1,fo=F.on&&!F.hide;n=0;fpn=-1;for(const g of GL)g.length=0;
+    if(G.Q)build(G.Q.level); // mod_guns 가 나중에 실려도 묶음을 다시 만듦 (키가 같으면 아무 일 없음)
+    const t=G.time,dt=G.dt,c=G.cam,lv=G.Q?G.Q.level:1,fo=F.on&&!F.hide;n=0;fpn=-1;
     const pk=.24*((G.targets&&G.targets.h)||720)/(2*Math.tan((c.fov||.87)/2)),cf=V3.norm(V3.sub(c.target,c.pos));let hn=0; // 머리 화면 높이(px) = pk / 거리
     for(let i=0;i<list.length;i++){ // 사람
      const P=list[i];if(!P||P.vis===false||n>=MAXP-1)continue;
-     step(P,t,dt);solve(P,P._a,n);GL[0].push(n);
+     step(P,t,dt);solve(P,P._a,n);
      const j=P._j,dc=H(j[0]-c.pos[0],j[1]-c.pos[1],j[2]-c.pos[2]);gpar(n,P.gun,P,0);
      {const X=P._ex,o=(n*NB+19)*16;PAL[o+10]=X[4];PAL[o+11]=+P.vr||0;PAL[o+12]=X[0];PAL[o+13]=X[1];PAL[o+14]=X[2];PAL[o+15]=X[3]; // 표정 → 19번 칸 · 11 = 모습 변형 P.vr (선택: 0 예전 그대로 · 1 국정원 요원 · 2 후조선 장교 · 3 군사경찰 특수임무대 흰 완장)
       const hx=j[51]-c.pos[0],hy=j[52]-c.pos[1],hz=j[53]-c.pos[2],dh=Math.max(H(hx,hy,hz),.05);HS[hn]=n;HP[hn]=hx*cf[0]+hy*cf[1]+hz*cf[2]>-.2?pk/dh:0;HQ[hn++]=P;}
-     if(!P._hid)pushG(P.gun,n,lv>=1&&dc<6);n++;
+     sr(n,P,P.kind,0,dc,P._hid?-1:wb(P.gun,lv>=1&&dc<6),-1);n++;
     }
     if(hn){ // 머리 LOD: 화면 높이 + ±12% 이력 (P._hl) · 등급별 상한은 가까운(큰) 머리부터. 1인칭 칸은 머리 목록에 없음
      const tr=G.Q&&G.Q.tier||1,lo=lv<1,t1=tr<3?40:tr<6?35:30,t2=tr<3?1e9:tr<6?110:80,c1=tr<3?(tr<2?4:6):1e9,c2=lo?0:tr<6?[4,6,8][tr-3]||4:[10,12,14,16,20][Math.min(tr,10)-6]||10;
      HO.length=hn;for(let i=0;i<hn;i++)HO[i]=i;HO.sort((x,y)=>HP[y]-HP[x]);let n1=0,n2=0;
      for(let q=0;q<hn;q++){const i=HO[q],P=HQ[i],v=HP[i],l0=P._hl|0;let l=v>=t2*(l0>1?.88:1.12)?2:v>=t1*(l0>0?.88:1.12)?1:0;
-      if(l>1&&n2>=c2)l=1;if(l===1&&n1>=c1)l=0;if(l>1)n2++;else if(l)n1++;P._hl=l;GL[HD+l+(l&&fem(P,KIND[P.kind]||0)?2:0)].push(HS[i]);}
+      if(l>1&&n2>=c2)l=1;if(l===1&&n1>=c1)l=0;if(l>1)n2++;else if(l)n1++;P._hl=l;RS[HS[i]].hl=l;}
      HQ.length=0;
     }
     const PR=G.people.props;let pc=0;
-    if(PR)for(const Q of PR){ // 바닥 총 · 날아가는 로켓 (총 묶음만, 손 없음). 마지막 칸은 1인칭 몫
+    if(PR)for(const Q of PR){ // 바닥 총 · 날아가는 로켓 (무기 묶음만, 손 없음). 마지막 칸은 1인칭 몫
      if(!Q||Q.vis===false||!Q.M||!gid(Q.id))continue;if(n>=MAXP-1)break;
      const o=(n*NB+17)*16;PAL.set(Q.M,o);const ld=Q.loaded===0||Q.loaded===false?0:16,M=Q.M;
      if(Q._arms&&abs(M[1])>.9){ // 옆으로 눕힌 바닥 총 (mod_arms: 바닥 +.035, 롤 ±90°): 바닥에 닿는 쪽 폭만큼 띄움 → 볼트 손잡이·PGO-7·M134 가 바닥에 묻히지 않음
       const x=GX[GI[gid(Q.id)]],sg=M[1]>0?1:-1,d=x?(sg>0?-x[0]:x[1])-.035:0;for(let k=0;k<3;k++)PAL[o+12+k]+=sg*M[k]*d;}
      PAL.fill(0,(n*NB+18)*16,(n*NB+18)*16+16);PAL[(n*NB+18)*16]=-1;PAL[(n*NB+18)*16+10]=1;PAL[(n*NB+18)*16+13]=ld|64;
      gpar(n,Q.id,Q,1);const dc=H(Q.M[12]-c.pos[0],Q.M[13]-c.pos[1],Q.M[14]-c.pos[2]);
-     pushG(Q.id,n,Q.lod!=null?!Q.lod:dc<4);n++;pc++;
+     sr(n,Q,'prop',0,dc,wb(Q.id,Q.lod!=null?!Q.lod:dc<4),-1);n++;pc++;
     }
-    if(fo&&n<MAXP){ // 1인칭 (카메라 기준 좌표계) — 각 묶음의 마지막 칸
+    if(fo&&n<MAXP){ // 1인칭 (카메라 기준 좌표계) — 마지막 칸
      const P=FP,z=V3.norm(V3.sub(c.target,c.pos)),x=V3.norm(V3.cross(c.up,z)),y=V3.cross(z,x);
      P._W=new Float32Array([...x,0,...y,0,...z,0,...c.pos,1]);P.gun=F.gun;P.kind=F.kind||'rok';P.loaded=F.loaded;P.scope=F.scope;P._fb=(F.cl||0)>0&&(F.body||0)>0;P.curl=F.curl;P.hg=F.hg;P.pm=F.pm;fpose(P._a); // 1인칭도 같은 덮어쓰기 (F.hg · F.pm · F.vr — 없으면 예전 그대로)
-     solve(P,P._a,n);GL[0].push(n);gpar(n,F.gun,F,0);PAL[(n*NB+19)*16+11]=+F.vr||0;
-     if(!(P.gun==='knife'&&F.throw>=.5))pushG(P.gun,n,1);
-     const M=gm(F.gun);fpn=n;if(F.scope&&M&&M.pt&&M.pt.mount)GL[1].push(n);n++;
+     solve(P,P._a,n);gpar(n,F.gun,F,0);PAL[(n*NB+19)*16+11]=+F.vr||0;
+     const M=gm(F.gun);fpn=n;sr(n,P,P.kind,1,0,P.gun==='knife'&&F.throw>=.5?-1:wb(P.gun,1),F.scope&&M&&M.pt&&M.pt.mount?1:-1);n++;
     }
-    if(!n)return;
-    let o=0;GL.forEach((g,k)=>{off[k]=o;IB.set(g,o);o+=g.length;});
-    G.dev.queue.writeBuffer(pb,0,PAL,0,n*NB*16);G.dev.queue.writeBuffer(ib,0,IB,0,o);
+    for(let s=n;s<rn;s++){RS[s].P=null;RS[s].slot=-1;}rn=n;
+    if(rend)sync();
    }catch(e){G.err('people: ' +(e.stack||e));n=0;}
-  },
-  opaque(p){draw(p,pipe,0,pipeN);},
-  shadow(p){draw(p,spipe,1);}
+  }
  },'story');
 }
