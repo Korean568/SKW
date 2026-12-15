@@ -54,6 +54,21 @@ function nodeEnv(search, hc, webdriver, wk = '') { // mod_pool.js in a vm contex
   return { G, P: G.pool, st, rnd: () => rnd };
 }
 
+const SIM = { // the documented frame() + transfer pattern (P03.md): read the newest result through slot(), then hand its buffers back to the job
+  def: "G.pool.def('__sim', a => { const s = a.state; for (let i = 0; i < s.length; i++) s[i] += 1; return { result: { state: s }, transfer: [s.buffer] }; }, () => [{ state: new Float32Array(64) }])",
+  run: async function (P, frames) {
+    const N = 64, init = new Float32Array(N), reads = [], tick = f => f % 3 ? Promise.resolve() : new Promise(r => setTimeout(r, 4)); let seen = 0, sends = 0, drops = 0, bad = '';
+    for (let f = 0; f < frames; f++) {
+      const s = P.slot('__sim');
+      if (s.last && s.n !== seen) { seen = s.n; const st = s.last.state; if (st.length !== N || st[N - 1] !== st[0]) bad = bad || 'frame ' + f + ': result state length ' + st.length; reads.push(st[0]); }
+      if (!s.busy) { const st = s.last ? s.last.state : init; P.frame('__sim', { state: st }, [st.buffer]); sends++; if (!s.sent) bad = bad || 'frame ' + f + ': idle slot did not send'; }
+      else { const b = new Float32Array(4); P.frame('__sim', { state: b }, [b.buffer]); drops++; if (s.sent || b.byteLength !== 16) bad = bad || 'frame ' + f + ': busy slot took the call'; }
+      await tick(f);
+    }
+    return { reads: reads.length, last: reads[reads.length - 1], sends, drops, mono: reads.every((v, i) => v === i + 1), bad, initGone: init.byteLength === 0, mode: P.mode };
+  }.toString(),
+};
+
 async function sectionNode() {
   console.log('[node] mod_pool.js in vm + emulated Blob workers');
   check(!/Math\.random\s*\(/.test(POOL), 'node: mod_pool.js never calls Math.random');
@@ -66,7 +81,7 @@ async function sectionNode() {
   check(jobs.some(j => j.name === 'noise3') && jobs.some(j => j.name === 'tex.gen'), 'node: jobs registered: ' + jobs.map(j => j.name).join(', '));
   for (const j of jobs) {
     const cs = P._cases(j.name); let bad = '';
-    for (const c of cs) { const a = P._inline(j.name, c), b = await P._probe(j.name, c).catch(e => 'ERR ' + e.name + ': ' + e.message); bad = bad || eq(a, b); }
+    for (const c of cs) { const a = P._inline(j.name, structuredClone(c)), b = await P._probe(j.name, c).catch(e => 'ERR ' + e.name + ': ' + e.message); bad = bad || eq(a, b); } // inline gets its own copy: jobs may change their args in place
     check(cs.length && !bad, 'node: fresh worker == inline for ' + j.name + ' (' + cs.length + ' cases)', bad || 'no sample');
   }
   const OUTER = 1; P.def('__bad', (a, L) => a.x + OUTER); // closure reference: fine inline, fails in a worker
@@ -91,6 +106,14 @@ async function sectionNode() {
   const ka = { n: 8, z0: 0, z1: 1, seed: 1 }, kb = { n: 8, z0: 2, z1: 4, seed: 2 }; P.frame('noise3', ka, undefined, 'a'); P.frame('noise3', kb, undefined, 'b'); await new Promise(r => setTimeout(r, 30));
   const ra = P.frame('noise3', ka, undefined, 'a'), rb = P.frame('noise3', kb, undefined, 'b');
   check(ra && rb && ra.z0 === 0 && rb.z0 === 2 && rb.data.length === 128 && !eq(ra, P._inline('noise3', ka)) && !eq(rb, P._inline('noise3', kb)), 'node: frame(name, args, transfer, key) keeps one slot per key');
+  const simRun = (0, eval)('(' + SIM.run + ')'), Ew = nodeEnv('?pool=2', 8, false), Ep = nodeEnv('?step&pool=2', 8, false);
+  for (const X of [Ew, Ep]) vm.runInContext(SIM.def, vm.createContext({ G: X.G }));
+  const pw = await simRun(Ew.P, 60), ps = await simRun(Ep.P, 20);
+  check(pw.mode === 'workers' && pw.initGone && pw.mono && !pw.bad && pw.reads >= 8 && pw.drops > 0 && ps.mono && !ps.bad && ps.reads === 19 && !ps.initGone && !Ew.G.errors.length, 'node: frame() + transfer ping-pong (P03.md pattern): every result read is intact, sim steps 1..' + pw.last + ' in order, busy slot drops the call and leaves its buffer attached (' + pw.sends + ' sent / ' + pw.drops + ' dropped; ?step: ' + ps.reads + ' steps inline)', JSON.stringify([pw, ps, Ew.G.errors]));
+  const Er = nodeEnv('?pool=2', 8, false), Pr = Er.P; Pr.def('__id', a => a.i);
+  Pr.frame('__id', { i: 1 }); Pr.terminate(); Pr.frame('__id', { i: 2 }); for (let i = 0; i < 4; i++) await Promise.resolve();
+  Pr.frame('__id', { i: 3 }); const rs = [Pr.slot('__id').sent, Pr.stats.inflight + Pr.stats.queue]; await new Promise(r => setTimeout(r, 30)); rs.push(Pr.slot('__id').last, Pr.slot('__id').n, Er.G.errors.length);
+  check(rs.join() === 'false,1,2,1,0', 'node: terminate() makes in-flight frame() jobs stale (the aborted job cannot free the slot: 1 job per slot, the newer result lands)', JSON.stringify(rs));
   check(E.st.tracked > tr0, 'node: run/map/vol promises pass through G.track (' + (E.st.tracked - tr0) + ')');
   check(/^CPU \d+\/\d+ · \d+%$/.test(P.readout()) && typeof P.stats.busy === 'number' && P.stats.jobs > 0, 'node: readout "' + P.readout() + '" stats ' + JSON.stringify(P.stats));
   const big = P.run('noise3', { n: 64, z0: 0, z1: 64, seed: 5 }); P.terminate(); const ab = await big.then(() => 'resolved', e => e.name), again = await P.run('noise3', { n: 8, z0: 0, z1: 2, seed: 1 }).then(r => r.data.length, e => e.message);
@@ -103,6 +126,8 @@ async function sectionNode() {
   check(Bs.P.mode === 'inline' && !eq(bs, v) && dts < 3000 && Bs.G.errors.length === 0, 'node: workers that never answer -> watchdog (upMs + 250 ms) -> inline, same result (' + dts + ' ms)', JSON.stringify([Bs.P.mode, dts, Bs.G.errors]));
   const Bc = nodeEnv('?pool=3', 8, false, 'crash'), bc = await Bc.P.volData(32), sc = Bc.P.stats;
   check(Bc.P.mode === 'workers' && sc.workers === 2 && !eq(bc, v) && Bc.G.errors.length === 0, 'node: one worker crashes mid-job -> its slab is retried on the 2 survivors (no respawn, still workers), same result', JSON.stringify([Bc.P.mode, sc.workers, Bc.G.errors]));
+  const tc = []; for (const X of [Bc, Bt, Bs]) { const w0 = X.st.workers; X.P.terminate(); const m1 = X.P.mode, n = await X.P.run('noise3', { n: 8, z0: 0, z1: 2, seed: 1 }).then(r => r.data.length, e => e.message); tc.push([m1, X.P.mode, X.P.stats.workers, X.st.workers - w0, n, X.G.errors.length]); }
+  check(JSON.stringify(tc) === JSON.stringify([['workers', 'workers', 1, 1, 128, 0], ['inline', 'inline', 0, 0, 128, 0], ['inline', 'inline', 0, 0, 128, 0]]), 'node: terminate() after a crashed worker -> workers again (lazy respawn); after blocked / silent blob workers -> stays inline (no new Worker, no watchdog wait)', JSON.stringify(tc));
   const Bf = nodeEnv('?pool=2', 8, false); Bf.P.def('__throw', a => { if (a.x) throw new RangeError('x'); return 1; }); Bf.P.frame('__throw', { x: 1 }); await new Promise(r => setTimeout(r, 30)); Bf.P.frame('__throw', { x: 1 }); await new Promise(r => setTimeout(r, 30)); Bf.P.frame('__throw', { x: 1 }); await new Promise(r => setTimeout(r, 30));
   check(Bf.G.errors.length === 1 && /^\[pool\] __throw: x$/.test(Bf.G.errors[0]), 'node: a failing frame() job is reported once through G.err', JSON.stringify(Bf.G.errors));
   check(E.rnd() === 0 && I.rnd() === 0 && E.G.errors.length === 0, 'node: no Math.random calls, no G.err (terminate() aborts are not reported through G.track)', JSON.stringify(E.G.errors));
@@ -116,7 +141,7 @@ const IN_PAGE = { // page-side helpers (stringified into page.evaluate)
     const out = [];
     for (const j of G.pool.list()) {
       const cs = G.pool._cases(j.name); let bad = cs.length ? '' : 'no sample';
-      for (const c of cs) { const a = G.pool._inline(j.name, c), b = await G.pool._probe(j.name, c).catch(e => 'ERR ' + e.name + ': ' + e.message); bad = bad || eq(a, b); }
+      for (const c of cs) { const a = G.pool._inline(j.name, structuredClone(c)), b = await G.pool._probe(j.name, c).catch(e => 'ERR ' + e.name + ': ' + e.message); bad = bad || eq(a, b); }
       out.push([j.name, cs.length, bad]);
     }
     return out;
@@ -172,12 +197,14 @@ async function browser() {
         const f0 = G.pool.frame('noise3', { n: 8, z0: 0, z1: 1, seed: 1 }); await new Promise(r => setTimeout(r, 300)); const f1 = G.pool.frame('noise3', { n: 8, z0: 0, z1: 1, seed: 1 });
         let three = 'no THREE3';
         if (typeof THREE3 !== 'undefined') { const a = await G.pool.vol(32), t = await G.pool.tex('weave', 128); three = [a.isData3DTexture, a.image.width, a.image.depth, a.format === THREE3.RedFormat, a.wrapR === THREE3.RepeatWrapping, t.isDataTexture, t.image.width, t.wrapS === THREE3.RepeatWrapping, t.colorSpace === THREE3.NoColorSpace, (await G.pool.vol(32)) === a].join(); }
+        ${SIM.def}; const sim = await (${SIM.run})(G.pool, 90);
         const big = G.pool.run('noise3', { n: 64, z0: 0, z1: 64, seed: 5 }); G.pool.terminate(); const ab = await big.then(() => 'resolved', e => e.name);
         const again = await G.pool.run('noise3', { n: 8, z0: 0, z1: 2, seed: 1 }).then(r => r.data.length, e => e.message);
-        return { pr, merge: eq(v, one), tx, frame: [f0 === undefined, !!f1 && f1.data.length], three, rnd: window.__rnd - r0, tracked: G.tracked - t0, readout: G.pool.readout(), stats: G.pool.stats, ab, again, mode: G.pool.mode, errors: G.errors };`);
+        return { pr, merge: eq(v, one), tx, frame: [f0 === undefined, !!f1 && f1.data.length], sim, three, rnd: window.__rnd - r0, tracked: G.tracked - t0, readout: G.pool.readout(), stats: G.pool.stats, ab, again, mode: G.pool.mode, errors: G.errors };`);
       check(r.pr === 'ReferenceError', 'equiv: closure reference caught by the fresh-worker probe', r.pr);
       check(!r.merge && Object.values(r.tx).every(x => !x), 'equiv: map over workers == single-slab inline (noise3 32^3 + 6 tex.gen kinds)', r.merge + JSON.stringify(r.tx));
       check(r.frame[0] && r.frame[1] === 64, 'equiv: frame() returns the last completed worker result', JSON.stringify(r.frame));
+      const sm = r.sim; check(sm.mode === 'workers' && sm.initGone && sm.mono && !sm.bad && sm.reads >= 8 && sm.drops > 0, 'equiv: frame() + transfer ping-pong in Blob workers: results intact, sim steps 1..' + sm.last + ' in order (' + sm.sends + ' sent / ' + sm.drops + ' dropped while busy)', JSON.stringify(sm));
       check(r.three === 'no THREE3' || r.three === 'true,32,32,true,true,true,128,true,true,true', 'equiv: vol()/tex() -> Data3DTexture r8 repeat / DataTexture RGBA repeat NoColorSpace, cached', r.three);
       if (r.three === 'no THREE3') info('THREE3 not available (no source/vendor/three3.js, no POOL_THREE): texture objects not checked');
       check(r.rnd === 0 && r.tracked > 0 && r.errors.length === 0, 'equiv: no main-thread Math.random during pool work, G.track used (' + r.tracked + '), G.errors empty', JSON.stringify([r.rnd, r.errors]));
@@ -211,6 +238,14 @@ async function browser() {
           await k.close();
           check(u.backend === (gl ? 'webgl2' : 'webgpu') && !u.errors.length && !u.warn3.length && u.sd > 8, 'single: pool vol(32) Data3DTexture + tex(crack, 512) DataTexture sample in a TSL material on ' + u.backend + ' (#snap mean ' + u.mean.toFixed(1) + ' sd ' + u.sd.toFixed(1) + ')', JSON.stringify(u));
         }
+        const outS = path.join(tmp, 'p03s.html'); // SKW story modules (ALL3) define their own jobs (geo.scatter, ...): same minified fresh-worker == inline check
+        console.log('[single] real SKW story single-file build (node source/build.js ' + outS + ' --story)');
+        require('child_process').execFileSync(process.execPath, [path.join(D, 'build.js'), outS, '--story'], { stdio: 'pipe' });
+        const { p: sp, c: sc } = await open('[story build]', { file: outS, url: 'http://127.0.0.1:' + PORT + '/__single.html?step&q=LOW&pool=2', timeout: 240000 }); // repo root = desktop layout: src="clkky-opening.js" sits next to the page
+        const s = await evalIn(sp, 'if (G.dead) return { dead: true, errors: G.errors }; return { dead: false, mode: G.pool.mode, list: G.pool.list().map(j => j.name), jobs: await jobs(), errors: G.errors };');
+        await sc.close();
+        check(!s.dead && s.mode === 'workers' && !s.errors.length && (s.jobs || []).length >= 2, 'single: the built SKW story single file boots with the pool, G.errors empty (jobs: ' + (s.list || []).join(', ') + ')', JSON.stringify(s).slice(0, 400));
+        for (const [n, k, bad] of s.jobs || []) check(!bad, 'single: fresh worker == inline for ' + n + ' (' + k + ' cases, minified story build)', bad);
       } else {
         console.log('[single] emulated single file (P01 build + core3 not merged yet): build.js shrinkWgsl + esbuild minify (es2022) + gzip/base64 self-extract, loaded from file://');
         const bs = fs.readFileSync(path.join(D, 'build.js'), 'utf8'), i0 = bs.indexOf('const minWgsl'), i1 = bs.indexOf('return [o, cnt];', i0);
