@@ -12,7 +12,7 @@
 // 헤드리스 SwiftShader · q=LOW · dev.html?mods=all (brand · hazard 포함)
 'use strict';
 const { chromium } = require('playwright');
-const FLAGS = ['--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--autoplay-policy=no-user-gesture-required'];
+const { FLAGS } = require('./flags3'); // 엔진 3 SwiftShader 플래그 (SKW_BACKEND=gl → WebGL2)
 const STEP = `{const dt=.05;G.time+=dt;G.dt=dt;G.frame++;G.lights.length=0;for(const m of G.order)m.update&&m.update(dt);G.mods.people.prepare&&G.mods.people.prepare();}`;
 const only = process.argv.slice(2).filter(a => !a.startsWith('--')), want = k => !only.length || only.includes(k);
 const shotArg = (process.argv.find(a => a.startsWith('--shot=')) || '').slice(7);

@@ -40,7 +40,7 @@
 const fs = require('fs'), path = require('path'), http = require('http'), os = require('os');
 const { chromium } = require('playwright');
 const SRC = __dirname, REPO = path.join(SRC, '..');
-const FLAGS = ['--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--autoplay-policy=no-user-gesture-required'];
+const { FLAGS } = require('./flags3'); // 엔진 3 SwiftShader 플래그 (SKW_BACKEND=gl → WebGL2)
 const G_CRED_LEN = 102; // 크레딧 1배속 길이 (mod_credits K.len = 95 + 4.5 + 2.6 s)
 
 /* ───────── 페이지 안 드라이버 (이 함수 하나가 그대로 페이지에 들어감 — 바깥 변수 없음) ───────── */
@@ -598,7 +598,7 @@ const EXT = !!opt('ext', false); // 1.06 확장 구간 (기본 끔: &ext=0 — 1
 const lit = (src, name) => { const m = src.match(new RegExp(`const ${name}\\s*=\\s*\\[([^\\]]*)\\]`)); return m ? (m[1].match(/'([^']+)'/g) || []).map(x => x.slice(1, -1)) : []; };
 const beatsOf = f => { const src = fs.readFileSync(path.join(SRC, f), 'utf8'), x = EXT ? [] : lit(src, 'XBEATS'); return lit(src, 'BEATS').filter(b => !x.includes(b)); };
 const BEATS = { 1: beatsOf('mod_story.js'), 2: beatsOf('mod_story2.js'), 3: beatsOf('mod_story3.js'), 4: beatsOf('mod_story4.js'), 5: beatsOf('mod_story5.js') };
-const storyMods = () => { const s = fs.readFileSync(path.join(SRC, 'build.js'), 'utf8'), L = n => s.match(new RegExp(`const ${n} = \\[([^\\]]*)\\]`))[1].match(/'([^']+)'/g).map(x => x.slice(1, -1)); const N = L('NAVAL'); return L('ALL').filter(m => !N.includes(m)); };
+const storyMods = () => { const s = fs.readFileSync(path.join(SRC, 'build.js'), 'utf8'), L = n => s.match(new RegExp(`const ${n} = \\[([^\\]]*)\\]`))[1].match(/'([^']+)'/g).map(x => x.slice(1, -1)); const N = L('NAVAL'); return L(s.includes('const ALL3 = [') ? 'ALL3' : 'ALL').filter(m => !N.includes(m)); }; // 엔진 3: ALL3 (dev.html 이 싣는 순서 · 파일 이름) 이 있으면 그것
 // 시간 제한이 있는 관문 (게임초 — 이 시간이 지나면 게임이 스스로 끝냄: 그 전에 제 조건으로 끝나야 함). 소스의 GT 표와 같은 값
 const TIMEOUT = { 3: { toko: 25 }, 4: { landed: 25, arrived: 40 }, 5: { hover1: 25, roof: 30, landed: 25, atDoor: 45 } };
 // 건너뛰기 · 빨리 감기 입력 중 허용: 홈(캠페인 칸)의 Enter · 끝 카드의 '처음 화면' 버튼 (· 예상 밖 일시정지 메뉴의 Enter — 그 자체가 실패)

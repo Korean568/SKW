@@ -17,7 +17,7 @@
 // safe: 어려움에서도 각본은 그대로 — 스토리 5 컷신 · K7 · 끝(면역) · 결말 → 끝 카드 · 스토리 3 위험 장면(맞지 않음) · 스토리 2 · 4 (피해 없음) 오류 없음
 // survive: 어려움에서 봇이 스토리 1 총격전을 끝까지 (ext=0 → 50명에서 끝 · 전사하면 카드의 다시 하기) · 스토리 5 헬기 문 전투(M134 · 움직일 수 없음)는 죽지 않고 · 받은 피해 기록
 const { chromium } = require('playwright');
-const FLAGS = ['--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--autoplay-policy=no-user-gesture-required'];
+const { FLAGS } = require('./flags3'); // 엔진 3 SwiftShader 플래그 (SKW_BACKEND=gl → WebGL2)
 const MODS = 'gpu,sky,post,mesh,fx,audio,i18n,logo,brand,people,guns,arms,hazard,cabin,fps,village,story2,palace,story3,ruins,story4,grounds,story5,story,credits,voice,desktop,touch,en1,en2,en3,en4,en5,enui,enarms';
 const STEP = `{const dt=.05;G.time+=dt;G.dt=dt;G.frame++;G.lights.length=0;for(const m of G.order)m.update&&m.update(dt);G.mods.people.prepare&&G.mods.people.prepare();}`;
 const ARGS = process.argv.slice(2), only = ARGS.filter(a => !a.startsWith('--')), want = k => !only.length || only.includes(k), GOLDW = ARGS.includes('--gold');
