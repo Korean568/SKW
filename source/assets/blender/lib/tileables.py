@@ -153,8 +153,7 @@ def concrete():
     mid = spec(12, 1.6, 6, 90)
     fine = spec(13, .6, 60)
     d1, d2, ids = worley(14, 40)
-    pit = smooth(.28, .1, d1) * (cellrand(ids, 15, 1600) < .35)
-    pit = 1 - smooth(d1, .08, .2) * (cellrand(ids, 15, 1600) < .35)
+    pit = 1 - (1 - smooth(d1, .06, .16)) * (cellrand(ids, 15, 1600) < .3)          # 1 = surface, 0 = inside a small air pit
     stain = smooth(spec(16, 3.0, 1, 8), .6, 1.6)
     t = unit(.55 * low + .3 * mid + .15 * fine, -2.6, 2.6)
     col = ramp(t, [(0, (.40, .395, .375)), (.5, (.53, .52, .495)), (1, (.64, .63, .6))])
@@ -173,8 +172,8 @@ def asphalt():
     fine = spec(23, .5, 80)
     low = spec(24, 2.6, 1, 10)
     wear = smooth(low, .2, 1.8)
-    binder = np.array([.085, .085, .09])
-    sc = .22 + .22 * cellrand(ids, 25, 72 * 72)
+    binder = np.array([.2, .2, .21])
+    sc = .34 + .24 * cellrand(ids, 25, 72 * 72)
     stones = np.stack([sc, sc * .98, sc * .95], -1)
     col = mix(np.broadcast_to(binder, stones.shape).copy(), stones, stone * (.55 + .45 * wear))
     col = tone(col, .9 + .1 * unit(fine) + .12 * wear)
@@ -191,7 +190,7 @@ def dirt():
     p1, p2, pid = worley(34, 64)
     peb = (1 - smooth(p1, .18, .3)) * (cellrand(pid, 35, 4096) < .22)
     t = unit(.5 * low + .3 * mid + .4 * norm(clump), -2.4, 2.4)
-    col = ramp(t, [(0, (.24, .17, .11)), (.5, (.36, .27, .18)), (1, (.47, .37, .26))])
+    col = ramp(t, [(0, (.29, .21, .14)), (.5, (.42, .32, .22)), (1, (.53, .42, .3))])
     pc = .38 + .2 * cellrand(pid, 36, 4096)
     col = mix(col, np.stack([pc, pc * .93, pc * .85], -1), peb * .85)
     damp = smooth(spec(37, 3.0, 1, 6), .4, 1.5)
@@ -207,8 +206,8 @@ def grass():
     dry = smooth(spec(49, 3.0, 1, 6), .5, 1.8)
     gap = smooth(-low, .9, 2.0)
     t = unit(blades, -2.4, 2.4)
-    green = ramp(t, [(0, (.07, .12, .035)), (.55, (.2, .32, .08)), (1, (.38, .5, .16))])
-    straw = ramp(t, [(0, (.2, .17, .08)), (1, (.6, .53, .3))])
+    green = ramp(t, [(0, (.1, .17, .05)), (.55, (.26, .4, .11)), (1, (.44, .57, .2))])
+    straw = ramp(t, [(0, (.25, .21, .1)), (1, (.64, .57, .34))])
     col = mix(green, straw, dry * .75)
     soil = np.broadcast_to(np.array([.2, .15, .1]), col.shape)
     col = mix(col, soil, gap * smooth(-blades, -.5, 1.0) * .8)
@@ -249,7 +248,7 @@ def bark():
     fis = 1 - smooth(ridge, -1.6, .2)
     fine = spec(64, .8, 50, aniso=(1, 3))
     t = unit(.6 * norm(plate) + .5 * ridge + .3 * fine, -2.6, 2.6)
-    col = ramp(t, [(0, (.13, .1, .08)), (.45, (.25, .2, .16)), (1, (.4, .35, .3))])
+    col = ramp(t, [(0, (.17, .135, .11)), (.45, (.31, .26, .21)), (1, (.47, .42, .36))])
     moss = smooth(spec(65, 2.2, 1, 20) + .6 * ridge, 1.6, 2.6)
     col = mix(col, np.broadcast_to(np.array([.2, .26, .1]), col.shape), moss * .45)
     col = tone(col, 1 - .55 * fis * (1 - plate * .5))
@@ -278,9 +277,9 @@ def canvas():
     fib = spec(72, .6, 100, aniso=(1, 4))
     low = spec(73, 2.6, 1, 10)
     blot = smooth(spec(74, 2.8, 1, 8), .7, 1.9)
-    t = unit(.45 * h + .1 * fib + .25 * low, -.3, 1.1)
+    t = unit(.55 * h + .12 * fib + .1 * low, -.3, 1.1)
     col = ramp(t, [(0, (.27, .26, .19)), (.5, (.4, .385, .3)), (1, (.5, .48, .39))])
-    col = tone(col, 1 - .22 * blot)
+    col = tone(col, 1 - .12 * blot)
     rough = np.clip(.9 + .04 * fib - .03 * blot, 0, 1)
     return col, rough, np.zeros_like(rough), h * 1.4 + .15 * fib
 
@@ -319,15 +318,15 @@ def plaster():
 
 def marble():
     u, v = grid()
-    T = spec(101, 2.4, 1, 24) * 1.6 + spec(102, 1.8, 2, 40) * .5
-    vein = 1 - smooth(np.abs(np.sin(2 * math.pi * (2 * u + 1 * v) + T * 2.2)), .0, .09)
-    T2 = spec(103, 2.2, 1, 30) * 2.0
-    vein2 = (1 - smooth(np.abs(np.sin(2 * math.pi * (1 * u - 3 * v) + T2 * 2.0)), .0, .05)) * .55
+    T = spec(101, 3.2, 1, 6) * 1.3 + spec(102, 2.2, 3, 20) * .22
+    vein = 1 - smooth(np.abs(np.sin(math.pi * (2 * u + 1 * v) + T * .9)), .0, .1)
+    T2 = spec(103, 3.0, 1, 8) * 1.2 + spec(106, 2.0, 4, 24) * .2
+    vein2 = (1 - smooth(np.abs(np.sin(math.pi * (2 * u - 4 * v) + T2 * .8)), .0, .05)) * .6
     cloud = spec(104, 2.6, 1, 16)
     t = unit(cloud, -2.6, 2.6)
     col = ramp(t, [(0, (.78, .775, .76)), (.6, (.87, .865, .85)), (1, (.93, .925, .91))])
     vc = np.broadcast_to(np.array([.42, .43, .45]), col.shape)
-    col = mix(col, vc, np.maximum(vein, vein2) * (.65 + .35 * unit(spec(105, 1.6, 2, 30))))
+    col = mix(col, vc, np.maximum(vein, vein2) * (.75 + .25 * unit(spec(105, 1.6, 2, 30))))
     h = cloud * .2 - .4 * vein
     rough = np.clip(.2 + .05 * unit(cloud) + .08 * vein, 0, 1)
     return col, rough, np.zeros_like(rough), h
@@ -337,7 +336,7 @@ def fabric():
     h, over = _weave(128, twill=True, seed=111)
     fuzz = spec(112, .4, 120)
     low = spec(113, 2.6, 1, 10)
-    t = unit(.55 * h + .15 * fuzz + .2 * low, -.4, 1.2)
+    t = unit(.6 * h + .15 * fuzz + .08 * low, -.4, 1.2)
     col = ramp(t, [(0, (.3, .31, .33)), (.5, (.42, .43, .45)), (1, (.52, .53, .55))])
     rough = np.clip(.93 + .03 * fuzz, 0, 1)
     return col, rough, np.zeros_like(rough), h * 1.2 + .1 * fuzz
@@ -347,12 +346,12 @@ def metal():
     brush = spec(121, .8, 40, None, aniso=(1, 30))
     scr = sum(np.maximum(spec(122 + i, .3, 60, None, aniso=(1, 60), angle=a) - 2.4, 0) for i, a in enumerate((8, 35, 70, 115, 160)))
     low = spec(128, 2.6, 1, 10)
-    grime = smooth(low, .3, 1.8)
+    grime = smooth(low, .6, 2.2)
     r1, r2, rid = worley(129, 10)
-    rust = (1 - smooth(r1 + .25 * spec(130, 1.8, 4, 60), .1, .32)) * (cellrand(rid, 131, 100) < .18)
+    rust = (1 - smooth(r1 + .25 * spec(130, 1.8, 4, 60), .1, .28)) * (cellrand(rid, 131, 100) < .12)
     base = np.broadcast_to(np.array([.56, .57, .58]), brush.shape + (3,)).copy()
     col = tone(base, .92 + .05 * brush + .25 * np.minimum(scr, 1))
-    col = mix(col, col * np.array([.55, .53, .5]), grime * .6)
+    col = mix(col, col * np.array([.62, .6, .57]), grime * .35)
     rc = ramp(unit(spec(132, 1.2, 8, 100)), [(0, (.22, .1, .04)), (1, (.48, .25, .1))])
     col = mix(col, rc, rust)
     metal_ = np.clip(1 - rust - .3 * grime, 0, 1)

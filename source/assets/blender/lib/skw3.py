@@ -918,7 +918,7 @@ def bake(kit, res=None, ao_spp=16, edge_r=.0012, cav_d=.004, ao_d=.03, scale=1.0
     Replaces the procedural materials with ONE glTF material '<name>_mat' (+ plain non-baked ones).
     For large assets pass edge_r/cav_d/ao_d in metres of that asset (e.g. .01/.03/.4 for a building) and scale≈.05.
     orm_soften = [1 2 1] blur passes per 1k of map size on the ORM map (sub-texel roughness noise is invisible but costs
-    WebP bytes: k2 at 2k drops ~40 %); 0 = off."""
+    WebP bytes: k2 ORM at 2k 213 -> 171 KB); 0 = off."""
     t0 = time.time()
     sc = kit.scene
     _cycles(sc)
@@ -1062,8 +1062,10 @@ def empties(kit):
 
 
 def lod1(kit, target=2000, min_island=.0075):
-    """add node 'lod1': every LOD0 mesh joined, tiny islands dropped, collapse-decimated to ~target tris; same
-    material/UVs (no extra textures).  The root then has 'lod0' (all LOD0 nodes) and 'lod1'; renderers show one."""
+    """add node '<name>_lod1' (arms.md §8.4 "LODs as *_lod1"): every LOD0 mesh joined in its rest pose, tiny islands
+    dropped, collapse-decimated to ~target tris; same material/UVs (no extra textures), no moving parts.
+    The root then holds '<name>_lod0' (body + every moving-part node), '<name>_lod1' and the pt_* empties;
+    renderers show one of the two groups (NPCs / props far away: lod1)."""
     sc = kit.scene
     src = [o for o in kit.meshes()]
     dg = bpy.context.evaluated_depsgraph_get()
@@ -1088,8 +1090,8 @@ def lod1(kit, target=2000, min_island=.0075):
         if d < min_island: kill.extend(isl)
     bmesh.ops.delete(bm, geom=list(set(kill)), context='FACES')
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=.00015)
-    me = bpy.data.meshes.new('lod1_mesh'); bm.to_mesh(me); bm.free()
-    ob = bpy.data.objects.new('lod1', me); sc.collection.objects.link(ob)
+    me = bpy.data.meshes.new(kit.id + '_lod1_mesh'); bm.to_mesh(me); bm.free()
+    ob = bpy.data.objects.new(kit.id + '_lod1', me); sc.collection.objects.link(ob)
     ob.data.materials.clear()
     for m in src[0].data.materials: ob.data.materials.append(m)
     for p in me.polygons: p.use_smooth = True
@@ -1099,7 +1101,7 @@ def lod1(kit, target=2000, min_island=.0075):
         m = ob.modifiers.new('dec', 'DECIMATE'); m.decimate_type = 'COLLAPSE'; m.ratio = max(.02, target / cur * .97); m.use_collapse_triangulate = True
         apply_mods(ob); cur = kit.tris([ob])
     me.use_auto_smooth = True; me.auto_smooth_angle = math.radians(40)
-    g0 = bpy.data.objects.new('lod0', None); sc.collection.objects.link(g0); g0.parent = kit.root
+    g0 = bpy.data.objects.new(kit.id + '_lod0', None); sc.collection.objects.link(g0); g0.parent = kit.root
     for ch in list(kit.root.children):
         if ch is g0 or ch.type == 'EMPTY' and ch.name.startswith('pt_'): continue
         w = ch.matrix_world.copy(); ch.parent = g0; ch.matrix_world = w
@@ -1139,7 +1141,8 @@ def turntable(kit, prefix, size=512, spp=None, views=None, light=1.0):
     try: sc.view_settings.look = 'AgX - Medium High Contrast'
     except Exception: pass
     mn, mxv = Vector((1e9,) * 3), Vector((-1e9,) * 3)
-    shown = [o for o in kit.meshes() if not (o.name == 'lod1' or o.name.startswith('lod1'))]
+    show1 = os.environ.get('SKW3_SHOW_LOD1') == '1'
+    shown = [o for o in kit.meshes() if o.name.endswith('_lod1') == show1]
     for o in kit.meshes():
         o.hide_render = o not in shown
     for o in shown:
@@ -1204,16 +1207,16 @@ def turntable(kit, prefix, size=512, spp=None, views=None, light=1.0):
 # ──────────────────────────────────────────── standard finalize ────────────────────────────────────────────
 def stats(kit):
     """the line make.js reads: tris (LOD0 only), nodes, empties (engine frame), maps, games, budget"""
-    lod1_tris = kit.tris([o for o in kit.meshes() if o.name == 'lod1'])
+    lod1_tris = kit.tris([o for o in kit.meshes() if o.name.endswith('_lod1')])
     st = dict(name=kit.id, tris=kit.tris() - lod1_tris, tris_lod1=lod1_tris or None, res=kit.res, games=kit.games,
               budget=dict(tris=HDR['tris'], mb=HDR['mb']), maps=HDR['maps'],
               nodes=sorted(o.name for o in kit.scene.objects if not o.name.startswith('__')),
               empties={k: list(v) for k, v in kit.empties.items()}, pivots={k: list(v) for k, v in kit.pivots.items() if not k.startswith('__')},
-              seconds=round(time.time() - kit.t0, 1), skw3=VERSION)
+              seconds=round(time.time() - kit.t0, 1), skw3=VERSION, blender=bpy.app.version_string)
     return st
 
 
-def run(kit, bake_kw=None, lod=None, turntable_kw=None, skins=False):
+def run(kit, bake_kw=None, lod=None, turntable_kw=None, skins=False, before_turntable=None):
     """unwrap -> bake -> empties -> (lod1) -> export <out>/<name>.glb -> <out>/<name>.stats.json -> (turntable).
     bake_kw=False keeps the script's own materials and UVs (no unwrap, no bake)."""
     out = ARGS['out'] or os.path.join(os.getcwd(), 'out')
@@ -1228,6 +1231,7 @@ def run(kit, bake_kw=None, lod=None, turntable_kw=None, skins=False):
     st = stats(kit); st['raw_bytes'] = os.path.getsize(glb)
     if ARGS['turntable']:
         os.makedirs(ARGS['turntable'], exist_ok=True)
+        if before_turntable: before_turntable()
         st['turntable'] = turntable(kit, os.path.join(ARGS['turntable'], kit.id), **(turntable_kw or {}))
     with open(os.path.join(out, kit.id + '.stats.json'), 'w') as f: json.dump(st, f, indent=1)
     print('SKW3_STATS ' + json.dumps(st), flush=True)

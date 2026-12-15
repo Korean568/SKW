@@ -67,4 +67,4 @@ g.cyl('vol', (0, .1222, .0005), (0, .1305, .0005), .0058, 'polymer', segs=20, be
 g.anchor('antenna_tip', (0, .1905, -.024))
 g.anchor('speaker', (HX, .0, -.002))
 g.finish()
-K.run(g)
+K.run(g, lod=dict(target=500))      # radio_lod1: one static mesh in the rest pose for NPCs / props beyond the detail range (arms.md §8.1)

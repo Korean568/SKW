@@ -198,4 +198,4 @@ g.anchor('gl', (0, .118, .06))
 g.anchor('butt', (0, .05, -.3))
 
 g.finish()
-K.run(g)
+K.run(g, lod=dict(target=1800))      # k2_lod1: one static mesh in the rest pose for NPCs / props beyond the detail range (arms.md §8.1)

@@ -48,9 +48,12 @@ node source/assets/check.js common/k2      # just one
 
 - Author in the **engine frame**: metres, +X = left (port), +Y up, +Z forward. `skw3.g2b` maps to Blender (x, −z, y);
   the exporter (`export_yup`) writes the engine frame back. Origin = gameplay pivot (guns: right-fist grip centre).
-- Root node = the asset name (`k2`). Static mesh = node `body`. A **moving part** `<node>` is an EMPTY at its pivot with an
-  identity mesh child `<node>_mesh` (rotate/translate the EMPTY; meshopt quantisation may rewrite mesh-node TRS, never the
-  empty's). Sockets / gameplay anchors are EMPTY nodes `pt_<name>` under the root.
+- Root node = the asset name (`k2`). Static mesh = node `body`. With a LOD (`K.run(g, lod=dict(target=N))`) the root holds
+  `<name>_lod0` (body + every moving-part node), `<name>_lod1` (one static mesh in the rest pose, same material, no moving
+  parts) and the `pt_*` empties; show one of the two groups (arms.md §8.1: NPCs beyond 6 m and props beyond 4 m use lod1).
+- A **moving part** `<node>` is an EMPTY at its pivot with an identity mesh child `<node>_mesh` (rotate/translate the
+  EMPTY; meshopt quantisation may rewrite mesh-node TRS, never the empty's). Sockets / gameplay anchors are EMPTY nodes
+  `pt_<name>` (identity rotation: engine +Z = the shot direction) — always direct children of the root.
 - Guns: `pt_mz pt_h2 pt_eye_rear pt_eye_front pt_mount pt_gl pt_butt` = `G.gunModels[id].pt`
   (`eye: [sightY, zRear, zFront]` → `pt_eye_rear = (0, sightY, zRear)`, `pt_eye_front = (0, sightY, zFront)`;
   `butt` is a z value: only `pt_butt.z` is checked; `r` is a radius, no empty). Keys missing from `pt` have no empty
@@ -66,6 +69,9 @@ node source/assets/check.js common/k2      # just one
 | `common/syr` | tkw | 1k | `plunger` (+Z up to ~.09 to inject), `liquid` (scale Z; pivot = its front end); glass barrel = KHR transmission | gun set + `pt_c` |
 | `common/radio` | tkw skw | 1k | `knob` (about +Y), `ptt` (press +Z ~1.5 mm); origin = LEFT-fist centre | `pt_antenna_tip pt_speaker` |
 | `common/muzzle_cards` | tkw skw | 512 | `star0 star1 star2`: one flash each (front star card + 2 crossed side cards); origin = muzzle, +Z forward; material `muzzle_flash` = RGBA atlas (alpha = coverage), emissive, double-sided, BLEND | — |
+
+LOD1 (`<name>_lod1`): k2 ≈ 1.75k, akm ≈ 1.8k, k5 ≈ 0.9k, radio ≈ 0.5k triangles (the sidecar has `tris_lod1`); syr and
+muzzle_cards have none. Exact triangle counts and bytes are in each sidecar `<name>.json`.
 
 Tileables `tex/common/{concrete,asphalt,dirt,grass,rock,bark,canvas,wood,plaster,marble,fabric,metal}_{c,orm}.webp`
 (512², seamless; detail normals come from the pool's `tex.gen`). Load with `G.assets.tex('common/concrete_c')`.

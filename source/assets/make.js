@@ -10,6 +10,7 @@ function gltfTransform() { // $GLTF_TRANSFORM → tools/node_modules/.bin → $S
   for (const f of c) if (f && fs.existsSync(f)) return f;
   throw new Error('gltf-transform 없음: GLTF_TRANSFORM 을 정하거나 npm i @gltf-transform/cli');
 }
+function gtVersion() { try { const bin = gltfTransform(), p = path.join(path.dirname(fs.realpathSync(bin)), '..', 'package.json'); return JSON.parse(fs.readFileSync(p, 'utf8')).version; } catch (e) { return '?'; } } // @gltf-transform/cli 버전 (사이드카 기록용)
 function header(file) { // 스크립트 머리 줄: # games: tkw skw · # budget: <tris> <MB> · # maps: 512|1k|2k
   const h = { games: ['tkw', 'skw'], tris: null, mb: null, maps: 1024 };
   for (const ln of fs.readFileSync(file, 'utf8').split('\n').slice(0, 40)) {
@@ -40,12 +41,12 @@ function glbStats(file) { // 노드 · 빈 노드 위치 (월드 = 엔진 좌표
   N.forEach((n, i) => (n.children || []).forEach(c => { par[c] = i; }));
   const local = n => n.matrix ? n.matrix.slice() : M4.trs(n.translation, n.rotation, n.scale), W = [];
   const world = i => W[i] || (W[i] = par[i] < 0 ? local(N[i]) : M4.mul(world(par[i]), local(N[i])));
-  const under = (i, name) => { for (let k = i; k >= 0; k = par[k]) if (N[k].name === name) return true; return false; };
+  const under = (i, suf) => { for (let k = i; k >= 0; k = par[k]) if ((N[k].name || '').endsWith(suf)) return true; return false; }; // <name>_lod1 (arms.md §8.4)
   const r5 = v => v.map(x => Math.round(x * 1e5) / 1e5 + 0);
   let tris = 0, tris1 = 0; const mn = [1e9, 1e9, 1e9], mx = [-1e9, -1e9, -1e9], empties = {}, pivots = {};
   N.forEach((n, i) => {
     if (n.mesh === undefined) { if (par[i] >= 0) (n.name.startsWith('pt_') ? empties : pivots)[n.name] = r5(M4.pt(world(i), [0, 0, 0])); return; }
-    const lod1 = under(i, 'lod1');
+    const lod1 = under(i, '_lod1');
     for (const p of j.meshes[n.mesh].primitives) {
       const t = p.indices !== undefined ? j.accessors[p.indices].count / 3 : j.accessors[p.attributes.POSITION].count / 3;
       if (lod1) tris1 += t; else tris += t;
@@ -53,7 +54,7 @@ function glbStats(file) { // 노드 · 빈 노드 위치 (월드 = 엔진 좌표
       for (const c of [0, 1, 2, 3, 4, 5, 6, 7]) { const q = M4.pt(world(i), [c & 1 ? a.max[0] : a.min[0], c & 2 ? a.max[1] : a.min[1], c & 4 ? a.max[2] : a.min[2]]); for (let k = 0; k < 3; k++) { mn[k] = Math.min(mn[k], q[k]); mx[k] = Math.max(mx[k], q[k]); } }
     }
   });
-  const pv = pivots; delete pv.lod0;
+  const pv = pivots; for (const k of Object.keys(pv)) if (k.endsWith('_lod0')) delete pv[k];
   return { bytes: g.bytes, sha256: g.sha256, tris: Math.round(tris), tris_lod1: tris1 ? Math.round(tris1) : undefined, nodes: N.map(n => n.name).filter(Boolean).sort(), empties, pivots: pv, bbox: { min: r5(mn), max: r5(mx) }, ext: j.extensionsUsed || [], images: (j.images || []).map(im => ({ name: im.name, mime: im.mimeType, bytes: im.bufferView !== undefined ? j.bufferViews[im.bufferView].byteLength : 0 })), roots: (j.scenes[j.scene || 0].nodes || []).map(i => N[i]), json: j, bin: g.bin };
 }
 
@@ -68,7 +69,7 @@ function scripts(target) { // 'common/k2' · 'common' · 'all' → [{game, name,
 
 function blender(script, args, heavy = true) { // Blender 4.0 헤드리스 (h 무거운 일 자물쇠 · 2 슬롯 중 1)
   const env = { ...process.env, PYTHONPATH: PYDEPS + (process.env.PYTHONPATH ? path.delimiter + process.env.PYTHONPATH : '') };
-  const cmd = ['blender', '-b', '--factory-startup', '--python-use-system-env', '--python', script, '--', ...args];
+  const cmd = ['blender', '-b', '--factory-startup', '--python-use-system-env', '--python-exit-code', '1', '--python', script, '--', ...args]; // exit code 1 on a Python exception (Blender -b exits 0 otherwise)
   const h = heavy && process.env.SKW3_NOLOCK !== '1' ? which('h') : null;
   const t0 = Date.now(), r = spawnSync(h || cmd[0], h ? cmd : cmd.slice(1), { env, encoding: 'utf8', maxBuffer: 256 << 20 });
   const outp = (r.stdout || '') + (r.stderr || ''), m = /^SKW3_STATS (.+)$/m.exec(outp);
@@ -86,12 +87,12 @@ function optimize(raw, out, maps) { // meshopt + WebP + --texture-size · 이름
 function sidecar(it, hdr, st, extra) { // <name>.json: sha256 · tris · bytes · empties · games (build.js 가 games 를 읽음)
   const o = { name: it.id, games: hdr.games, sha256: st.sha256, bytes: st.bytes, tris: st.tris };
   if (st.tris_lod1) o.tris_lod1 = st.tris_lod1;
-  Object.assign(o, { maps: hdr.maps, budget: { tris: hdr.tris, mb: hdr.mb }, empties: st.empties, pivots: st.pivots, nodes: st.nodes, bbox: st.bbox, src: path.relative(REPO, it.file).split(path.sep).join('/'), tools: { blender: '4.0', 'gltf-transform': '4.5.1', skw3: (extra && extra.skw3) || 1 } });
+  Object.assign(o, { maps: hdr.maps, budget: { tris: hdr.tris, mb: hdr.mb }, empties: st.empties, pivots: st.pivots, nodes: st.nodes, bbox: st.bbox, src: path.relative(REPO, it.file).split(path.sep).join('/'), tools: { blender: (extra && extra.blender) || '?', 'gltf-transform': gtVersion(), skw3: (extra && extra.skw3) || 1 } });
   return JSON.stringify(o, null, 1).replace(/\[\n\s+(-?[\d.e-]+),\n\s+(-?[\d.e-]+),\n\s+(-?[\d.e-]+)\n\s+\]/g, '[$1, $2, $3]') + '\n';
 }
 
 function makeOne(it, o) {
-  const hdr = header(it.file), tmp = path.join(TMP, it.game, it.name); fs.mkdirSync(tmp, { recursive: true });
+  const hdr = header(it.file), tmp = path.join(TMP, it.game, it.name + '-' + process.pid); fs.mkdirSync(tmp, { recursive: true }); // pid: two make.js runs never share a scratch dir
   const args = [tmp]; if (o.turntable) args.push('--turntable', SHOTS); if (o.fast) args.push('--fast');
   console.log(`make ${it.id}  (maps ${hdr.maps} · games ${hdr.games.join(' ')} · budget ${hdr.tris ?? '-'} tris ${hdr.mb ?? '-'} MB)`);
   const r = blender(it.file, args);
@@ -106,7 +107,7 @@ function makeOne(it, o) {
 }
 
 async function makeTex(o) { // 타일 텍스처: blender/lib/tileables.py (numpy, 주기 노이즈) → PNG → WebP (sharp) → tex/common/<name>_{c,orm}.webp
-  const sharp = require('sharp'), tmp = path.join(TMP, 'tex'); fs.mkdirSync(tmp, { recursive: true });
+  const sharp = require('sharp'), tmp = path.join(TMP, 'tex-' + process.pid); fs.mkdirSync(tmp, { recursive: true });
   const r = blender(path.join(BL, 'lib', 'tileables.py'), [tmp, ...(o.fast ? ['--fast'] : []), '--nostats']);
   const dir = path.join(A, 'tex', 'common'); fs.mkdirSync(dir, { recursive: true });
   const pngs = fs.readdirSync(tmp).filter(f => /_(c|orm)\.png$/.test(f)).sort(); let tot = 0;

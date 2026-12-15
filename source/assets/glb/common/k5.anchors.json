@@ -4,7 +4,7 @@
   "src": "source/mod_guns.js:249",
   "find": "R.k5 = D("
  },
- "nodes": ["k5", "body", "slide", "slide_mesh", "mag", "mag_mesh", "hammer", "hammer_mesh", "trigger", "trigger_mesh"],
+ "nodes": ["k5", "body", "slide", "slide_mesh", "mag", "mag_mesh", "hammer", "hammer_mesh", "trigger", "trigger_mesh", "k5_lod0", "k5_lod1"],
  "empties": {
   "pt_mz": {
    "v": [0, 0.045, 0.16]
