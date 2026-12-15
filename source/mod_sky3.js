@@ -2,7 +2,7 @@
 { // SKY3 (P07, DESIGN §2.1) — TSL port of mod_sky + core skyBase / fogAt / cloudVis: atmosphere · sun · moon with phase · stars · Milky Way · cirrus · volumetric cumulus (½–¼ res ray-march RT) · 2D cloud layer (t1) · cloud shadow map (in the sun colorNode) · far ground · scene.fogNode · PMREM environment
   const T3 = THREE3, {
     Fn, uniform, float, vec2, vec3, vec4, texture, texture3D, pmremTexture, screenUV, positionLocal, positionWorld, cameraPosition, cameraProjectionMatrix, modelViewMatrix, output,
-    Loop, If, Break, select, mix, smoothstep, clamp, saturate, step, fwidth, exp, pow, dot, cross, normalize, length, max, min, abs, fract, floor, sqrt, sin,
+    Loop, If, Break, select, mix, smoothstep, clamp, saturate, step, fwidth, exp, pow, dot, cross, normalize, length, max, min, abs, fract, floor, sqrt, sin, uint, floatBitsToUint,
   } = T3.TSL;
   const GU = G.U; // core3 shared uniforms: sunDir / sunCol = the LIGHT (sun by day, moon at night) · fogDen · haze · cloud · wind · time · cmap
   const U = { // sky3 uniforms (written in prepare / onQuality, never re-created)
@@ -10,7 +10,7 @@
     cb: uniform(1000), ct: uniform(2000), cov: uniform(.5), story: uniform(1), mist: uniform(0), mistH: uniform(40), // cloud base (m) · thickness (m) · .85·cloud^.7 · far ground on · G.env.mist (/m, 0 = old look) · G.env.mistH (m)
     cam: uniform(new T3.Vector3(0, 40, -200)), cf: uniform(new T3.Vector3(0, 0, 1)), cr: uniform(new T3.Vector3(1, 0, 0)), cu: uniform(new T3.Vector3(0, 1, 0)), // main camera: position · forward · right·tan(fovX/2) · up·tan(fovY/2)
     steps: uniform(0), taps: uniform(2), tapD: uniform(90), tapW: uniform(1), jit: uniform(0), march: uniform(0), ctx: uniform(new T3.Vector2(.25, .25)), // march steps · sun taps · tap spacing (m) · tap weight · temporal jitter · march RT on · 1 / RT size
-    lightCol: uniform(new T3.Vector3(1, 1, 1)), farZ: uniform(1 - 1e-6), // G.sunLight colour × intensity (its colorNode) · clip z / w of the sky (far plane: standard ≈ 1, reversed ≈ 0)
+    lightCol: uniform(new T3.Vector3(1, 1, 1)), farZ: uniform(1), // G.sunLight colour × intensity (its colorNode) · clip z / w of the sky: exactly the far plane (z = w standard, 0 reversed: not clipped, passes LessEqual / GreaterEqual only where the cleared depth is left · an epsilon here drew the sky over real geometry in the last few–25 % of the view range)
     pf: uniform(new T3.Vector3(0, 0, 1)), pr: uniform(new T3.Vector3(1, 0, 0)), pu: uniform(new T3.Vector3(0, 1, 0)), hist: uniform(0), // t ≥ 8 reprojection: previous frame's cf / cr / cu · history valid
   };
   const hash21 = Fn(([p]) => { const q = fract(p.mul(vec2(123.34, 456.21))).toVar(); q.addAssign(dot(q, q.add(45.32))); return fract(q.x.mul(q.y)); });
@@ -48,9 +48,11 @@
     const v = P.sub(cam), d = length(v), cy = max(cam.y, 0), hf = hInt(cy, v.y, float(1200)), mf = hInt(cy, v.y, U.mistH);
     return exp(vec3(.8, 1, 1.3).mul(GU.fogDen.mul(GU.haze.mul(2).add(1)).mul(d).mul(hf).add(U.mist.mul(d).mul(mf))).negate());
   });
-  const fogAt = Fn(([col, P]) => { // atmospheric perspective of a surface colour at world P seen from the current render camera (scene.fogNode)
+  const fin = x => select(floatBitsToUint(x).bitAnd(uint(0x7fffffff)).greaterThan(uint(0x7f800000)), float(0), clamp(x, 0, 40)); // NaN → 0 by its bit pattern (core.js rule: relaxed / fast math need not make min / clamp filter NaN) · else 0 … 40
+  const fogAt = Fn(([col, P]) => { // atmospheric perspective of a surface colour at world P seen from the current render camera (scene.fogNode: the last stage of every fog material → no NaN reaches TRAA history / bloom)
     const rd = normalize(P.sub(cameraPosition)), T = fogT(P, cameraPosition);
-    return clamp(col.mul(T).add(skyBase(normalize(vec3(rd.x, abs(rd.y).mul(.25).add(.015), rd.z))).mul(T.oneMinus())), 0, 40);
+    const c = col.mul(T).add(skyBase(normalize(vec3(rd.x, abs(rd.y).mul(.25).add(.015), rd.z))).mul(T.oneMinus())).toVar();
+    return vec3(fin(c.x), fin(c.y), fin(c.z));
   });
   const cloudVis = Fn(([P]) => { // light reaching P through the clouds: 1 … .22 · 1 without a map (t1–t2) · low light → the average 1 − .45·cloud (shadows kilometres long)
     const m = GU.cmap, t = mapT.sample(P.xz.sub(m.xy).mul(m.z).add(.5)).level(0).r;
@@ -225,7 +227,7 @@
   const envMat = new T3.MeshBasicNodeMaterial({ side: T3.BackSide, depthWrite: false, depthTest: false, fog: false }); envMat.name = 'sky3.env'; envMat.lights = false; envMat.colorNode = envFrag;
   const envScene = new T3.Scene(), envCubes = {}, cubeCam = new T3.CubeCamera(.1, 100, null); envScene.add(new T3.Mesh(new T3.SphereGeometry(10, 32, 16), envMat));
   const st = { pmrem: 0, pmremMs: 0, march: 0, map: 0, rp: 0, key: '' }; // G.sky3.stats: PMREM regenerations · last regeneration ms · march / map / reprojection frames
-  let pmrem = null, pmremRT = null, envN = 64, envKey = '', envT = -1e9, envF = -1e9, envForce = 1, mapN = 0, ready = 0, rp = 0; const pc = new T3.Vector3(); // rp = temporal reprojection on (t ≥ 8 with the march) · pc = previous camera position
+  let pmrem = null, pmremRT = null, envN = 64, envKey = '', envT = -1e9, envF = -1e9, envForce = 1, mapN = 0, ready = 0, rp = 0, volGen = 0; const pc = new T3.Vector3(); // rp = temporal reprojection on (t ≥ 8 with the march) · pc = previous camera position
   const cube = n => envCubes[n] || (envCubes[n] = new T3.CubeRenderTarget(n, { type: T3.HalfFloatType, generateMipmaps: false, depthBuffer: false })); // one capture target per size (tier changes only)
   const moonDir = () => { const M = G.env.moon || G.tkwMap && G.tkwMap.moon, d = M && M.dir || [-.45, .62, .5], k = Math.hypot(d[0], d[1], d[2]) || 1; return [d[0] / k, d[1] / k, d[2] / k]; }; // same rule as core3 syncEnv
   const keyOf = () => { const e = G.env, c = G.sun.col, m = moonDir(), r = (x, k) => Math.round((+x || 0) * k); return [r(e.sunEl, 4), r(e.sunAz, 2), r(e.haze, 100), r(e.cloud, 100), r(c[0] + c[1] + c[2], 20), r(m[0], 50), r(m[1], 50), r(m[2], 50), G.mode, envN].join(','); }; // what the PMREM depends on (quantised)
@@ -266,23 +268,23 @@
       if (!G.scene.background && !G.scene.backgroundNode) G.scene.background = new T3.Color(0, 0, 0); // core3's default gradient is not needed: the sky mesh covers every empty pixel
       G.scene.fogNode = fogNode;
       if (G.sunLight) G.sunLight.colorNode = lightNode;
-      U.farZ.value = G.revZ ? 1e-6 : 1 - 1e-6;
-      try { if (G.pool && G.pool.vol) { const t = await G.pool.vol(); if (t) volT.value = t; } } catch (e) { G.err && G.err('[sky3] vol ' + (e && e.message || e)); }
+      U.farZ.value = G.revZ ? 0 : 1;
+      try { if (G.pool && G.pool.vol) { const g = ++volGen, t = await G.pool.vol(); if (t && g === volGen) volT.value = t; } } catch (e) { G.err && G.err('[sky3] vol ' + (e && e.message || e)); }
       mod.onQuality(G.Q, 1); sync();
       const R = G.R; if (!R) return;
       pmrem = new T3.PMREMGenerator(R);
-      envKey = keyOf(); regen(); G.setEnvNode(pmremTexture(pmremRT.texture)); // before the warm-up: every material compiles with this environment node once
+      regen(); G.setEnvNode(pmremTexture(pmremRT.texture)); envForce = 1; envT = envF = -1e9; // before the warm-up: every material compiles with this environment node once · this capture saw core3's G.U defaults (no syncEnv yet) → no key, no throttle: the first compute regenerates from the synced env
       runPass(R => { R.setRenderTarget(mapRT); mapQ.render(R); R.setRenderTarget(cloudRT); marchQ.render(R); R.setRenderTarget(histA); resolveQ.render(R); R.setRenderTarget(histB); copyQ.render(R); }); ready = 1; // compile every pass at boot (no compiles mid-play)
     },
     onQuality(Q, boot) { // per tier, uniforms only (no program changes): march steps / taps / RT scale · cloud shadow map size · env capture size · pool volume size
       Q = Q || G.Q || {}; const n0 = Q.cloudSteps | 0, hi = (Q.level | 0) >= 2;
       U.steps.value = n0; U.march.value = n0 > 0 ? 1 : 0; U.taps.value = hi ? 4 : 2; U.tapD.value = hi ? 45 : 90; U.tapW.value = hi ? .4 : 1;
       rp = n0 > 0 && (Q.tier | 0) >= 8 ? 1 : 0; cloudT.value = rp ? histA.texture : cloudRT.texture; U.hist.value = 0; // C3: reprojection only on t ≥ 8
-      U.farZ.value = G.revZ ? 1e-6 : 1 - 1e-6;
+      U.farZ.value = G.revZ ? 0 : 1;
       mapN = Q.cloudMap | 0;
       if (mapN) { if (mapRT.width !== mapN) mapRT.setSize(mapN, mapN); G.setCloudMap(mapT, 16000); } else G.setCloudMap(null, 16000);
       const n = Math.min(256, Math.max(32, Q.envRes | 0 || 64)); if (n !== envN) { envN = n; envForce = 1; } // PMREMGenerator works at ≥ 256 anyway (MIN_SIZE): captures above it buy nothing
-      if (!boot && G.pool && G.pool.vol) G.pool.vol().then(t => { if (t) volT.value = t; }, () => { });
+      if (!boot && G.pool && G.pool.vol) { const g = ++volGen; G.pool.vol(G.pool.volSize ? G.pool.volSize(Q) : 0).then(t => { if (t && g === volGen) volT.value = t; }, () => { }); } // only the latest tier's volume lands (a slow 128³ job resolving after a cached 64³ one is dropped)
       mod.onResize();
     },
     onResize() { // march RT = render size ÷ Q.cloudDiv
