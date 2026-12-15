@@ -15,7 +15,7 @@
 // shots: 홈 · 캠페인 칸 · 확인 · 온라인 안내 · 장 넘김 카드 · 크레딧 로고 · 엔딩을 본 홈 · 캠페인 칸(난이도) · 홈에서 연 크레딧 스크린숏 (deviceScaleFactor 1, --shots 폴더에 — 저장소 안에 두지 말 것)
 const fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
-const FLAGS = ['--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--autoplay-policy=no-user-gesture-required'];
+const { FLAGS } = require('./flags3'); // 엔진 3 SwiftShader 플래그 (SKW_BACKEND=gl → WebGL2)
 const MODS = 'gpu,sky,post,mesh,fx,audio,i18n,logo,brand,people,guns,arms,hazard,cabin,fps,village,story2,palace,story3,ruins,story4,grounds,story5,story,credits,voice,desktop,touch,en1,en2,en3,en4,en5,enui,enarms,ennet';
 const STEP = `{const dt=.05;G.time+=dt;G.dt=dt;G.frame++;G.lights.length=0;for(const m of G.order)m.update&&m.update(dt);G.mods.people.prepare&&G.mods.people.prepare();}`;
 const args = process.argv.slice(2), only = args.filter(a => !a.startsWith('--'));

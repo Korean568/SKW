@@ -1,0 +1,16 @@
+'use strict'; // 엔진 3 시험 공용 Chromium 플래그 (P05) — 모든 verify_*.js 가 한 줄로 씀: const { FLAGS } = require('./flags3'); (온라인 시험은 NET_FLAGS)
+const fs = require('fs'), path = require('path');
+const backend = /^(gl|webgl2?)$/i.test(process.env.SKW_BACKEND || '') ? 'gl' : 'webgpu'; // SKW_BACKEND=gl → 시험 전체를 WebGL2 로 (WebGPU 끔)
+const BASE = ['--enable-unsafe-webgpu', '--enable-features=Vulkan', '--use-vulkan=swiftshader', '--use-angle=vulkan', '--autoplay-policy=no-user-gesture-required']; // spike §2.1: 캔버스 · rAF · onSubmittedWorkDone 이 모두 되는 SwiftShader 조합
+const pwOff = () => { try { const pw = path.dirname(require.resolve('playwright/package.json')), d = path.dirname(require.resolve('playwright-core/package.json', { paths: [pw] })); for (const f of ['lib/coreBundle.js', 'lib/server/chromium/chromiumSwitches.js']) { let s = ''; try { s = fs.readFileSync(path.join(d, f), 'utf8'); } catch (e) { continue; } const m = s.match(/disabledFeatures\s*=\s*\[([\s\S]*?)\]/); if (m) return (m[1].match(/"([A-Za-z0-9_]+)"/g) || []).map(x => x.slice(1, -1)); } } catch (e) { } return []; }; // Chromium 은 --disable-features 를 마지막 것만 읽음 → Playwright 기본 목록을 함께 적어 지우지 않게
+const FLAGS = backend === 'gl' ? [...BASE.filter(f => f !== '--enable-unsafe-webgpu'), '--disable-features=' + [...new Set([...pwOff(), 'WebGPU'])].join(',')] : BASE.slice(); // --enable-unsafe-webgpu 가 있으면 --disable-features=WebGPU 가 듣지 않음 (어댑터가 그대로 나옴 · 2026-12-14 확인) → gl 에서는 뺌
+const NET_FLAGS = [...FLAGS, '--allow-loopback-in-peer-connection']; // 온라인 시험 (같은 기계의 WebRTC)
+const GL_WARN = [/GL Driver Message \(OpenGL, Performance, [^)]*\): GPU stall due to ReadPixels/i, /GL Driver Message \(OpenGL, Performance, [^)]*\): .*(?:read back|readPixels|fence)/i, /^No available adapters\.?$/]; // 브라우저가 내는 알림 (게임 코드가 아님): WebGL 성능 알림만 (WebGL 오류 · 'too many errors' 는 허용 안 함) · 'No available adapters.' = WebGPU 를 끈 브라우저에서 core3 가 어댑터를 물어볼 때
+const warnOK = (text, gl) => (gl === true || backend === 'gl') && GL_WARN.some(r => r.test(String(text))); // 이 브라우저 경고는 괜찮음 (WebGL2 일 때만 · gl=true 면 SKW_BACKEND 와 상관없이)
+if (backend === 'gl') try { // WebGL2 실행: 시험의 console 필터는 그대로 두고 warnOK 경고만 빼서 넘김 (verify_*.js 를 고치지 않으려고)
+  const { chromium } = require('playwright'), L0 = chromium.launch;
+  const wrapP = p => { if (!p || p.__w3) return p; p.__w3 = 1; for (const k of ['on', 'addListener', 'once', 'prependListener']) { const f = p[k]; if (typeof f !== 'function') continue; p[k] = function (ev, fn) { if (ev !== 'console' || typeof fn !== 'function') return f.call(this, ev, fn); const g = function (m) { try { if (m.type() === 'warning' && warnOK(m.text())) return; } catch (e) { } return fn.apply(this, arguments); }; return f.call(this, ev, g); }; } return p; };
+  const wrapC = c => { if (!c || c.__w3) return c; c.__w3 = 1; const np = c.newPage; c.newPage = async function () { return wrapP(await np.apply(this, arguments)); }; return c; };
+  if (!chromium.__w3) { chromium.__w3 = 1; chromium.launch = async function () { const b = await L0.apply(this, arguments), nc = b.newContext, np = b.newPage; b.newContext = async function () { return wrapC(await nc.apply(this, arguments)); }; b.newPage = async function () { return wrapP(await np.apply(this, arguments)); }; return b; }; }
+} catch (e) { }
+module.exports = { FLAGS, NET_FLAGS, warnOK, backend };

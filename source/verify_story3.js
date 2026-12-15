@@ -11,7 +11,7 @@
 //   low:    LOW 에서 1.06 적 동시 ≤ 5 · 시신 ≤ 6 · 인원 ≤ 40 (phases 의 봇 진행에서 잼)
 //   모두: G.errors · 콘솔 오류 없음. 대략 3~5분 (SwiftShader · q=LOW · 화면 그리기 없이 update 만 돌림)
 const { chromium } = require('playwright');
-const FLAGS = ['--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--autoplay-policy=no-user-gesture-required'];
+const { FLAGS } = require('./flags3'); // 엔진 3 SwiftShader 플래그 (SKW_BACKEND=gl → WebGL2)
 const MODS = 'gpu,sky,post,mesh,fx,audio,i18n,logo,brand,people,guns,arms,hazard,cabin,fps,palace,story3,story,voice,touch,en3,enarms,enui';
 const STEP = `{const dt=.05;G.time+=dt;G.dt=dt;G.frame++;G.lights.length=0;for(const m of G.order)m.update&&m.update(dt);G.mods.people&&G.mods.people.prepare&&G.mods.people.prepare();}`;
 const only = process.argv.slice(2).filter(a => !a.startsWith('--'));
