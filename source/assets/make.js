@@ -2,6 +2,7 @@
 const fs = require('fs'), path = require('path'), os = require('os'), crypto = require('crypto'), { spawnSync } = require('child_process'); // 엔진 3 자산 만들기 (DESIGN §3.1–3.2) — node source/assets/make.js [common/k2 | common | all | tex] [--turntable] [--fast] [--keep]
 const A = __dirname, REPO = path.join(A, '..', '..'), BL = path.join(A, 'blender'), S = process.env.S || path.join(os.tmpdir(), 'skw3'); // S = 공용 작업 폴더 (env.sh) · 없으면 임시 폴더
 const SHOTS = path.join(S, 'shots', 'assets'), TMP = path.join(S, 'tmp', 'make3'), PYDEPS = process.env.SKW3_PYDEPS || path.join(S, 'pydeps312');
+const FAST = path.join(TMP, 'fast'); // --fast (256² · 1–4 spp) 결과는 여기만: glb/<game>/ · tex/common/ · shots/ — 저장소 출력 · 검토 샷 ($S/shots/assets) 은 안 건드림
 const TEXQ = { c: 82, orm: 72 }; // 타일 텍스처 WebP 품질 (BaseColor · ORM)
 
 function which(cmd) { for (const d of (process.env.PATH || '').split(path.delimiter)) { const f = path.join(d, cmd); if (d && fs.existsSync(f)) return f; } return null; }
@@ -9,6 +10,9 @@ function gltfTransform() { // $GLTF_TRANSFORM → tools/node_modules/.bin → $S
   const c = [process.env.GLTF_TRANSFORM, path.join(REPO, 'tools', 'node_modules', '.bin', 'gltf-transform'), path.join(S, 'node_modules', '.bin', 'gltf-transform'), which('gltf-transform')];
   for (const f of c) if (f && fs.existsSync(f)) return f;
   throw new Error('gltf-transform 없음: GLTF_TRANSFORM 을 정하거나 npm i @gltf-transform/cli');
+}
+function nodeLib(name) { // @gltf-transform/{core,extensions,functions} · meshoptimizer: NODE_PATH ($S/node_modules) → gltf-transform CLI 옆 node_modules
+  try { return require(name); } catch (e) { return require(require.resolve(name, { paths: [path.join(path.dirname(fs.realpathSync(gltfTransform())), '..', '..', '..')] })); }
 }
 function gtVersion() { try { const bin = gltfTransform(), p = path.join(path.dirname(fs.realpathSync(bin)), '..', 'package.json'); return JSON.parse(fs.readFileSync(p, 'utf8')).version; } catch (e) { return '?'; } } // @gltf-transform/cli 버전 (사이드카 기록용)
 function header(file) { // 스크립트 머리 줄: # games: tkw skw · # budget: <tris> <MB> · # maps: 512|1k|2k
@@ -79,30 +83,59 @@ function blender(script, args, heavy = true) { // Blender 4.0 헤드리스 (h �
   return { stats: m ? JSON.parse(m[1]) : null, sec: (Date.now() - t0) / 1000 };
 }
 
-function optimize(raw, out, maps) { // meshopt + WebP + --texture-size · 이름 있는 노드 · 빈 노드 유지 (--prune false: optimize 의 prune 은 빈 잎 노드를 지움)
-  const r = spawnSync(gltfTransform(), ['optimize', raw, out, '--compress', 'meshopt', '--texture-compress', 'webp', '--texture-size', String(maps),
+async function gtIO() { // meshopt 인코더 · 디코더를 단 NodeIO (gltf-transform CLI 와 같은 패키지)
+  const { NodeIO } = nodeLib('@gltf-transform/core'), { ALL_EXTENSIONS } = nodeLib('@gltf-transform/extensions'), { MeshoptEncoder, MeshoptDecoder } = nodeLib('meshoptimizer');
+  await MeshoptEncoder.ready; await MeshoptDecoder.ready;
+  return { io: new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder, 'meshopt.decoder': MeshoptDecoder }), MeshoptEncoder };
+}
+function zeroTris(prim) { // 두 꼭짓점 위치가 똑같은 삼각형 (면적 0 · 픽셀 없음) → {keep: 남길 index 배열, n: 뺄 개수}. 양자화된 위치를 정수 그대로 비교
+  const pos = prim.getAttribute('POSITION'), idx = prim.getIndices();
+  if (!pos || !idx || prim.getMode() !== 4) return { keep: null, n: 0 };
+  const a = idx.getArray(), P = pos.getArray(), keep = [], eq = (i, j) => i === j || (P[3 * i] === P[3 * j] && P[3 * i + 1] === P[3 * j + 1] && P[3 * i + 2] === P[3 * j + 2]);
+  for (let t = 0; t + 2 < a.length; t += 3) { const i = a[t], j = a[t + 1], k = a[t + 2]; if (!eq(i, j) && !eq(j, k) && !eq(i, k)) keep.push(i, j, k); }
+  return { keep, n: (a.length - keep.length) / 3 };
+}
+async function optimize(raw, out, maps) { // ① gltf-transform optimize --compress false (dedup · weld · WebP · --texture-size; --prune false: optimize 의 prune 은 빈 잎 노드 = pt_* 를 지움) ② meshopt (reorder + 14-bit 위치 양자화, CLI 와 같은 함수) → 양자화로 겹친 삼각형 빼기 → 쓰기
+  const mid = raw.replace(/\.glb$/, '') + '.opt.glb';
+  const r = spawnSync(gltfTransform(), ['optimize', raw, mid, '--compress', 'false', '--texture-compress', 'webp', '--texture-size', String(maps),
     '--simplify', 'false', '--join', 'false', '--flatten', 'false', '--instance', 'false', '--palette', 'false', '--prune', 'false'], { encoding: 'utf8' });
   if (r.status !== 0) throw new Error('gltf-transform optimize 실패: ' + (r.stderr || r.stdout).slice(-600));
+  const { io, MeshoptEncoder } = await gtIO(), { meshopt, compactPrimitive, unpartition } = nodeLib('@gltf-transform/functions'), { Logger } = nodeLib('@gltf-transform/core'), doc = await io.read(mid);
+  doc.setLogger(new Logger(Logger.Verbosity.WARN)); // quantize 의 prune 알림 (Accessor n) 끔
+  await doc.transform(meshopt({ encoder: MeshoptEncoder, level: 'high' })); // = optimize --compress meshopt (--meshopt-level high)
+  let dropped = 0;
+  for (const mesh of doc.getRoot().listMeshes()) for (const p of mesh.listPrimitives()) { // 1–40 µm 베벨 모서리 · clamp-overlap 의 폭 0 면이 양자화 격자에서 한 점이 됨 (k5 slide 의 절반)
+    const { keep, n } = zeroTris(p); if (!n) continue;
+    const old = p.getIndices(), Arr = old.getArray().constructor; dropped += n;
+    p.setIndices(doc.createAccessor().setType('SCALAR').setBuffer(old.getBuffer()).setArray(new Arr(keep)));
+    if (old.listParents().length === 1) old.dispose(); // 뿌리만 남은 옛 index (prune false 라 안 지우면 파일에 남음)
+    compactPrimitive(p); // 안 쓰게 된 꼭짓점 빼기 (순서 유지)
+  }
+  await doc.transform(unpartition());
+  await io.write(out, doc);
+  fs.rmSync(mid, { force: true });
+  return dropped;
 }
 
-function sidecar(it, hdr, st, extra) { // <name>.json: sha256 · tris · bytes · empties · games (build.js 가 games 를 읽음)
+function sidecar(it, hdr, st, extra, more) { // <name>.json: sha256 · tris · bytes · empties · games (build.js 가 games 를 읽음) · res = 실제 굽기 크기 (skw3 stats) · fast
   const o = { name: it.id, games: hdr.games, sha256: st.sha256, bytes: st.bytes, tris: st.tris };
   if (st.tris_lod1) o.tris_lod1 = st.tris_lod1;
-  Object.assign(o, { maps: hdr.maps, budget: { tris: hdr.tris, mb: hdr.mb }, empties: st.empties, pivots: st.pivots, nodes: st.nodes, bbox: st.bbox, src: path.relative(REPO, it.file).split(path.sep).join('/'), tools: { blender: (extra && extra.blender) || '?', 'gltf-transform': gtVersion(), skw3: (extra && extra.skw3) || 1 } });
+  if (more && more.zeroDropped) o.zero_tris_dropped = more.zeroDropped;
+  Object.assign(o, { maps: hdr.maps, res: (extra && extra.res) || null }, more && more.fast ? { fast: true } : {}, { budget: { tris: hdr.tris, mb: hdr.mb }, empties: st.empties, pivots: st.pivots, nodes: st.nodes, bbox: st.bbox, src: path.relative(REPO, it.file).split(path.sep).join('/'), tools: { blender: (extra && extra.blender) || '?', 'gltf-transform': gtVersion(), skw3: (extra && extra.skw3) || 1 } });
   return JSON.stringify(o, null, 1).replace(/\[\n\s+(-?[\d.e-]+),\n\s+(-?[\d.e-]+),\n\s+(-?[\d.e-]+)\n\s+\]/g, '[$1, $2, $3]') + '\n';
 }
 
-function makeOne(it, o) {
+async function makeOne(it, o) {
   const hdr = header(it.file), tmp = path.join(TMP, it.game, it.name + '-' + process.pid); fs.mkdirSync(tmp, { recursive: true }); // pid: two make.js runs never share a scratch dir
-  const args = [tmp]; if (o.turntable) args.push('--turntable', SHOTS); if (o.fast) args.push('--fast');
-  console.log(`make ${it.id}  (maps ${hdr.maps} · games ${hdr.games.join(' ')} · budget ${hdr.tris ?? '-'} tris ${hdr.mb ?? '-'} MB)`);
+  const shots = o.fast ? path.join(FAST, 'shots') : SHOTS, args = [tmp]; if (o.turntable) args.push('--turntable', shots); if (o.fast) args.push('--fast');
+  console.log(`make ${it.id}  (maps ${hdr.maps} · games ${hdr.games.join(' ')} · budget ${hdr.tris ?? '-'} tris ${hdr.mb ?? '-'} MB)${o.fast ? '  --fast → ' + FAST : ''}`);
   const r = blender(it.file, args);
-  const raw = path.join(tmp, it.name + '.glb'), dir = path.join(A, 'glb', it.game), out = path.join(dir, it.name + '.glb');
+  const raw = path.join(tmp, it.name + '.glb'), dir = path.join(o.fast ? path.join(FAST, 'glb') : path.join(A, 'glb'), it.game), out = path.join(dir, it.name + '.glb');
   fs.mkdirSync(dir, { recursive: true });
-  optimize(raw, out, hdr.maps);
+  const zeroDropped = await optimize(raw, out, hdr.maps);
   const st = glbStats(out);
-  fs.writeFileSync(path.join(dir, it.name + '.json'), sidecar(it, hdr, st, r.stats));
-  console.log(`  → ${path.relative(REPO, out)}  ${st.bytes} B · ${st.tris} tris${st.tris_lod1 ? ' (+lod1 ' + st.tris_lod1 + ')' : ''} · ${Object.keys(st.empties).length} empties · blender ${r.sec.toFixed(0)} s`);
+  fs.writeFileSync(path.join(dir, it.name + '.json'), sidecar(it, hdr, st, r.stats, { fast: o.fast, zeroDropped }));
+  console.log(`  → ${o.fast ? out : path.relative(REPO, out)}  ${st.bytes} B · ${st.tris} tris${st.tris_lod1 ? ' (+lod1 ' + st.tris_lod1 + ')' : ''}${zeroDropped ? ' · ' + zeroDropped + ' zero-area tris dropped' : ''} · ${Object.keys(st.empties).length} empties · maps ${r.stats && r.stats.res}² · blender ${r.sec.toFixed(0)} s`);
   if (!o.keep) fs.rmSync(tmp, { recursive: true, force: true });
   return st;
 }
@@ -110,14 +143,14 @@ function makeOne(it, o) {
 async function makeTex(o) { // 타일 텍스처: blender/lib/tileables.py (numpy, 주기 노이즈) → PNG → WebP (sharp) → tex/common/<name>_{c,orm}.webp
   const sharp = require('sharp'), tmp = path.join(TMP, 'tex-' + process.pid); fs.mkdirSync(tmp, { recursive: true });
   const r = blender(path.join(BL, 'lib', 'tileables.py'), [tmp, ...(o.fast ? ['--fast'] : []), '--nostats']);
-  const dir = path.join(A, 'tex', 'common'); fs.mkdirSync(dir, { recursive: true });
+  const dir = o.fast ? path.join(FAST, 'tex', 'common') : path.join(A, 'tex', 'common'), shots = o.fast ? path.join(FAST, 'shots') : SHOTS; fs.mkdirSync(dir, { recursive: true });
   const pngs = fs.readdirSync(tmp).filter(f => /_(c|orm)\.png$/.test(f)).sort(); let tot = 0;
   for (const f of pngs) {
     const kind = /_orm\.png$/.test(f) ? 'orm' : 'c', out = path.join(dir, f.replace(/\.png$/, '.webp'));
     await sharp(path.join(tmp, f)).webp({ quality: TEXQ[kind], effort: 6, smartSubsample: kind === 'c' }).toFile(out);
     tot += fs.statSync(out).size;
   }
-  console.log(`  → tex/common: ${pngs.length} webp · ${tot} B · blender ${r.sec.toFixed(0)} s`);
+  console.log(`  → ${o.fast ? dir : 'tex/common'}: ${pngs.length} webp · ${tot} B · blender ${r.sec.toFixed(0)} s`);
   if (o.turntable) { // 검토용 한 장: 타일 2×2 반복 (이음새 확인) — BaseColor 줄 + ORM 줄
     const cs = pngs.filter(f => /_c\.png$/.test(f)), T = 192, cols = cs.length, comp = [];
     for (let i = 0; i < cols; i++) for (const [row, suf] of [[0, '_c.png'], [1, '_orm.png']]) {
@@ -125,9 +158,9 @@ async function makeTex(o) { // 타일 텍스처: blender/lib/tileables.py (numpy
       const half = await sharp(f).resize(T / 2, T / 2).toBuffer();
       for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) comp.push({ input: half, left: i * T + dx * T / 2, top: row * T + dy * T / 2 });
     }
-    fs.mkdirSync(SHOTS, { recursive: true });
-    await sharp({ create: { width: cols * T, height: 2 * T, channels: 3, background: '#000' } }).composite(comp).png().toFile(path.join(SHOTS, 'tex_common.png'));
-    console.log('  → ' + path.join(SHOTS, 'tex_common.png'));
+    fs.mkdirSync(shots, { recursive: true });
+    await sharp({ create: { width: cols * T, height: 2 * T, channels: 3, background: '#000' } }).composite(comp).png().toFile(path.join(shots, 'tex_common.png'));
+    console.log('  → ' + path.join(shots, 'tex_common.png'));
   }
   if (!o.keep) fs.rmSync(tmp, { recursive: true, force: true });
 }
@@ -140,11 +173,11 @@ async function main() {
   for (const x of t) {
     if (x === 'tex' || x === 'tex/common') { await makeTex(o); n++; continue; }
     const L = scripts(x); if (!L.length) { console.log('스크립트 없음: ' + x); process.exitCode = 1; continue; }
-    for (const it of L) { makeOne(it, o); n++; }
+    for (const it of L) { await makeOne(it, o); n++; }
     if (x === 'all') { await makeTex(o); n++; }
   }
-  console.log(`make: ${n}개 끝 · 다음: node source/assets/check.js`);
+  console.log(o.fast ? `make: ${n}개 끝 (--fast: ${FAST} 에만 씀 · 저장소 출력은 그대로)` : `make: ${n}개 끝 · 다음: node source/assets/check.js`);
 }
 
-module.exports = { readGlb, glbStats, header, scripts, M4 };
+module.exports = { readGlb, glbStats, header, scripts, M4, gtIO, zeroTris, optimize };
 if (require.main === module) main().catch(e => { console.error(e.message); process.exit(1); });
