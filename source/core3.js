@@ -81,7 +81,7 @@ G.diag = () => { // one technical line (error box · fatal screen · shot.js)
   const R = G.R, P = G.pool, hits = Object.values(G.legacyHits).reduce((a, b) => a + b, 0);
   return [navigator.userAgent, G.gpuInfo && `GPU ${G.gpuInfo.name} (${G.gpuInfo.vendor || '?'})`, G.Q && G.Q.name, G.targets && G.targets.w && `${G.targets.w}x${G.targets.h}`,
     G.gpuInfo && G.gpuInfo.backend, 'three r' + T3.REVISION, R && (G.revZ ? 'revZ' : 'stdZ'), G.texLimit && 'tex ' + G.texLimit,
-    P && `pool ${P.size}/${P.mode || '?'}`, hits && 'legacy ' + hits, G.tsOn ? 'ts' : G.tsWhy && 'ts-off ' + G.tsWhy, G.lostWhy && 'lost', G.mode].filter(Boolean).join(' · ');
+    P && `pool ${P.size}/${P.mode || '?'}`, hits && 'legacy ' + hits, G.tsOn ? 'ts' : G.tsWhy && 'ts-off ' + G.tsWhy, G.lostWhy && (gone ? 'lost' : 'lost?'), G.mode].filter(Boolean).join(' · ');
 };
 let cssDone = 0;
 const ensureCss = () => { // error box · fatal screen buttons (both template3.html and dev.html)
@@ -283,17 +283,43 @@ G.tsFeed = m => { // one GPU frame time (ms) → G.gpuMs (EMA .1) · 0 / negativ
   G.gpuMs += (m - G.gpuMs) * (G.gpuMs ? .1 : 1);
 };
 
-let wGeo = null, wMat = null, rt64 = null, warmQ = Promise.resolve();
-const zooAdd = o => { o.traverse(x => { x.frustumCulled = false; }); G.zoo.add(o); }; // zoo objects must not be culled: compileAsync and the warm frame only see what is projected
-G.warm = o => { // register one hidden instance of a material / geometry variant: Object3D (added; a clone when it already has a parent) · Material (on a tiny plane) · BufferGeometry (with a plain material)
+let wGeo = null, wMat = null, rt64 = null, warmQ = Promise.resolve(), zooGen = 0, warmedGen = -1, gone = 0; // gone: the device / context is really gone (G.lost) → no more GPU work
+const zooOf = new WeakMap(), zooL = []; // source (Object3D · Material · BufferGeometry) → its zoo entry {c, pairs} · zooL: Object3D entries (re-synced at every warm-up)
+const zooAdd = (src, c, pairs) => { // zoo copies are never culled (compileAsync and the warm frame only see what is projected), always visible (lights stay off: they would change the light setup the pipelines are built for)
+  const old = zooOf.get(src); if (old) { G.zoo.remove(old.c); const i = zooL.indexOf(old); i >= 0 && zooL.splice(i, 1); }
+  c.traverse(x => { x.frustumCulled = false; x.visible = !x.isLight; });
+  const e = { c, pairs }; zooOf.set(src, e); pairs && zooL.push(e); G.zoo.add(c); zooGen++; return e;
+};
+const zooSync = () => { // linked copies follow their source: geometry · material · skeleton · morph weights · instance buffers · userData (node uniforms read it) · shadow flags → number of changes
+  let n = 0;
+  for (const e of zooL) for (const [s, c] of e.pairs) {
+    if (c.geometry !== s.geometry && s.geometry) { c.geometry = s.geometry; n++; }
+    if (c.material !== s.material && s.material) { c.material = s.material; n++; }
+    if (c.castShadow !== s.castShadow || c.receiveShadow !== s.receiveShadow) { c.castShadow = s.castShadow; c.receiveShadow = s.receiveShadow; n++; }
+    if (s.isSkinnedMesh && c.skeleton !== s.skeleton) { c.skeleton = s.skeleton; c.bindMode = s.bindMode; c.bindMatrix.copy(s.bindMatrix); c.bindMatrixInverse.copy(s.bindMatrixInverse); n++; }
+    if (s.isInstancedMesh && (c.instanceMatrix !== s.instanceMatrix || c.instanceColor !== s.instanceColor || c.morphTexture !== s.morphTexture)) { c.instanceMatrix = s.instanceMatrix; c.instanceColor = s.instanceColor; c.morphTexture = s.morphTexture; n++; }
+    if (s.morphTargetInfluences && c.morphTargetInfluences !== s.morphTargetInfluences) { c.morphTargetInfluences = s.morphTargetInfluences; c.morphTargetDictionary = s.morphTargetDictionary; n++; }
+    c.userData = s.userData;
+  }
+  return n;
+};
+G.warm = o => { // register one hidden instance of a material / geometry variant: Object3D (a linked copy — o itself is never moved or changed; call again after adding / removing children) · Material (on a tiny plane) · BufferGeometry (with a plain material) → o
   if (!o) return o;
-  if (o.isMaterial) zooAdd(new T3.Mesh(wGeo || (wGeo = new T3.PlaneGeometry(.01, .01)), o));
-  else if (o.isBufferGeometry) zooAdd(new T3.Mesh(o, wMat || (wMat = new T3.MeshStandardNodeMaterial())));
-  else if (o.isObject3D) { for (let p = o; p; p = p.parent) if (p === G.zoo) return o; zooAdd(o.parent ? o.clone() : o); }
+  if (o.isMaterial) { if (!zooOf.has(o)) zooAdd(o, new T3.Mesh(wGeo || (wGeo = new T3.PlaneGeometry(.01, .01)), o)); }
+  else if (o.isBufferGeometry) { if (!zooOf.has(o)) zooAdd(o, new T3.Mesh(o, wMat || (wMat = new T3.MeshStandardNodeMaterial()))); }
+  else if (o.isObject3D) {
+    for (let p = o; p; p = p.parent) if (p === G.zoo) return o;
+    const src = []; o.traverse(x => { src.push(x); }); const ud = src.map(x => x.userData); let c;
+    for (const x of src) x.userData = {}; // Object3D.copy JSON-clones userData (throws on cycles, turns Matrix4 into plain objects) · the copy shares the source's userData instead (zooSync)
+    try { c = o.clone(); } catch (e) { G.err('[warm] ' + (e && e.message || e)); return o; } finally { src.forEach((x, i) => { x.userData = ud[i]; }); }
+    const cs = []; c.traverse(y => { cs.push(y); });
+    zooAdd(o, c, cs.length === src.length ? cs.map((y, i) => [src[i], y]) : []); zooSync(); // shares the instance buffers right away (no second copy on the GPU)
+  }
   return o;
 };
-const warmRun = async () => { // compileAsync(zoo) + one 64×64 offscreen frame through the real post pipeline with the zoo visible
-  const R = G.R; if (!R || G.dead || G.lostWhy || step && G.Q.tier <= 1) return; // skipped under ?step&q=LOW
+const warmRun = async () => { // compileAsync(zoo) + one 64×64 offscreen frame through the real post pipeline with the zoo visible (G.tick hides the zoo for its own frames)
+  zooSync(); warmedGen = zooGen;
+  const R = G.R; if (!R || G.dead || gone || step && G.Q.tier <= 1) return; // skipped under ?step&q=LOW
   G.wdReset(); syncCamera(); G.zoo.visible = true;
   try {
     await R.compileAsync(G.zoo, G.camera, G.scene);
@@ -337,10 +363,27 @@ const aLoader = () => { // one GLTFLoader for every asset · MeshoptDecoder on m
   if (M && M.supported) { if (P && P.mode === 'workers') try { M.useWorkers(Math.max(1, (P.size | 0) - 1)); } catch (e) { } l.setMeshoptDecoder(M); }
   return A3.loader = l;
 };
+const texLim = () => { const Q = G.Q || {}; return (Q.tier <= 4 || G.touch && G.touch.on || G.os !== 'desktop') && Q.texMax || 0; }; // decode downscale (DESIGN §1.4 · decision 21): Q.texMax on t ≤ 4, touch, phones / tablets · 0 = full size
+const fitBmp = async (img, lim, o) => { // ImageBitmap / image → ImageBitmap with max(w, h) ≤ lim (null when it already fits)
+  const w = img && img.width, h = img && img.height; if (!(lim > 0 && Math.max(w, h) > lim)) return null;
+  const k = lim / Math.max(w, h); return createImageBitmap(img, { ...o, resizeWidth: Math.max(1, Math.round(w * k)), resizeHeight: Math.max(1, Math.round(h * k)), resizeQuality: 'high' });
+};
+const gltfFit = async (scene, lim) => { // textures embedded in a glb (WebP via GLTFLoader's ImageBitmapLoader) → downscaled like G.assets.tex · one resize per shared Source
+  if (!lim || typeof createImageBitmap !== 'function') return;
+  const src = new Map();
+  scene.traverse(o => { if (o.material) for (const m of [].concat(o.material)) for (const k in m) { const t = m[k]; if (t && t.isTexture && !t.isCompressedTexture && !t.isRenderTargetTexture && t.source) (src.get(t.source) || src.set(t.source, new Set()).get(t.source)).add(t); } });
+  await Promise.all([...src].map(async ([s, ts]) => {
+    const img = s.data; let b2 = null;
+    try { b2 = await fitBmp(img, lim, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); } catch (e) { return; } // keep the full-size image if this browser cannot resize
+    if (!b2) return;
+    s.data = b2; img.close && img.close(); for (const t of ts) t.needsUpdate = true;
+  }));
+};
 const aV = new T3.Vector3(), aQ = new T3.Quaternion();
 const aGltf = async (n, b) => {
   const g = await aLoader().parseAsync(b.byteOffset === 0 && b.byteLength === b.buffer.byteLength ? b.buffer : b.slice().buffer, '');
   const scene = g.scene || g.scenes && g.scenes[0]; if (!scene) throw new Error('glb has no scene');
+  await gltfFit(scene, texLim());
   scene.name = scene.name || n; scene.updateMatrixWorld(true);
   const nodes = new Map(), empties = {};
   scene.traverse(o => {
@@ -351,9 +394,9 @@ const aGltf = async (n, b) => {
 };
 const aTex = async (n, b) => { // WebP → ImageBitmap → Texture (downscaled to Q.texMax on t ≤ 4 and on touch devices) · _c / _color / _albedo = sRGB, the rest (orm, normal, mask) linear
   const blob = new Blob([b], { type: 'image/webp' }), o = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }, Q = G.Q || {};
-  const lim = (Q.tier <= 4 || G.touch && G.touch.on || G.os !== 'desktop') && Q.texMax || 0, [w, h] = webpSize(b), big = lim && Math.max(w, h) > lim;
+  const lim = texLim(), [w, h] = webpSize(b), big = lim && Math.max(w, h) > lim;
   let bmp = await createImageBitmap(blob, big ? { ...o, resizeWidth: Math.max(1, Math.round(w * lim / Math.max(w, h))), resizeHeight: Math.max(1, Math.round(h * lim / Math.max(w, h))), resizeQuality: 'high' } : o);
-  if (lim && !w && Math.max(bmp.width, bmp.height) > lim) { const k = lim / Math.max(bmp.width, bmp.height), b2 = await createImageBitmap(bmp, { ...o, resizeWidth: Math.max(1, Math.round(bmp.width * k)), resizeHeight: Math.max(1, Math.round(bmp.height * k)), resizeQuality: 'high' }); bmp.close(); bmp = b2; }
+  if (lim && !w) { const b2 = await fitBmp(bmp, lim, o); if (b2) { bmp.close(); bmp = b2; } } // header not understood: resize after decode
   const t = new T3.Texture(bmp); t.name = n; t.flipY = false; t.wrapS = t.wrapT = T3.RepeatWrapping; t.anisotropy = Math.max(1, Q.aniso || 1);
   t.colorSpace = /_(c|col|color|albedo|basecolor|diffuse)$/i.test(n) ? T3.SRGBColorSpace : T3.NoColorSpace; t.needsUpdate = true;
   return t;
@@ -515,13 +558,13 @@ function syncLights() { // CPU light list: decay, drop dead (in place: G.lights 
 }
 const sx = new T3.Vector3(), sy = new T3.Vector3(), sz = new T3.Vector3(), sUp = new T3.Vector3();
 function syncShadow() { // sun placement + shadow camera: texel-snapped ortho box around G.shadowFocus (±Range·Q.shadowDist) · CSM: splits to maxFar · dark sun / unused spots: maps not updated
-  const L = G.sunLight, sh = L.shadow, Q = G.Q, d = G.U.sunDir.value, f = G.shadowFocus, lit = L.intensity > 0;
+  const L = G.sunLight, sh = L.shadow, Q = G.Q, d = G.U.sunDir.value, f = G.shadowFocus;
   sz.copy(d).normalize(); sUp.set(0, Math.abs(sz.y) > .99 ? 0 : 1, Math.abs(sz.y) > .99 ? 1 : 0);
   if (csm) {
     const mf = (G.shadowRange || 240) * (Q.shadowDist || 1) * 4;
     if (mf !== csmFar) { csmFar = csm.maxFar = mf; if (csm.camera) csm.updateFrustums(); }
     L.target.position.set(f[0], f[1], f[2]); L.position.set(f[0] + sz.x * 450, f[1] + sz.y * 450, f[2] + sz.z * 450);
-    for (const c of csm.lights) { const s = c.shadow, cc = s.camera; s.autoUpdate = lit; s.normalBias = (cc.right - cc.left) / s.mapSize.width * .7; }
+    for (const c of csm.lights) { const s = c.shadow, cc = s.camera; s.normalBias = (cc.right - cc.left) / s.mapSize.width * .7; }
   } else if (L.castShadow) {
     const R = (G.shadowRange || 240) * (Q.shadowDist || 1), res = sh.mapSize.width || 1024, tx = 2 * R / res, cam = sh.camera;
     sx.crossVectors(sUp, sz).normalize(); sy.crossVectors(sz, sx); // shadow camera basis (Matrix4.lookAt with up = sUp): snap the focus in x / y to whole texels
@@ -531,12 +574,15 @@ function syncShadow() { // sun placement + shadow camera: texel-snapped ortho bo
     if (cam.right !== R) { cam.left = cam.bottom = -R; cam.right = cam.top = R; cam.updateProjectionMatrix(); }
     sh.normalBias = tx * .7;
   } else { L.target.position.set(f[0], f[1], f[2]); L.position.set(f[0] + sz.x * 450, f[1] + sz.y * 450, f[2] + sz.z * 450); }
-  sh.autoUpdate = lit;
+}
+function shadowUpd() { // after the prepare hooks (modules switch their spots there): a map renders in the same frame its light turns on · dark sun / unused spots: maps not updated
+  const L = G.sunLight, lit = L.intensity > 0; L.shadow.autoUpdate = lit;
+  if (csm) for (const c of csm.lights) c.shadow.autoUpdate = lit;
   for (const s of G.spots) s.shadow.autoUpdate = s.intensity > 0;
 }
 
 let rFirst = 1;
-const stepFrame = () => { const R = G.R, nf = R._nodes.nodeFrame; R.info.reset(); nf.update(); R.info.frame = nf.frameId; }; // step mode: what three's rAF would do once per frame
+const stepFrame = () => { const R = G.R, nf = R._nodes.nodeFrame; R.info.reset(); nf.update(); nf.time = G.time; nf.deltaTime = G.dt; R.info.frame = nf.frameId; }; // step mode: what three's rAF would do once per frame · TSL time / deltaTime from the stepped clock (deterministic shots)
 const renderTo = target => {
   const R = G.R, P = G.mods.post;
   if (live(P) && P.render) P.render(target);
@@ -551,10 +597,11 @@ G.tick = dt => {
   if (!G.paused) hook('update', dt);
   syncCamera(); syncEnv(); syncLights(); syncShadow();
   hook('prepare');
-  if (!G.R || G.lostWhy) return; // lost device (ignored under webdriver): logic keeps running, nothing is submitted
+  shadowUpd();
+  if (!G.R || gone) return; // device / context really gone (ignored under webdriver): logic keeps running, nothing is submitted · a watchdog guess keeps rendering
   if (step) stepFrame();
-  hook('compute');
-  renderTo(step ? testRT() : null);
+  const zv = G.zoo.visible; G.zoo.visible = false; // a warm-up may be in flight (live setQuality · G.warmAsync during play): only its own 64×64 frame draws the zoo
+  try { hook('compute'); renderTo(step ? testRT() : null); } finally { G.zoo.visible = zv; }
 };
 const testRT = () => { // step: offscreen target at canvas size (never present to #c under ?step)
   const T = G.targets;
@@ -564,7 +611,7 @@ const testRT = () => { // step: offscreen target at canvas size (never present t
 G.test = {
   async run(n = 1, dt = 1 / 30) { await G.settle(); for (let i = 0; i < n; i++) G.tick(dt); await G.test.snap(); return G.errors; },
   async snap() {
-    if (!G.R || G.dead || G.lostWhy) return G.errors;
+    if (!G.R || G.dead || gone) return G.errors;
     const rt = testRT(), w = rt.width, h = rt.height, gl = !!G.R.backend.isWebGLBackend;
     const src = await G.R.readRenderTargetPixelsAsync(rt, 0, 0, w, h);
     const cv = G.test.cv || (G.test.cv = document.body.insertBefore(Object.assign(document.createElement('canvas'), { id: 'snap' }), G.ui));
@@ -610,7 +657,8 @@ G.bindCanvas = c => { // the one owner of the game canvas: G.canvas, canvas list
 let leaving = 0;
 addEventListener('pagehide', () => { leaving = 1; });
 addEventListener('pageshow', e => { leaving = 0; if (e.persisted) location.reload(); });
-G.lost = why => { // device lost: reload once, guidance only within 30 s · ignored under navigator.webdriver unless ?losttest (core.js semantics)
+G.lost = (why, guess) => { // device lost: reload once, guidance only within 30 s · ignored under navigator.webdriver unless ?losttest (core.js semantics) · guess = watchdog (the device may be fine: an ignored guess keeps rendering)
+  if (!guess) gone = 1; // a real loss stops GPU work even when ignored (G.tick · snap · warm-up · GPU timer)
   if (leaving || G.lostWhy) return; G.lostWhy = String(why || '?');
   if (navigator.webdriver && !G.params.has('losttest')) return console.warn('[SKW] GPU 장치 잃음 (자동화 브라우저라 무시):', G.lostWhy);
   G.fatal(G.L('GPU 장치 연결이 끊어졌습니다', 'Lost the connection to the GPU'), G.os === 'desktop'
@@ -698,6 +746,7 @@ G.boot = async () => {
     if (!G.scene.backgroundNode && !G.scene.background) G.scene.backgroundNode = defSky;
     await G.warmAsync(); await G.settle(); // warm-up zoo: every registered variant compiled + one 64×64 frame before the first real frame
     G.ready = true; loadUI(); hook('onQuality', G.Q); hook('onResize');
+    if (zooGen !== warmedGen || zooSync()) { await G.warmAsync(); await G.settle(); } // variants the boot-time onQuality / onResize registered (or re-pointed) are warm before the first frame
     let rz = 0;
     addEventListener('resize', () => { if (step) G.dead || G.resize(); else rz = 1; });
     G.params.has('debug') && errSoon();
@@ -709,7 +758,7 @@ G.boot = async () => {
       setInterval(() => {
         if (G.dead || G.lostWhy || document.hidden) { wn = 0; return; }
         if (!wp) { wp = 1; wn = 0; const my = gen; dev.queue.onSubmittedWorkDone().then(() => { wp = 0; armed = armed || +(my === gen); }, () => { wp = 0; }); }
-        else if (++wn > (armed ? 6 : 30)) G.lost(`watchdog: onSubmittedWorkDone >${wn * 2}s${armed ? '' : ' (compile)'}`);
+        else if (++wn > (armed ? 6 : 30)) G.lost(`watchdog: onSubmittedWorkDone >${wn * 2}s${armed ? '' : ' (compile)'}`, 1);
       }, 2000);
     }
     let last = -1, tsBusy = 0;
@@ -720,7 +769,7 @@ G.boot = async () => {
       G.fps += (1 / raw - G.fps) * .06;
       if (rz) { rz = 0; try { G.resize(); } catch (e) { G.err(e.stack || e); } }
       try { G.tick(Math.min(raw, .05)); } catch (e) { G.err(e.stack || e); }
-      if (G.tsOn && !tsBusy && !(G.frame & 3) && !G.lostWhy) { tsBusy = 1; Promise.all([R.resolveTimestampsAsync('render'), R.resolveTimestampsAsync('compute')]).then(tsDone, tsFail); } // G.gpuMs: last frame's render + compute GPU time, every 4th frame
+      if (G.tsOn && !tsBusy && !(G.frame & 3) && !gone) { tsBusy = 1; Promise.all([R.resolveTimestampsAsync('render'), R.resolveTimestampsAsync('compute')]).then(tsDone, tsFail); } // G.gpuMs: last frame's render + compute GPU time, every 4th frame
     });
   } catch (e) { console.error(e); G.fatal(G.L('초기화 실패', 'Initialization failed'), G.L('<p>계속되면 이 화면을 캡처해서 보내 주세요.</p>', '<p>If this keeps happening, please send a screenshot of this screen.</p>') + tip, e && (e.stack || e.message) || e); }
 };
