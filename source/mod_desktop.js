@@ -37,7 +37,7 @@
     /* ── 상태 ── */
     const story = () => G.story && G.story.S && G.story.S.on ? 1 : [2, 3, 4, 5].find(n => G['story' + n] && G['story' + n].on) || 0; // 진행 중인 스토리 번호 (0 = 타이틀)
     const ov = () => document.getElementById('ov');
-    let ui, menu = '', from = '', sel = 0, fsWant = null;
+    let ui, menu = '', from = '', sel = 0, fsWant = null, dofK = false;
 
     const touch = () => !!(G.touch && G.touch.on); // 터치(휴대폰·안드로이드 앱): 메뉴 구성과 자막 크기를 손가락·작은 화면에 맞춤 (mod_touch 가 뒤에 로드되므로 쓸 때 확인)
     const sub = () => ui.sub.textContent = touch()
@@ -65,6 +65,7 @@
       if (m === 'set') sync();
       const o = ov(); o && (o.style.visibility = m === 'set' && from === 'title' ? 'hidden' : ''); // 타이틀에서 연 설정: 타이틀 글자를 가림
       sel = m === 'set' ? bk() : 0; hi(); // 설정은 '돌아가기'에서 시작 (Enter · Space = 돌아가기 — 업데이트 버튼이 먼저 눌리지 않게)
+      const dw = !!m && !!story(), P = G.post; if (dw !== dofK && P && P.dof) { dofK = dw; P.dof(dw, .4); } // 엔진 3: 게임 중 메뉴(일시정지 · 설정) 뒤 장면 흐림 (post3 DOF — 6단계 이상, 아래는 아무 일 없음) · 끌 때는 켠 것만 (처음 화면의 DOF 는 그 장면 모듈 몫)
     }
     const items = () => [...(menu === 'pause' ? ui.p : ui.s).querySelectorAll('[data-a]')].filter(e => e.offsetParent); // 숨긴 버튼(지금 적용 등)은 건너뜀
     const bk = () => Math.max(0, items().findIndex(e => e.dataset.a === 'back'));
@@ -326,6 +327,7 @@ ${ios ? '<span>개인정보</span><div data-k=pp><button data-a=privacy>개인�
       update() {
         if (cfg.scale && Math.abs(G.dyn - cfg.scale / 100) > .001) scale(); // 자동 등급 내림이 배율을 되돌려도 수동 값 유지
         if (document.title !== TITLE) document.title = TITLE;
+        if (dofK && !(menu && story())) { dofK = false; G.post && G.post.dof && G.post.dof(false); } // 메뉴가 열린 채 스토리가 끝난 경우 (온라인 방장이 처음 화면으로 등) — 흐림을 남기지 않음
       }
     });
   }
