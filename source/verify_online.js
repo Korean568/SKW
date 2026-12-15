@@ -16,7 +16,7 @@ const { chromium } = require('playwright');
 const SIG = process.env.SKW_SIG;
 if (!SIG) { console.log('SKW_SIG 가 없습니다 (peer · express 를 설치한 폴더 — 저장소 밖)'); process.exit(2); }
 const { ExpressPeerServer } = require(SIG + '/node_modules/peer'), express = require(SIG + '/node_modules/express'), http = require('http');
-const FLAGS = ['--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--autoplay-policy=no-user-gesture-required', '--allow-loopback-in-peer-connection'];
+const FLAGS = require('./flags3').NET_FLAGS; // 엔진 3 SwiftShader 플래그 + 같은 기계 WebRTC (SKW_BACKEND=gl → WebGL2)
 const STEP = `{const dt=.05;G.time+=dt;G.dt=dt;G.frame++;G.lights.length=0;for(const m of G.order)m.update&&m.update(dt);G.mods.people&&G.mods.people.prepare&&G.mods.people.prepare();G.mods.coop&&G.mods.coop.prepare&&G.mods.coop.prepare();G.mods.lobby&&G.mods.lobby.prepare&&G.mods.lobby.prepare();}`;
 const only = process.argv.slice(2).filter(a => !a.startsWith('--')), want = k => !only.length || only.includes(k);
 const RLY = process.env.NET_RELAY === '1';// 2.12.3: NET_RELAY=1 → 모든 페이지에 ?netp2p=0 (직접 연결이 안 열림 → 모두 신호 서버 우회 · 같은 검사를 그대로)
@@ -86,7 +86,7 @@ const SLOTS_T = () => {// 칸 규칙: 진짜 바닥 줍기 (drops.add → grab) 
     const c = await b.newContext({ viewport: { width: 1280, height: 720 } }), p = await c.newPage(); p.logs = [];
     p.on('console', m => m.type() === 'error' && p.logs.push(m.text())); p.on('pageerror', e => p.logs.push('PE ' + e.message));
     await p.addInitScript(SPY(seed));
-    await p.goto(`http://localhost:${PORT}/source/dev.html?step&desktop&q=LOW&mods=all${/lang=/.test(q) ? '' : '&lang=ko'}${sig ? `&netsig=ws://127.0.0.1:${SP}/peerjs&netice=none` : ''}${q}${RLY && sig && !/netp2p=/.test(q) ? '&netp2p=0' : ''}`);
+    await p.goto(`http://localhost:${PORT}/source/dev.html?step&desktop&q=LOW&mods=all${/lang=/.test(q) ? '' : '&lang=ko'}${sig ? `&netsig=ws://127.0.0.1:${SP}/peerjs&netice=none` : ''}${q}${RLY && sig && !/netp2p=/.test(q) ? '&netp2p=0' : ''}${pages.length ? '&noassets=1' : ''}`); // 엔진 3: 구간의 첫 페이지 (열린 페이지 없음) 만 Blender 모델 · 나머지는 ?noassets=1
     await p.waitForFunction(() => window.G && (G.ready || G.dead), null, { timeout: 180000 });
     await p.evaluate('window.__st=()=>' + STEP);
     process.env.SKW_DBG && await p.evaluate(() => { const bad = v => typeof v === 'number' ? !Number.isFinite(v) : v && typeof v === 'object' ? Object.values(v).some(bad) : false;

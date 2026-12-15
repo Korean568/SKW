@@ -10,7 +10,7 @@
 // · 영어: 걸어서 조작하는 장면의 안내 줄마다 'Space jump' (한국어 남지 않음) · 스토리 4 #sk 'Tab · Skip ▸' / 컷신 'Space · Skip ▸'
 // 자체 정적 서버(srv.js · 임시 포트) · ?step (G.test.run 대신 STEP — 그리지 않음)
 const { chromium } = require('playwright');
-const FLAGS = ['--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--autoplay-policy=no-user-gesture-required'];
+const { FLAGS } = require('./flags3'); // 엔진 3 SwiftShader 플래그 (SKW_BACKEND=gl → WebGL2)
 // 1.06: 1.05 의 동작으로 고정 — ext=0 (확장 구간 끔) · diff=easy (쉬움 = 1.05 보통과 비트 단위로 같음 · 저장소를 읽지도 쓰지도 않음 · 새 손잡이 수류탄 · RPG · 제압 모두 꺼짐)
 const X106 = 'ext=0&diff=easy';
 const MODS = 'gpu,sky,post,mesh,fx,audio,i18n,logo,brand,people,guns,arms,hazard,cabin,fps,village,story2,palace,story3,ruins,story4,grounds,story5,story,credits,voice,desktop,touch,en1,en2,en3,en4,en5,enui,enarms';

@@ -12,7 +12,7 @@
 //          봇 전투의 로켓 수는 운에 달림 (겨누는 중에 죽으면 0) → 로켓 검사는 여기서 (쉬움: 꼬리 수비도 AK → 사수 · 로켓 0)
 //        (쉬움 전투가 1.05 와 비트 단위로 같은지는 Math.random 순서 비교가 필요 — 기준 트리가 있어야 해서 여기서는 하지 않음 · A2 verify_diff same)
 const { chromium } = require('playwright');
-const FLAGS = ['--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--autoplay-policy=no-user-gesture-required'];
+const { FLAGS } = require('./flags3'); // 엔진 3 SwiftShader 플래그 (SKW_BACKEND=gl → WebGL2)
 const STEP = `{const dt=.05;G.time+=dt;G.dt=dt;G.frame++;G.lights.length=0;for(const m of G.order)m.update&&m.update(dt);G.mods.people&&G.mods.people.prepare&&G.mods.people.prepare();}`;
 const only = process.argv.slice(2).filter(a => !a.startsWith('--')), want = k => !only.length || only.includes(k);
 const N = +(process.argv.find(a => a.startsWith('--n=')) || '--n=1500').slice(4);// 봇 걸음 수 (구간마다)

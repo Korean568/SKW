@@ -3,7 +3,7 @@
 const { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 // 빌드의 오프닝 <script src="clkky-opening.js"> 는 배포 때 HTML 옆에 놓이는 파일 — source/story.html 옆에는 없어 404 콘솔 오류가 됨 → 저장소 맨 위의 실제 파일로 응답 (verify_campaign 과 같은 방식)
 const ROOT = path.join(__dirname, '..'), OPENING = path.join(ROOT, 'clkky-opening.js');
-const FLAGS = ['--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--autoplay-policy=no-user-gesture-required'];
+const { FLAGS } = require('./flags3'); // 엔진 3 SwiftShader 플래그 (SKW_BACKEND=gl → WebGL2)
 // 1.06: 1.05 의 동작으로 고정 — ext=0 (확장 구간 끔: 스토리 1 은 50명에서 끝) · diff=easy (쉬움 = 1.05 보통과 비트 단위로 같음 · 저장소를 읽지도 쓰지도 않음 · 새 손잡이 수류탄 · RPG · 제압 모두 꺼짐)
 const X106 = 'ext=0&diff=easy';
 const STEP = `const dt=.05;G.time+=dt;G.dt=dt;G.frame++;G.lights.length=0;for(const m of G.order)m.update&&m.update(dt);G.mods.people.prepare&&G.mods.people.prepare();`;
@@ -33,7 +33,7 @@ const STEP = `const dt=.05;G.time+=dt;G.dt=dt;G.frame++;G.lights.length=0;for(co
     const s = await p.evaluate(() => ({ frame: G.frame, beat: G.story.S.beat, on: !!G.story.S.on, dead: !!G.dead, save: G.story.saved(), errs: G.errors }));
     say(s.frame > f0 && v.view === 'single' && !v.on && s.on && s.save === 1 && !s.dead && !s.errs.length, `realtime start: Enter → Campaign panel ${JSON.stringify(v)} → Enter → Story 1 (device-loss retries ${lost}): ` + JSON.stringify(s) + ' ' + JSON.stringify(logs.slice(0, 3))); await p.close(); }
   await b.close();
-  { const b2 = await chromium.launch({ args: ['--disable-gpu', '--disable-features=WebGPU'] }), p = await b2.newPage(); await p.goto(U); await p.waitForTimeout(2000);
+  { const b2 = await chromium.launch({ args: ['--disable-gpu', '--disable-features=WebGPU'] }), p = await b2.newPage(); await p.goto(U + (U.includes('?') ? '&' : '?') + 'nogpu'); await p.waitForFunction(() => !!((document.getElementById('fatal') || {}).innerText || '').trim(), null, { timeout: 30000 }).catch(() => 0); await p.waitForTimeout(300); // 엔진 3: WebGL2 로 돌아가므로 '못 돌림' 안내는 ?nogpu 로 (예전 엔진도 ?nogpu 를 앎) · 큰 빌드는 #fatal 이 나올 때까지 기다림
     const t = await p.evaluate(() => (document.getElementById('fatal') || {}).innerText || ''); say(/WebGPU/.test(t), 'unsupported message: ' + t.replace(/\s+/g, ' ').slice(0, 80)); await b2.close(); }
   console.log(bad ? `=== ${bad} FAILED ===` : '=== ALL PASS ==='); process.exit(bad ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
