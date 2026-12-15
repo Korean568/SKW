@@ -4,11 +4,13 @@
   "tkw",
   "skw"
  ],
- "sha256": "80e20e8df169b310652fb3b200eb87433c12432f6def40c87d0a12af02ee4595",
- "bytes": 609520,
- "tris": 16976,
+ "sha256": "b68ac16129f5e6b871b0dd3735c427048806ac83f040c6cf44bdbb48c5e4f7bf",
+ "bytes": 603724,
+ "tris": 16336,
  "tris_lod1": 1746,
+ "zero_tris_dropped": 640,
  "maps": 2048,
+ "res": 2048,
  "budget": {
   "tris": 18000,
   "mb": 0.75

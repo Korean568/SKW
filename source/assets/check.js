@@ -1,5 +1,5 @@
 'use strict';
-const fs = require('fs'), path = require('path'), { glbStats, header } = require('./make.js'); // 엔진 3 자산 검사 (DESIGN §3.2–3.4) — node source/assets/check.js [common/k2 ...] [--quiet]
+const fs = require('fs'), path = require('path'), { glbStats, header, gtIO, zeroTris } = require('./make.js'); // 엔진 3 자산 검사 (DESIGN §3.2–3.4) — node source/assets/check.js [common/k2 ...] [--quiet]
 const A = __dirname, REPO = path.join(A, '..', '..'), MIB = 1048576, TOL = .001; // 빈 노드 허용 오차 1 mm
 const PKG = { P04: /^(glb\/common\/(k2|k5|akm|syr|radio|muzzle_cards)|tex\/common\/(?!gear_|mi8|pine).*)$/ }, CAP = { P04: 3.0 }; // tools/sizegate.js 와 같은 묶음 · MiB
 const NAME = /^[A-Za-z0-9_.-]+$/, BAD_EXT = ['KHR_draco_mesh_compression', 'KHR_texture_basisu'];
@@ -53,7 +53,12 @@ function cmpEmpty(id, name, want, got) { // want {v:[x,y,z]} 또는 {z}
   return true;
 }
 
-function checkGlb(file, totals) {
+let ioP = null;
+async function zeroCount(file) { // 디코드 (meshopt) 해서 위치가 겹친 면적 0 삼각형 수 — make.js 가 빼므로 0 이어야 함 · 라이브러리 없으면 null
+  try { ioP = ioP || gtIO(); const { io } = await ioP, doc = await io.read(file); let n = 0; for (const m of doc.getRoot().listMeshes()) for (const p of m.listPrimitives()) n += zeroTris(p).n; return n; } catch (e) { return null; }
+}
+
+async function checkGlb(file, totals) {
   const id = rel(file).replace(/^glb\//, '').replace(/\.glb$/, ''), dir = path.dirname(file), name = path.basename(file, '.glb');
   if (!NAME.test(name)) fail(id, '이름 규칙 [A-Za-z0-9_.-] 위반');
   let st; try { st = glbStats(file); } catch (e) { return fail(id, 'glb 읽기 실패 ' + e.message); }
@@ -66,18 +71,25 @@ function checkGlb(file, totals) {
     if (side.sha256 !== st.sha256) fail(id, '사이드카 sha256 이 glb 와 다름 (make.js 로 다시 만들 것)');
     if (side.tris !== st.tris) fail(id, `사이드카 tris ${side.tris} ≠ glb ${st.tris}`);
     if (!Array.isArray(side.games) || !side.games.length || side.games.some(g => !['tkw', 'skw'].includes(g))) fail(id, 'games 는 tkw · skw 중에서');
+    if (side.fast) fail(id, '--fast 빌드 (256² 굽기 · 1–4 spp) — make.js 로 다시 만들 것 (--fast 없이)');
   }
   if (!hdr) warn(id, '원본 스크립트 없음: ' + rel(srcPy));
   else {
     if (hdr.tris && st.tris > hdr.tris) fail(id, `삼각형 ${st.tris} > 예산 ${hdr.tris}`);
     if (hdr.mb && st.bytes > hdr.mb * MIB) fail(id, `${(st.bytes / MIB).toFixed(3)} MiB > 예산 ${hdr.mb} MiB`);
-    for (const im of st.json.images || []) { // --texture-size 가 지켜졌나
+    if (side && side.res && side.res < hdr.maps) fail(id, `굽기 ${side.res}² < maps ${hdr.maps} (--fast 또는 --res 빌드) — make.js 로 다시 만들 것`);
+    const baked = new RegExp('^' + name + '_(base|orm|normal)$'); // skw3.bake 가 만든 맵 (손으로 만든 텍스처는 제외: muzzle_flash 등)
+    for (const im of st.json.images || []) { // --texture-size 가 지켜졌나 · 구운 맵이 maps 크기 그대로인가 (작으면 --fast 256² 빌드)
       const bv = st.json.bufferViews[im.bufferView]; if (!bv) continue;
       const b = st.bin.subarray(bv.byteOffset || 0, (bv.byteOffset || 0) + bv.byteLength), [w, h, k] = imgSize(b);
       if (k !== 'webp') fail(id, `이미지 ${im.name || '?'} 가 WebP 아님 (${k})`);
       if (Math.max(w, h) > hdr.maps) fail(id, `이미지 ${im.name || '?'} ${w}×${h} > maps ${hdr.maps}`);
+      else if (baked.test(im.name || '') && Math.max(w, h) < hdr.maps) fail(id, `구운 맵 ${im.name} ${w}×${h} < maps ${hdr.maps} (--fast 빌드?) — make.js 로 다시 만들 것`);
     }
   }
+  const zt = await zeroCount(file);
+  if (zt === null) warn(id, '면적 0 삼각형 검사 생략 (@gltf-transform/core · meshoptimizer 없음: env.sh 의 NODE_PATH)');
+  else if (zt) warn(id, `면적 0 삼각형 ${zt}개 (양자화로 겹친 꼭짓점; tris 예산에 들어감) — 지금 make.js 로 다시 만들면 빠짐`);
   for (const e of BAD_EXT) if (st.ext.includes(e)) fail(id, e + ' 금지 (DESIGN §0)');
   if ((st.json.meshes || []).length && !st.ext.includes('EXT_meshopt_compression')) warn(id, 'meshopt 압축 없음');
   const ds = (st.json.materials || []).filter(m => m.doubleSided && (m.alphaMode || 'OPAQUE') === 'OPAQUE').map(m => m.name); // 닫힌 고체는 한 면 (Blender use_backface_culling) · 양면은 카드 (BLEND / MASK) 만
@@ -126,12 +138,12 @@ function checkTex(file, totals) {
 
 function walk(d, ext, out = []) { if (!fs.existsSync(d)) return out; for (const f of fs.readdirSync(d).sort()) { const p = path.join(d, f); if (fs.statSync(p).isDirectory()) walk(p, ext, out); else if (f.endsWith(ext)) out.push(p); } return out; }
 
-function main() {
+async function main() {
   const want = process.argv.slice(2).filter(a => !a.startsWith('--')), totals = [], ids = new Map();
   const glbs = walk(path.join(A, 'glb'), '.glb').filter(f => !want.length || want.some(w => rel(f).includes(w)));
   const texs = walk(path.join(A, 'tex'), '.webp').filter(f => !want.length || want.some(w => rel(f).includes(w)));
   for (const f of [...glbs, ...texs]) { const k = rel(f).replace(/^(glb|tex)\//, '').replace(/\.(glb|webp)$/, ''); if (ids.has(k)) fail(k, 'id 겹침: ' + ids.get(k) + ' · ' + rel(f)); ids.set(k, rel(f)); }
-  for (const f of glbs) checkGlb(f, totals);
+  for (const f of glbs) await checkGlb(f, totals);
   for (const f of texs) checkTex(f, totals);
   const groups = {};
   for (const [id, b] of totals) { const g = id.split('/').slice(0, 2).join('/'); groups[g] = (groups[g] || 0) + b; }
@@ -144,4 +156,4 @@ function main() {
   console.log(fails ? `check: FAIL ${fails} (${warns} warn) · ${glbs.length} glb · ${texs.length} tex` : `check: PASS ${glbs.length} glb · ${texs.length} tex (${warns} warn)`);
   process.exit(fails ? 1 : 0);
 }
-main();
+main().catch(e => { console.log('check: FAIL ' + e.stack); process.exit(1); });
