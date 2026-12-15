@@ -96,24 +96,48 @@
   };
   const store = v => { try { v === undefined || (v ? localStorage.setItem('skw_q', v) : localStorage.removeItem('skw_q')); return localStorage.getItem('skw_q'); } catch (e) { return null; } }; // the only localStorage key this module writes (only from pick)
 
-  const GOV = { target: .75, band: .05, inner: .02, rate: .05, every: .5, minStep: .005, tau: .3, hold: 8, upFor: 8, dnFor: 3, settle: 1.5, cost: 1.3, dynMin: .5 }; // GPU 75 %: band ±.05 to act, stop inside ±.02 · scale ≤ 5 %/s (one ≤ 2.5 % step per 0.5 s) · ≥ 8 s between tier moves · up after 8 s at the top of the scale when the next tier (≈ ×1.3) still fits under .75 · down after 3 s over the band at the bottom
-  const mkGov = () => { // the governor controller (pure state machine, used live and by selfTest): step(dt s, gpu ms, budget ms, c = {auto, tier, tierMax, dyn, dynMin, dynMax, lag}) → {dyn, move: -1 | 0 | 1}
-    const s = { load: 0, sLag: 1, dyn: 1, act: 0, up: 0, dn: 0, t: 0, last: -1e9, next: 0, settle: 0, ceil: 10, moves: 0, pred: 0 };
-    s.ext = (dyn, settle) => { s.dyn = s.sLag = dyn; s.act = 0; s.up = s.dn = 0; s.load = 0; s.settle = settle ?? GOV.settle; s.last = s.t; s.next = s.t + (settle ?? GOV.settle); }; // tier changed (by the governor or by anyone): measure again, the 8 s spacing counts from here
+  const GOV = { target: .75, band: .05, inner: .02, rate: .05, every: .5, minStep: .005, grid: .005, snap: .03, tau: .3, tauS: 2, leak: .5, fine: 10, holdFor: 5, gap: 5, wide: .15, hold: 8, upFor: 8, dnFor: 3, settle: 1.5, cost: 1.3, dynMin: .5 }; // GPU 75 %: acquire (boot · tier change · pick · new timing source · ≥ 5 s off by > ±.15) = act outside ±.05, stop inside ±.02, one ≤ 2.5 % step per 0.5 s (≤ 5 %/s), ends when converged or 10 s with nothing to do · then held: one ≤ 5 % step only after the slow load (τ 2 s) has been outside ±.05 for 5 s, ≥ 5 s after the last change · scale on a 0.005 grid, snapped to 1 / the pivot (internal scale 1, where post3 switches TRAA ↔ TAAU) within ±3 %, crossing the pivot at most once per acquisition · tier moves ≥ 8 s apart: up after 8 s at the top of the scale when the next tier (≈ ×1.3) still fits under .75 · down after 3 s over the band at the bottom
+  const mkGov = () => { // the governor controller (pure state machine, used live and by selfTest): step(dt s, gpu ms, budget ms, c = {auto, tier, tierMax, dyn, dynMin, dynMax, pivot, upOk, lag}) → {dyn, move: -1 | 0 | 1}
+    const s = { load: 0, sLag: 1, slow: 0, dyn: 1, act: 0, up: 0, dn: 0, t: 0, last: -1e9, next: GOV.settle, settle: GOV.settle, ceil: 10, moves: 0, pred: 0, fine: 1, f0: GOV.settle, acted: 0, cross: 1, ob: 0, obW: 0, ch: -1e9, pv: [1, 1] }; // fine = acquiring · cross = pivot crossings left in this acquisition · ob / obW = signed (leaky) seconds the slow load has been outside ±band / ±wide · ch = time of the last scale change · pv = the snap points [1, pivot]
+    const acq = () => { s.fine = 1; s.f0 = s.t + s.settle; s.acted = 0; s.cross = 1; s.ob = s.obW = 0; };
+    s.ext = (dyn, settle) => { s.dyn = s.sLag = dyn; s.act = 0; s.up = s.dn = 0; s.load = s.slow = 0; s.settle = settle ?? GOV.settle; s.last = s.t; s.next = s.t + s.settle; acq(); }; // tier changed (by the governor or by anyone) · pick · new timing source: measure again, acquire again, the 8 s spacing counts from here
+    const grid = (x, up) => (up ? Math.floor(x / GOV.grid + 1e-6) : Math.ceil(x / GOV.grid - 1e-6)) * GOV.grid; // rounded towards the old scale (never past the rate limit)
+    const run = (v, e, lim, dt) => Math.abs(e) > lim ? (Math.sign(e) === Math.sign(v) ? v : 0) + Math.sign(e) * dt : Math.sign(v) * Math.max(0, Math.abs(v) - dt * GOV.leak); // signed seconds off the band: grows while off on one side, leaks back at half speed while inside, restarts on the other side (a load that only dips into the band still counts)
     s.step = (dt, ms, budget, c) => {
       s.t += dt; s.dyn = c.dyn;
-      const raw = ms / Math.max(budget, 1), lo = c.dynMin ?? GOV.dynMin, hi = Math.max(lo, Math.floor((c.dynMax ?? 1) * 1000) / 1000), out = { dyn: s.dyn, move: 0 };
+      const raw = ms / Math.max(budget, 1), lo = c.dynMin ?? GOV.dynMin, hi = Math.max(lo, Math.floor((c.dynMax ?? 1) * 1000) / 1000), piv = s.pv[1] = c.pivot || 1, out = { dyn: s.dyn, move: 0 };
+      const side = x => x < piv * .999 ? -1 : 1, fineMax = (1 + GOV.rate) ** GOV.every - 1;
       s.load = s.load > 0 ? s.load + (raw - s.load) * (1 - Math.exp(-dt / GOV.tau)) : raw; // smoothing
       s.sLag += (s.dyn - s.sLag) * (1 - Math.exp(-dt / Math.max(GOV.tau, c.lag || GOV.tau))); // the scale as the (lagging) measurement still sees it
       const pred = s.pred = s.load * (s.dyn / s.sLag) ** 2, err = pred - GOV.target; // load predicted for the scale in use now (GPU time ∝ pixels)
-      if (s.dyn > hi + 1e-6 || s.dyn < lo - 1e-6) { out.dyn = s.dyn = G.clamp(s.dyn, lo, hi); return out; } // limits moved (window size / tier): clamp at once
+      s.slow = s.slow > 0 ? s.slow + (pred - s.slow) * (1 - Math.exp(-dt / GOV.tauS)) : pred; const es = s.slow - GOV.target; // slow load for the held phase (swings of a few seconds average out)
+      if (s.dyn > hi + 1e-6 || s.dyn < lo - 1e-6) { out.dyn = s.dyn = G.clamp(s.dyn, lo, hi); s.ch = s.t; return out; } // limits moved (window size / tier): clamp at once
       if (s.settle > 0) { s.settle -= dt; return out; }
       if (!s.act && Math.abs(err) > GOV.band) s.act = Math.sign(err); // hysteresis: start outside ±band …
-      else if (s.act && (Math.abs(err) < GOV.inner || Math.sign(err) !== s.act)) s.act = 0; // … stop inside ±inner
-      if (s.act && s.t >= s.next) {
-        const r = G.clamp(Math.sqrt(GOV.target / Math.max(pred, .02)), (1 - GOV.rate) ** GOV.every, (1 + GOV.rate) ** GOV.every), x = s.dyn * r; // two steps per second compound to ≤ ±5 %
-        const d = G.clamp(r > 1 ? Math.floor(x * 1000 + 1e-6) / 1000 : Math.ceil(x * 1000 - 1e-6) / 1000, lo, hi); // rounded towards the old scale (never past the rate limit)
-        if (d !== s.dyn && (Math.abs(d / s.dyn - 1) >= GOV.minStep || d === lo || d === hi)) { out.dyn = d; s.next = s.t + GOV.every + 1e-3; } // steps > 0.5 s apart: any 1 s window holds ≤ 2
+      else if (s.act && (Math.abs(err) < GOV.inner || Math.sign(err) !== s.act)) { s.act = 0; if (s.acted) s.fine = 0; } // … stop inside ±inner (or on overshoot): the acquisition is over
+      if (s.fine && s.act) s.acted = 1;
+      if (s.fine && !s.acted && s.t - s.f0 >= GOV.fine) s.fine = 0; // nothing to do for 10 s
+      if (s.fine && s.acted && s.t - s.f0 >= GOV.fine && s.t - s.ch >= 2) s.fine = 0; // 10 s and no step for 2 s (at a limit, or the crossing is used up)
+      s.ob = s.fine ? 0 : run(s.ob, es, GOV.band, dt); s.obW = s.fine ? 0 : run(s.obW, es, GOV.wide, dt);
+      let d = s.dyn, mx = GOV.rate, why = '';
+      const safe = (p, L) => Math.abs(L * (p / s.dyn) ** 2 - GOV.target) <= GOV.band / 2; // snapping keeps the predicted load well inside the band (no snap → held step → snap cycle)
+      if (s.fine) { mx = fineMax; if (s.act && s.t >= s.next) d = s.dyn * G.clamp(Math.sqrt(GOV.target / Math.max(pred, .02)), (1 - GOV.rate) ** GOV.every, 1 + fineMax); } // two steps per second compound to ≤ ±5 %
+      else if (s.t - s.ch >= GOV.gap && s.t >= s.next) {
+        if (Math.abs(s.obW) >= GOV.holdFor) acq(); // far off for 5 s (a much heavier / lighter scene): acquire again (fine steps from the next frame)
+        else if (Math.abs(s.ob) >= GOV.holdFor && Math.abs(es) <= GOV.wide) { d = s.dyn * G.clamp(Math.sqrt(GOV.target / Math.max(s.slow, .02)), 1 - GOV.rate, 1 + GOV.rate); s.ob = 0; why = 'hold'; } // off for 5 s: one ≤ 5 % step (may cross the pivot)
+        else for (const p of s.pv) if (s.dyn !== p && Math.abs(s.dyn / p - 1) < GOV.snap && p >= lo && p <= hi && safe(p, s.slow) && (side(p) === side(s.dyn) || s.cross > 0)) { d = p; why = 'snap'; break; } // left near 1 / the pivot after acquiring → exactly there
+      }
+      if (d !== s.dyn) {
+        const up = d > s.dyn;
+        if (up && c.upOk === false) d = s.dyn; // frame rate below the display rate (CPU bound or a bad timer): more pixels would not help
+        else if (why !== 'snap') {
+          d = grid(d, up);
+          for (const p of s.pv) if ((p - s.dyn) * (up ? 1 : -1) > 0 && Math.abs(d / p - 1) < GOV.snap && Math.abs(p / s.dyn - 1) <= mx + 1e-9 && safe(p, s.fine ? pred : s.slow)) { d = p; break; } // approaching 1 / the pivot: snap onto it (within the rate limit)
+          d = G.clamp(d, lo, hi);
+          if (up ? d <= s.dyn : d >= s.dyn) d = s.dyn;
+        }
+        if (d !== s.dyn && side(d) !== side(s.dyn) && why !== 'hold') { if (s.cross > 0) s.cross--; else d = s.dyn; } // the pivot: once per acquisition (a held step comes after 5 s off the band anyway)
+        if (d !== s.dyn && (Math.abs(d / s.dyn - 1) >= GOV.minStep || d === lo || d === hi || d === piv || d === 1)) { out.dyn = d; s.next = s.t + GOV.every + 1e-3; s.ch = s.t; s.slow *= (d / s.dyn) ** 2; } // steps > 0.5 s apart: any 1 s window holds ≤ 2
       }
       if (c.auto) {
         const top = s.dyn >= hi * (1 - GOV.minStep), bot = s.dyn <= lo * (1 + GOV.minStep), cap = Math.min(c.tierMax ?? 10, s.ceil);
@@ -131,8 +155,8 @@
     return s;
   };
 
-  let el, stat, eng, low = 0, acc = 0, win = 0, cool = 0, probe = 0, f2t = 0, lastNow = 0, t0 = 0, cpuMs = 0, cpuQ = 0, inj = null, glTs = 0, lastQ = 0, dynHold = 0;
-  let tgt = 60, last = null, hold = 0, tsBad = 0, nores = 0, pa = 99, pw = 4; // FPS dyn-res (mod_gpu rules): tgt = target FPS · last = trial {f, d} · hold s · tsBad = timer mismatch seconds · nores = lowering did not help below 26 fps · pa / pw = probe spacing
+  let el, stat, eng, low = 0, acc = 0, win = 0, tsw = 0, cool = 0, probe = 0, f2d = 0, lastNow = 0, t0 = 0, cpuMs = 0, cpuQ = 0, inj = null, glTs = 0, lastQ = 0, dynHold = 0;
+  let tgt = 60, last = null, hold = 0, tsBad = 0, nores = 0, pa = 99, pw = 4; // FPS dyn-res (mod_gpu rules): tgt = target FPS · last = trial {f, d} · hold s · tsBad = timer mismatch seconds (checked every second in every mode, tsw) · nores = lowering did not help below 26 fps · pa / pw = probe spacing
   const ctl = mkGov();
   const RF = { w: new Float32Array(90), tmp: new Float32Array(90), n: 0, budget: 1000 / 60, hi: 0 }; // display refresh from rAF intervals: 10th percentile per 90 frames, snapped to common rates · faster → adopt · slower only when the GPU is clearly idle (a real frame cap, not a GPU-bound half rate)
   const RATES = [144, 120, 100, 90, 75, 72, 60, 50, 48, 30];
@@ -153,10 +177,10 @@
   const autoMax = () => Math.min(G.tierCap | 0 || 10, G.gpuInfo && G.gpuInfo.backend === 'webgl2' ? 6 : 10); // automatic tier ceiling for governor moves (touch 4 · WebGL2 6)
   const gov = G.gpuGov = { // GPU 75 % governor state (read-only for others) · on = steering now · mode 'gov' (GPU timing) | 'fps' (no timing / ?gpugov=0: mod_gpu FPS dyn-res + auto-downgrade) | 'off' (?step / ?dyn=0)
     on: false, target: GOV.target, scale: 1, tierMoves: 0, mode: 'off', src: '', load: 0, budget: RF.budget, hz: 60, ceil: 10, log: [], get clock() { return ctl.t; }, // clock = the governor's own seconds (frame dt ≤ 0.1 s each)
-    inject(fn) { inj = typeof fn === 'function' ? fn : null; ctl.load = 0; return !!inj; }, // tests: fn({dyn, s, tier, frame, time}) → GPU ms of this frame (replaces the timer; still off under ?step)
+    inject(fn) { inj = typeof fn === 'function' ? fn : null; ctl.ext(G.dyn); return !!inj; }, // tests: fn({dyn, s, tier, frame, time}) → GPU ms of this frame (replaces the timer; still off under ?step)
     selfTest: o => selfTest(o), mkGov, GOV,
   };
-  G.gpuLoad = 0; G.dynQ = 1;
+  G.gpuLoad = 0; G.dynQ = 1; // G.dynQ = G.dyn = the held, quantised scale core3 applies (governor: 0.005 grid / exactly 1 or the pivot, changes only while acquiring or ≥ 5 s apart · FPS fallback: 0.1 grid, ≥ 5 s apart)
   const govOK = () => !step && G.params.get('dyn') !== '0' && gp !== '0' && (!navigator.webdriver || gp === '1' || !!inj); // ?step / ?dyn=0 / ?gpugov=0 → never · under webdriver (test suites) only with ?gpugov=1 or an injected timing source
 
   const setDyn = d => { if (d === G.dyn) return; G.dyn = G.dynQ = d; gov.scale = d; G.resize(); };
@@ -168,6 +192,14 @@
     G.gpuInfo.tier = TIERS[t - 1]; G.gpuInfo.auto = dir > 0 ? '↑' : '↓'; lastQ = t;
     G.setQuality(G.gpuInfo.tier, false);
     ctl.ext(G.dyn); ctl.last = ctl.t;
+  };
+
+  const paint = () => { // pill + detail texts (every 0.25 s from update, and at once on a tier change: F2 in a pause menu)
+    if (!el) return;
+    const Q = G.Q, T = G.targets, gi = G.gpuInfo, f = +G.fps, pct = Math.round(G.gpuLoad * 100);
+    el.firstChild.innerHTML = `<i>${esc(gi.name)}</i><b class="t${Q.level}">${Q.name}</b> · ${f.toFixed(0)} FPS`;
+    stat.textContent = `${Q.tier}/10 · ${G.qManual ? '수동' : '자동' + (gi.auto || '')} · ${T.w}×${T.h}${Math.abs(G.dyn - 1) > .004 ? ' (' + Math.round(G.dyn * 100) + '%)' : ''}${G.gpuMs ? ' · GPU ' + G.gpuMs.toFixed(1) + 'ms' : ''}${tgt < 55 ? ' · ≤' + tgt.toFixed(0) + 'fps' : ''}`;
+    eng.textContent = [G.pool && G.pool.readout ? G.pool.readout() : '', gov.on ? `GPU ${pct}% → ${Math.round(GOV.target * 100)}%` : gov.mode === 'off' ? 'GPU —' : `GPU ${gov.src === 'est' ? '~' : ''}${pct}%`, gi.backend === 'webgl2' ? 'WebGL2' : 'WebGPU', 'three r' + T3.REVISION, gov.mode === 'gov' ? `${gov.hz}Hz` : ''].filter(Boolean).join(' · ');
   };
 
   G.gpu = { classify, score, tierOfScore, TIERS, BOUNDS, LEGACY, CASC, get fpsTarget() { return tgt; }, // same names as mod_gpu.js + CASC (per-cascade shadow size by tier)
@@ -214,7 +246,7 @@
         + ['자동', ...TIERS].map((t, k) => `<button data-q="${k ? t : ''}" title="${k ? k + ' · ' + t : '자동 감지'}">${k ? t.replace('Medium', 'Med') : t}</button>`).join('') + '</div></div>';
       const d = el.lastChild; stat = d.children[2]; eng = d.children[3];
       el.onclick = e => { const q = e.target.dataset.q; q !== undefined ? this.pick(q) : el.classList.toggle('op'); };
-      addEventListener('keydown', e => { if (e.code !== 'F2') return; e.preventDefault(); this.pick(G.qManual ? TIERS[G.Q.tier] || '' : TIERS[0]); if (!el.classList.contains('op') || f2t) { el.classList.add('op'); f2t = 3; } }); // F2 overlay: the detail opens for 3 s (unless the user opened it)
+      addEventListener('keydown', e => { if (e.code !== 'F2') return; e.preventDefault(); this.pick(G.qManual ? TIERS[G.Q.tier] || '' : TIERS[0]); if (!el.classList.contains('op') || f2d) { el.classList.add('op'); f2d = performance.now() + 3000; } paint(); }); // F2 overlay: the detail opens for 3 s of wall time (unless the user opened it) · closed from compute, which also runs while paused
       const d0 = G.tierOf(g.tier); if (d0) g.detN = g.tierN = d0.tier; // detected tier after other modules changed it (mod_touch: mobile → Very Low) — 'Auto' never goes above it at boot
       const s = store(), sq = G.tierOf(s); if (!G.params.get('q') && sq) G.setQuality(sq.name, true); // keep the last manual pick (also old LOW / MEDIUM / HIGH values)
       const be = G.R && G.R.backend;
@@ -224,21 +256,28 @@
     },
     pick(q) { // q = '' (auto: back to the detected tier) | tier name · number · old name — saved (localStorage skw_q) and applied
       const p = q ? G.tierOf(q) : null; q = p ? p.name : '';
-      store(q); low = 0; last = null; hold = 0; nores = 0; dynHold = 0; G.dyn = G.dynQ = gov.scale = 1;
+      store(q); low = 0; last = null; hold = 0; nores = 0; dynHold = 0; G.dyn = G.dynQ = gov.scale = 1; ctl.ext(1); // a pick starts a new acquisition
       if (!q) { G.gpuInfo.tier = TIERS[G.gpuInfo.detN - 1] || G.gpuInfo.tier; G.gpuInfo.auto = ''; ctl.ceil = 10; }
       G.setQuality(q || G.gpuInfo.tier, !!q);
     },
     onQuality() {
       for (const b of el.querySelectorAll('button')) b.className = (G.qManual ? b.dataset.q === G.Q.name : !b.dataset.q) ? 'on' : '';
       low = 0;
-      if (G.Q.tier !== lastQ) { lastQ = G.Q.tier; ctl.ext(G.dyn); } // any tier change (pick · F2 · mod_touch raise · auto-downgrade · governor): measure again, 8 s before the next governor move
+      if (G.Q.tier !== lastQ) { lastQ = G.Q.tier; ctl.ext(G.dyn); } // any tier change (pick · F2 · mod_touch raise · auto-downgrade · governor): measure again, acquire again, 8 s before the next governor move
+      paint();
     },
-    compute() { if (gov.mode !== 'off' && !cpuQ) { cpuQ = 1; queueMicrotask(() => { cpuQ = 0; cpuMs = performance.now() - t0; }); } }, // CPU time of this frame = update start → end of the rAF callback (estimate source)
+    compute() {
+      if (f2d && performance.now() >= f2d) { f2d = 0; el.classList.remove('op'); } // F2 overlay: 3 s of wall time (update stops while paused · dt follows timeK)
+      if (gov.mode !== 'off' && !cpuQ) { cpuQ = 1; queueMicrotask(() => { cpuQ = 0; cpuMs = performance.now() - t0; }); } }, // CPU time of this frame = update start → end of the rAF callback (estimate source)
     update(dt) {
       const now = performance.now(), iv = lastNow > 0 ? now - lastNow : 0, vis = document.visibilityState === 'visible', f = +G.fps;
       lastNow = t0 = now;
-      if (f2t > 0 && (f2t -= dt) <= 0) { f2t = 0; el.classList.remove('op'); }
       const off = step || G.params.get('dyn') === '0', rdt = Math.min(iv / 1000, .1);
+      if (!off && vis && G.gpuMs > 0 && (tsw += rdt) >= 1) { // GPU timer sanity, every second in every mode: values that disagree with the frame interval for 5 s (> 2.5× the interval · slow but < 5 % of it) → G.tsOff → estimate → FPS method
+        tsw = 0; const g = G.gpuMs, fi = 1000 / Math.max(f, 1);
+        tsBad = g > fi * 2.5 + 2 || (f < 40 && g < Math.min(fi * .05, .5)) ? tsBad + 1 : 0;
+        if (tsBad >= 5) { tsBad = 0; G.tsOff && G.tsOff(`gpu ${g.toFixed(2)}ms @ ${f.toFixed(0)}fps`); }
+      }
       let src = 'est', ms = 0;
       if (off) src = '';
       else if (inj) { src = 'inject'; ms = +inj({ dyn: G.dyn, s: G.targets.s, tier: G.Q.tier, frame: G.frame, time: G.time }) || 0; }
@@ -248,20 +287,17 @@
       if (!off && vis && iv > 0 && iv < 250) refresh(iv, src === 'est' ? 0 : ms, cpuMs);
       gov.budget = +RF.budget.toFixed(2); gov.hz = Math.round(1000 / RF.budget); gov.src = src;
       if (off) G.gpuLoad = 0; else { const lg = ms / RF.budget; G.gpuLoad += (G.clamp(lg, 0, 1) - G.gpuLoad) * (G.gpuLoad ? 1 - Math.exp(-rdt / GOV.tau) : 1); } gov.load = +G.gpuLoad.toFixed(3); // smoothed GPU busy fraction (0 under ?step)
-      gov.mode = off ? 'off' : src !== 'est' && govOK() ? 'gov' : 'fps'; gov.on = gov.mode === 'gov'; gov.ceil = ctl.ceil;
+      const pm = gov.mode; gov.mode = off ? 'off' : src !== 'est' && govOK() ? 'gov' : 'fps'; gov.on = gov.mode === 'gov'; gov.ceil = ctl.ceil;
+      if (pm !== gov.mode && gov.mode === 'gov') ctl.ext(G.dyn); // governor (re)starts: measure, then acquire
+      else if (pm === 'gov' && gov.mode === 'fps') { const d = Math.min(1, Math.round(G.dyn * 10) / 10); last = null; hold = 0; cool = 2; dynHold = 5; low = 0; if (d !== G.dyn) setDyn(d); } // timer lost mid-play (G.tsOff · inject(null)): onto the FPS method's 0.1 grid, ≤ 1, held 5 s
       if (gov.on && vis && rdt > 0) { // GPU 75 % governor
-        const Q = G.Q, so = sOf(Q, G.dyn), r = ctl.step(rdt, ms, RF.budget, { auto: !G.qManual, tier: Q.tier, tierMax: autoMax(), upOk: src === 'inject' || f >= gov.hz * .85, dyn: G.dyn, dynMin: GOV.dynMin, dynMax: so.dynMax, lag: src === 'inject' ? GOV.tau : GOV.tau + 40 / Math.max(f, 10) });
+        const Q = G.Q, so = sOf(Q, G.dyn), r = ctl.step(rdt, ms, RF.budget, { auto: !G.qManual, tier: Q.tier, tierMax: autoMax(), upOk: src === 'inject' || f >= gov.hz * .85, dyn: G.dyn, dynMin: GOV.dynMin, dynMax: so.dynMax, pivot: so.s1 > 0 ? Math.round(1e3 / so.s1) / 1e3 : 1, lag: src === 'inject' ? GOV.tau : GOV.tau + 40 / Math.max(f, 10) });
         if (r.move) govMove(r.move, r.move > 0 ? 'surplus' : 'overload');
         else if (r.dyn !== G.dyn) setDyn(r.dyn);
       } else if (!off && (win += dt) >= 1 && vis) { // FPS dyn-res (mod_gpu rules; G.dyn in 0.1 steps, ≥ 5 s between changes except undoing a failed trial)
         win = 0; let k = 1; const g = G.gpuMs;
         tgt = f > tgt * 1.15 ? 60 : Math.min(60, Math.max(tgt, f)); // a frame cap went away (15 % faster than the target) → 60 again; a lower cap is found again by the trial below
         if (tgt >= 55) pw = 4; pa++; dynHold = Math.max(0, dynHold - 1);
-        if (g > 0) { // timer values that disagree with the frame interval for 5 s (> 2.5× the interval · slow but < 5 % of it) → FPS method
-          const fi = 1000 / Math.max(f, 1);
-          tsBad = g > fi * 2.5 + 2 || (f < 40 && g < Math.min(fi * .05, .5)) ? tsBad + 1 : 0;
-          if (tsBad >= 5) { tsBad = 0; G.tsOff && G.tsOff(`gpu ${g.toFixed(2)}ms @ ${f.toFixed(0)}fps`); }
-        }
         if (cool > 0) cool--;
         else if (G.tsOn && G.gpuMs > 0) { if (g > 13.6 || g < 9.8) k = G.clamp(Math.sqrt(11.7 / g), .75, 1.15); } // ?gpugov=0 with a GPU timer: mod_gpu's GPU-ms rule (11.7 ms)
         else { // FPS: lowering that does not lift FPS by 8 % = a frame cap or a CPU bound → undo, adopt that FPS as the target, rest 10 s · near the target try raising every 4 s (pw doubles when it fails, ≤ 64 s) · at 60 every 20 s
@@ -283,31 +319,29 @@
         low = !G.qManual && G.Q.tier > 1 && vis && f < Math.min(26, gov.hz * .47) && G.gpuLoad < GOV.target ? low + dt : 0;
         if (low > 6 && ctl.t - ctl.last >= GOV.hold) { low = 0; ctl.ceil = G.Q.tier - 1; govMove(-1, 'fps'); }
       }
-      if ((acc += dt) < .25 && !f2t) return; acc = 0;
-      const Q = G.Q, T = G.targets, gi = G.gpuInfo, pct = Math.round(G.gpuLoad * 100);
-      el.firstChild.innerHTML = `<i>${esc(gi.name)}</i><b class="t${Q.level}">${Q.name}</b> · ${f.toFixed(0)} FPS`;
-      stat.textContent = `${Q.tier}/10 · ${G.qManual ? '수동' : '자동' + (gi.auto || '')} · ${T.w}×${T.h}${Math.abs(G.dyn - 1) > .004 ? ' (' + Math.round(G.dyn * 100) + '%)' : ''}${G.gpuMs ? ' · GPU ' + G.gpuMs.toFixed(1) + 'ms' : ''}${tgt < 55 ? ' · ≤' + tgt.toFixed(0) + 'fps' : ''}`;
-      eng.textContent = [G.pool && G.pool.readout ? G.pool.readout() : '', gov.on ? `GPU ${pct}% → ${Math.round(GOV.target * 100)}%` : gov.mode === 'off' ? 'GPU —' : `GPU ${src === 'est' ? '~' : ''}${pct}%`, gi.backend === 'webgl2' ? 'WebGL2' : 'WebGPU', 'three r' + T3.REVISION, gov.mode === 'gov' ? `${gov.hz}Hz` : ''].filter(Boolean).join(' · ');
+      if ((acc += dt) < .25 && !f2d) return; acc = 0;
+      paint();
     },
   });
 
-  const selfTest = (o = {}) => { // headless governor test (no GPU): fake GPU timings through core3's timer path (EMA .1 every 4th frame) at 60 Hz → each case reports convergence, tier moves and scale rate
+  const selfTest = (o = {}) => { // headless governor test (no GPU): fake GPU timings through core3's timer path (EMA .1 every 4th frame) at 60 Hz → each case reports convergence, tier moves, scale rate, pivot crossings and how often the held scale changes
     const R = G.rng(o.seed || 7), FPS = 60, dt = 1 / FPS, B = 1000 / FPS;
     const run = c => {
-      const g = mkGov(); let dyn = c.dyn0 || 1, tier = c.tier || 4, ema = 0, tIn = -1, maxRate = 0, changes = 0; const tiers = [tier], hist = [], loads = [];
+      const g = mkGov(), piv = c.pivot || 1, side = x => x < piv * .999 ? -1 : 1, after = c.after ?? 15; let dyn = c.dyn0 || 1, tier = c.tier || 4, ema = 0, tIn = -1, maxRate = 0, changes = 0, cross = 0; const tiers = [tier], hist = [], loads = [];
       for (let f = 0, n = Math.round((c.secs || 20) * FPS); f < n; f++) {
         const t = f * dt, ms = c.ms(dyn, tier, t) * (1 + (c.noise || 0) * (R() - .5) * 2);
         if (!(f & 3)) ema = ema ? ema + (ms - ema) * .1 : ms;
-        const r = g.step(dt, ema, B, { auto: !!c.auto, tier, tierMax: c.tierMax || 10, dyn, dynMin: .5, dynMax: c.dynMax || 1.5, lag: GOV.tau + 40 / FPS });
+        const r = g.step(dt, ema, B, { auto: !!c.auto, tier, tierMax: c.tierMax || 10, dyn, dynMin: .5, dynMax: c.dynMax || 1.5, pivot: piv, upOk: c.upOk, lag: GOV.tau + 40 / FPS });
         if (r.move) { tier += r.move; tiers.push(tier); g.ext(dyn); g.last = g.t; }
-        else if (r.dyn !== dyn) { changes++; hist.push([t, r.dyn / dyn]); dyn = r.dyn; }
+        else if (r.dyn !== dyn) { changes++; if (side(r.dyn) !== side(dyn)) cross++; hist.push([t, r.dyn / dyn]); dyn = r.dyn; }
         const L = c.ms(dyn, tier, t) / B; loads.push(L);
         const inB = Math.abs(L - GOV.target) <= GOV.band; if (inB && tIn < 0) tIn = t; else if (!inB) tIn = -1;
       }
       for (let i = 0; i < hist.length; i++) { let p = 1; for (let j = i; j < hist.length && hist[j][0] < hist[i][0] + 1 - 1e-9; j++) p *= hist[j][1]; maxRate = Math.max(maxRate, Math.abs(p - 1)); } // largest scale change inside any 1 s window
       let rev = 0; for (let i = 2; i < tiers.length; i++) if (Math.sign(tiers[i] - tiers[i - 1]) !== Math.sign(tiers[i - 1] - tiers[i - 2])) rev++;
       const L = loads[loads.length - 1], osc = rev > 1 || tiers.some((x, i) => i > 1 && tiers[i - 1] < tiers[i - 2] && x > tiers[i - 1]); // A→B→A→B or any step up after a step down
-      const r = { name: c.name, tIn: tIn < 0 ? null : +tIn.toFixed(2), load: +L.toFixed(3), dyn, tiers, moves: tiers.length - 1, changes, maxRate: +(maxRate * 100).toFixed(1), osc };
+      const late = hist.filter(h => h[0] >= after), lt = loads.slice(-Math.min(loads.length >> 1, 60 * FPS)); let gap = 1e9; for (let i = 1; i < late.length; i++) gap = Math.min(gap, late[i][0] - late[i - 1][0]);
+      const r = { name: c.name, tIn: tIn < 0 ? null : +tIn.toFixed(2), load: +L.toFixed(3), mean: +(lt.reduce((a, b) => a + b, 0) / lt.length).toFixed(3), dyn, tiers, moves: tiers.length - 1, changes, cross, late: late.length, gap: gap > 1e8 ? null : +gap.toFixed(2), maxRate: +(maxRate * 100).toFixed(1), osc }; // mean = load over the last half (≤ 60 s) · late / gap = scale changes after `after` s and their smallest spacing
       r.pass = !osc && r.maxRate <= GOV.rate * 100 + .01 && c.ok(r);
       return r;
     };
@@ -321,6 +355,11 @@
       { name: 'overload at the bottom → auto tier down, no reversal (t6, 400 %)', tier: 6, auto: 1, secs: 60, ms: (d, t) => B * 4 * cost(t) / cost(6) * d * d, ok: r => r.moves >= 1 && r.tiers.every((x, i) => !i || x < r.tiers[i - 1]) && Math.abs(r.load - .75) <= .05 },
       { name: 'manual tier never moves (t7, 400 %)', tier: 7, secs: 30, ms: d => B * 4 * d * d, ok: r => r.moves === 0 && r.dyn === .5 },
       { name: 'next tier far heavier than predicted (×20) → one up, one down, then locked', tier: 3, auto: 1, dynMax: 1.1, secs: 90, ms: (d, tier) => B * .3 * (tier > 3 ? 20 : 1) * d * d, ok: r => r.moves === 2 && r.tiers.join() === '3,4,3' },
+      { name: 'held: 75 % at scale 1 swinging ±15 %/7 s ±8 %/2.3 s + noise ±10 % (t7 1080p, 120 s) → ≤ 2 pivot crossings, after 15 s ≤ 2 changes ≥ 5 s apart', tier: 7, auto: 1, dynMax: 1.42, noise: .1, secs: 120, ms: (d, x, t) => B * .75 * (1 + .15 * Math.sin(t * 2 * Math.PI / 7) + .08 * Math.sin(t * 2 * Math.PI / 2.3)) * d * d, ok: r => r.cross <= 2 && r.late <= 2 && (r.gap === null || r.gap >= 5) && Math.abs(r.mean - .75) <= .05 && r.moves === 0 },
+      { name: 'held: 69 % at scale 1 + noise (60 s) → one acquisition, then ≤ 1 held correction', tier: 7, dynMax: 1.42, noise: .1, secs: 60, ms: d => B * .69 * d * d, ok: r => r.changes <= 3 && r.late <= 1 && Math.abs(r.mean - .75) <= .05 },
+      { name: 'load doubles at 40 s → acquires again, in band within 15 s, ≤ 1 crossing', tier: 7, dynMax: 1.42, noise: .05, secs: 75, after: 40, ms: (d, x, t) => B * (t < 40 ? .75 : 1.5) * d * d, ok: r => r.tIn !== null && r.tIn <= 55 && r.cross <= 1 && r.moves === 0 },
+      { name: 'frame rate below the display rate (upOk false, 45 %): scale never rises, no tier up', tier: 4, auto: 1, upOk: false, dynMax: 1.6, secs: 30, ms: d => B * .45 * d * d, ok: r => r.changes === 0 && r.dyn === 1 && r.moves === 0 },
+      { name: 'pivot 1.2 (tier scale .83, 53 % at 1): crosses it once, snaps onto it', tier: 3, dynMax: 1.4, pivot: 1.2, secs: 40, ms: d => B * .53 * d * d, ok: r => r.cross <= 1 && r.dyn === 1.2 && Math.abs(r.load - .75) <= .05 },
     ];
     const res = cases.map(run);
     return { pass: res.every(r => r.pass), target: GOV.target, band: GOV.band, cases: res };

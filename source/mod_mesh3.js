@@ -103,16 +103,18 @@
   };
 
   const tmpM = new T3.Matrix4();
-  G.useModel = (name, obj) => { // replace the procedural mesh `name` with a glTF node (Object3D: its meshes, placed relative to obj) — G.draw(name, …) then draws the model · null = back to the procedural mesh · init / segment start only (registers the new material variants with G.warm)
+  G.useModel = (name, obj, o = {}) => { // replace the procedural mesh `name` with a glTF node (Object3D: its meshes, placed relative to obj) — G.draw(name, …) then draws the model · null = back to the procedural mesh · o.cast = shadow casting (default: as the procedural mesh did, else true; transparent-only meshes do not cast unless the node says so) · init / segment start only (registers the new material variants with G.warm)
     const P = pool(name);
     if (!obj) { if (P.model) { setParts(P, P.proc); P.model = null; } return P.info; }
     if (P.model && P.model.src === obj) return P.info;
     const prev = P.model; obj.updateMatrixWorld(true); const inv = new T3.Matrix4().copy(obj.matrixWorld).invert(), parts = [];
+    const cast = o.cast !== undefined ? !!o.cast : P.proc[0] ? P.proc[0].cast : true; // Object3D.castShadow defaults to false and GLTFLoader / G.assets.clone never set it → inherit from the procedural part
     obj.traverse(x => {
       if (!x.isMesh || x.isInstancedMesh || x.isSkinnedMesh || !x.geometry) return;
       const src = x.geometry, attrs = {}; for (const k in src.attributes) attrs[k] = src.attributes[k];
       if (!src.boundingSphere) src.computeBoundingSphere();
-      parts.push({ attrs, index: src.index, groups: src.groups.slice(), mat: conv(x.material), cast: x.castShadow !== false, L: Float32Array.from(tmpM.multiplyMatrices(inv, x.matrixWorld).elements), chunks: [], sphere: src.boundingSphere });
+      const mat = conv(x.material), clear = [].concat(mat).every(m => m && m.transparent);
+      parts.push({ attrs, index: src.index, groups: src.groups.slice(), mat, cast: x.castShadow || (cast && !clear), L: Float32Array.from(tmpM.multiplyMatrices(inv, x.matrixWorld).elements), chunks: [], sphere: src.boundingSphere });
     });
     for (const p of parts) chunk(P, p);
     P.model = { src: obj, parts }; setParts(P, parts); if (prev) drop(prev.parts);
