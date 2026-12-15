@@ -10,6 +10,7 @@
     tn = 0, ci = 0, fr = 0, KN = 1, KL = 1, KS = 1, KA = 1, vol = null, tf = 0, nJobs = 0, nUps = 0, said = 0;
   const mats = [], vnodes = [], simT = new Float64Array(NR), rDie = new Float64Array(NR), rLive = new Uint8Array(NR), rUp = new Uint8Array(NR), lastR = new Array(NR).fill(null), SA = [], SB = [], SK = [];
   const D = new Float32Array(DM * DF), dScr = new Float32Array(DM * DF), dsf = new Int32Array(DM), HG = new Float32Array(16 * 28);
+  let sSeq = 1, dSeq = 1; // send sequence: a slot written after a job was sent carries a value >= that job's fs, so the job's (older) result never overwrites it (worker results land frames later)
   let DC = 64, di = 0, dT = 0, dEnd = 0, dLast = null, dGen = 1, hgN = 0, hgV = 0, hgSent = null, hgSV = -1, dMesh = null, dUp = 0, cMesh = null, cMi = null, cMat = null, cn = 0, cArt = 'none';
   const B = { // rows: [type, count|per second, life, size0, size1, random speed, radius, dir speed|inherit (neg = trail segment), intensity, shade, vertical flatten] · types 0 fire 1 smoke 2 sparks 4 flash/glow 6 tracer 7 debris 8 point light
     explosion: [[1, 34, 9, 4, 24, 5, 4, 40, .9, .05], [0, 30, 2.4, 3, 12, 24, 3, 12, 2, 1], [8, .05, 2.5, 0, 450, 0, 0, 0, 40], [2, 24, 1.5, 0, 0, 45, 2, 14], [4, .05, .2, 60, 80, 0, 0, 0, 1.5], [7, 3, 1.6, 0, 0, 42, 0, 16]],
@@ -83,7 +84,7 @@
     D[o] = px; D[o + 1] = py; D[o + 2] = pz; D[o + 3] = life; D[o + 4] = vx; D[o + 5] = vy; D[o + 6] = vz; D[o + 7] = sz;
     D[o + 8] = a * Math.sin(u2); D[o + 9] = a * Math.cos(u2); D[o + 10] = b * Math.sin(u3); D[o + 11] = b * Math.cos(u3);
     D[o + 12] = (RD() - .5) * 16; D[o + 13] = (RD() - .5) * 16; D[o + 14] = (RD() - .5) * 16; D[o + 15] = smk; D[o + 16] = grp; D[o + 17] = 0; D[o + 18] = 0; D[o + 19] = 0;
-    dsf[c] = G.frame; dUp = 1; if (G.time + life > dEnd) dEnd = G.time + life;
+    dsf[c] = dSeq; dUp = 1; if (G.time + life > dEnd) dEnd = G.time + life;
   };
   const chunk = (p, w, d, u, s, l, grp) => { // smoking chunk (the old CPU debris: same velocity, smoke trail for l s) + small chunks per tier
     const q = Math.sqrt(s), lv = G.Q && G.Q.level || 0;
@@ -117,7 +118,7 @@
         for (let j = 0; j < 3; j++) { A[o4 + j] = p[j] + E[j] * k - v[j] * f * (seg ? 1 : 1 - u); Bv[o4 + j] = d[j] * u + E[j] * w + (td ? 0 : v[j]); }
         A[o4 + 3] = gw ? -td : f; Bv[o4 + 3] = l; Ks[o4] = r[3] * g; Ks[o4 + 1] = r[4] * g; Ks[o4 + 2] = ty; Ks[o4 + 3] = R(); Cc[o4] = r[9] || 0; Cc[o4 + 1] = (r[8] || 1) * KA * (ty == 1 && !td ? 1.5 - uf : 1); Cc[o4 + 2] = seg ? 1 : ST[ty];
         Cc[o4 + 3] = E[0] * G.sun.dir[0] + E[1] * G.sun.dir[1] + E[2] * G.sun.dir[2];
-        const dd = die[o] = G.time + l; sf[o] = G.frame; if (dd > gDie) gDie = dd; if (!gpu) mark(o, dd);
+        const dd = die[o] = G.time + l; sf[o] = sSeq; if (dd > gDie) gDie = dd; if (!gpu) mark(o, dd);
         C[c] = (C[c] + 1) % m; W[c]++;
       }
     }
@@ -319,11 +320,11 @@
   };
   const cpuStep = () => { // ring ranges → fx.sim (consume the newest result, send when the slot is free) → partial uploads · → 1 when A / B changed
     const P = G.pool, slot = !!(P && P.slot), nr = Math.ceil(N / RS), e = G.env, wx = Math.sin(e.windDir), wy = Math.cos(e.windDir), wz = e.windSpd;
-    let ch = 0;
+    let ch = 0; sSeq++; // slots written from here on are newer than every job sent in this call
     const apply = (k, r) => {
       if (!r || r === lastR[k] || r.gen !== gen || !(r.ts > simT[k])) return; lastR[k] = r; simT[k] = r.ts;
       const s0 = k * RS, a = r.a, b = r.b, fs = r.fs, n = Math.min(r.n, N - s0);
-      for (let i = 0; i < n; i++) { const g = s0 + i; if (sf[g] > fs) continue; const o = i * 4, q = g * 4; A[q] = a[o]; A[q + 1] = a[o + 1]; A[q + 2] = a[o + 2]; A[q + 3] = a[o + 3]; Bv[q] = b[o]; Bv[q + 1] = b[o + 1]; Bv[q + 2] = b[o + 2]; Bv[q + 3] = b[o + 3]; }
+      for (let i = 0; i < n; i++) { const g = s0 + i; if (sf[g] >= fs) continue; const o = i * 4, q = g * 4; A[q] = a[o]; A[q + 1] = a[o + 1]; A[q + 2] = a[o + 2]; A[q + 3] = a[o + 3]; Bv[q] = b[o]; Bv[q + 1] = b[o + 1]; Bv[q + 2] = b[o + 2]; Bv[q + 3] = b[o + 3]; }
       rUp[k] = 1;
     };
     for (let k = 0; k < nr; k++) {
@@ -336,7 +337,7 @@
         const a = slot ? SA[k] || (SA[k] = new Float32Array(RS * 4)) : new Float32Array(L4), b = slot ? SB[k] || (SB[k] = new Float32Array(RS * 4)) : new Float32Array(L4), kk = slot ? SK[k] || (SK[k] = new Float32Array(RS * 4)) : new Float32Array(L4);
         a.set(A.subarray(o4, o4 + L4)); b.set(Bv.subarray(o4, o4 + L4));
         for (let i = 0; i < n; i++) { const q = o4 + i * 4, o = i * 4; kk[o] = Ks[q + 2]; kk[o + 1] = Ks[q + 3]; kk[o + 2] = Cc[q]; kk[o + 3] = Cc[q + 2]; }
-        apply(k, job('fx.sim', { n, a, b, k: kk, dt, t: G.time, wx, wy, wz, ts: G.time, fs: G.frame, gen }, k));
+        apply(k, job('fx.sim', { n, a, b, k: kk, dt, t: G.time, wx, wy, wz, ts: G.time, fs: sSeq, gen }, k));
       } else if (rLive[k] && !(sl && sl.busy)) { // range finished: mark every slot dead once (glows keep a negative age otherwise)
         const s0 = k * RS, n = Math.min(RS, N - s0);
         for (let i = 0; i < n; i++) { const q = (s0 + i) * 4; if (A[q + 3] < Bv[q + 3]) A[q + 3] = Bv[q + 3]; }
@@ -357,20 +358,20 @@
     return any;
   };
   const debris = dt => { // fx.debris job + smoke trails of airborne smoking chunks (internal run, AC slots 32+)
-    if (!(dEnd > G.time - .1)) return;
+    if (!(dEnd > 0 && dEnd > G.time - .1)) return;
     if (dT > G.time + 1e-3) dT = G.time - G.dt;
     const P = G.pool, slot = !!(P && P.slot), sl = slot ? P.slot('fx.debris') : null;
     const apply = r => {
       if (!r || r === dLast || r.gen !== dGen || !(r.ts > dT)) return; dLast = r; dT = r.ts;
       const d = r.d, n = Math.min(r.n, DC);
-      for (let c = 0; c < n; c++) { if (dsf[c] > r.fs) continue; const o = c * DF; for (let j = 0; j < DF; j++) D[o + j] = d[o + j]; }
+      for (let c = 0; c < n; c++) { if (dsf[c] >= r.fs) continue; const o = c * DF; for (let j = 0; j < DF; j++) D[o + j] = d[o + j]; }
       dUp = 1;
     };
     if (sl && sl.last) apply(sl.last);
     if (!(sl && sl.busy) && G.time > dT) {
       const x = slot ? dScr : new Float32Array(DC * DF); x.set(D.subarray(0, DC * DF));
       if (hgSV !== hgV) { hgSent = HG.slice(); hgSV = hgV; }
-      apply(job('fx.debris', { d: x, n: DC, dt: Math.min(G.time - dT, .1), h: hgSent, ts: G.time, fs: G.frame, gen: dGen }));
+      apply(job('fx.debris', { d: x, n: DC, dt: Math.min(G.time - dT, .1), h: hgSent, ts: G.time, fs: ++dSeq, gen: dGen }));
     }
     if (KN > .3) for (let c = 0; c < DC; c++) {
       const o = c * DF; if (!(D[o + 3] > 0 && D[o + 15] > 0) || D[o + 17] > 0) continue;
