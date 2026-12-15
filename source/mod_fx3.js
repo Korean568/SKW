@@ -4,12 +4,12 @@
   const { Fn, If, uniform, uniformArray, float, vec2, vec3, vec4, select, mix, clamp, saturate, smoothstep, max, min, abs, sign, exp, pow, sqrt, length, normalize, cross, dot, sin, fwidth, floor, fract, round, texture, texture3D, varying, attribute, uv, positionGeometry, positionLocal, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, cameraNear, cameraFar, instanceIndex, bufferAttribute, storage, viewportDepthTexture, perspectiveDepthToViewZ, screenUV } = TS;
   const R = G.rng(5), RC = G.rng(11), RD = G.rng(77), Z = [0, 0, 0], UP = [0, 1, 0], ST = [.03, 0, .05, .12, 0, 0, .012], E = [0, 0, 0], fp = [0, 0, 0], fv = [0, 0, 0], LC = [1, .5, .2], MLC = [1, .7, .35],
     TR = [[6, .05, .9, 1, 1, 0, 0, 900, 2]], TM = [[4, .05, .09, 3, 4.5, 0, 0, 0, .35], [1, 1, 1.6, .6, 3.5, 1.5, .2, 8, .25, .5]], C = [0, 0], W = [0, 0], AC = new Float32Array(32 + 256);
-  const NG = 24000, NC = 8000, RS = 1024, NR = Math.ceil(NC / RS), DM = 256, DF = 20, CAP = 32, FT = +G.params.get('fxtest') || 0, CPUQ = G.params.get('fxcpu') === '1';
+  const NG = 24000, NC = 8000, RS = 1024, NR = Math.ceil(NC / RS), DM = 256, DF = 20, HN = 32, CAP = 32, FT = +G.params.get('fxtest') || 0, CPUQ = G.params.get('fxcpu') === '1';
   const GRAV = [30, 0, -9.8, -9, 0, 0, -1], DRAG = [1.6, 0, .8, .9, 0, 0, 0], FADE = [1, 1.3, 1, .7, 2, 1.2, .15], GAIN = [1, 0, 2.5, 0, 40, 0, 14];
   let N = 0, NS = 0, NM = 0, gpu = false, A = null, Bv = null, Ks = null, Cc = null, die = new Float32Array(0), sf = null, aA, aB, aK, aC, geo = null, mesh = null, simNode = null, gDie = 0, gen = 1,
     tn = 0, ci = 0, fr = 0, KN = 1, KL = 1, KS = 1, KA = 1, vol = null, tf = 0, nJobs = 0, nUps = 0, said = 0;
   const mats = [], vnodes = [], simT = new Float64Array(NR), rDie = new Float64Array(NR), rLive = new Uint8Array(NR), rUp = new Uint8Array(NR), lastR = new Array(NR).fill(null), SA = [], SB = [], SK = [];
-  const D = new Float32Array(DM * DF), dScr = new Float32Array(DM * DF), dsf = new Int32Array(DM), HG = new Float32Array(16 * 28);
+  const D = new Float32Array(DM * DF), dScr = new Float32Array(DM * DF), dsf = new Int32Array(DM), HG = new Float32Array(HN * 28);
   let sSeq = 1, dSeq = 1; // send sequence: a slot written after a job was sent carries a value >= that job's fs, so the job's (older) result never overwrites it (worker results land frames later)
   let DC = 64, di = 0, dT = 0, dEnd = 0, dLast = null, dGen = 1, hgN = 0, hgV = 0, hgSent = null, hgSV = -1, dMesh = null, dUp = 0, cMesh = null, cMi = null, cMat = null, cn = 0, cArt = 'none';
   const B = { // rows: [type, count|per second, life, size0, size1, random speed, radius, dir speed|inherit (neg = trail segment), intensity, shade, vertical flatten] · types 0 fire 1 smoke 2 sparks 4 flash/glow 6 tracer 7 debris 8 point light
@@ -44,7 +44,7 @@
     }
     return { result: { n, a: P, b: V, ts: a.ts, fs: a.fs, gen: a.gen }, transfer: [P.buffer, V.buffer] };
   };
-  const DEB = function (a) { // pool job fx.debris: chunks [p, life, v, size, quat, spin, smoke, group, rest, age, -] against 5×5 height grids per explosion (h: 16 × [x0, z0, cell, 25 heights])
+  const DEB = function (a) { // pool job fx.debris: chunks [p, life, v, size, quat, spin, smoke, group, rest, age, -] against 5×5 height grids per explosion (h: 32 × [x0, z0, cell, 25 heights])
     const d = a.d, H = a.h, n = a.n, dt = a.dt, k = Math.exp(-.08 * dt), hh = .5 * dt;
     const gh = (g, x, z) => { const o = g * 28, c = H[o + 2]; if (!(c > 0)) return -1e9; let u = (x - H[o]) / c + 2, v = (z - H[o + 1]) / c + 2; u = u < 0 ? 0 : u > 3.999 ? 3.999 : u; v = v < 0 ? 0 : v > 3.999 ? 3.999 : v; const i = u | 0, j = v | 0, fu = u - i, fw = v - j, b = o + 3 + j * 5 + i; return (H[b] * (1 - fu) + H[b + 1] * fu) * (1 - fw) + (H[b + 5] * (1 - fu) + H[b + 6] * fu) * fw; };
     for (let i = 0; i < n; i++) {
@@ -71,8 +71,9 @@
     const r = JOBS[name](args); return r && r.result || r;
   };
   const mark = (o, dd) => { const k = o / RS | 0; if (!(rDie[k] > G.time)) simT[k] = G.time - G.dt; if (dd > rDie[k]) rDie[k] = dd; rLive[k] = 1; };
-  const group = (p, s) => { // explosion height grid (5×5) from G.fx.ground · G.tkwMap.ground · flat
-    const g = hgN = (hgN + 1) % 16, o = g * 28, c = Math.min(Math.max(10 * Math.sqrt(s), 6), 24), fx = G.fx, tm = G.tkwMap;
+  const group = (p, s) => { // explosion height grid (5×5) from G.fx.ground · G.tkwMap.ground · flat · ring of HN: the 31 later explosions put ≥ 3 / 5 / 9 chunks each (level 0 / 1 / 2) and so overwrite the whole chunk ring (DC 64 / 128 / 256) before a grid is reused
+    const g = hgN = (hgN + 1) % HN, o = g * 28, c = Math.min(Math.max(10 * Math.sqrt(s), 6), 24), fx = G.fx, tm = G.tkwMap;
+    for (let i = 0; i < DC; i++) { const q = i * DF; if (D[q + 3] > 0 && !(D[q + 17] > 0) && D[q + 16] === g) { D[q + 3] = 0; dsf[i] = dSeq; dUp = 1; } } // not reached by that count; a moving chunk still on the reused grid is retired (it would read another explosion's ground) · dsf: the job in flight cannot bring it back
     const fn = fx && typeof fx.ground === 'function' ? fx.ground : tm && tm.on && typeof tm.ground === 'function' ? tm.ground : null, flat = p[1] > 3 ? 0 : p[1] - .15;
     HG[o] = p[0]; HG[o + 1] = p[2]; HG[o + 2] = c;
     for (let j = 0; j < 5; j++) for (let i = 0; i < 5; i++) { let h = flat; if (fn) { h = +fn(p[0] + (i - 2) * c, p[2] + (j - 2) * c); if (!isFinite(h)) h = flat; } HG[o + 3 + j * 5 + i] = h; }
@@ -134,7 +135,7 @@
     cm.set(cx.x * k, cy.x * k, cz.x * k, p[0], cx.y * k, cy.y * k, cz.y * k, p[1], cx.z * k, cy.z * k, cz.z * k, p[2], 0, 0, 0, 1);
     cMesh.setMatrixAt(c, cm); cMesh.instanceMatrix.needsUpdate = true;
     const o = c * 4, mi = cMi.array; mi[o] = RC() * 3 | 0; mi[o + 1] = G.time; mi[o + 2] = .045 + .025 * RC(); mi[o + 3] = .8 + .5 * RC(); cMi.needsUpdate = true;
-    const lk = Math.sqrt(Math.min(k, 16)), Ls = G.lights; G.addLight(p, MLC, 2.5 * lk, 4 * lk, .05);
+    const lk = Math.sqrt(Math.min(k, 16)), Ls = G.lights, lf = .05 + Math.max(G.dt || 0, 0), g = lf / .05; G.addLight(p, MLC, 1.1 * lk * g * g, 4 * lk, lf); // syncLights decays a light before its first render: the life covers this tick (dt ≤ .05 live, .05 in STEP), so the pulse is first drawn at 1.1·√k (the callers' own 2.5 / 50 ms light at 60 fps) and fades over 50 ms at any frame rate
     const L = Ls[Ls.length - 1]; if (L && L.rgb === MLC) L.fx = 1;
   };
   G.fx = {
