@@ -1,0 +1,40 @@
+{
+ "name": "common/muzzle_cards",
+ "games": [
+  "tkw",
+  "skw"
+ ],
+ "sha256": "0a816883438df86b1587ef6ea0f7d2ccf400858e8b90e85d85e86da39e58b059",
+ "bytes": 43076,
+ "tris": 18,
+ "maps": 512,
+ "budget": {
+  "tris": 200,
+  "mb": 0.08
+ },
+ "empties": {},
+ "pivots": {
+  "star0": [0, 0, 0],
+  "star1": [0, 0, 0],
+  "star2": [0, 0, 0]
+ },
+ "nodes": [
+  "muzzle_cards",
+  "star0",
+  "star0_mesh",
+  "star1",
+  "star1_mesh",
+  "star2",
+  "star2_mesh"
+ ],
+ "bbox": {
+  "min": [-0.05, -0.05, 0],
+  "max": [0.05, 0.05, 0.12]
+ },
+ "src": "source/assets/blender/common/muzzle_cards.py",
+ "tools": {
+  "blender": "4.0.2",
+  "gltf-transform": "4.5.1",
+  "skw3": 1
+ }
+}

@@ -1,0 +1,31 @@
+{
+ "note": "G.gunModels.akm.pt (NPC alias ak)",
+ "code": {
+  "src": "source/mod_guns.js:176",
+  "find": "R.akm = D("
+ },
+ "nodes": ["akm", "body", "bolt", "bolt_mesh", "mag", "mag_mesh", "trigger", "trigger_mesh", "selector", "selector_mesh", "akm_lod0", "akm_lod1"],
+ "empties": {
+  "pt_mz": {
+   "v": [0, 0.07, 0.61]
+  },
+  "pt_h2": {
+   "v": [0, -0.01, 0.3]
+  },
+  "pt_eye_rear": {
+   "v": [0, 0.118, 0]
+  },
+  "pt_eye_front": {
+   "v": [0, 0.118, 0.55]
+  },
+  "pt_gl": {
+   "v": [0, 0.108, 0.08]
+  },
+  "pt_butt": {
+   "z": -0.285
+  },
+  "pt_mount": {
+   "v": [0, 0.175, 0.07]
+  }
+ }
+}

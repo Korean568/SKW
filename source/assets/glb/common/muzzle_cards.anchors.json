@@ -1,0 +1,5 @@
+{
+ "note": "muzzle flash cards for mod_fx3: origin = the muzzle (place at the gun's pt_mz), +Z = shot direction; one node per flash variant (EMPTY star<i> + mesh child star<i>_mesh); no sockets",
+ "nodes": ["muzzle_cards", "star0", "star0_mesh", "star1", "star1_mesh", "star2", "star2_mesh"],
+ "empties": {}
+}

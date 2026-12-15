@@ -1,0 +1,60 @@
+{
+ "name": "common/k5",
+ "games": [
+  "tkw",
+  "skw"
+ ],
+ "sha256": "762f24cecdf73d1f8e2d0676c06d43b6afbb7fd13021a3e57f48216f58f759fc",
+ "bytes": 428232,
+ "tris": 8246,
+ "tris_lod1": 872,
+ "maps": 2048,
+ "budget": {
+  "tris": 13000,
+  "mb": 0.6
+ },
+ "empties": {
+  "pt_butt": [0, 0.045, -0.05],
+  "pt_eye_front": [0, 0.07, 0.14],
+  "pt_eye_rear": [0, 0.07, -0.04],
+  "pt_gl": [0, 0.06, 0.05],
+  "pt_h2": [0.03, -0.025, 0.02],
+  "pt_mz": [0, 0.045, 0.16]
+ },
+ "pivots": {
+  "hammer": [0, 0.0332, -0.0442],
+  "mag": [0, 0.02, -0.0028],
+  "slide": [0, 0.045, 0],
+  "trigger": [0, 0.0222, 0.0302]
+ },
+ "nodes": [
+  "body",
+  "hammer",
+  "hammer_mesh",
+  "k5",
+  "k5_lod0",
+  "k5_lod1",
+  "mag",
+  "mag_mesh",
+  "pt_butt",
+  "pt_eye_front",
+  "pt_eye_rear",
+  "pt_gl",
+  "pt_h2",
+  "pt_mz",
+  "slide",
+  "slide_mesh",
+  "trigger",
+  "trigger_mesh"
+ ],
+ "bbox": {
+  "min": [-0.01285, -0.08298, -0.05543],
+  "max": [0.01285, 0.0703, 0.1603]
+ },
+ "src": "source/assets/blender/common/k5.py",
+ "tools": {
+  "blender": "4.0.2",
+  "gltf-transform": "4.5.1",
+  "skw3": 1
+ }
+}
