@@ -62,7 +62,6 @@
     const fade = t => t * t * t * (t * (t * 6 - 15) + 10), wrap = (v, p) => p > 0 ? (v % p + p) % p : v;
     const G3 = [1, 1, 0, -1, 1, 0, 1, -1, 0, -1, -1, 0, 1, 0, 1, -1, 0, 1, 1, 0, -1, -1, 0, -1, 0, 1, 1, 0, -1, 1, 0, 1, -1, 0, -1, -1];
     const g3 = (i, j, k, s, x, y, z) => { const h = hashi(i, j, k, s) % 12 * 3; return G3[h] * x + G3[h + 1] * y + G3[h + 2] * z; };
-    const g2 = (i, j, s, x, y) => { const h = (hashi(i, j, 0, s) & 7) * 2; return G2[h] * x + G2[h + 1] * y; };
     const noise3d = (x, y, z, p = 0, s = 0) => { // gradient noise ~[-1,1], tiles with integer period p (0 = no tiling)
       const X = Math.floor(x), Y = Math.floor(y), Z = Math.floor(z), fx = x - X, fy = y - Y, fz = z - Z, u = fade(fx), v = fade(fy), w = fade(fz);
       const x0 = wrap(X, p), x1 = wrap(X + 1, p), y0 = wrap(Y, p), y1 = wrap(Y + 1, p), z0 = wrap(Z, p), z1 = wrap(Z + 1, p);
@@ -133,7 +132,7 @@
   const size = qp === 'auto' ? auto : /^\d+$/.test(qp || '') ? Math.min(64, +qp) : nav.webdriver ? 1 : auto;
   const canW = typeof Worker === 'function' && typeof Blob === 'function' && typeof URL !== 'undefined' && !!URL.createObjectURL;
   const defs = new Map(), queue = [], workers = [], slots = new Map(), said = new Set(), S = { jobs: 0, busy: 0, queue: 0, ms: 0, inflight: 0, workers: 0 }, noop = () => { };
-  let url = null, broken = !canW || size < 1, seq = 0, acc = 0, lastT = now();
+  let url = null, broken = !canW || size < 1, envBad = false, seq = 0, acc = 0, lastT = now(); // broken: no new workers · envBad: this page cannot run blob workers (constructor threw / never answered), survives terminate()
   const unwrap = r => r && typeof r === 'object' && Array.isArray(r.transfer) && 'result' in r ? r.result : r;
   const isAbort = e => !!e && e.name === 'AbortError';
   const abortErr = m => { try { return new DOMException(m, 'AbortError'); } catch (e) { return Object.assign(new Error(m), { name: 'AbortError' }); } }; // benign for core3's unhandledrejection filter
@@ -154,8 +153,8 @@
     while (queue.length) { const j = queue.shift(); try { j.res(inl(j.name, j.args)); } catch (e) { j.rej(e); } }
   };
   const mkURL = () => url || (url = URL.createObjectURL(new Blob([SRC], { type: 'text/javascript' })));
-  const lost = (w, why, blame) => { // a worker died (blob blocked, OOM, never answered): never respawn; the others keep working, the last one gone → inline
-    if (!w.alive) return; w.alive = false; broken = true; clearTimeout(w.to); try { w.w.terminate(); } catch (e) { }
+  const lost = (w, why, blame) => { // a worker died (blob blocked, OOM, never answered): no respawn until terminate(); the others keep working, the last one gone → inline
+    if (!w.alive) return; w.alive = false; broken = true; if (!w.up) envBad = true; clearTimeout(w.to); try { w.w.terminate(); } catch (e) { }
     const j = w.job; w.job = null;
     if (j) { if (j.transfer && j.transfer.length || blame && j.retry) j.rej(new Error('pool ' + j.name + ': worker lost (' + why + ')')); else { j.retry = 1; queue.unshift(j); } } // transferred buffers are gone · a job that killed two workers is rejected
     pump();
@@ -169,7 +168,7 @@
       w.to = setTimeout(() => { w.to = setTimeout(() => { if (!w.up) lost(w, 'no answer', false); }, 250); }, pool.upMs); // 2 stages: a late 'up' already queued behind a long main-thread stall still wins
       for (const [name, d] of defs) w.w.postMessage({ t: 'def', name, src: d.src });
       workers.push(w); return w;
-    } catch (e) { broken = true; return null; }
+    } catch (e) { broken = envBad = true; return null; }
   };
   const pump = () => {
     while (queue.length) {
@@ -199,6 +198,11 @@
     for (let i = 0; i < n; i++) o.push([Math.round(i * rows / n), Math.round((i + 1) * rows / n)]);
     return o;
   };
+  const slot = (name, key) => { // frame slot per (name, key) + its read-only view for G.pool.slot()
+    const k = key === undefined ? name : name + '#' + key; let s = slots.get(k);
+    if (!s) { slots.set(k, s = { last: undefined, busy: false, n: 0, sent: false, gen: 0, view: null }); s.view = Object.freeze({ get last() { return s.last; }, get n() { return s.n; }, get busy() { return s.busy; }, get sent() { return s.sent; } }); }
+    return s;
+  };
   const T3 = () => typeof THREE3 === 'undefined' ? null : THREE3;
   const KINDS = { noise: 11, weave: 23, crack: 37, chain: 41, puddle: 53, normal: 67 }; // tex.gen kinds -> default seed
   const vData = new Map(), vTex = new Map(), tData = new Map(), tTex = new Map();
@@ -219,24 +223,26 @@
     },
     run: (name, args, transfer) => track(exec(name, args, transfer)), // first idle (= least busy) worker, lazily spawned up to size; Promise<result>
     map: (name, list) => track(fan(name, list)), // fan-out, results in index order
-    frame(name, args, transfer, key) { // per-frame job: returns the last completed result (1-frame latency, undefined at first); inline + sync under ?step or inline mode. key: one slot per (name, key)
+    frame(name, args, transfer, key) { // per-frame job: returns the last completed result (1-frame latency, undefined at first); inline + sync under ?step or inline mode. key: one slot per (name, key). Busy slot → call dropped (args untouched, slot().sent false)
       if (!defs.has(name)) throw new Error('pool: unknown job ' + name);
-      const k = key === undefined ? name : name + '#' + key;
-      let s = slots.get(k); if (!s) slots.set(k, s = { last: undefined, busy: false, n: 0 });
-      if (STEP || pool.mode === 'inline') { try { s.last = inl(name, args); s.n++; } catch (e) { report(name, e); } return s.last; }
-      if (!s.busy) {
-        s.busy = true;
-        exec(name, args, transfer, true).then(r => { s.last = r; s.busy = false; s.n++; }, e => { s.busy = false; if (!isAbort(e)) report(name, e); });
+      const s = slot(name, key);
+      if (STEP || pool.mode === 'inline') { s.sent = true; try { s.last = inl(name, args); s.n++; } catch (e) { report(name, e); } return s.last; }
+      s.sent = !s.busy;
+      if (s.sent) {
+        const g = ++s.gen; s.busy = true; // g: a terminate() in between makes this dispatch stale (its late settle must not free the slot or land its result)
+        exec(name, args, transfer, true).then(r => { if (g === s.gen) { s.last = r; s.busy = false; s.n++; } }, e => { if (g !== s.gen) return; s.busy = false; if (!isAbort(e)) report(name, e); });
       }
       return s.last;
     },
+    slot: (name, key) => slot(name, key).view, // read-only {last, n (results landed), busy (a job in flight), sent (the latest frame() call started a job: its args + transfer buffers now belong to the pool)}
     get stats() { sample(); S.queue = queue.length; S.inflight = workers.reduce((n, w) => n + (w.job ? 1 : 0), 0); S.workers = live(); return S; },
     readout: () => { sample(); return 'CPU ' + (pool.mode === 'inline' ? 0 : size) + '/' + (hc || '?') + ' · ' + Math.round(S.busy * 100) + '%'; }, // "CPU 6/8 · 41%"
-    terminate() { // stop all workers; queued / running jobs reject with AbortError; the pool respawns lazily on the next job
+    terminate() { // stop all workers; queued / running jobs reject with AbortError; the pool respawns lazily on the next job (also after a crashed worker; stays inline only when ?pool=0 or blob workers cannot run here)
       for (const w of workers.splice(0)) { w.alive = false; clearTimeout(w.to); try { w.w.terminate(); } catch (e) { } if (w.job) w.job.rej(abortErr('pool terminated')); }
       for (const j of queue.splice(0)) j.rej(abortErr('pool terminated'));
-      for (const s of slots.values()) s.busy = false;
+      for (const s of slots.values()) { s.gen++; s.busy = false; }
       if (url) { URL.revokeObjectURL(url); url = null; }
+      broken = envBad || !canW || size < 1; pool.mode = broken ? 'inline' : 'workers';
     },
     volSize, texSize,
     volData: (n, seed = 3) => track(volData(n || volSize(), seed)), // Promise<Uint8Array n^3> (r8, x fastest, then y, then z)
