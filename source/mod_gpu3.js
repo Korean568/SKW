@@ -54,7 +54,7 @@
   };
   const classify = n => tierOfScore(score(n)); // name → tier 1..10 (-1 unknown)
   const DISC = /\b(rtx|gtx|quadro|titan|rx\s*\d{3,4}|radeon\s*(vii|pro)|vega\s*(56|64)|arc\s*(pro\s*)?[ab]\d{3})/i; // known discrete GPU names (WebGL2 automatic start may go to 6)
-  const step = G.params.has('step'), esc = s => String(s).replace(/[&<>\x22\x27]/g, c => '&#' + c.charCodeAt(0) + ';');
+  const step = G.params.has('step'), gp = G.params.get('gpugov'), esc = s => String(s).replace(/[&<>\x22\x27]/g, c => '&#' + c.charCodeAt(0) + ';');
   let glSim = 0;
   const glName = ctx => { // WebGL renderer string: the WebGL2 backend's own context, else a throwaway 'webgl' context (returned at once) · Firefox gives a generation name + ', or similar' → glSim = 1 (name not trusted)
     let tmp = null;
@@ -78,7 +78,7 @@
     const idle = async () => { const t = performance.now(); await dev.queue.onSubmittedWorkDone(); return performance.now() - t; };
     try {
       await run(1); await run(1); // pipelines compiled + buffers uploaded
-      const floor = med([await idle(), await idle(), await idle()]), one = Math.max(await run(1) - floor, .05), k = G.clamp(Math.round(20 / one), 1, 24), fr = [];
+      const floor = med([await idle(), await idle(), await idle()]), one = Math.max(await run(1) - floor, .05), k = G.clamp(Math.round(20 / one), 1, 48), fr = [];
       for (let i = 0; i < 6; i++) fr.push(await run(k));
       const ms = Math.max(med(fr) - floor, .02) / k, sc = 4 / ms;
       return { ms, frames: fr, scale: k, floor, score: sc, tier: tierOfScore(sc) };
@@ -117,7 +117,7 @@
       }
       if (c.auto) {
         const top = s.dyn >= hi * (1 - GOV.minStep), bot = s.dyn <= lo * (1 + GOV.minStep), cap = Math.min(c.tierMax ?? 10, s.ceil);
-        s.up = top && c.tier < cap && pred * GOV.cost < GOV.target ? s.up + dt : 0;
+        s.up = top && c.tier < cap && c.upOk !== false && pred * GOV.cost < GOV.target ? s.up + dt : 0; // upOk false = frame rate below the display rate (CPU bound): a heavier tier would not help
         s.dn = bot && c.tier > 1 && pred > GOV.target + GOV.band ? s.dn + dt : 0;
         if (s.t - s.last >= GOV.hold) {
           if (s.dn >= GOV.dnFor) { out.move = -1; s.ceil = c.tier - 1; } // never step back up past a tier that was too heavy (no oscillation)
@@ -152,11 +152,12 @@
   };
   const autoMax = () => Math.min(G.tierCap | 0 || 10, G.gpuInfo && G.gpuInfo.backend === 'webgl2' ? 6 : 10); // automatic tier ceiling for governor moves (touch 4 · WebGL2 6)
   const gov = G.gpuGov = { // GPU 75 % governor state (read-only for others) · on = steering now · mode 'gov' (GPU timing) | 'fps' (no timing / ?gpugov=0: mod_gpu FPS dyn-res + auto-downgrade) | 'off' (?step / ?dyn=0)
-    on: false, target: GOV.target, scale: 1, tierMoves: 0, mode: 'off', src: '', load: 0, budget: RF.budget, hz: 60, ceil: 10, log: [],
+    on: false, target: GOV.target, scale: 1, tierMoves: 0, mode: 'off', src: '', load: 0, budget: RF.budget, hz: 60, ceil: 10, log: [], get clock() { return ctl.t; }, // clock = the governor's own seconds (frame dt ≤ 0.1 s each)
     inject(fn) { inj = typeof fn === 'function' ? fn : null; ctl.load = 0; return !!inj; }, // tests: fn({dyn, s, tier, frame, time}) → GPU ms of this frame (replaces the timer; still off under ?step)
     selfTest: o => selfTest(o), mkGov, GOV,
   };
   G.gpuLoad = 0; G.dynQ = 1;
+  const govOK = () => !step && G.params.get('dyn') !== '0' && gp !== '0' && (!navigator.webdriver || gp === '1' || !!inj); // ?step / ?dyn=0 / ?gpugov=0 → never · under webdriver (test suites) only with ?gpugov=1 or an injected timing source
 
   const setDyn = d => { if (d === G.dyn) return; G.dyn = G.dynQ = d; gov.scale = d; G.resize(); };
   const govMove = (dir, why) => { // automatic tier step by the governor: keep the internal resolution (dyn re-based on the new tier) · one per 8 s · logged
@@ -217,7 +218,7 @@
       const d0 = G.tierOf(g.tier); if (d0) g.detN = g.tierN = d0.tier; // detected tier after other modules changed it (mod_touch: mobile → Very Low) — 'Auto' never goes above it at boot
       const s = store(), sq = G.tierOf(s); if (!G.params.get('q') && sq) G.setQuality(sq.name, true); // keep the last manual pick (also old LOW / MEDIUM / HIGH values)
       const be = G.R && G.R.backend;
-      if (be && be.isWebGLBackend && be.disjoint && !step && G.params.get('gpugov') !== '0' && G.params.get('dyn') !== '0') { be.trackTimestamp = true; G.tsOn = true; G.tsWhy = ''; glTs = 1; } // WebGL2 GPU timer: three's EXT_disjoint_timer_query_webgl2 pool (per pass) · core3's loop resolves it every 4th frame into G.gpuMs
+      if (be && be.isWebGLBackend && be.disjoint && govOK()) { be.trackTimestamp = true; G.tsOn = true; G.tsWhy = ''; glTs = 1; } // WebGL2 GPU timer: three's EXT_disjoint_timer_query_webgl2 pool (per pass) · core3's loop resolves it every 4th frame into G.gpuMs
       lastQ = G.Q.tier;
       gov.mode = step || G.params.get('dyn') === '0' ? 'off' : 'fps';
     },
@@ -239,16 +240,17 @@
       if (f2t > 0 && (f2t -= dt) <= 0) { f2t = 0; el.classList.remove('op'); }
       const off = step || G.params.get('dyn') === '0', rdt = Math.min(iv / 1000, .1);
       let src = 'est', ms = 0;
-      if (inj) { src = 'inject'; ms = +inj({ dyn: G.dyn, s: G.targets.s, tier: G.Q.tier, frame: G.frame, time: G.time }) || 0; }
+      if (off) src = '';
+      else if (inj) { src = 'inject'; ms = +inj({ dyn: G.dyn, s: G.targets.s, tier: G.Q.tier, frame: G.frame, time: G.time }) || 0; }
       else if (G.tsOn && G.gpuMs > 0) { src = glTs ? 'tq' : 'ts'; ms = G.gpuMs; }
       else if (glTs && !G.tsOn && G.R && G.R.backend.trackTimestamp) { G.R.backend.trackTimestamp = false; glTs = 0; } // core3 turned a bad WebGL timer off: stop the queries too
       if (src === 'est' && iv > 0) ms = Math.max(0, iv - cpuMs); // no GPU timer: frame time − CPU time (an upper bound: includes vsync wait)
       if (!off && vis && iv > 0 && iv < 250) refresh(iv, src === 'est' ? 0 : ms, cpuMs);
       gov.budget = +RF.budget.toFixed(2); gov.hz = Math.round(1000 / RF.budget); gov.src = src;
-      const lg = ms / RF.budget; G.gpuLoad += (G.clamp(lg, 0, 1) - G.gpuLoad) * (G.gpuLoad ? 1 - Math.exp(-rdt / GOV.tau) : 1); gov.load = +G.gpuLoad.toFixed(3);
-      gov.mode = off ? 'off' : src !== 'est' && G.params.get('gpugov') !== '0' ? 'gov' : 'fps'; gov.on = gov.mode === 'gov'; gov.ceil = ctl.ceil;
+      if (off) G.gpuLoad = 0; else { const lg = ms / RF.budget; G.gpuLoad += (G.clamp(lg, 0, 1) - G.gpuLoad) * (G.gpuLoad ? 1 - Math.exp(-rdt / GOV.tau) : 1); } gov.load = +G.gpuLoad.toFixed(3); // smoothed GPU busy fraction (0 under ?step)
+      gov.mode = off ? 'off' : src !== 'est' && govOK() ? 'gov' : 'fps'; gov.on = gov.mode === 'gov'; gov.ceil = ctl.ceil;
       if (gov.on && vis && rdt > 0) { // GPU 75 % governor
-        const Q = G.Q, so = sOf(Q, G.dyn), r = ctl.step(rdt, ms, RF.budget, { auto: !G.qManual, tier: Q.tier, tierMax: autoMax(), dyn: G.dyn, dynMin: GOV.dynMin, dynMax: so.dynMax, lag: src === 'inject' ? GOV.tau : GOV.tau + 40 / Math.max(f, 10) });
+        const Q = G.Q, so = sOf(Q, G.dyn), r = ctl.step(rdt, ms, RF.budget, { auto: !G.qManual, tier: Q.tier, tierMax: autoMax(), upOk: src === 'inject' || f >= gov.hz * .85, dyn: G.dyn, dynMin: GOV.dynMin, dynMax: so.dynMax, lag: src === 'inject' ? GOV.tau : GOV.tau + 40 / Math.max(f, 10) });
         if (r.move) govMove(r.move, r.move > 0 ? 'surplus' : 'overload');
         else if (r.dyn !== G.dyn) setDyn(r.dyn);
       } else if (!off && (win += dt) >= 1 && vis) { // FPS dyn-res (mod_gpu rules; G.dyn in 0.1 steps, ≥ 5 s between changes except undoing a failed trial)
@@ -277,6 +279,9 @@
       if (gov.mode === 'fps') { // automatic downgrade (mod_gpu): 4 s below 47 % of the target at the lowest scale (or slow regardless of scale) → one tier down · never up (mod_touch has its own raise)
         low = !G.qManual && G.Q.tier > 1 && vis && (G.dyn < .56 ? f < tgt * .47 : nores && f < 26) ? low + dt : 0;
         if (low > 4) { low = 0; last = null; nores = 0; tgt = 60; G.dyn = G.dynQ = gov.scale = 1; G.gpuInfo.tier = TIERS[G.Q.tier - 2]; G.gpuInfo.auto = '↓'; G.setQuality(G.gpuInfo.tier, false); }
+      } else if (gov.on && src !== 'inject') { // governor on, GPU not the limit but the frame rate collapsed (CPU bound): 6 s below 26 fps (and 47 % of the display rate) → one auto tier down (8 s spacing, never back up past it)
+        low = !G.qManual && G.Q.tier > 1 && vis && f < Math.min(26, gov.hz * .47) && G.gpuLoad < GOV.target ? low + dt : 0;
+        if (low > 6 && ctl.t - ctl.last >= GOV.hold) { low = 0; ctl.ceil = G.Q.tier - 1; govMove(-1, 'fps'); }
       }
       if ((acc += dt) < .25 && !f2t) return; acc = 0;
       const Q = G.Q, T = G.targets, gi = G.gpuInfo, pct = Math.round(G.gpuLoad * 100);
