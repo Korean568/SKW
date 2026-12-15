@@ -101,9 +101,11 @@ function unpack3(z) { // 엔진 3 (스토리 · TKW) 자기해제 래퍼: Uint8A
     let b = Uint8Array.fromBase64 ? Uint8Array.fromBase64(z) : null;
     if (!b) { const t = atob(z), m = t.length; b = new Uint8Array(m); for (let i = 0; i < m; i++) b[i] = t.charCodeAt(i); }
     (0, eval)(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).text());
-    const l = document.getElementById('load3'), h = () => { const g = self.G; if (l.isConnected) g && (g.ready || g.dead) ? l.remove() : requestAnimationFrame(h); }; // #load3 (불러오는 중): 게임이 준비되면 (G.ready · G.dead) 지움 — core3 이 글자를 바꾸거나 먼저 지워도 됨
-    if (l) h();
   })().catch(fail);
+}
+function hideLoad3() { // 게임 코드 끝 (G.boot() 앞) 에 붙임 → 압축 · --raw · --readable 모든 엔진 3 빌드에서 #load3 (불러오는 중) 을 G.ready · G.dead 때 지움 (dev.html 도 같은 규칙) — core3 이 글자를 바꾸거나 먼저 지워도 됨
+  const l = document.getElementById('load3'), h = () => { if (!l.isConnected) return; if (G.ready || G.dead) l.remove(); else requestAnimationFrame(h); };
+  if (l) requestAnimationFrame(h);
 }
 const MB = 1 << 20, CAP = { assets: 12.0 * MB, html: 22 * MB, gz: 15.5 * MB }; // 엔진 3 크기 한도 (MiB — 앱 업데이트 한도 16 MB gz · 32 MB HTML 과 같은 단위) · 넘으면 빌드 실패 (DESIGN §1.3)
 function assets3(game) { // 엔진 3 자산: assets/glb/{common,<game>}/*.glb + assets/tex/{common,<game>}/*.webp → [{id:'tkw/heli_808', file, bytes, kind}] (id 순서)
@@ -163,6 +165,7 @@ for (const m of MODS) {
   const s = read(`mod_${m}.js`); code += '\n\n' + s; rep.push([m, Buffer.byteLength(s)]);
 }
 if (stubs) code += '\n\n' + read(E3 ? 'stubs3.js' : 'stubs.js');
+if (E3) code += `\n\n(${hideLoad3})();`; // 엔진 3: #load3 지우기 (빌드 방식과 상관없이 게임 코드 안)
 code += '\n\nG.boot();';
 let html = fs.readFileSync(path.join(D, E3 ? 'template3.html' : 'template.html'), 'utf8');
 // 웹판(GitHub Pages) = Ship War: 탭 제목 · 아이콘을 Ship War으로 바꾼다 (스토리 게임 · PC판 아이콘은 template.html 그대로 — desktop/scripts/make-icon.js 가 거기서 만든다)

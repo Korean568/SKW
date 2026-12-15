@@ -31,8 +31,9 @@ function projected() { // 커밋할 자산 (디스크에 있는 것 = 빌드가 
     const n = L.reduce((t, [, x]) => t + x.bytes, 0);
     row(n <= cap * MB, pad(p, 4), lpad(L.length, 5), lpad(mb(n), 5), lpad(cap.toFixed(2), 5));
   }
-  const rest = [...all].filter(([k]) => !used.has(k));
-  if (rest.length) console.log(`(꾸러미 없음) ${rest.length}개 ${mb(rest.reduce((t, [, x]) => t + x.bytes, 0))} MB: ${rest.map(([k]) => k).join(' ')}`);
+  const rest = [...all].filter(([k]) => !used.has(k)), rn = rest.reduce((t, [, x]) => t + x.bytes, 0);
+  row(!rest.length, pad('none', 4), lpad(rest.length, 5), lpad(mb(rn), 5), lpad((0).toFixed(2), 5)); // §3.3 이름표에 없는 자산 = 한도 0 (어느 꾸러미 한도에도 안 잡히고 빠져나가지 않게) → 이름을 고치거나 PKG 이름표를 고칠 때까지 exit 1
+  if (rest.length) console.log(`(꾸러미 없음 — DESIGN §3.3 이름이 아님: 파일 이름이나 tools/sizegate.js 의 PKG 를 고치기) ${rest.length}개: ${rest.map(([k]) => k).join(' ')}`);
   const loose = [...all.values()].filter(x => !tracked.has(path.relative(REPO, x.file).split(path.sep).join('/')));
   if (loose.length) console.log(`(아직 커밋 안 됨) ${loose.length}개: ${loose.map(x => x.kind + '/' + x.id).join(' ')}`);
   const T3 = path.join(SRC, 'vendor', 'three3.js'), three = fs.existsSync(T3) ? fs.readFileSync(T3) : Buffer.alloc(0);
