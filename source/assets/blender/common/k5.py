@@ -16,6 +16,7 @@ import skw3 as K
 from skw3 import fillet, bez, arc, rrect, resample, PI
 
 g = K.Kit('k5', detail=0.9)
+g.define('slide', 'slide', wc=(.24, .24, .25), wa=.15)   # dense serrations: softer edge wear than the preset (they read white at 2k)
 B = .045        # bore height
 
 # ======================================================================= slide (blued steel) — part_slide

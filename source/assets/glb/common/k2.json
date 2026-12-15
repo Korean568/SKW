@@ -1,0 +1,65 @@
+{
+ "name": "common/k2",
+ "games": [
+  "tkw",
+  "skw"
+ ],
+ "sha256": "80e20e8df169b310652fb3b200eb87433c12432f6def40c87d0a12af02ee4595",
+ "bytes": 609520,
+ "tris": 16976,
+ "tris_lod1": 1746,
+ "maps": 2048,
+ "budget": {
+  "tris": 18000,
+  "mb": 0.75
+ },
+ "empties": {
+  "pt_butt": [0, 0.05, -0.3],
+  "pt_eye_front": [0, 0.143, 0.5],
+  "pt_eye_rear": [0, 0.143, 0],
+  "pt_gl": [0, 0.118, 0.06],
+  "pt_h2": [0, -0.005, 0.27],
+  "pt_mount": [0, 0.175, 0.07],
+  "pt_mz": [0, 0.075, 0.66]
+ },
+ "pivots": {
+  "bolt": [-0.0215, 0.1003, 0.12],
+  "mag": [0, 0.035, 0.105],
+  "selector": [0.0235, 0.061, 0.008],
+  "stock": [-0.0245, 0.075, -0.048],
+  "trigger": [0, 0.04, 0.036]
+ },
+ "nodes": [
+  "body",
+  "bolt",
+  "bolt_mesh",
+  "k2",
+  "k2_lod0",
+  "k2_lod1",
+  "mag",
+  "mag_mesh",
+  "pt_butt",
+  "pt_eye_front",
+  "pt_eye_rear",
+  "pt_gl",
+  "pt_h2",
+  "pt_mount",
+  "pt_mz",
+  "selector",
+  "selector_mesh",
+  "stock",
+  "stock_mesh",
+  "trigger",
+  "trigger_mesh"
+ ],
+ "bbox": {
+  "min": [-0.0447, -0.1062, -0.30435],
+  "max": [0.03119, 0.1515, 0.66]
+ },
+ "src": "source/assets/blender/common/k2.py",
+ "tools": {
+  "blender": "4.0.2",
+  "gltf-transform": "4.5.1",
+  "skw3": 1
+ }
+}

@@ -1,0 +1,52 @@
+{
+ "name": "common/syr",
+ "games": [
+  "tkw"
+ ],
+ "sha256": "0df231b9c962f5a24ab346dcb8e534b3f4f34cfed42a631eba91a3d0ac438f49",
+ "bytes": 111844,
+ "tris": 4014,
+ "maps": 1024,
+ "budget": {
+  "tris": 6000,
+  "mb": 0.2
+ },
+ "empties": {
+  "pt_butt": [0, 0, -0.02],
+  "pt_c": [0, 0, 0.06],
+  "pt_eye_front": [0, 0.07, 0.14],
+  "pt_eye_rear": [0, 0.07, -0.04],
+  "pt_gl": [0, 0, 0.07],
+  "pt_h2": [0.17, -0.11, -0.1],
+  "pt_mz": [0, 0, 0.17]
+ },
+ "pivots": {
+  "liquid": [0, 0, 0.0985],
+  "plunger": [0, 0, -0.004]
+ },
+ "nodes": [
+  "body",
+  "liquid",
+  "liquid_mesh",
+  "plunger",
+  "plunger_mesh",
+  "pt_butt",
+  "pt_c",
+  "pt_eye_front",
+  "pt_eye_rear",
+  "pt_gl",
+  "pt_h2",
+  "pt_mz",
+  "syr"
+ ],
+ "bbox": {
+  "min": [-0.0201, -0.012, -0.062],
+  "max": [0.0201, 0.012, 0.16688]
+ },
+ "src": "source/assets/blender/common/syr.py",
+ "tools": {
+  "blender": "4.0.2",
+  "gltf-transform": "4.5.1",
+  "skw3": 1
+ }
+}

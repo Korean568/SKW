@@ -63,19 +63,27 @@ def star_cell(seed, prongs, lens, sharp, twist=0.0):
     return np.concatenate([col, a[..., None]], -1)
 
 
+def smooth01(x, lo, hi):
+    t = np.clip((x - lo) / (hi - lo), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
 def side_cell(seed):
     """side view of the flame: u = along the shot (muzzle at u = 0), v = across"""
     yy, xx = np.mgrid[0:C, 0:C].astype(np.float64)
     u, v = (xx + .5) / C, (yy + .5) / C * 2 - 1
     w = .08 + .5 * np.sin(math.pi * np.clip(u, 0, 1) ** .55) * (1 - u) ** .35
-    j = _noise1(seed, C, 40)[(u * C).astype(int).clip(0, C - 1)]
-    w = w * (1 + .12 * j)
-    off = .06 * _noise1(seed + 3, C, 12)[(u * C).astype(int).clip(0, C - 1)]
+    ui = (u * C).astype(int).clip(0, C - 1)
+    vi = ((v * .5 + .5) * C).astype(int).clip(0, C - 1)
+    j = np.where(v > 0, _noise1(seed, C, 14)[ui], _noise1(seed + 7, C, 14)[ui])    # upper / lower edge flicker apart
+    w = w * (1 + .16 * j * smooth01(u, .05, .3))
+    off = .05 * _noise1(seed + 3, C, 8)[ui]
     d = np.abs(v - off) / np.maximum(w, 1e-3)
     body = np.clip(1 - d, 0, 1) ** 1.2
     heat = np.clip(1 - u * 1.1, 0, 1)
-    tongues = .7 + .3 * np.cos(2 * math.pi * (u * 3.5 + .25 * j)) * (u > .25)
-    I = np.clip(body * (.35 + .75 * heat) * tongues + np.exp(-((u / .1) ** 2 + (v / .12) ** 2)), 0, 1)
+    flow = .8 + .2 * _noise1(seed + 9, C, 40)[vi]                                     # gas streaks along the shot
+    tongues = 1 - .3 * np.clip(_noise1(seed + 5, C, 6)[ui], 0, 2) * smooth01(u, .15, .45)
+    I = np.clip(body * (.35 + .75 * heat) * tongues * flow + np.exp(-((u / .1) ** 2 + (v / .12) ** 2)), 0, 1)
     a = np.clip(I * 1.5, 0, 1) * (u < .985) * (np.abs(v) < .985)
     return np.concatenate([ramp(I ** .85), a[..., None]], -1)
 

@@ -58,6 +58,9 @@ node source/assets/check.js common/k2      # just one
   (`eye: [sightY, zRear, zFront]` → `pt_eye_rear = (0, sightY, zRear)`, `pt_eye_front = (0, sightY, zFront)`;
   `butt` is a z value: only `pt_butt.z` is checked; `r` is a radius, no empty). Keys missing from `pt` have no empty
   (K5 has no `pt_mount`).
+- Materials are **single-sided** (`doubleSided: false`): skw3 sets `use_backface_culling = True` on every kit and baked
+  material because kit solids are closed with outward normals. Opt out per material (cards, foliage) with
+  `g.mat('<name>').use_backface_culling = False` (muzzle_cards does).
 
 ## P04 assets
 
@@ -112,7 +115,8 @@ g = K.Kit('k2', detail=.8)   # empty scene; res from '# maps:' (or --res); detai
 ## check.js
 
 Per glb: name rule, sidecar sha256/tris/games, header budget (tris, MiB), every image WebP and ≤ `maps`, no
-`KHR_draco_mesh_compression` / `KHR_texture_basisu`, meshopt present, root without rotation/scale (Y-up), single root named
+`KHR_draco_mesh_compression` / `KHR_texture_basisu`, meshopt present, warn on a doubleSided OPAQUE material, root without rotation/scale (Y-up), guns: `pt_mz` at the +Z front of the bbox and length (Z) > height (Y)
+(catches Z-up or flipped exports), single root named
 after the file, required `nodes`, and every expected empty within **1 mm**. Expectations come from `<name>.anchors.json`:
 
 ```json

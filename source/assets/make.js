@@ -51,7 +51,8 @@ function glbStats(file) { // 노드 · 빈 노드 위치 (월드 = 엔진 좌표
       const t = p.indices !== undefined ? j.accessors[p.indices].count / 3 : j.accessors[p.attributes.POSITION].count / 3;
       if (lod1) tris1 += t; else tris += t;
       const a = j.accessors[p.attributes.POSITION]; if (!a.min || lod1) continue;
-      for (const c of [0, 1, 2, 3, 4, 5, 6, 7]) { const q = M4.pt(world(i), [c & 1 ? a.max[0] : a.min[0], c & 2 ? a.max[1] : a.min[1], c & 4 ? a.max[2] : a.min[2]]); for (let k = 0; k < 3; k++) { mn[k] = Math.min(mn[k], q[k]); mx[k] = Math.max(mx[k], q[k]); } }
+      const dq = a.normalized ? 1 / ({ 5120: 127, 5121: 255, 5122: 32767, 5123: 65535 }[a.componentType] || 1) : 1; // KHR_mesh_quantization
+      for (const c of [0, 1, 2, 3, 4, 5, 6, 7]) { const q = M4.pt(world(i), [(c & 1 ? a.max[0] : a.min[0]) * dq, (c & 2 ? a.max[1] : a.min[1]) * dq, (c & 4 ? a.max[2] : a.min[2]) * dq]); for (let k = 0; k < 3; k++) { mn[k] = Math.min(mn[k], q[k]); mx[k] = Math.max(mx[k], q[k]); } }
     }
   });
   const pv = pivots; for (const k of Object.keys(pv)) if (k.endsWith('_lod0')) delete pv[k];

@@ -1,0 +1,62 @@
+{
+ "name": "common/akm",
+ "games": [
+  "tkw",
+  "skw"
+ ],
+ "sha256": "f7c0685ab4c7a6de3e973f20e1459af63d694b545dc9b9a65cbe4e00669f50a0",
+ "bytes": 396888,
+ "tris": 15366,
+ "tris_lod1": 1746,
+ "maps": 1024,
+ "budget": {
+  "tris": 16000,
+  "mb": 0.45
+ },
+ "empties": {
+  "pt_butt": [0, 0.04, -0.285],
+  "pt_eye_front": [0, 0.118, 0.55],
+  "pt_eye_rear": [0, 0.118, 0],
+  "pt_gl": [0, 0.108, 0.08],
+  "pt_h2": [0, -0.01, 0.3],
+  "pt_mount": [0, 0.175, 0.07],
+  "pt_mz": [0, 0.07, 0.61]
+ },
+ "pivots": {
+  "bolt": [-0.0212, 0.0905, 0.148],
+  "mag": [0, 0.035, 0.178],
+  "selector": [-0.0215, 0.087, 0.05],
+  "trigger": [0, 0.0365, 0.045]
+ },
+ "nodes": [
+  "akm",
+  "akm_lod0",
+  "akm_lod1",
+  "body",
+  "bolt",
+  "bolt_mesh",
+  "mag",
+  "mag_mesh",
+  "pt_butt",
+  "pt_eye_front",
+  "pt_eye_rear",
+  "pt_gl",
+  "pt_h2",
+  "pt_mount",
+  "pt_mz",
+  "selector",
+  "selector_mesh",
+  "trigger",
+  "trigger_mesh"
+ ],
+ "bbox": {
+  "min": [-0.02907, -0.14459, -0.29365],
+  "max": [0.02852, 0.12181, 0.61]
+ },
+ "src": "source/assets/blender/common/akm.py",
+ "tools": {
+  "blender": "4.0.2",
+  "gltf-transform": "4.5.1",
+  "skw3": 1
+ }
+}

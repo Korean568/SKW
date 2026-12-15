@@ -80,10 +80,14 @@ function checkGlb(file, totals) {
   }
   for (const e of BAD_EXT) if (st.ext.includes(e)) fail(id, e + ' 금지 (DESIGN §0)');
   if ((st.json.meshes || []).length && !st.ext.includes('EXT_meshopt_compression')) warn(id, 'meshopt 압축 없음');
+  const ds = (st.json.materials || []).filter(m => m.doubleSided && (m.alphaMode || 'OPAQUE') === 'OPAQUE').map(m => m.name); // 닫힌 고체는 한 면 (Blender use_backface_culling) · 양면은 카드 (BLEND / MASK) 만
+  if (ds.length) warn(id, `불투명 재질 양면 (doubleSided): ${ds.join(' ')} — 뒷면도 그려서 채우기 비용 2배`);
   for (const r of st.roots) { // Y-up: 뿌리 노드는 회전 · 크기 없음 (glTF 내보내기 export_yup)
     if (r.rotation && Math.abs(r.rotation[3]) < .99999) fail(id, `뿌리 ${r.name} 회전 있음 (Y-up 아님)`);
     if (r.scale && r.scale.some(s => Math.abs(s - 1) > 1e-6)) fail(id, `뿌리 ${r.name} 크기 ${r.scale}`);
   }
+  const mz = st.empties.pt_mz, bb = st.bbox; // 총: 총구가 +Z 맨 앞, 길이 (Z) > 높이 (Y) → Y-up · +Z 앞 (Z-up 이나 뒤집힌 내보내기 잡기)
+  if (mz && bb && (Math.abs(bb.max[2] - mz[2]) > .03 || bb.max[2] - bb.min[2] < bb.max[1] - bb.min[1])) fail(id, `pt_mz z ${mz[2]} 가 +Z 앞끝 ${bb.max[2]} 아님 / 길이 < 높이 (Y-up · +Z 앞 아님)`);
   if (st.roots.length !== 1 || st.roots[0].name !== name) warn(id, `뿌리 노드 1개 '${name}' 가 아님: ${st.roots.map(r => r.name)}`);
   const af = path.join(dir, name + '.anchors.json'), an = fs.existsSync(af) ? JSON.parse(fs.readFileSync(af, 'utf8')) : null;
   let ok = 0, n = 0;

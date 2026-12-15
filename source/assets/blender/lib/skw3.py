@@ -230,6 +230,7 @@ class Kit:
     def mat(self, name):
         if name not in self.mats:
             m = bpy.data.materials.new(name); m.use_nodes = True
+            m.use_backface_culling = True   # glTF doubleSided false: every kit solid is closed with outward normals (cards opt out)
             self.mats[name] = m
         return self.mats[name]
 
@@ -973,7 +974,7 @@ def bake(kit, res=None, ao_spp=16, edge_r=.0012, cav_d=.004, ao_d=.03, scale=1.0
         if pas == 'orm' and orm_soften: denoise(img, max(1, res // 1024) * orm_soften)
         log('bake', pas, round(time.time() - t, 1), 's')
     kit.imgs = imgs
-    gm = bpy.data.materials.new(kit.id + '_mat'); gm.use_nodes = True
+    gm = bpy.data.materials.new(kit.id + '_mat'); gm.use_nodes = True; gm.use_backface_culling = True   # single-sided (doubleSided false)
     nb = NB(gm); nt = gm.node_tree
     for n in list(nt.nodes): nt.nodes.remove(n)
     bs = nb.new('ShaderNodeBsdfPrincipled'); out = nb.new('ShaderNodeOutputMaterial'); nb.L.new(bs.outputs[0], out.inputs['Surface'])

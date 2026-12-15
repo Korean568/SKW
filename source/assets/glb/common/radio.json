@@ -1,0 +1,46 @@
+{
+ "name": "common/radio",
+ "games": [
+  "tkw",
+  "skw"
+ ],
+ "sha256": "8cd5d6dfa0b6a96f10649dd588dc323d0dcf7a28c33c49f0a9faf88826cad498",
+ "bytes": 187008,
+ "tris": 6276,
+ "tris_lod1": 484,
+ "maps": 1024,
+ "budget": {
+  "tris": 8000,
+  "mb": 0.25
+ },
+ "empties": {
+  "pt_antenna_tip": [0, 0.1905, -0.024],
+  "pt_speaker": [0.021, 0, -0.002]
+ },
+ "pivots": {
+  "knob": [0, 0.124, 0.022],
+  "ptt": [0, 0.05, -0.04]
+ },
+ "nodes": [
+  "body",
+  "knob",
+  "knob_mesh",
+  "pt_antenna_tip",
+  "pt_speaker",
+  "ptt",
+  "ptt_mesh",
+  "radio",
+  "radio_lod0",
+  "radio_lod1"
+ ],
+ "bbox": {
+  "min": [-0.02529, -0.075, -0.044],
+  "max": [0.02199, 0.1905, 0.04159]
+ },
+ "src": "source/assets/blender/common/radio.py",
+ "tools": {
+  "blender": "4.0.2",
+  "gltf-transform": "4.5.1",
+  "skw3": 1
+ }
+}
