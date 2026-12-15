@@ -208,7 +208,7 @@
   const M = {
     graph: null, // what the current graph contains (tests / #perf)
     init() { if (G.pool && G.pool.def) G.pool.def('lut.gen', lutJob, { n: 4, p: MOODS.dusk }); if (G.Q && G.Q.tier >= 2) lutGen(); },
-    onQuality(Q) { dirty = 1; if (!Q.dof) dofOn = 0; if (Q.tier >= 2) lutGen(); },
+    onQuality(Q) { dirty = 1; if (Q.tier >= 2) lutGen(); }, // a menu's G.post.dof(true) request survives tier switches (applied whenever the tier has DOF)
     setScale(s) { s = Math.max(.25, Math.min(1, +s || 1)); if (s === scale) return; const cross = (s < .999) !== (scale < .999); scale = s; if (cross) dirty = 1; else { applyScale(); if (M.graph) M.graph.scale = s; } },
     flash(v) { G.post.flash(v); },
     render(target, o) {
