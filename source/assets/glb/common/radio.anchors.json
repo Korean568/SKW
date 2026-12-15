@@ -1,0 +1,14 @@
+{
+ "note": "mod_people.js radio() has no pt table: values from its geometry (antenna z -.024 up to y .19; speaker on the +X face)",
+ "nodes": ["radio", "body", "knob", "knob_mesh", "ptt", "ptt_mesh"],
+ "empties": {
+  "pt_antenna_tip": {
+   "v": [0, 0.1905, -0.024],
+   "src": "source/mod_people.js radio()"
+  },
+  "pt_speaker": {
+   "v": [0.021, 0, -0.002],
+   "src": "source/mod_people.js radio()"
+  }
+ }
+}

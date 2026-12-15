@@ -1,0 +1,28 @@
+{
+ "note": "G.gunModels.k5.pt (NPC alias pistol); no mount",
+ "code": {
+  "src": "source/mod_guns.js:249",
+  "find": "R.k5 = D("
+ },
+ "nodes": ["k5", "body", "slide", "slide_mesh", "mag", "mag_mesh", "hammer", "hammer_mesh", "trigger", "trigger_mesh"],
+ "empties": {
+  "pt_mz": {
+   "v": [0, 0.045, 0.16]
+  },
+  "pt_h2": {
+   "v": [0.03, -0.025, 0.02]
+  },
+  "pt_eye_rear": {
+   "v": [0, 0.07, -0.04]
+  },
+  "pt_eye_front": {
+   "v": [0, 0.07, 0.14]
+  },
+  "pt_gl": {
+   "v": [0, 0.06, 0.05]
+  },
+  "pt_butt": {
+   "z": -0.05
+  }
+ }
+}

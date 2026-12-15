@@ -1,0 +1,31 @@
+{
+ "note": "G.gunModels.syr.pt (mod_tkwbase.js); pt_c = syringe centre; r = .012 skipped",
+ "code": {
+  "src": "source/mod_tkwbase.js:37",
+  "find": "G.gunModels.syr = {"
+ },
+ "nodes": ["syr", "body", "plunger", "plunger_mesh", "liquid", "liquid_mesh"],
+ "empties": {
+  "pt_mz": {
+   "v": [0, 0, 0.17]
+  },
+  "pt_h2": {
+   "v": [0.17, -0.11, -0.1]
+  },
+  "pt_eye_rear": {
+   "v": [0, 0.07, -0.04]
+  },
+  "pt_eye_front": {
+   "v": [0, 0.07, 0.14]
+  },
+  "pt_gl": {
+   "v": [0, 0, 0.07]
+  },
+  "pt_butt": {
+   "z": -0.02
+  },
+  "pt_c": {
+   "v": [0, 0, 0.06]
+  }
+ }
+}

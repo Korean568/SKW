@@ -1,0 +1,121 @@
+# ENGINE 3 assets (Blender → glTF)
+
+Source of truth for every baked asset of the Three.js engine (DESIGN §3). Blender scripts are the **source**; the
+optimised `.glb` / `.webp` files are **committed outputs** that `source/build.js` embeds (CI never runs Blender).
+
+```
+blender/lib/skw3.py          shared Blender 4.0 helpers (Kit builder, PBR presets, bake, empties, export, turntable)
+blender/lib/tileables.py     the 12 seamless 512² tileables (numpy only)
+blender/<game>/<name>.py     one script per asset (game = common | tkw | skw)
+make.js                      runs Blender (through `h`) + gltf-transform, writes glb + sidecar json
+check.js                     validates names, empties vs code constants, budgets, extensions, Y-up, byte totals
+glb/<game>/<name>.glb        committed output          glb/<game>/<name>.json          sidecar (written by make.js)
+glb/<game>/<name>.anchors.json   expectations for check.js (hand-written)
+tex/<game>/<name>_{c,orm}.webp   tileables: BaseColor (sRGB) + ORM (R occlusion, G roughness, B metallic)
+```
+
+## Commands
+
+```
+source $S/bin/env.sh                       # puts h, hx on PATH; S = shared scratch
+node source/assets/make.js common/k2       # one script (also: k2, common, all, tex)
+node source/assets/make.js all --turntable # every script + tileables; review shots -> $S/shots/assets/<name>_{0..3}.png
+node source/assets/make.js common/k5 --fast --keep   # quick geometry check (256² maps, 1-4 spp), keep the raw Blender glb
+node source/assets/check.js                # all assets; exit 1 on any FAIL
+node source/assets/check.js common/k2      # just one
+```
+
+- Blender: `PYTHONPATH=$S/pydeps312 h blender -b --factory-startup --python-use-system-env --python <script> -- <tmpdir> [--turntable <dir>] [--fast]`
+  (make.js does this; `SKW3_NOLOCK=1` skips `h`, `SKW3_PYDEPS` overrides the numpy path).
+- gltf-transform is resolved from `$GLTF_TRANSFORM`, `tools/node_modules/.bin`, `$S/node_modules/.bin`, then `PATH`:
+  `optimize --compress meshopt --texture-compress webp --texture-size <maps> --simplify false --join false --flatten false
+  --instance false --palette false --prune false`. **`--prune false` is required**: optimize's prune runs with
+  `keepLeaves: false` and deletes the `pt_*` empties.
+- Blender exports PNG textures; the only lossy encode is the WebP step (gltf-transform for glb textures, sharp for tileables:
+  quality 82 BaseColor / 72 ORM).
+- Tileables: `make.js tex` runs `blender/lib/tileables.py` (numpy; Blender is only the Python 3.12 + numpy host) and encodes
+  `tex/common/<name>_{c,orm}.webp`; `--turntable` writes the 2×2-tiled contact sheet `$S/shots/assets/tex_common.png`.
+
+## Script header (read by make.js, check.js and skw3)
+
+```
+# games: tkw skw        builds that embed a common/ asset (copied to the sidecar "games"; build.js reads it)
+# budget: <tris> <MiB>  check.js limits: LOD0 triangles, bytes after optimisation
+# maps: 512|1k|2k       bake size = --texture-size
+```
+
+## Coordinates and names
+
+- Author in the **engine frame**: metres, +X = left (port), +Y up, +Z forward. `skw3.g2b` maps to Blender (x, −z, y);
+  the exporter (`export_yup`) writes the engine frame back. Origin = gameplay pivot (guns: right-fist grip centre).
+- Root node = the asset name (`k2`). Static mesh = node `body`. A **moving part** `<node>` is an EMPTY at its pivot with an
+  identity mesh child `<node>_mesh` (rotate/translate the EMPTY; meshopt quantisation may rewrite mesh-node TRS, never the
+  empty's). Sockets / gameplay anchors are EMPTY nodes `pt_<name>` under the root.
+- Guns: `pt_mz pt_h2 pt_eye_rear pt_eye_front pt_mount pt_gl pt_butt` = `G.gunModels[id].pt`
+  (`eye: [sightY, zRear, zFront]` → `pt_eye_rear = (0, sightY, zRear)`, `pt_eye_front = (0, sightY, zFront)`;
+  `butt` is a z value: only `pt_butt.z` is checked; `r` is a radius, no empty). Keys missing from `pt` have no empty
+  (K5 has no `pt_mount`).
+
+## P04 assets
+
+| glb | games | maps | nodes (EMPTY → `<node>_mesh`) | empties |
+|---|---|---|---|---|
+| `common/k2` | tkw skw | 2k | `bolt` (slides −Z ~.09, incl. carrier), `mag` (drops −Y), `stock` (folds right about +Y, to ~−180°), `trigger`, `selector` (about +X) | `pt_mz pt_h2 pt_eye_rear pt_eye_front pt_mount pt_gl pt_butt` |
+| `common/k5` | tkw skw | 2k | `slide` (−Z up to .045), `mag` (−Y), `hammer`, `trigger` (about +X) | `pt_mz pt_h2 pt_eye_rear pt_eye_front pt_gl pt_butt` |
+| `common/akm` | tkw skw | 1k | `bolt` (−Z ~.11), `mag` (rock about +X at the front lug, then drop), `trigger`, `selector` | as k2 |
+| `common/syr` | tkw | 1k | `plunger` (+Z up to ~.09 to inject), `liquid` (scale Z; pivot = its front end); glass barrel = KHR transmission | gun set + `pt_c` |
+| `common/radio` | tkw skw | 1k | `knob` (about +Y), `ptt` (press +Z ~1.5 mm); origin = LEFT-fist centre | `pt_antenna_tip pt_speaker` |
+| `common/muzzle_cards` | tkw skw | 512 | `star0 star1 star2`: one flash each (front star card + 2 crossed side cards); origin = muzzle, +Z forward; material `muzzle_flash` = RGBA atlas (alpha = coverage), emissive, double-sided, BLEND | — |
+
+Tileables `tex/common/{concrete,asphalt,dirt,grass,rock,bark,canvas,wood,plaster,marble,fabric,metal}_{c,orm}.webp`
+(512², seamless; detail normals come from the pool's `tex.gen`). Load with `G.assets.tex('common/concrete_c')`.
+
+## skw3.py API (Blender side)
+
+```python
+import os, sys; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'lib'))
+import skw3 as K
+g = K.Kit('k2', detail=.8)   # empty scene; res from '# maps:' (or --res); detail < 1: fewer segments + 1-seg bevels < 0.7 mm
+```
+
+- Profiles: `fillet(pts, r, n)`, `bez`, `arc`, `rrect(hw, y0, y1, rt, rb, n)`, `resample(sec, n)`, `superellipse(hx, hz, p, n)`.
+- Primitives (engine frame; `mat` = preset name or `g.define(name, preset, **over)`; `node='body'` or a moving part;
+  `bevel` = width in m, applied in `finish()` with harden normals + weighted normals):
+  `prism(name, prof[(z,y)], hw, mat, x, xs, taper)`, `hprism(name, prof[(x,z)], y0, y1, mat)`,
+  `lathe(name, prof[(z,r)], mat, segs, c=(x,y), rmod, closed)`, `ylathe(name, prof[(y,r)], mat, c=(x,z))`,
+  `loft(name, [(z, sec[(x,y)])], mat)`, `vloft(name, [(y, sec[(x,z)])], mat)`, `box(name, c, hs, mat, rx, ry, rz)`,
+  `cyl(name, a, b, r, mat, segs, r1)`, `tube(name, pts, r, mat, smooth_path)`, `ring(name, c, axis, R, r, mat)`,
+  `screw(name, c, axis, r, mat, slot)`, `mesh(name, verts, faces, mat, uvs=)`.
+- Edits: `cut(target, cutter)`, `cut_many(target, cutters)`, `union`, `intersect`, `mirror_x`, `deform(ob, fn)`, `setmat`, `drop`.
+- Pivots / sockets: `pivot(node, p)`, `nest(child, parent)`, `anchor('mz', p)` (= EMPTY `pt_mz`), `empty(name, p)`.
+- `g.finish()` → bevel + weighted normals applied, one mesh per node, triangulated.
+- `K.run(g, bake_kw=None|False, lod=None|dict(target=), turntable_kw=None)` = `unwrap` → `bake` → `empties` → (`lod1`) →
+  `export` → `<out>/<name>.glb` + `<out>/<name>.stats.json` + a `SKW3_STATS {json}` line (+ `turntable` with `--turntable`).
+  `bake_kw=False` skips UV + bake (hand-made materials, e.g. muzzle_cards).
+- `bake(kit, res, ao_spp=16, edge_r, cav_d, ao_d, scale=1, normal=True, orm_soften=1)`: Cycles CPU, 2 threads; mask pass
+  (R edge from the Bevel node, G cavity AO, B broad AO) at 16 spp + numpy blur (OpenImageDenoise is not in the Ubuntu
+  Blender 4.0 build), then BaseColor / ORM / tangent normal at 4 spp; one glTF material `<name>_mat`. For big assets pass
+  `edge_r/cav_d/ao_d` in that asset's metres and `scale≈.05`.
+- Presets (`PRESETS`): the 10 documented ones `painted_steel parkerized polymer rubber wood canvas concrete corrugated glass ram`
+  plus gun finishes `parker grip anodized steel slide blackened blued paint_blk mag plum olive red whitepl brass paint_wht
+  paint_red checker scope`; not baked (plain glTF factors): `glass lens amber liquid emissive`.
+- `turntable(kit, prefix, size=512, spp)`: 4 Cycles views (right 3/4, left 3/4, rear 3/4, front-top) in a neutral studio.
+- `export(kit, path)`: GLB, `export_apply`, `export_yup`, tangents, extras, PNG images.
+- `lod1(kit, target, min_island)`: optional `lod0`/`lod1` groups (same material); renderers show one of them.
+
+## check.js
+
+Per glb: name rule, sidecar sha256/tris/games, header budget (tris, MiB), every image WebP and ≤ `maps`, no
+`KHR_draco_mesh_compression` / `KHR_texture_basisu`, meshopt present, root without rotation/scale (Y-up), single root named
+after the file, required `nodes`, and every expected empty within **1 mm**. Expectations come from `<name>.anchors.json`:
+
+```json
+{ "code": { "src": "source/mod_guns.js:59", "find": "R.k2 = D(" },
+  "nodes": ["k2", "body", "bolt", "bolt_mesh", "mag", "mag_mesh"],
+  "empties": { "pt_mz": { "v": [0, 0.075, 0.66] }, "pt_butt": { "z": -0.3 } } }
+```
+
+With `code`, check.js re-reads the `pt: { … }` object after `find` (nearest to the given line) and derives the expected
+empties from the code itself (and fails when the sidecar values went stale). Without it the sidecar values are used.
+Per tex: WebP, square power of two (512² for `tex/common`), `_c` has its `_orm`. Prints per-directory MiB and the P04
+total against its 3.0 MiB cap (same file set as `tools/sizegate.js`).
