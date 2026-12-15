@@ -119,7 +119,9 @@
                 const pu = UIN.mul(.09).add(.33), ec = V3(.6, .56, .52).mul(ss(.35, 1, abs(ex)).mul(-.3).add(1)).mul(mix(V3(1), V3(1.04, .82, .8), ss(.55, 1, abs(ex)).mul(.6))).toVar();
                 ec.assign(mix(ec, irc, ss(1.03, .97, rr))); If(qt.greaterThan(2.5), () => { ec.mulAssign(ss(.84, .98, rr).mul(ss(1.07, 1, rr)).mul(nv3 ? -.75 : -.6).add(1)); }); ec.assign(mix(ec, V3(.005), ss(pu.add(.025), pu.sub(.01), rr))); // limbal ring (3+) · pupil (bigger indoors)
                 ec.mulAssign(ss(0, .003, eup).mul(.7).add(.3)); // upper lid shadow
-                al.assign(mix(al, ec, ie)); gl.assign(mix(gl, float(.97), ie)); ao.mulAssign(ie.mul(-.2).add(1)); cc.assign(ie); ccr.assign(.03); }) // wet cornea = clearcoat
+                al.assign(mix(al, ec, ie)); gl.assign(mix(gl, float(.97), ie)); ao.mulAssign(ie.mul(-.2).add(1)); cc.assign(ie); ccr.assign(.03); // wet cornea = clearcoat
+                if (nv3) { const rd = normalize(positionWorld.sub(cameraPosition)), rf = rd.sub(nw.mul(dot(nw, rd).mul(2))), kl = normalize(vec3(0, .6, 0).sub(rd)); // wet catchlights: sky key above the viewer + the sun / moon (no env map needed)
+                  tc.addAssign(USC.mul(.3).add(.05).mul(pow(dot(rf, kl).max(0), 250).add(pow(dot(rf, USD).max(0), 600).mul(2))).mul(ie).mul(ss(0, .002, eup)).mul(UIN.mul(-.6).add(1))); } })
               .Else(() => { const ir = vec2(h.x.sub(N.sign(h.x).mul(.031)).sub(X1.y.mul(.004)), ey.sub(X1.z.mul(.002)).sub(.0008)); // painted eyes (1)
                 al.assign(mix(al, mix(V3(.5, .46, .42), V3(.03, .018, .012), ss(.0066, .0056, length(ir))).mul(ss(0, .004, eup).mul(.6).add(.4)), ie)); hi.assign(ie.mul(ss(.0012, .0005, length(ir.sub(vec2(.0019, .0017)))))); gl.assign(mix(gl, float(.8), ie)); }); });
             sk.mulAssign(ie.oneMinus());
@@ -215,13 +217,13 @@
       }
       If(cf.greaterThan(0).and(UL.greaterThan(.5)), () => { al.mulAssign(sin(b.x.mul(2400).add(b.y.mul(1300))).mul(sin(b.y.mul(2400).sub(b.z.mul(2400)))).mul(px.mul(1500).oneMinus().clamp(0, 1)).mul(cf).mul(.14).add(1)); }); // cloth weave (albedo; the bump is in the normal node)
       V.al.assign(al.mul(ao.mul(.5).add(.5))); V.gl.assign(gl); V.tc.assign(tc.add(hi.mul(USC.mul(.08).add(.05)))); V.ao.assign(ao); V.cf.assign(cf); V.mt.assign(mt); V.cc.assign(cc); V.ccr.assign(ccr); // ao also on direct light (old: df·(.5+.5ao))
-      V.sh.assign(al.mul(1.6).add(.025).mul(cf)); // sheen colour: wool / cotton
+      V.sh.assign(al.mul(1.3).add(.02).mul(cf)); // sheen colour: wool / cotton
       V.tk.assign(al.mul(V3(1, .3, .18)).mul(sk).mul(select(tl.greaterThan(.5), float(.5), select(hd.greaterThan(.5), float(.32), float(.1))))); // SSS thickness colour: ears > hands > face
       return vec4(V.al, 1);
     })();
   };
   const normalFn = (kd, fp, nv3) => { // view-space normal: hand height field, elbow / knee wrinkles (rok / mask), quilting (vil), cloth micro-wrinkles + pool weave (level ≥ 1), pores (t ≥ 6, new path), analytic eyeball (t ≥ 2)
-    const { Fn, float, vec2, select, abs, fract, cos, normalize, mix, atan, min, fwidth, length, transformDirection, cameraViewMatrix, normalView, NT, WT, UT, UL, UX, UY, MID, PRT, BP, V3, ss, f1, n3, hgt, bump, eye, step } = N, pr = kd === 'prop';
+    const { Fn, float, vec2, vec3, vec4, select, abs, fract, cos, normalize, mix, atan, min, fwidth, length, transformDirection, cameraViewMatrix, normalView, NT, WT, UT, UL, UX, UY, MID, PRT, BP, V3, ss, f1, n3, hgt, bump, eye, step } = N, pr = kd === 'prop';
     return Fn(() => {
       const m = MID, b = BP, N0 = normalView, h = b.sub(V3(0, YC, .012)), ax = abs(h.x), up = m.lessThan(2.5), tor = fract(PRT.div(16384).add(.25 / 16384)).greaterThanEqual(.5);
       const isC = m.greaterThan(1.5).and(m.lessThan(3.5)).or(m.equal(8)).or(m.greaterThan(14.5)), cK = pr ? 0 : [.35, .35, 1, 1, .35, .35, 1, .7][kd];
@@ -229,10 +231,10 @@
       let H = pr ? float(0) : hgt(b, m);
       if (!pr && kd < 1.5) { const fz = ss(.07, 0, abs(b.y.sub(select(up, float(1.13), float(.5))))); H = H.add(cos(b.y.mul(95).add(n3(b.mul(9)).mul(6))).mul(.0037).mul(fz).mul(f1(isC))); } // elbow / knee wrinkles
       if (kd === 6) { const qd = abs(fract(b.y.div(.065).add(.5)).sub(.5)).mul(.065); H = H.add(ss(0, .014, qd).mul(.0035).mul(f1(up.or(m.lessThan(3.5).and(tor))))); } // quilting: grooves along the stitch rows
-      H = H.add(select(UL.greaterThan(.5), n3(b.mul(70)).sub(.5).mul(.007).mul(cfN), float(0))); // cloth micro-wrinkles (level ≥ 1)
       if (nv3) { const uw = vec2(b.x.add(b.z), b.y).mul(8); H = H.add(WT.sample(uw).a.sub(.5).mul(.0005).mul(cfN).mul(f1(UL.greaterThan(.5)))); // pool weave threads (mipmaps fade them with distance)
         if (!pr && !fp) { const up2 = vec2(atan(h.x, h.z).mul(.09), h.y).mul(50), pm = ss(.03, .06, h.z).mul(f1(m.lessThan(.06))).mul(f1(UT.greaterThan(5.5))); H = H.sub(ss(.72, .95, NT.sample(up2).b).mul(.00012).mul(pm)); } } // skin pores (t ≥ 6): Worley cells of the pool noise
       let Nn = bump(N0, H);
+      { const q = b.mul(70); Nn = normalize(Nn.add(cameraViewMatrix.mul(vec4(vec3(n3(q), n3(q.add(9)), n3(q.add(17))).sub(.5).mul(cfN.mul(.5)).mul(f1(UL.greaterThan(.5))), 0)).xyz)); } // cloth micro-wrinkles (level ≥ 1): the old direct normal offset N += (n3³ − .5)·.5·cf in world space (a height field over the value-noise lattice shows its cells as a plaid)
       if (!pr && !fp) { const E2 = eye(b, h, ax, UX, UY), fr = ss(.03, .06, h.z), aa = length(fwidth(b)).mul(.7).add(.0002), ie = ss(0, aa, min(E2.up, E2.ey.add(E2.lo2))).mul(fr).mul(step(abs(E2.ex), 1)).mul(f1(m.lessThan(.06))).mul(f1(UT.greaterThan(1.5))); // analytic eyeball normal (2+)
         Nn = normalize(mix(Nn, transformDirection(E2.nw, cameraViewMatrix), ie)); }
       return Nn;
@@ -252,13 +254,13 @@
     mt.name = 'pmat3:far' + (pr ? '-prop' : ''); return mt;
   };
   const build = (k, fp) => { // one material per kind (+ prop) × fp
-    const kd = k === 'prop' ? 'prop' : KD[k], nv3 = P3.fv3, V = vars(), { float, vec3, pow, dot, step, normalView, positionViewDirection, transformDirection, cameraViewMatrix, USD, USC, UT, UN } = N;
+    const kd = k === 'prop' ? 'prop' : KD[k], nv3 = P3.fv3, V = vars(), { float, vec3, pow, dot, mix, step, normalView, positionViewDirection, transformDirection, cameraViewMatrix, USD, USC, UT, UN } = N;
     const mt = nv3 ? new T3.MeshSSSNodeMaterial({ roughness: .7, metalness: 0 }) : new T3.MeshStandardNodeMaterial({ roughness: .7, metalness: 0 });
     mt.colorNode = shade(kd, fp, nv3, V); mt.roughnessNode = rough(V.gl); mt.metalnessNode = V.mt; mt.aoNode = fp ? V.ao.mul(1.6) : V.ao; // viewmodel: ambient fill ×1.6
     mt.normalNode = normalFn(kd, fp, nv3);
     let em = V.tc;
-    if (nv3) { const Lv = transformDirection(USD, cameraViewMatrix), nv = dot(normalView, positionViewDirection).max(0), rim = pow(nv.oneMinus(), 3).mul(dot(normalView, Lv).mul(.6).add(.4).max(0)).mul(dot(positionViewDirection, Lv).negate().mul(.5).add(.75)); // cold moon rim (night, t ≥ 3): silhouette edges toward / behind the moon
-      em = em.add(USC.mul(vec3(.75, .88, 1.3)).mul(rim).mul(V.al.mul(.8).add(.04)).mul(UN.mul(step(2.5, UT)).mul(9)));
+    if (nv3) { const Lv = transformDirection(USD, cameraViewMatrix), nv = dot(normalView, positionViewDirection).max(0), rim = pow(nv.oneMinus(), 4).mul(dot(normalView, Lv).mul(.6).add(.4).max(0)).mul(dot(positionViewDirection, Lv).negate().mul(.5).add(.75)); // cold moon rim (night, t ≥ 3): silhouette edges toward / behind the moon
+      em = em.add(USC.mul(vec3(.75, .88, 1.3)).mul(rim).mul(mix(V.al, vec3(dot(V.al, vec3(.3, .59, .11))), .7).mul(.8).add(.04)).mul(UN.mul(step(2.5, UT)).mul(8))); // mostly neutral albedo → a cold blue edge (skin stays out of lilac)
       mt.clearcoatNode = V.cc; mt.clearcoatRoughnessNode = V.ccr;
       if (kd !== 'prop') { mt.sheenNode = V.sh; mt.sheenRoughnessNode = float(.55); mt.thicknessColorNode = V.tk; mt.thicknessDistortionNode = float(.15); mt.thicknessPowerNode = float(3); mt.thicknessScaleNode = float(2.5); mt.thicknessAmbientNode = float(.04); mt.thicknessAttenuationNode = float(1); } } // SSS: back-lit ears / hands (+ a little wrap on the face)
     mt.emissiveNode = em; mt.name = 'pmat3:' + k + (fp ? ':fp' : '') + (nv3 ? '' : ':fv0'); return mt;
