@@ -326,6 +326,8 @@
  R.rope = D({ cls: 'rope', name: 'Rope', pt: { mz: [0, 0, 1], h2: [0, 0, 0], butt: 0, eye: [0, 0, 0], gl: [0, 0, .5] }, // 훅 줄: +Z 로 1 m (mod_arms 가 Z 를 늘여 그림)
   build(K, lo, lod) { kit(K, lo, lod).T([[0, .006], [1, .006]], 29, 5); } });
 
+ for (const id of ['k2', 'k5', 'akm', 'k7', 'k14', 'k2c1', 'rpg7', 'rpg7r']) if (R[id]) R[id].glb = 'common/' + id; // 엔진 3: G.gunModels[id].glb = Blender 자산 이름 (mod_gear3 가 뼈 17 · 바닥 · 1인칭에 그림 — 자산이 빌드에 없으면 build() 절차 모델 그대로)
+
  /* 개발용 턴테이블: ?gunview=<id>[&lod=1][&side=r] — 총 하나를 화면 가운데에 옆에서 (사진 비교용). 스토리보다 나중에 카메라를 씀 */
  const gv = G.params && G.params.get('gunview');
  if (gv) {
