@@ -1,7 +1,7 @@
 # gear_helmet_hc.py — high-cut ballistic helmet (FAST-style) of the ROK special forces (people hg 6: rok / mask), with NVG.
 # games: tkw skw
 # budget: 12500 0.28
-# maps: 1k
+# maps: 512
 # Frame: head bone 4 in the people bind pose (understand/people.md §1.2). Origin = J[4] = (0, 1.57, .005) model space,
 # axes = model axes (+Z forward / face, +Y up, +X = the character's left). Metres. P11 attaches it with
 # matrix = boneWorld(4) = PAL[4] · T(J[4]) (rend.bone(P, 4, m)).
@@ -89,8 +89,8 @@ def _a3_recipe(mat, R, mask_img, uvname='UVMap', scale=1.0):
     if hue:
         n0 = nb.noise(pos, 3.5 * S, 3, .5); n1 = nb.noise(pos, 11 * S, 2, .5)
         fade = R.get('fade', (1.22, 1.14, .92))
-        col = nb.mixc(nb.mul(nb.smooth(n0, .35, .72), .55 * hue), col, nb.mixc(1.0, col, nb.rgb(fade), 'MULTIPLY'))
-        col = nb.mixc(nb.mul(nb.smooth(n1, .55, .8), .45 * hue), col, nb.mixc(1.0, col, nb.rgb((.8, .8, .82)), 'MULTIPLY'))
+        col = nb.mixc(nb.mul(nb.smooth(n0, .3, .7), .95 * hue), col, nb.mixc(1.0, col, nb.rgb(fade), 'MULTIPLY'))
+        col = nb.mixc(nb.mul(nb.smooth(n1, .5, .78), .75 * hue), col, nb.mixc(1.0, col, nb.rgb((.72, .72, .75)), 'MULTIPLY'))
         rough = nb.add(rough, nb.mul(nb.sub(n0, .5), .1 * hue))
     if R.get('patch', 0):                                                 # repaint / replacement patches (voronoi cells)
         cell = nb.sep(nb.voronoi(pos, 7 * S, 'F1', out='Color'))[0]
@@ -100,17 +100,27 @@ def _a3_recipe(mat, R, mask_img, uvname='UVMap', scale=1.0):
     bl = R.get('bleach', .35)                                             # sun bleach on top faces
     if bl:
         up = nb.smooth(nz, .35, .95)
-        col = nb.mixc(nb.mul(up, .5 * bl), col, nb.mixc(1.0, col, nb.rgb((1.45, 1.4, 1.3)), 'MULTIPLY'))
+        col = nb.mixc(nb.mul(up, .8 * bl), col, nb.mixc(1.0, col, nb.rgb((1.65, 1.58, 1.42)), 'MULTIPLY'))
         rough = nb.add(rough, nb.mul(up, .06 * bl))
     st = R.get('streak', .5)                                              # streaks running down (rain / oil / dust)
     if st:
         sn = nb.noise(sc(pos, (1.0, 1.0, .045)), 70 * S, 3, .55)
         sn2 = nb.noise(sc(pos, (1.0, 1.0, .1)), 22 * S, 2, .5)
         side = nb.sub(1.0, nb.smooth(nb.math('ABSOLUTE', nz), .55, .9))
-        sm = nb.mul(nb.mul(nb.smooth(nb.add(nb.mul(sn, .7), nb.mul(sn2, .3)), .52, .7), side), st)
+        sm = nb.mul(nb.mul(nb.smooth(nb.add(nb.mul(sn, .7), nb.mul(sn2, .3)), .48, .66), side), st)
         sm = nb.mul(sm, nb.add(.45, nb.mul(nb.sub(1.0, ao), 1.2)))
-        col = nb.mixc(nb.mul(sm, .55), col, nb.rgb(R.get('streak_c', (.05, .043, .034))))
+        col = nb.mixc(nb.mul(sm, .85), col, nb.rgb(R.get('streak_c', (.028, .024, .019))))
         rough = nb.add(rough, nb.mul(sm, R.get('streak_r', .07)))
+    if R.get('chips', 0):                                                 # impact chips / scuffs anywhere (not only edges): primer, then bare metal
+        vo = nb.voronoi(pos, 45 * S, 'F1'); vo2 = nb.voronoi(pos, 130 * S, 'F1')
+        reg = nb.smooth(nb.noise(pos, 7 * S, 3, .55), .45, .62)
+        ch = nb.mul(nb.mx(nb.sub(1.0, nb.smooth(vo, .0, .24)), nb.mul(nb.sub(1.0, nb.smooth(vo2, .0, .28)), .8)), nb.mul(reg, R['chips']))
+        ch = nb.smooth(ch, .25, .45)
+        core = nb.smooth(nb.mx(nb.sub(1.0, nb.smooth(vo, .0, .12)), 0.0), .2, .6)
+        col = nb.mixc(ch, col, nb.rgb(R.get('chip_c', (.1, .045, .03))))
+        col = nb.mixc(nb.mul(nb.mul(core, reg), R['chips']), col, nb.rgb(R['wc']))
+        rough = nb.mixf(ch, rough, nb.add(rough, .08)); metal = nb.mixf(nb.mul(nb.mul(core, reg), R['chips']), metal, R['wm'])
+        height = nb.sub(height, nb.mul(ch, .25))
     sm_ = R.get('smudge', .5)                                             # oily smudges / fingerprints: roughness only
     if sm_:
         a1 = nb.noise(pos, 28 * S, 3, .6); a2 = nb.voronoi(pos, 160 * S, 'F1')
@@ -154,11 +164,45 @@ def _a3_recipe(mat, R, mask_img, uvname='UVMap', scale=1.0):
     s.update(col=col, rough=rough, metal=metal, height=height)
     return nb, s
 K.build_recipe = _a3_recipe
+A3_ORM = dict(half=True)                                                  # ORM at half detail (box down + bilinear up): AO bake noise and
+_orig_bake = K.bake                                                       # sub-mm roughness noise cost WebP bytes and are invisible in game
+def _a3_bake(kit, *a, **kw):
+    imgs = _orig_bake(kit, *a, **kw)
+    if A3_ORM.get('half') and 'orm' in imgs:
+        import numpy as np
+        im = imgs['orm']; w, h = im.size; px = np.empty(w * h * 4, np.float32); im.pixels.foreach_get(px); px = px.reshape(h, w, 4)
+        f = A3_ORM.get('factor', 2)
+        lo = px.reshape(h // f, f, w // f, f, 4).mean(axis=(1, 3))
+        yy = (np.arange(h) + .5) / f - .5; xx = (np.arange(w) + .5) / f - .5
+        y0 = np.clip(np.floor(yy).astype(int), 0, h // f - 1); x0 = np.clip(np.floor(xx).astype(int), 0, w // f - 1)
+        y1 = np.clip(y0 + 1, 0, h // f - 1); x1 = np.clip(x0 + 1, 0, w // f - 1)
+        fy = np.clip(yy - np.floor(yy), 0, 1)[:, None, None]; fx = np.clip(xx - np.floor(xx), 0, 1)[None, :, None]
+        up = (lo[y0][:, x0] * (1 - fy) * (1 - fx) + lo[y1][:, x0] * fy * (1 - fx) + lo[y0][:, x1] * (1 - fy) * fx + lo[y1][:, x1] * fy * fx)
+        im.pixels.foreach_set(up.astype(np.float32).reshape(-1)); im.update()
+    return imgs
+K.bake = _a3_bake
 def a3_fix_normals(kit):
-    """outward normals on every raw k.mesh() part (the lib recalculates only its own primitives): single-sided glTF"""
+    """outward normals on every part (the lib recalculates only its own primitives; bmesh recalc also fails on thin curved
+    slabs): recalc, then flip every closed island whose signed volume is negative -> single-sided glTF renders it"""
     import bmesh as _bm
     for ob, *_ in kit.objs:
-        b = _bm.new(); b.from_mesh(ob.data); _bm.ops.recalc_face_normals(b, faces=b.faces); b.to_mesh(ob.data); b.free(); ob.data.update()
+        b = _bm.new(); b.from_mesh(ob.data); _bm.ops.recalc_face_normals(b, faces=b.faces)
+        b.faces.ensure_lookup_table(); seen = set()
+        for f0 in b.faces:
+            if f0.index in seen: continue
+            isl, st = [], [f0]; seen.add(f0.index)
+            while st:
+                q = st.pop(); isl.append(q)
+                for e in q.edges:
+                    for nf in e.link_faces:
+                        if nf.index not in seen: seen.add(nf.index); st.append(nf)
+            c = sum((v.co for q in isl for v in q.verts), _V()) / max(1, sum(len(q.verts) for q in isl))
+            vol = 0.0
+            for q in isl:
+                vs = [v.co - c for v in q.verts]
+                for i in range(1, len(vs) - 1): vol += vs[0].dot(vs[i].cross(vs[i + 1]))
+            if vol < 0: _bm.ops.reverse_faces(b, faces=isl)
+        b.to_mesh(ob.data); b.free(); ob.data.update()
 def a3_mats(kit, ob, mats, fn):
     """per-face material on one part: fn(face_centre_engine, face_index) -> index into mats (mats[0] = its current one)"""
     for m in mats[1:]: ob.data.materials.append(kit.mat(m))
@@ -190,7 +234,7 @@ J4 = (0.0, 1.57, .005)
 def L(p): return (p[0] - J4[0], p[1] - J4[1], p[2] - J4[2])                # bind (model) -> head-bone local
 
 g.define('shell', 'polymer', c=(.047, .048, .052), r=.66, wc=(.24, .235, .22), wr=.5, wa=.75, g=.8, mb=.16, kind='stipple_fine',
-         hue=.7, fade=(1.25, 1.2, 1.05), bleach=.6, streak=.35, smudge=.5)         # textured matte coating, scuffs to grey composite
+         hue=.7, fade=(1.25, 1.2, 1.05), bleach=.6, streak=.35, smudge=.5, chips=.45, chip_c=(.16, .155, .14))         # textured matte coating, scuffs to grey composite
 g.define('liner', 'canvas', c=(.026, .027, .03), r=.93, wc=(.05, .05, .055), wa=.1, g=.6, mb=.7, hue=.2, bleach=0, streak=0)   # inner foam / loop lining
 g.define('velcro', 'canvas', c=(.032, .033, .036), r=.95, wc=(.07, .07, .075), wa=.3, g=.7, mb=.7, stitch=.9, stitch_c=(.05, .05, .055), streak=.2)
 g.define('rail', 'polymer', c=(.024, .024, .026), r=.5, wc=(.2, .2, .2), wa=.7, g=.7, smudge=.6)
@@ -242,7 +286,7 @@ def unit(a):
     l = math.sqrt(sum(v * v for v in a)) or 1.0; return tuple(v / l for v in a)
 
 def shell():
-    NT, KR = 64, 15
+    NT, KR = 56, 13
     rings = []
     for k in range(1, KR + 1):                   # outer: pole -> rim
         rings.append([P(2 * PI * i / NT, ph_rim(2 * PI * i / NT) * (k / KR) ** .92) for i in range(NT)])
@@ -349,7 +393,7 @@ for s in (1, -1):
     g.box('strap_buckle', L((x + s * .0006, rim_y(th) - .019, -.012)), (.0012, .0035, .0095), 'rail', bevel=.0005)
 
 # ------------------------------------------------------------------ velcro loop panels (crown, rear, sides)
-patch('velcro_crown', -PI, PI, 1.768, 1.782, .0004, .0024, 'velcro', nt=32, ny=2)
+patch('velcro_crown', -PI, PI, 1.768, 1.782, .0004, .0024, 'velcro', nt=28, ny=2)
 patch('velcro_top', -math.radians(34), math.radians(34), 1.712, 1.768, .0004, .0024, 'velcro', nt=10, ny=4)
 patch('velcro_rear', math.radians(152), math.radians(208), 1.664, 1.725, .0004, .0024, 'velcro', nt=8, ny=4)
 for s in (1, -1):
@@ -380,14 +424,14 @@ fw = unit(add((0, 0, 0), t_, -1.0)) if t_[2] < 0 else t_
 lc = add(add(lb, n, .0063), fw, .021)
 g.cyl('light_bezel', L(lc), L(add(lc, fw, .004)), .0072, 'lightbody', segs=16, bevel=.0005)
 g.cyl('light_lens', L(add(lc, fw, .0036)), L(add(lc, fw, .0044)), .0058, 'lens', segs=16, bevel=0)
-g.cyl('light_switch', L(add(add(lb, n, .0125), fw, -.006)), L(add(add(lb, n, .0145), fw, -.006)), .0035, 'trim', segs=12, bevel=.0005)
+g.cyl('light_switch', L(add(add(lb, n, .0125), fw, -.006)), L(add(add(lb, n, .0145), fw, -.006)), .0035, 'trim', segs=10, bevel=0)
 for s in (1, -1):
     pts = []
-    for k in range(13):
-        a = 48 + (126 - 48) * k / 12; th = s * math.radians(a)
-        y = rim_y(th) + .036 + .002 * math.sin(PI * k / 12)
-        ph = ph_at(th, y); pts.append(L(add(P(th, ph), nrm(th, ph), .0026 + .0012 * math.sin(PI * k / 12))))
-    g.tube('bungee', pts, .0017, 'bungee', res=5, smooth_path=True)
+    for k in range(9):
+        a = 48 + (126 - 48) * k / 8; th = s * math.radians(a)
+        y = rim_y(th) + .036 + .002 * math.sin(PI * k / 8)
+        ph = ph_at(th, y); pts.append(L(add(P(th, ph), nrm(th, ph), .0026 + .0012 * math.sin(PI * k / 8))))
+    g.tube('bungee', pts, .0017, 'bungee', res=4, smooth_path=True)
     for a in (48, 87, 126):
         th = s * math.radians(a); y = rim_y(th) + .036; ph = ph_at(th, y); n = nrm(th, ph)
         t_ = unit([P(th + 1e-4, ph)[i] - P(th - 1e-4, ph)[i] for i in range(3)])
@@ -407,7 +451,7 @@ def st(p):                                       # deployed -> stowed
     y, z = p[1] - HINGE[1], p[2] - HINGE[2]
     return (p[0], HINGE[1] + y * CA - z * SA, HINGE[2] + y * SA + z * CA)
 def SL(p): return L(st(p))
-def dcyl(name, x, y, z0, z1, r, mat, segs=16, r1=None, bevel=.0005):
+def dcyl(name, x, y, z0, z1, r, mat, segs=14, r1=None, bevel=.0004):
     g.cyl(name, SL((x, y, z0)), SL((x, y, z1)), r, mat, segs=segs, node='nvg', bevel=bevel, r1=r1)
 def dbox(name, c, hs, mat, bevel=.001):
     vs, fs = [], []
@@ -433,7 +477,7 @@ for s in (1, -1):
     dcyl('nvg_housing', x, EY, .1495, .19, .0136, 'nvgbody', r1=.0131, bevel=.0004)               # tube housing
     dcyl('nvg_focus', x, EY, .19, .2015, .0151, 'knurl')                                            # objective focus ring
     dcyl('nvg_obj', x, EY, .2015, .2215, .0146, 'nvgbody', r1=.0149)
-    dcyl('nvg_lensring', x, EY, .2205, .2222, .0124, 'trim', bevel=.0002)
+    dcyl('nvg_lensring', x, EY, .2205, .2222, .0124, 'trim', bevel=0)
     dcyl('nvg_lens', x, EY, .2195, .2212, .0115, 'lens', bevel=0)
     dbox('nvg_arm_link', (s * .02, 1.6495, .158), (.0035, .006, .0075), 'nvgbody', bevel=.0012)      # articulation to the bridge
 

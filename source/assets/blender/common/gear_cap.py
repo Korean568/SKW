@@ -1,6 +1,6 @@
 # gear_cap.py — caps (people hg 8): KPA peaked service cap (node 'peaked') and a soft cloth field / worker cap (node 'soft').
 # games: tkw skw
-# budget: 8000 0.17
+# budget: 10000 0.17
 # maps: 512
 # Frame: head bone 4 in the people bind pose (understand/people.md §1.2). Origin = J[4] = (0, 1.57, .005) model space,
 # axes = model axes (+Z forward, +Y up, +X = the character's left). Metres. P11: matrix = boneWorld(4) = PAL[4] · T(J[4]).
@@ -86,8 +86,8 @@ def _a3_recipe(mat, R, mask_img, uvname='UVMap', scale=1.0):
     if hue:
         n0 = nb.noise(pos, 3.5 * S, 3, .5); n1 = nb.noise(pos, 11 * S, 2, .5)
         fade = R.get('fade', (1.22, 1.14, .92))
-        col = nb.mixc(nb.mul(nb.smooth(n0, .35, .72), .55 * hue), col, nb.mixc(1.0, col, nb.rgb(fade), 'MULTIPLY'))
-        col = nb.mixc(nb.mul(nb.smooth(n1, .55, .8), .45 * hue), col, nb.mixc(1.0, col, nb.rgb((.8, .8, .82)), 'MULTIPLY'))
+        col = nb.mixc(nb.mul(nb.smooth(n0, .3, .7), .95 * hue), col, nb.mixc(1.0, col, nb.rgb(fade), 'MULTIPLY'))
+        col = nb.mixc(nb.mul(nb.smooth(n1, .5, .78), .75 * hue), col, nb.mixc(1.0, col, nb.rgb((.72, .72, .75)), 'MULTIPLY'))
         rough = nb.add(rough, nb.mul(nb.sub(n0, .5), .1 * hue))
     if R.get('patch', 0):                                                 # repaint / replacement patches (voronoi cells)
         cell = nb.sep(nb.voronoi(pos, 7 * S, 'F1', out='Color'))[0]
@@ -97,17 +97,27 @@ def _a3_recipe(mat, R, mask_img, uvname='UVMap', scale=1.0):
     bl = R.get('bleach', .35)                                             # sun bleach on top faces
     if bl:
         up = nb.smooth(nz, .35, .95)
-        col = nb.mixc(nb.mul(up, .5 * bl), col, nb.mixc(1.0, col, nb.rgb((1.45, 1.4, 1.3)), 'MULTIPLY'))
+        col = nb.mixc(nb.mul(up, .8 * bl), col, nb.mixc(1.0, col, nb.rgb((1.65, 1.58, 1.42)), 'MULTIPLY'))
         rough = nb.add(rough, nb.mul(up, .06 * bl))
     st = R.get('streak', .5)                                              # streaks running down (rain / oil / dust)
     if st:
         sn = nb.noise(sc(pos, (1.0, 1.0, .045)), 70 * S, 3, .55)
         sn2 = nb.noise(sc(pos, (1.0, 1.0, .1)), 22 * S, 2, .5)
         side = nb.sub(1.0, nb.smooth(nb.math('ABSOLUTE', nz), .55, .9))
-        sm = nb.mul(nb.mul(nb.smooth(nb.add(nb.mul(sn, .7), nb.mul(sn2, .3)), .52, .7), side), st)
+        sm = nb.mul(nb.mul(nb.smooth(nb.add(nb.mul(sn, .7), nb.mul(sn2, .3)), .48, .66), side), st)
         sm = nb.mul(sm, nb.add(.45, nb.mul(nb.sub(1.0, ao), 1.2)))
-        col = nb.mixc(nb.mul(sm, .55), col, nb.rgb(R.get('streak_c', (.05, .043, .034))))
+        col = nb.mixc(nb.mul(sm, .85), col, nb.rgb(R.get('streak_c', (.028, .024, .019))))
         rough = nb.add(rough, nb.mul(sm, R.get('streak_r', .07)))
+    if R.get('chips', 0):                                                 # impact chips / scuffs anywhere (not only edges): primer, then bare metal
+        vo = nb.voronoi(pos, 45 * S, 'F1'); vo2 = nb.voronoi(pos, 130 * S, 'F1')
+        reg = nb.smooth(nb.noise(pos, 7 * S, 3, .55), .45, .62)
+        ch = nb.mul(nb.mx(nb.sub(1.0, nb.smooth(vo, .0, .24)), nb.mul(nb.sub(1.0, nb.smooth(vo2, .0, .28)), .8)), nb.mul(reg, R['chips']))
+        ch = nb.smooth(ch, .25, .45)
+        core = nb.smooth(nb.mx(nb.sub(1.0, nb.smooth(vo, .0, .12)), 0.0), .2, .6)
+        col = nb.mixc(ch, col, nb.rgb(R.get('chip_c', (.1, .045, .03))))
+        col = nb.mixc(nb.mul(nb.mul(core, reg), R['chips']), col, nb.rgb(R['wc']))
+        rough = nb.mixf(ch, rough, nb.add(rough, .08)); metal = nb.mixf(nb.mul(nb.mul(core, reg), R['chips']), metal, R['wm'])
+        height = nb.sub(height, nb.mul(ch, .25))
     sm_ = R.get('smudge', .5)                                             # oily smudges / fingerprints: roughness only
     if sm_:
         a1 = nb.noise(pos, 28 * S, 3, .6); a2 = nb.voronoi(pos, 160 * S, 'F1')
@@ -151,11 +161,45 @@ def _a3_recipe(mat, R, mask_img, uvname='UVMap', scale=1.0):
     s.update(col=col, rough=rough, metal=metal, height=height)
     return nb, s
 K.build_recipe = _a3_recipe
+A3_ORM = dict(half=True)                                                  # ORM at half detail (box down + bilinear up): AO bake noise and
+_orig_bake = K.bake                                                       # sub-mm roughness noise cost WebP bytes and are invisible in game
+def _a3_bake(kit, *a, **kw):
+    imgs = _orig_bake(kit, *a, **kw)
+    if A3_ORM.get('half') and 'orm' in imgs:
+        import numpy as np
+        im = imgs['orm']; w, h = im.size; px = np.empty(w * h * 4, np.float32); im.pixels.foreach_get(px); px = px.reshape(h, w, 4)
+        f = A3_ORM.get('factor', 2)
+        lo = px.reshape(h // f, f, w // f, f, 4).mean(axis=(1, 3))
+        yy = (np.arange(h) + .5) / f - .5; xx = (np.arange(w) + .5) / f - .5
+        y0 = np.clip(np.floor(yy).astype(int), 0, h // f - 1); x0 = np.clip(np.floor(xx).astype(int), 0, w // f - 1)
+        y1 = np.clip(y0 + 1, 0, h // f - 1); x1 = np.clip(x0 + 1, 0, w // f - 1)
+        fy = np.clip(yy - np.floor(yy), 0, 1)[:, None, None]; fx = np.clip(xx - np.floor(xx), 0, 1)[None, :, None]
+        up = (lo[y0][:, x0] * (1 - fy) * (1 - fx) + lo[y1][:, x0] * fy * (1 - fx) + lo[y0][:, x1] * (1 - fy) * fx + lo[y1][:, x1] * fy * fx)
+        im.pixels.foreach_set(up.astype(np.float32).reshape(-1)); im.update()
+    return imgs
+K.bake = _a3_bake
 def a3_fix_normals(kit):
-    """outward normals on every raw k.mesh() part (the lib recalculates only its own primitives): single-sided glTF"""
+    """outward normals on every part (the lib recalculates only its own primitives; bmesh recalc also fails on thin curved
+    slabs): recalc, then flip every closed island whose signed volume is negative -> single-sided glTF renders it"""
     import bmesh as _bm
     for ob, *_ in kit.objs:
-        b = _bm.new(); b.from_mesh(ob.data); _bm.ops.recalc_face_normals(b, faces=b.faces); b.to_mesh(ob.data); b.free(); ob.data.update()
+        b = _bm.new(); b.from_mesh(ob.data); _bm.ops.recalc_face_normals(b, faces=b.faces)
+        b.faces.ensure_lookup_table(); seen = set()
+        for f0 in b.faces:
+            if f0.index in seen: continue
+            isl, st = [], [f0]; seen.add(f0.index)
+            while st:
+                q = st.pop(); isl.append(q)
+                for e in q.edges:
+                    for nf in e.link_faces:
+                        if nf.index not in seen: seen.add(nf.index); st.append(nf)
+            c = sum((v.co for q in isl for v in q.verts), _V()) / max(1, sum(len(q.verts) for q in isl))
+            vol = 0.0
+            for q in isl:
+                vs = [v.co - c for v in q.verts]
+                for i in range(1, len(vs) - 1): vol += vs[0].dot(vs[i].cross(vs[i + 1]))
+            if vol < 0: _bm.ops.reverse_faces(b, faces=isl)
+        b.to_mesh(ob.data); b.free(); ob.data.update()
 def a3_mats(kit, ob, mats, fn):
     """per-face material on one part: fn(face_centre_engine, face_index) -> index into mats (mats[0] = its current one)"""
     for m in mats[1:]: ob.data.materials.append(kit.mat(m))
@@ -311,18 +355,19 @@ g.mesh('badge_star', [L((x, by + y, bz + .0012)) for (x, y) in star] + [L((x, by
 
 # ------------------------------------------------------------------ soft cotton cap
 g.pivot('soft', (0, 0, 0))
-SF = [(1.7585, .062, .072, .068), (1.7555, .084, .099, .092), (1.7495, .096, .113, .105), (1.741, .1, .118, .109), (1.731, .099, .116, .108),
-      (1.719, .095, .111, .103), (1.705, .09, .107, .099), (1.688, .087, .104, .096), (1.6675, .086, .104, .096)]
-ob = cap_shell('soft_crown', SF, .0022, 'cotton', 'soft', dome=.003)
-g.deform(ob, wrinkle)
-for k in range(6):                        # crown seams (raised welts from the top button)
-    th = 2 * PI * (k + .5) / 6; s, c = math.sin(th), math.cos(th)
-    pts = []
-    for r in SF[:7]:
-        y, rx, rf, rb = r
-        pts.append(L((rx * S(s) * 1.004, y + .0004, CZ + (rf if c >= 0 else rb) * S(c) * 1.004)))
-    g.tube('seam', pts, .0011, 'cotton', node='soft', res=4)
-g.cyl('top_button', L((0, 1.7592, CZ)), L((0, 1.7618, CZ)), .0055, 'cotton', segs=14, node='soft', bevel=.001)
+SF = [(1.7655, .032, .037, .035), (1.7635, .056, .066, .061), (1.7595, .076, .09, .083), (1.7525, .091, .108, .1), (1.7435, .099, .117, .108),
+      (1.7325, .1, .118, .109), (1.7195, .096, .113, .105), (1.705, .091, .108, .1), (1.688, .087, .104, .096), (1.6675, .086, .104, .096)]   # pillowy crown
+SAG = lambda th, y: -.0055 * max(0.0, math.cos(th)) ** 2 * min(1.0, max(0.0, (y - 1.715) / .03))                                       # front sags over the visor
+ob = cap_shell('soft_crown', SF, .0022, 'cotton', 'soft', dyfn=SAG, dome=.0025)
+def seams(p):                             # six-panel crown: sewn welts as low ridges (no cords), plus the shared band folds
+    x, y, z = wrinkle(p); yb = y + J4[1]
+    if yb > 1.69:
+        a = math.atan2(x, z - CZ); d = min(abs((a - 2 * PI * (k + .5) / 6 + PI) % (2 * PI) - PI) for k in range(6))
+        k = .0008 * math.exp(-(d / .03) ** 2) * min(1.0, (yb - 1.69) / .02)
+        r = math.hypot(x, z - CZ) or 1; return (x + x / r * k, y + k * .6, z + (z - CZ) / r * k)
+    return (x, y, z)
+g.deform(ob, seams)
+g.cyl('top_button', L((0, 1.7672, CZ)), L((0, 1.7698, CZ)), .0055, 'cotton', segs=14, node='soft', bevel=.001)
 visor('soft_visor', 1.6695, .1045, .044, .55, .0026, 74, 'cotton', 'soft')
 sp2 = []
 for i in range(15):

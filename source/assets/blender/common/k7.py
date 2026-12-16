@@ -89,8 +89,8 @@ def _a3_recipe(mat, R, mask_img, uvname='UVMap', scale=1.0):
     if hue:
         n0 = nb.noise(pos, 3.5 * S, 3, .5); n1 = nb.noise(pos, 11 * S, 2, .5)
         fade = R.get('fade', (1.22, 1.14, .92))
-        col = nb.mixc(nb.mul(nb.smooth(n0, .35, .72), .55 * hue), col, nb.mixc(1.0, col, nb.rgb(fade), 'MULTIPLY'))
-        col = nb.mixc(nb.mul(nb.smooth(n1, .55, .8), .45 * hue), col, nb.mixc(1.0, col, nb.rgb((.8, .8, .82)), 'MULTIPLY'))
+        col = nb.mixc(nb.mul(nb.smooth(n0, .3, .7), .95 * hue), col, nb.mixc(1.0, col, nb.rgb(fade), 'MULTIPLY'))
+        col = nb.mixc(nb.mul(nb.smooth(n1, .5, .78), .75 * hue), col, nb.mixc(1.0, col, nb.rgb((.72, .72, .75)), 'MULTIPLY'))
         rough = nb.add(rough, nb.mul(nb.sub(n0, .5), .1 * hue))
     if R.get('patch', 0):                                                 # repaint / replacement patches (voronoi cells)
         cell = nb.sep(nb.voronoi(pos, 7 * S, 'F1', out='Color'))[0]
@@ -100,17 +100,27 @@ def _a3_recipe(mat, R, mask_img, uvname='UVMap', scale=1.0):
     bl = R.get('bleach', .35)                                             # sun bleach on top faces
     if bl:
         up = nb.smooth(nz, .35, .95)
-        col = nb.mixc(nb.mul(up, .5 * bl), col, nb.mixc(1.0, col, nb.rgb((1.45, 1.4, 1.3)), 'MULTIPLY'))
+        col = nb.mixc(nb.mul(up, .8 * bl), col, nb.mixc(1.0, col, nb.rgb((1.65, 1.58, 1.42)), 'MULTIPLY'))
         rough = nb.add(rough, nb.mul(up, .06 * bl))
     st = R.get('streak', .5)                                              # streaks running down (rain / oil / dust)
     if st:
         sn = nb.noise(sc(pos, (1.0, 1.0, .045)), 70 * S, 3, .55)
         sn2 = nb.noise(sc(pos, (1.0, 1.0, .1)), 22 * S, 2, .5)
         side = nb.sub(1.0, nb.smooth(nb.math('ABSOLUTE', nz), .55, .9))
-        sm = nb.mul(nb.mul(nb.smooth(nb.add(nb.mul(sn, .7), nb.mul(sn2, .3)), .52, .7), side), st)
+        sm = nb.mul(nb.mul(nb.smooth(nb.add(nb.mul(sn, .7), nb.mul(sn2, .3)), .48, .66), side), st)
         sm = nb.mul(sm, nb.add(.45, nb.mul(nb.sub(1.0, ao), 1.2)))
-        col = nb.mixc(nb.mul(sm, .55), col, nb.rgb(R.get('streak_c', (.05, .043, .034))))
+        col = nb.mixc(nb.mul(sm, .85), col, nb.rgb(R.get('streak_c', (.028, .024, .019))))
         rough = nb.add(rough, nb.mul(sm, R.get('streak_r', .07)))
+    if R.get('chips', 0):                                                 # impact chips / scuffs anywhere (not only edges): primer, then bare metal
+        vo = nb.voronoi(pos, 45 * S, 'F1'); vo2 = nb.voronoi(pos, 130 * S, 'F1')
+        reg = nb.smooth(nb.noise(pos, 7 * S, 3, .55), .45, .62)
+        ch = nb.mul(nb.mx(nb.sub(1.0, nb.smooth(vo, .0, .24)), nb.mul(nb.sub(1.0, nb.smooth(vo2, .0, .28)), .8)), nb.mul(reg, R['chips']))
+        ch = nb.smooth(ch, .25, .45)
+        core = nb.smooth(nb.mx(nb.sub(1.0, nb.smooth(vo, .0, .12)), 0.0), .2, .6)
+        col = nb.mixc(ch, col, nb.rgb(R.get('chip_c', (.1, .045, .03))))
+        col = nb.mixc(nb.mul(nb.mul(core, reg), R['chips']), col, nb.rgb(R['wc']))
+        rough = nb.mixf(ch, rough, nb.add(rough, .08)); metal = nb.mixf(nb.mul(nb.mul(core, reg), R['chips']), metal, R['wm'])
+        height = nb.sub(height, nb.mul(ch, .25))
     sm_ = R.get('smudge', .5)                                             # oily smudges / fingerprints: roughness only
     if sm_:
         a1 = nb.noise(pos, 28 * S, 3, .6); a2 = nb.voronoi(pos, 160 * S, 'F1')
@@ -154,11 +164,45 @@ def _a3_recipe(mat, R, mask_img, uvname='UVMap', scale=1.0):
     s.update(col=col, rough=rough, metal=metal, height=height)
     return nb, s
 K.build_recipe = _a3_recipe
+A3_ORM = dict(half=True)                                                  # ORM at half detail (box down + bilinear up): AO bake noise and
+_orig_bake = K.bake                                                       # sub-mm roughness noise cost WebP bytes and are invisible in game
+def _a3_bake(kit, *a, **kw):
+    imgs = _orig_bake(kit, *a, **kw)
+    if A3_ORM.get('half') and 'orm' in imgs:
+        import numpy as np
+        im = imgs['orm']; w, h = im.size; px = np.empty(w * h * 4, np.float32); im.pixels.foreach_get(px); px = px.reshape(h, w, 4)
+        f = A3_ORM.get('factor', 2)
+        lo = px.reshape(h // f, f, w // f, f, 4).mean(axis=(1, 3))
+        yy = (np.arange(h) + .5) / f - .5; xx = (np.arange(w) + .5) / f - .5
+        y0 = np.clip(np.floor(yy).astype(int), 0, h // f - 1); x0 = np.clip(np.floor(xx).astype(int), 0, w // f - 1)
+        y1 = np.clip(y0 + 1, 0, h // f - 1); x1 = np.clip(x0 + 1, 0, w // f - 1)
+        fy = np.clip(yy - np.floor(yy), 0, 1)[:, None, None]; fx = np.clip(xx - np.floor(xx), 0, 1)[None, :, None]
+        up = (lo[y0][:, x0] * (1 - fy) * (1 - fx) + lo[y1][:, x0] * fy * (1 - fx) + lo[y0][:, x1] * (1 - fy) * fx + lo[y1][:, x1] * fy * fx)
+        im.pixels.foreach_set(up.astype(np.float32).reshape(-1)); im.update()
+    return imgs
+K.bake = _a3_bake
 def a3_fix_normals(kit):
-    """outward normals on every raw k.mesh() part (the lib recalculates only its own primitives): single-sided glTF"""
+    """outward normals on every part (the lib recalculates only its own primitives; bmesh recalc also fails on thin curved
+    slabs): recalc, then flip every closed island whose signed volume is negative -> single-sided glTF renders it"""
     import bmesh as _bm
     for ob, *_ in kit.objs:
-        b = _bm.new(); b.from_mesh(ob.data); _bm.ops.recalc_face_normals(b, faces=b.faces); b.to_mesh(ob.data); b.free(); ob.data.update()
+        b = _bm.new(); b.from_mesh(ob.data); _bm.ops.recalc_face_normals(b, faces=b.faces)
+        b.faces.ensure_lookup_table(); seen = set()
+        for f0 in b.faces:
+            if f0.index in seen: continue
+            isl, st = [], [f0]; seen.add(f0.index)
+            while st:
+                q = st.pop(); isl.append(q)
+                for e in q.edges:
+                    for nf in e.link_faces:
+                        if nf.index not in seen: seen.add(nf.index); st.append(nf)
+            c = sum((v.co for q in isl for v in q.verts), _V()) / max(1, sum(len(q.verts) for q in isl))
+            vol = 0.0
+            for q in isl:
+                vs = [v.co - c for v in q.verts]
+                for i in range(1, len(vs) - 1): vol += vs[0].dot(vs[i].cross(vs[i + 1]))
+            if vol < 0: _bm.ops.reverse_faces(b, faces=isl)
+        b.to_mesh(ob.data); b.free(); ob.data.update()
 def a3_mats(kit, ob, mats, fn):
     """per-face material on one part: fn(face_centre_engine, face_index) -> index into mats (mats[0] = its current one)"""
     for m in mats[1:]: ob.data.materials.append(kit.mat(m))
@@ -189,7 +233,7 @@ g = K.Kit('k7')
 # finishes (QUALITY §3): parkerized steel shroud / suppressor (oil, carbon at the muzzle), hard-anodised aluminium receiver
 # (edges worn to bright metal, faded to grey), polymer grip / butt (hand polish), blued steel magazine
 g.define('parker', 'parker', hue=.5, fade=(1.12, 1.1, 1.06), streak=.5, streak_c=(.03, .028, .024), smudge=.8, bleach=.3)
-g.define('anodized', 'anodized', hue=.6, fade=(1.25, 1.22, 1.2), streak=.35, smudge=.9, bleach=.35)
+g.define('anodized', 'anodized', r=.46, wa=.85, hue=.6, fade=(1.25, 1.22, 1.2), streak=.35, smudge=.9, bleach=.35)
 g.define('grip', 'grip', hue=.3, smudge=.9, bleach=.3, streak=.2)
 g.define('polymer', 'polymer', hue=.4, smudge=.8, bleach=.35, streak=.3)
 g.define('mag', 'mag', hue=.5, smudge=.7, bleach=.3, streak=.3)
@@ -220,6 +264,13 @@ g.cut(rx, g.box('cut', (-.024, .0832, .046), (.004, .0072, .0185), 'anodized')) 
 g.cut_many(rx, [g.box('cut', (s * .024, .0662, .015), (.0009, .0007, .092), 'anodized') for s in (1, -1)])  # upper/lower split line
 g.box('port_shadow', (-.0205, .0832, .046), (.0012, .0068, .018), 'blackened', bevel=0)                  # dark bolt seen through the port
 g.box('ch_rail', (-.0248, .09, .0), (.0012, .0058, .045), 'anodized', bevel=.0004)                       # cocking-handle channel (right)
+for s in (1, -1):                                                                                          # pressed reinforcing ribs on the upper
+    g.box('rib', (s * .0245, .0965, .012), (.0007, .0022, .062), 'anodized', bevel=.0005)
+    g.screw('rivet', (s * .024, .0965, -.06), (s, 0, 0), .0018, 'parker', slot=False, h=.0006)
+    g.screw('rivet', (s * .024, .0965, .084), (s, 0, 0), .0018, 'parker', slot=False, h=.0006)
+g.box('top_seam', (0, .1052, .015), (.0145, .0004, .088), 'blackened', bevel=0)                          # top cover seam (dark line)
+g.prism('deflector', fillet([(.013, .068), (.025, .068), (.022, .083), (.016, .083)], .0015), 0, 'anodized', xs=(-.0268, -.0238), bevel=.0005)   # case deflector behind the port
+g.ring('swivel_r', (0, .036, -.072), 'x', .006, .0012, 'parker')                                         # rear sling swivel
 for (z, y) in ((-.062, .045), (-.062, .088), (.092, .045), (.016, .048), (.04, .048)):                    # take-down / FCG pins
     for s in (1, -1):
         g.screw('pin', (s * .024, y, z), (s, 0, 0), .0026, 'parker', slot=False, h=.0008)
@@ -326,8 +377,8 @@ g.anchor('gl', (0, .108, .03))
 g.anchor('butt', (0, .02, -.3))
 
 # ======================================================================= stamped / painted markings, hand polish (QUALITY §3)
-for i, (ch, dy, dz) in enumerate((('안', .0125, -.003), ('단', .0085, .0085), ('점', -.0005, .0128), ('연', -.0105, .0092))):   # selector arc (left)
-    decal(['anodized'], a3_text('k7sel%d' % i, [ch], px=64, pad=4), (.0241, .062 + dy, -.03 + dz), (0, 0, -1), (1, 0, 0), .0052,
+for i, (ch, dy, dz) in enumerate((ch, .031 * math.sin(math.radians(a)), .031 * math.cos(math.radians(a))) for ch, a in (('안', 46), ('단', 15), ('점', -15), ('연', -46))):   # selector arc ahead of the lever (left)
+    decal(['anodized'], a3_text('k7sel%d' % i, [ch], px=64, pad=4), (.0241, .062 + dy, -.03 + dz), (0, 0, -1), (1, 0, 0), .0062,
           col=(.72, .71, .66), rough=.5, depth=.35, wear=.5, tol=.004)
 decal(['anodized'], a3_text('k7ser', ['K7  9mm', 'No. 0719308'], px=64, spacing=1.1), (.0241, .048, .058), (0, 0, -1), (1, 0, 0), .0095,
       col=(.42, .42, .43), rough=.3, metal=.9, depth=.5, wear=.3, tol=.004)                                  # engraved: bright metal in the cut
@@ -343,5 +394,5 @@ polish(['anodized'], (.025, .064, -.022), .011, .8)                             
 polish(['parker'], (0, .065, .2), .06, .35)                                       # shroud top (support-hand contact)
 a3_fix_normals(g)
 g.finish()
-K.run(g, bake_kw=dict(orm_soften=2), lod=dict(target=2000), turntable_kw=dict(size=640),
+K.run(g, bake_kw=dict(orm_soften=2), lod=dict(target=1400), turntable_kw=dict(size=640),
       before_turntable=lambda: a3_closeup(g, 'cu', (.02, .055, .0), (.2, .1, .14), lens=50))      # k7_lod1: one static mesh in the rest pose

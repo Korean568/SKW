@@ -85,8 +85,8 @@ def _a3_recipe(mat, R, mask_img, uvname='UVMap', scale=1.0):
     if hue:
         n0 = nb.noise(pos, 3.5 * S, 3, .5); n1 = nb.noise(pos, 11 * S, 2, .5)
         fade = R.get('fade', (1.22, 1.14, .92))
-        col = nb.mixc(nb.mul(nb.smooth(n0, .35, .72), .55 * hue), col, nb.mixc(1.0, col, nb.rgb(fade), 'MULTIPLY'))
-        col = nb.mixc(nb.mul(nb.smooth(n1, .55, .8), .45 * hue), col, nb.mixc(1.0, col, nb.rgb((.8, .8, .82)), 'MULTIPLY'))
+        col = nb.mixc(nb.mul(nb.smooth(n0, .3, .7), .95 * hue), col, nb.mixc(1.0, col, nb.rgb(fade), 'MULTIPLY'))
+        col = nb.mixc(nb.mul(nb.smooth(n1, .5, .78), .75 * hue), col, nb.mixc(1.0, col, nb.rgb((.72, .72, .75)), 'MULTIPLY'))
         rough = nb.add(rough, nb.mul(nb.sub(n0, .5), .1 * hue))
     if R.get('patch', 0):                                                 # repaint / replacement patches (voronoi cells)
         cell = nb.sep(nb.voronoi(pos, 7 * S, 'F1', out='Color'))[0]
@@ -96,17 +96,27 @@ def _a3_recipe(mat, R, mask_img, uvname='UVMap', scale=1.0):
     bl = R.get('bleach', .35)                                             # sun bleach on top faces
     if bl:
         up = nb.smooth(nz, .35, .95)
-        col = nb.mixc(nb.mul(up, .5 * bl), col, nb.mixc(1.0, col, nb.rgb((1.45, 1.4, 1.3)), 'MULTIPLY'))
+        col = nb.mixc(nb.mul(up, .8 * bl), col, nb.mixc(1.0, col, nb.rgb((1.65, 1.58, 1.42)), 'MULTIPLY'))
         rough = nb.add(rough, nb.mul(up, .06 * bl))
     st = R.get('streak', .5)                                              # streaks running down (rain / oil / dust)
     if st:
         sn = nb.noise(sc(pos, (1.0, 1.0, .045)), 70 * S, 3, .55)
         sn2 = nb.noise(sc(pos, (1.0, 1.0, .1)), 22 * S, 2, .5)
         side = nb.sub(1.0, nb.smooth(nb.math('ABSOLUTE', nz), .55, .9))
-        sm = nb.mul(nb.mul(nb.smooth(nb.add(nb.mul(sn, .7), nb.mul(sn2, .3)), .52, .7), side), st)
+        sm = nb.mul(nb.mul(nb.smooth(nb.add(nb.mul(sn, .7), nb.mul(sn2, .3)), .48, .66), side), st)
         sm = nb.mul(sm, nb.add(.45, nb.mul(nb.sub(1.0, ao), 1.2)))
-        col = nb.mixc(nb.mul(sm, .55), col, nb.rgb(R.get('streak_c', (.05, .043, .034))))
+        col = nb.mixc(nb.mul(sm, .85), col, nb.rgb(R.get('streak_c', (.028, .024, .019))))
         rough = nb.add(rough, nb.mul(sm, R.get('streak_r', .07)))
+    if R.get('chips', 0):                                                 # impact chips / scuffs anywhere (not only edges): primer, then bare metal
+        vo = nb.voronoi(pos, 45 * S, 'F1'); vo2 = nb.voronoi(pos, 130 * S, 'F1')
+        reg = nb.smooth(nb.noise(pos, 7 * S, 3, .55), .45, .62)
+        ch = nb.mul(nb.mx(nb.sub(1.0, nb.smooth(vo, .0, .24)), nb.mul(nb.sub(1.0, nb.smooth(vo2, .0, .28)), .8)), nb.mul(reg, R['chips']))
+        ch = nb.smooth(ch, .25, .45)
+        core = nb.smooth(nb.mx(nb.sub(1.0, nb.smooth(vo, .0, .12)), 0.0), .2, .6)
+        col = nb.mixc(ch, col, nb.rgb(R.get('chip_c', (.1, .045, .03))))
+        col = nb.mixc(nb.mul(nb.mul(core, reg), R['chips']), col, nb.rgb(R['wc']))
+        rough = nb.mixf(ch, rough, nb.add(rough, .08)); metal = nb.mixf(nb.mul(nb.mul(core, reg), R['chips']), metal, R['wm'])
+        height = nb.sub(height, nb.mul(ch, .25))
     sm_ = R.get('smudge', .5)                                             # oily smudges / fingerprints: roughness only
     if sm_:
         a1 = nb.noise(pos, 28 * S, 3, .6); a2 = nb.voronoi(pos, 160 * S, 'F1')
@@ -150,11 +160,45 @@ def _a3_recipe(mat, R, mask_img, uvname='UVMap', scale=1.0):
     s.update(col=col, rough=rough, metal=metal, height=height)
     return nb, s
 K.build_recipe = _a3_recipe
+A3_ORM = dict(half=True)                                                  # ORM at half detail (box down + bilinear up): AO bake noise and
+_orig_bake = K.bake                                                       # sub-mm roughness noise cost WebP bytes and are invisible in game
+def _a3_bake(kit, *a, **kw):
+    imgs = _orig_bake(kit, *a, **kw)
+    if A3_ORM.get('half') and 'orm' in imgs:
+        import numpy as np
+        im = imgs['orm']; w, h = im.size; px = np.empty(w * h * 4, np.float32); im.pixels.foreach_get(px); px = px.reshape(h, w, 4)
+        f = A3_ORM.get('factor', 2)
+        lo = px.reshape(h // f, f, w // f, f, 4).mean(axis=(1, 3))
+        yy = (np.arange(h) + .5) / f - .5; xx = (np.arange(w) + .5) / f - .5
+        y0 = np.clip(np.floor(yy).astype(int), 0, h // f - 1); x0 = np.clip(np.floor(xx).astype(int), 0, w // f - 1)
+        y1 = np.clip(y0 + 1, 0, h // f - 1); x1 = np.clip(x0 + 1, 0, w // f - 1)
+        fy = np.clip(yy - np.floor(yy), 0, 1)[:, None, None]; fx = np.clip(xx - np.floor(xx), 0, 1)[None, :, None]
+        up = (lo[y0][:, x0] * (1 - fy) * (1 - fx) + lo[y1][:, x0] * fy * (1 - fx) + lo[y0][:, x1] * (1 - fy) * fx + lo[y1][:, x1] * fy * fx)
+        im.pixels.foreach_set(up.astype(np.float32).reshape(-1)); im.update()
+    return imgs
+K.bake = _a3_bake
 def a3_fix_normals(kit):
-    """outward normals on every raw k.mesh() part (the lib recalculates only its own primitives): single-sided glTF"""
+    """outward normals on every part (the lib recalculates only its own primitives; bmesh recalc also fails on thin curved
+    slabs): recalc, then flip every closed island whose signed volume is negative -> single-sided glTF renders it"""
     import bmesh as _bm
     for ob, *_ in kit.objs:
-        b = _bm.new(); b.from_mesh(ob.data); _bm.ops.recalc_face_normals(b, faces=b.faces); b.to_mesh(ob.data); b.free(); ob.data.update()
+        b = _bm.new(); b.from_mesh(ob.data); _bm.ops.recalc_face_normals(b, faces=b.faces)
+        b.faces.ensure_lookup_table(); seen = set()
+        for f0 in b.faces:
+            if f0.index in seen: continue
+            isl, st = [], [f0]; seen.add(f0.index)
+            while st:
+                q = st.pop(); isl.append(q)
+                for e in q.edges:
+                    for nf in e.link_faces:
+                        if nf.index not in seen: seen.add(nf.index); st.append(nf)
+            c = sum((v.co for q in isl for v in q.verts), _V()) / max(1, sum(len(q.verts) for q in isl))
+            vol = 0.0
+            for q in isl:
+                vs = [v.co - c for v in q.verts]
+                for i in range(1, len(vs) - 1): vol += vs[0].dot(vs[i].cross(vs[i + 1]))
+            if vol < 0: _bm.ops.reverse_faces(b, faces=isl)
+        b.to_mesh(ob.data); b.free(); ob.data.update()
 def a3_mats(kit, ob, mats, fn):
     """per-face material on one part: fn(face_centre_engine, face_index) -> index into mats (mats[0] = its current one)"""
     for m in mats[1:]: ob.data.materials.append(kit.mat(m))
@@ -347,6 +391,10 @@ def strap(s):
             if n[1] * math.sin(al) + n[2] * math.cos(al) < 0: n = (0, -n[1], -n[2])
             d = BULK + .001
             col.append(((p[0], p[1] + n[1] * d, p[2] + n[2] * d), (p[0], p[1] + n[1] * (d + .009), p[2] + n[2] * (d + .009))))
+        for _ in range(4):                   # the bisected shoulder line is lumpy: relax it (ends fixed), keeps the strap off the shirt
+            col = [col[0]] + [tuple(tuple(max(col[k][s][i], (col[k - 1][s][i] + 2 * col[k][s][i] + col[k + 1][s][i]) / 4) if i == 1 else
+                                     (col[k - 1][s][i] + 2 * col[k][s][i] + col[k + 1][s][i]) / 4 for i in range(3)) for s in (0, 1))
+                              for k in range(1, len(col) - 1)] + [col[-1]]
         G.append(col)
     return G
 for s in (1, -1):
@@ -386,4 +434,4 @@ p, n = outer(BACK, 0, 1.33)
 decal(['cordura'], a3_text('pl1', ['NO. 2214'], px=72), L((0, 1.33, p[2] - .001)), (-1, 0, 0), (0, 0, -1), .011, col=(.3, .3, .28), rough=.85, wear=.7, tol=.012)
 a3_fix_normals(g)
 g.finish()
-K.run(g, bake_kw=dict(edge_r=.0025, cav_d=.008, ao_d=.06), lod=dict(target=900, min_island=.006))
+K.run(g, bake_kw=dict(edge_r=.0025, cav_d=.008, ao_d=.06, orm_soften=4), lod=dict(target=900, min_island=.006))
