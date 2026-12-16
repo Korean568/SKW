@@ -887,9 +887,9 @@ const SHOT = (process.env.TKW_SHOT || require('path').join(require('os').tmpdir(
       await jn(E, 'ABCDEF', L, false); await jn(E2, 'ABCDEF', L, false);
       await until(L, E, () => G.tkwNet.ui.scr === 'msg', null, 150); await until(L, E2, () => G.tkwNet.ui.scr === 'msg', null, 150);
       let t = await scrTxt(E, 'msg');
-      chk(t.includes('신호 서버에 닿지 않아요') && t.includes('다른 인터넷(휴대폰 핫스팟 등)') && t.includes('SIG✗ ANS– P2P– RLY– · host 0 · srflx 0 · relay 0') && (await ev(E, () => G.net.state)) === 'off', `relay: 실패 ① 신호 서버 없음 → 알림 · 진단 줄 SIG✗ (${t1(t)})`);
+      chk(t.includes('신호 서버에 닿지 않아요') && t.includes('다른 인터넷(휴대폰 핫스팟 등)') && t.includes('SIG pj✗ mq– ANS– P2P– RLY– · host 0 · srflx 0 · relay 0') && (await ev(E, () => G.net.state)) === 'off', `relay: 실패 ① 신호 서버 없음 → 알림 · 진단 줄 SIG✗ (${t1(t)})`);
       t = await scrTxt(E2, 'msg');
-      chk(t.includes("Can't reach the signaling server") && t.includes('school or office network') && t.includes('SIG✗ ANS– P2P– RLY– · host 0 · srflx 0 · relay 0'), `relay: 실패 ① 영어 (${t1(t)})`);
+      chk(t.includes("Can't reach the signaling server") && t.includes('school or office network') && t.includes('SIG pj✗ mq– ANS– P2P– RLY– · host 0 · srflx 0 · relay 0'), `relay: 실패 ① 영어 (${t1(t)})`);
       await enScan(E2, '실패 ① 신호 서버 없음');
       const ee = [...await errs(E), ...await errs(E2)].filter(s => !/WebSocket connection to|ERR_CONNECTION_REFUSED/.test(s));
       chk(!ee.length, `relay: 실패 ① 페이지 오류 없음${ee.length ? ' ' + JSON.stringify(ee.slice(0, 3)) : ''}`);
@@ -903,10 +903,10 @@ const SHOT = (process.env.TKW_SHOT || require('path').join(require('os').tmpdir(
       const tf = Date.now(); await jn(F, code, L, false); await jn(F2, code, L, false); await jn(N, 'ABCDEF', L, false); await jn(R, code2, L, false);
       for (let i = 0; i < 500 && !(await Promise.all(FL.map(p => ev(p, () => G.tkwNet.ui.scr === 'msg')))).every(Boolean); i++) await tick(L, 1, 1, 100);
       const fs = (Date.now() - tf) / 1000, ft = await Promise.all(FL.map(p => scrTxt(p, 'msg')));
-      chk(ft[0].includes('직접 연결과 우회 연결 모두 실패했어요') && ft[0].includes('휴대폰 핫스팟') && ft[0].includes('SIG✓ ANS✓ P2P✗ RLY– · host 0 · srflx 0 · relay 0') && fs > 28 && fs < 45, `relay: 실패 ② 직접 · 우회 모두 막힘 → 알림 · 진단 줄 (${fs.toFixed(1)}초 · ${t1(ft[0])})`);
-      chk(ft[1].includes('Both the direct and the relay connection failed') && ft[1].includes('phone hotspot') && ft[1].includes('SIG✓ ANS✓ P2P✗ RLY– · host 0 · srflx 0 · relay 0'), `relay: 실패 ② 영어 (${t1(ft[1])})`);
-      chk(ft[2].includes("The host's game is not answering") && ft[2].includes('still has the game open') && ft[2].includes('SIG✓ ANS✗ P2P– RLY– · host 0 · srflx 0 · relay 0'), `relay: 실패 ③ 대답 없는 신호 서버 → 방장 게임이 응답하지 않음 · 영어 · ANS✗ (${t1(ft[2])})`);
-      chk(ft[3].includes('방장 게임이 우회 연결을 몰라요') && ft[3].includes('최신 버전으로 업데이트') && ft[3].includes('SIG✓ ANS✓ P2P✗ RLY✗ · host 0 · srflx 0 · relay 0'), `relay: 실패 ④ 우회를 모르는 방장 (옛 1.0.0 처럼) → 방장도 최신 버전으로 · RLY✗ (${t1(ft[3])})`);
+      chk(ft[0].includes('직접 연결과 우회 연결 모두 실패했어요') && ft[0].includes('휴대폰 핫스팟') && ft[0].includes('SIG pj✓ mq– ANS✓(pj) P2P✗ RLY– · host 0 · srflx 0 · relay 0') && fs > 28 && fs < 45, `relay: 실패 ② 직접 · 우회 모두 막힘 → 알림 · 진단 줄 (${fs.toFixed(1)}초 · ${t1(ft[0])})`);
+      chk(ft[1].includes('Both the direct and the relay connection failed') && ft[1].includes('phone hotspot') && ft[1].includes('SIG pj✓ mq– ANS✓(pj) P2P✗ RLY– · host 0 · srflx 0 · relay 0'), `relay: 실패 ② 영어 (${t1(ft[1])})`);
+      chk(ft[2].includes("The host's game is not answering") && ft[2].includes('still has the game open') && ft[2].includes('SIG pj✓ mq– ANS✗ P2P– RLY– · host 0 · srflx 0 · relay 0'), `relay: 실패 ③ 대답 없는 신호 서버 → 방장 게임이 응답하지 않음 · 영어 · ANS✗ (${t1(ft[2])})`);
+      chk(ft[3].includes('방장 게임이 우회 연결을 몰라요') && ft[3].includes('최신 버전으로 업데이트') && ft[3].includes('SIG pj✓ mq– ANS✓(pj) P2P✗ RLY✗ · host 0 · srflx 0 · relay 0'), `relay: 실패 ④ 우회를 모르는 방장 (옛 1.0.0 처럼) → 방장도 최신 버전으로 · RLY✗ (${t1(ft[3])})`);
       await enScan(F2, '실패 ② 모두 막힘'); await enScan(N, '실패 ③ 응답 없음');
       chk(await until([H], H, () => G.net.peers().length === 0 && document.querySelectorAll('#tkl section[data-s=room] li').length === 1, null, 60) && await until([O], O, () => G.net.peers().length === 0, null, 60), 'relay: 실패한 손님은 방장 참가자에서 빠짐 (H · O)');
       const fe = []; for (const p of [O, ...FL]) fe.push(...await errs(p));
@@ -918,7 +918,7 @@ const SHOT = (process.env.TKW_SHOT || require('path').join(require('os').tmpdir(
       const tb = Date.now(), jb = await jn(B, code, L), bs = (Date.now() - tb) / 1000;
       chk(!!jb && bs > 6 && bs < 20, `relay: B (우회) 참가 (${bs.toFixed(1)}초 = 직접 연결을 7초 기다린 뒤)`);
       const dg = await Promise.all(L.map(p => ev(p, () => [G.net.mode, G.net.dline()]))), hp = await peersH();
-      chk(dg[0][0] === '' && dg[1][0] === 'p2p' && /^SIG✓ ANS✓ P2P✓ RLY– · host [1-9]/.test(dg[1][1]) && dg[2][0] === 'relay' && dg[2][1] === 'SIG✓ ANS✓ P2P✗ RLY✓ · host 0 · srflx 0 · relay 0' && hp === '1:p2p:1,2:rl:1', `relay: 진단 A 직접 · B 우회 · 방장 peers (${JSON.stringify([dg, hp])})`);
+      chk(dg[0][0] === '' && dg[1][0] === 'p2p' && /^SIG pj✓ mq– ANS✓\(pj\) P2P✓ RLY– · host [1-9]/.test(dg[1][1]) && dg[2][0] === 'relay' && dg[2][1] === 'SIG pj✓ mq– ANS✓(pj) P2P✗ RLY✓ · host 0 · srflx 0 · relay 0' && hp === '1:p2p:1,2:rl:1', `relay: 진단 A 직접 · B 우회 · 방장 peers (${JSON.stringify([dg, hp])})`);
       for (const p of L) await until(L, p, () => document.querySelectorAll('#tkl section[data-s=room] li').length === 3, null, 100);
       const tg = await Promise.all(L.map(roster));
       chk(one(tg[0], /우회/, /찰리/) && one(tg[1], /우회/, /찰리/) && one(tg[2], /Relay/, /Charlie/), `relay: 방 화면 꼬리표 찰리 우회 (B 영어 Relay) (${JSON.stringify(tg)})`);
@@ -961,7 +961,7 @@ const SHOT = (process.env.TKW_SHOT || require('path').join(require('os').tmpdir(
       const dd = await ev(D, () => [G.net.mode, G.net.dline()]), hp2 = await peersH();
       await freeze(H, [D]);
       const [gh2, gd2] = [await gpos(H), await gpos(D)], dm2 = Math.max(...gh2.map((q, i) => Math.hypot(q[0] - gd2[i][0], q[2] - gd2[i][2])));
-      chk(dd[0] === 'relay' && /^SIG✓ ANS✓ P2P✗ RLY✓/.test(dd[1]) && hp2 === '1:p2p:1,2:rl:1,3:rl:1' && dm2 < .5, `relay: D 우회 · 북한군 인형 = H (${JSON.stringify([dd, hp2])} · ${dm2.toFixed(3)} m)`);
+      chk(dd[0] === 'relay' && /^SIG pj✓ mq– ANS✓\(pj\) P2P✗ RLY✓/.test(dd[1]) && hp2 === '1:p2p:1,2:rl:1,3:rl:1' && dm2 < .5, `relay: D 우회 · 북한군 인형 = H (${JSON.stringify([dd, hp2])} · ${dm2.toFixed(3)} m)`);
       const nn = await Promise.all(L.map(p => ev(p, () => [__n.big, __n.wm, __n.rf, __n.dc, G.net.D.wsMax])));
       chk(nn.every(x => x[0] === 0 && x[1] <= 4096 && x[4] <= 4096) && nn[0][2] > 0 && nn[2][2] > 0 && nn[3][2] > 0 && nn[1][2] === 0, `relay: 신호 소켓 한 통 ≤ 4 KB · 속 메시지 ≤ 1100 B · 직접 손님 A 는 우회 0 [big · 소켓 최대 · 우회 통 · 메시지 최대 · D.wsMax] (${JSON.stringify(nn)})`);
       await ends(L, 'relay');
@@ -983,7 +983,7 @@ const SHOT = (process.env.TKW_SHOT || require('path').join(require('os').tmpdir(
       while (Date.now() - tc < 5000) await sleep(100);
       await click(C, '#tkl section[data-s=msg] [data-a=ok]'); await jn(C, code, [C], false); // 방장 소켓이 서버에서 사라진 뒤
       await until([C], C, () => G.tkwNet.ui.scr === 'msg', null, 250); t = await scrTxt(C, 'msg');
-      chk(t.includes('방을 찾을 수 없어요') && t.includes('SIG✓ ANS– P2P– RLY– · host 0'), `relay: 사라진 방 → 방을 찾을 수 없어요 · 진단 줄 (${t.replace(/\s+/g, ' ')})${t ? '' : ' ' + JSON.stringify(await ev(C, () => [G.net.state, G.tkwNet.ui.scr, G.net.dline(), document.querySelector('#tkl').innerText.slice(0, 200), G.net.D.errs]))}`);
+      chk(t.includes('방을 찾을 수 없어요') && t.includes('SIG pj✓ mq– ANS– P2P– RLY– · host 0'), `relay: 사라진 방 → 방을 찾을 수 없어요 · 진단 줄 (${t.replace(/\s+/g, ' ')})${t ? '' : ' ' + JSON.stringify(await ev(C, () => [G.net.state, G.tkwNet.ui.scr, G.net.dline(), document.querySelector('#tkl').innerText.slice(0, 200), G.net.D.errs]))}`);
       const ec = await errs(C); chk(!ec.length, `relay C: 오류 없음${ec.length ? ' ' + JSON.stringify(ec.slice(0, 3)) : ''}`);
       await close(H, A, B, C, D);
     }

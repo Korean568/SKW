@@ -25,6 +25,10 @@ if (G.i18n) {
     '직접 연결과 우회 연결 모두 실패했어요': 'Both the direct and the relay connection failed', '잠시 뒤 다시 하거나 한 사람이 다른 인터넷(휴대폰 핫스팟 등)으로 바꿔 보세요': 'Try again in a moment, or have one player switch to another connection (such as a phone hotspot)',
     '방장 게임이 우회 연결을 몰라요': "The host's game doesn't support the relay connection", '방장도 게임을 최신 버전으로 업데이트해 주세요': 'Ask the host to update the game to the latest version',
     '방장이 들여보내 주지 않았어요': 'The host did not let you in', '잠시 뒤 다시 참가해 보세요': 'Try joining again in a moment',
+    /* 1.0.4: 방장 게임 오류 · 방장 신호 길 상태 */
+    '방장 게임에서 연결을 만들지 못했어요': "The host's game couldn't set up the connection", '방장이 게임을 다시 켠 뒤 다시 참가해 보세요': 'Ask the host to restart the game, then try joining again',
+    '신호 연결 하나를 다시 잇는 중이에요': 'Reconnecting one signaling link', '신호 서버와 연결이 끊겨 다시 잇는 중이에요 · 지금은 친구가 들어올 수 없어요': "Lost the signaling server, reconnecting · Friends can't join right now",
+    '신호 서버와 연결이 끊겨 다시 잇는 중이에요': 'Lost the signaling server, reconnecting', '지금은 친구가 들어올 수 없어요': "Friends can't join right now",
     '우회': 'Relay',
     /* 게임 중 */
     '방장이 일시정지했어요': 'The host paused the game', '방장을 기다리는 중': 'Waiting for the host', '방장이 다시 시작하기를 기다리는 중': 'Waiting for the host to restart',
