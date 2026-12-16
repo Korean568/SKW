@@ -1,0 +1,9 @@
+2026-12-15_09:23:56 M1a merged e3/P01 (8cb5ac5) e3/P05 (c04e1d0) into e3/int e975f15
+2026-12-15_09:35:58 M1 merged e3/P02a (be29572, P02a+P02b fixed) and e3/P03 READY 1139b62 (review pending) into e3/int 6dd6ec7 — W1b P06-P09 may merge e3/int now
+2026-12-15_09:37:17 NOTE: main checkout /home/user/SKW is now on branch main (owner request). e3/int lives in worktree /home/user/wt/int — the lead merges there.
+2026-12-15_09:59:14 M1b merged e3/P05 (final) + e3/P10a (fixed) into e3/int 03eb3c0
+2026-12-15_09:59:18 merged e3/P03 FIXED 215eb35 into e3/int d41352b
+2026-12-15_14:59:48 M2a merged e3/P07 FIXED 9c5c2c7, e3/P10b FIXED 84d949e, e3/P04 READY 4e1414e/1a448dd (review pending; merge again on FIXED) into e3/int 4b7980c — gates sw frozen nodlg rand PASS. A1/A2/A3/P19 may branch from e3/int now.
+2026-12-15_15:29:27 M2b merged e3/P04 FIXED 82d494c + e3/P08 FIXED a5a6d63 into e3/int; lead commit flags3 GL_WARN += ANGLE queueSerial (resolves P04-7/P06-3/P10b-2) → e3/int 0d2f0d8 — gates sw frozen nodlg rand PASS. A1/A2/A3: merge e3/int again for P04 fixes (--fast no longer writes committed glbs; check.js fails fast/low-res bakes; zero-area tris dropped).
+2026-12-15_15:32:56 M2c merged e3/P06 FIXED a61f7ff + e3/P09 FIXED 1aa4aa7; lead adopted source/verify_gpugov.js (P06 request 2; bad-timer bound 12 s) → e3/int e3e68b8. W1b complete (P06 P07 P08 P09 P10b all FIXED in e3/int). P15-P18 may branch now.
+2026-12-16_10:31:20 NOTE: weekly usage limit stopped everything 15:45 → 10:00 UTC Dec 16. Smoke on e3/int e3e68b8: G-VIS tkw home/base/heli q2,7 webgpu+webgl ALL PASS (12) + gates PASS. Resumed A1+A2, A3+P19 (RESUME extra). TKW-first ordering: P15-P18 held until the TKW chain has idle capacity.
