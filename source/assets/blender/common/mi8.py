@@ -428,7 +428,7 @@ def build():
         pipe(g, 'plink', [at(.36, 4.22, -.12), at(.66, 4.52, -.12)], .018, 'mi8_metal', node='hub', segs=8)
     g.pivot('blade0', HUB); g.nest('blade0', 'hub')
     rows = []
-    for (r, ch, th, tw) in ((.9, .2, .5, 0), (1.05, .28, .3, 0), (1.35, .5, .14, -.02), (2.5, .53, .12, -.03), (5.0, .53, .12, -.06),
+    for (r, ch, th, tw) in ((.9, .22, .45, 0), (1.15, .3, .3, 0), (1.6, .45, .16, -.01), (2.2, .53, .12, -.02), (3.0, .53, .12, -.03), (5.0, .53, .12, -.06),
                             (8.0, .53, .115, -.085), (10.3, .53, .11, -.1), (10.62, .44, .1, -.1), (10.65, .3, .08, -.1)):
         rows.append((hx + r, airfoil(ch, th, 16, zc=hz + .01, yc=hy + .01, tw=tw)))
     xloft(g, 'blade', rows[:-2], 'mi8_rotor', node='blade0')
@@ -462,6 +462,7 @@ def build():
         a = PI / 2 + k * PI / 5
         star.append((.5 + r * math.cos(a), .5 + r * math.sin(a)))
     st_img = A.poly_img('star', [[(.5, .5)] + star[i:i + 2] for i in range(9)] + [[(.5, .5), star[9], star[0]]], 256, 256)
+    plate = A.poly_img('plate', [[(0, 0), (1, 0), (1, 1), (0, 1)]], 16, 16)
     ring_img = A.poly_img('disc', [[(.5 + .5 * math.cos(2 * PI * i / 48), .5 + .5 * math.sin(2 * PI * i / 48)) for i in range(48)]], 256, 256)
     for sx in (1, -1):
         zc_, yc_ = -9.2, 2.62
@@ -470,7 +471,11 @@ def build():
         A.decal(g, 'mi8_paint', ring_img, (sx * x, yc_, zc_), u, (0, 1, 0), .82, .82, col=(.6, .6, .56), depth=.25, wear=.4)
         A.decal(g, 'mi8_paint', st_img, (sx * x, yc_, zc_), u, (0, 1, 0), .74, .74, col=(.4, .02, .015), depth=.25, wear=.4)
         num, a_ = A.text_img('num%d' % sx, ['07'], px=64, stencil=False)
-        A.decal(g, 'mi8_paint', num, (sx * side_x(6.55, 1.45), 1.45, 6.55), (0, 0, -sx), (0, 1, 0), .5 * a_, .5, col=(.62, .5, .16), depth=.2)
+        A.decal(g, 'mi8_paint', num, (sx * side_x(6.45, 1.4), 1.4, 6.45), (0, 0, -sx), (0, 1, 0), .66 * a_, .66, col=(.78, .64, .2), depth=.25, wear=.25)
+        for zs in (-4.62, -5.55):                                 # clamshell door seams (dark gap + lit lip) and hinge-line
+            A.decal(g, 'mi8_paint', plate, (sx * side_x(zs, 1.4), 1.45, zs), (0, 0, -sx), (0, 1, 0), .022, 1.7, col=(.03, .03, .025), depth=.35, wear=.0)
+            A.decal(g, 'mi8_paint', plate, (sx * side_x(zs, 1.4), 1.45, zs - .03 * sx * sx), (0, 0, -sx), (0, 1, 0), .012, 1.7, col=(.34, .36, .27), depth=.35, wear=.3)
+
         nst, a2 = A.text_img('nst%d' % sx, ['발판금지', 'NO STEP'], px=40)
         A.decal(g, 'mi8_paint', nst, (sx * 1.2, 2.6, -12.4), (1, 0, 0), (0, 0, -1), .42, .42 / a2, col=(.62, .6, .52), depth=.1)
         A.decal(g, 'mi8_paint', nst, (sx * 1.74, 1.65, 1.2), (1, 0, 0), (0, 0, -1), .4, .4 / a2, col=(.62, .6, .52), depth=.1)
@@ -486,7 +491,6 @@ def build():
     A.decal(g, 'mi8_paint', dng, (.12, 3.4, -13.8), (0, 0, -1), (0, 1, 0), .5, .5 / a6, col=(.6, .05, .03), depth=.15)
     door_t, a7 = A.text_img('doort', ['출입문'], px=40)
     A.decal(g, 'mi8_paint', door_t, (side_x(4.25, 2.35) + .065, 2.35, 4.25), (0, 0, -1), (0, 1, 0), .32, .32 / a7, col=(.62, .6, .52), depth=.05, node='door')
-    plate = A.poly_img('plate', [[(0, 0), (1, 0), (1, 1), (0, 1)]], 16, 16)
     A.decal(g, 'mi8_paint', plate, (side_x(5.2, 1.2), 1.2, 5.2), (0, 0, -1), (0, 1, 0), .16, .1, col=(.45, .44, .4), depth=.05, rough=.35)
 
     # ───────── sockets

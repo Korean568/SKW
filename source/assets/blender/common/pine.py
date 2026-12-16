@@ -43,15 +43,15 @@ def needle_tex(sp, n=512, seed=3):
         col[y0:y1, x0:x1][m] = cc[m]
     if sp == 'a':
         base, tip = np.array([.09, .13, .035]), np.array([.2, .25, .07])
-        nlen, nw, step, spread = .2 * n, 1.25, 3.2, .55
+        nlen, nw, step, spread = .21 * n, 1.7, 2.0, .6
     else:
         base, tip = np.array([.03, .06, .04]), np.array([.06, .1, .065])
-        nlen, nw, step, spread = .1 * n, 1.35, 2.2, 1.0
-    for br in range(3):                                          # main twig + two side twigs
+        nlen, nw, step, spread = .13 * n, 1.8, 1.4, 1.05
+    for br in range(5):                                          # main twig + four side twigs
         if br == 0: p0, p1 = (n * .5, n * .98), (n * .5, n * .06)
         else:
-            s = 1 if br == 1 else -1
-            p0, p1 = (n * .5, n * (.55 if br == 1 else .7)), (n * (.5 + s * .3), n * (.22 if br == 1 else .38))
+            s = 1 if br % 2 else -1; o = .0 if br < 3 else .2
+            p0, p1 = (n * .5, n * (.5 + o + (.08 if s < 0 else 0))), (n * (.5 + s * (.32 - o * .4)), n * (.18 + o + (.1 if s < 0 else 0)))
         P0, P1 = np.array(p0), np.array(p1)
         D = P1 - P0; Ln = np.linalg.norm(D); D /= Ln; Nrm = np.array([-D[1], D[0]])
         k = 0.0
@@ -59,7 +59,7 @@ def needle_tex(sp, n=512, seed=3):
             t = k / Ln
             q = P0 + D * k
             for sgn in (1, -1):
-                for _ in range(2 if sp == 'a' else 1):
+                for _ in range(3 if sp == 'a' else 2):
                     ang = sgn * (spread + rng.normal(0, .18)) * (1 - .35 * t)
                     dirv = D * math.cos(ang) + Nrm * math.sin(ang)
                     ln = nlen * (.75 + .35 * rng.random()) * (.6 + .5 * (1 - abs(t - .55)))
@@ -173,21 +173,21 @@ def species_a(g, node, lod, rng):
         p1 = p0 + d * ln + Vector((0, .1 * ln, 0))
         if lod == 0:
             trunk(g, node, 'bark_a', [tuple(p0), tuple(mid), tuple(p1)], .07 * (1 - .5 * t) + .02, .015, segs=5)
-            for k in range(5):                                          # side twigs, each with clumps, layered "pads"
-                u = L(.35, 1.0, k / 4)
+            for k in range(6):                                          # side twigs, each with clumps, layered "pads"
+                u = L(.3, 1.0, k / 5)
                 q = p0.lerp(mid, min(1, u * 2)) if u < .5 else mid.lerp(p1, (u - .5) * 2)
                 az2 = az + (1 if k % 2 else -1) * rng.uniform(.6, 1.2)
                 d2 = Vector((math.cos(az2), rng.uniform(.15, .45), math.sin(az2))).normalized()
                 for m in range(3):
                     cluster(g, node, 'needles_a', tuple(q + d2 * (.18 * m)), tuple((d2 + Vector((0, .5, 0))).normalized()),
-                            rng.uniform(.55, .8), rng, nq=2, droop=.08)
+                            rng.uniform(.75, 1.05), rng, nq=2, droop=.08)
             for m in range(3):
-                cluster(g, node, 'needles_a', tuple(p1 - d * .1 * m), tuple((d + Vector((0, .9, 0))).normalized()), rng.uniform(.7, .95), rng, nq=3)
+                cluster(g, node, 'needles_a', tuple(p1 - d * .1 * m), tuple((d + Vector((0, .9, 0))).normalized()), rng.uniform(.95, 1.25), rng, nq=3)
         else:
             trunk(g, node, 'bark_a', [tuple(p0), tuple(p1)], .06, .02, segs=3)
             for m in range(4):
                 q = p0.lerp(p1, L(.45, 1.0, m / 3))
-                cluster(g, node, 'needles_a', tuple(q), tuple((d + Vector((0, .7, 0))).normalized()), rng.uniform(1.3, 1.7), rng, nq=2)
+                cluster(g, node, 'needles_a', tuple(q), tuple((d + Vector((0, .7, 0))).normalized()), rng.uniform(1.7, 2.2), rng, nq=3)
     top = tpos(H * .97)
     for m in range(6 if lod == 0 else 3):
         a = m * 2.1
@@ -217,13 +217,13 @@ def species_b(g, node, lod, rng):
                     q = p0.lerp(p1, L(.25, 1.0, m / max(1, nc - 1)))
                     for sgn in (-1, 1):
                         dd = (d + d.cross(Vector((0, 1, 0))).normalized() * sgn * .7 + Vector((0, .1, 0))).normalized()
-                        cluster(g, node, 'needles_b', tuple(q), tuple(dd), rng.uniform(.45, .62) * (1 - .35 * t), rng, nq=1, droop=.05)
-                cluster(g, node, 'needles_b', tuple(p1), tuple((d + Vector((0, .2, 0))).normalized()), .6 * (1 - .3 * t), rng, nq=2)
+                        cluster(g, node, 'needles_b', tuple(q), tuple(dd), rng.uniform(.62, .82) * (1 - .3 * t), rng, nq=2, droop=.06)
+                cluster(g, node, 'needles_b', tuple(p1), tuple((d + Vector((0, .2, 0))).normalized()), .8 * (1 - .3 * t), rng, nq=3)
             else:
-                cluster(g, node, 'needles_b', tuple(p0.lerp(p1, .25)), tuple((d + Vector((0, .08, 0))).normalized()), ln * .95 + .3, rng, nq=2, droop=.08)
+                cluster(g, node, 'needles_b', tuple(p0.lerp(p1, .25)), tuple((d + Vector((0, .08, 0))).normalized()), ln * 1.1 + .45, rng, nq=3, droop=.08)
         y += step * rng.uniform(.9, 1.1); wh += 1
     for m in range(3):
-        cluster(g, node, 'needles_b', (0, H - .75, 0), (math.cos(m * 2.1) * .2, 1, math.sin(m * 2.1) * .2), .9, rng, nq=1)
+        cluster(g, node, 'needles_b', (0, H - .75, 0), (math.cos(m * 2.1) * .2, 1, math.sin(m * 2.1) * .2), 1.0, rng, nq=2)
 
 
 def card(g, node, u0, u1, w, h):
