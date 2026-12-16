@@ -609,6 +609,16 @@ def height_to_normal(D, Pt, strength=1.0):
     return out.reshape(-1, 3)
 
 
+def soften(img, cov, r, passes=1):
+    """masked separable [1 2 1] blur of an (r*r, c) map inside the covered texels (keeps island edges)"""
+    A = img.reshape(r, r, -1).copy(); c = cov.reshape(r, r, 1).astype(np.float32)
+    for _ in range(passes):
+        for ax in (0, 1):
+            num = np.roll(A * c, 1, ax) + 2 * A * c + np.roll(A * c, -1, ax); den = np.roll(c, 1, ax) + 2 * c + np.roll(c, -1, ax)
+            A = np.where(den > 0, num / np.maximum(den, 1e-6), A)
+    return A.reshape(img.shape)
+
+
 def dilate(img, cov, it=8):
     r = int(math.sqrt(len(cov))); A = img.reshape(r, r, -1).copy(); c = cov.reshape(r, r).copy()
     for _ in range(it):
@@ -754,6 +764,7 @@ class Asset:
             o = np.empty((r * r, a.shape[1]), np.float32); o[:] = fill; o[Pt.idx] = a; return dilate(o, cov)
         base = full(Pt.base, (.2, .2, .2))
         orm = full(np.stack([np.clip(getattr(Pt, 'ao_final', Pt.ao), 0, 1), np.clip(Pt.rough, .03, 1), np.clip(Pt.metal, 0, 1)], 1), (1, .6, 0))
+        orm = soften(orm, cov, r, max(1, r // 1024))                    # [1 2 1] passes (like skw3 orm_soften): texel noise -> fewer WebP bytes
         imgs = {'base': save_png(self.name + '_basecolor', base, r, os.path.join(out, self.name + '_basecolor.png'), srgb=True),
                 'orm': save_png(self.name + '_orm', orm, r, os.path.join(out, self.name + '_orm.png')),
                 'nrm': save_png(self.name + '_normal', nrm, r, os.path.join(out, self.name + '_normal.png'))}
@@ -907,8 +918,7 @@ def realism(T, base, rough, metal, h, ext, primer='6c6a45', chip_k=1.0, bleach=.
         sc = np.maximum(sc, sstep(.015, .0, np.abs(v - .5)) * sstep(.55, .7, fbm(P, 2.5, 2, seed=70 + k)))
     sc = sc * scratch * ext
     rough = rough - sc * .18; base = mix(base, base * 1.25 + .01, sc * .35); h -= sc * .00015
-    rough = rough + (fbm(P, 3.5, 3, seed=55) - .5) * .12 * ext + (fbm(P, 60, 2, seed=56) - .5) * .05 * ext
-    h += (fbm(P, 90, 2, seed=57) - .5) * .00008 * ext
+    rough = rough + (fbm(P, 3.5, 3, seed=55) - .5) * .12 * ext + (fbm(P, 14, 2, seed=56) - .5) * .04 * ext   # broad + medium only (sub-texel noise is invisible and costs WebP bytes)
     if smudge > 0:
         sm = sstep(.62, .75, fbm(P, 9, 3, seed=58)) * smudge * ext
         rough = rough - sm * .2

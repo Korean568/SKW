@@ -185,7 +185,7 @@ def paint(T):
     ext = T.m(DOOR, FRAME, STEEL, LOUVRE, PDOOR, LAMP).astype(np.float32)
     base, rough, metal = weather(T, base, rough, metal, ext, exhausts=[], oil_band=(.2, 1.4), dust_y=(2.0, 0.0), chip_k=1.0, soot_len=1.0)
     base, rough, metal, h = realism(T, base, rough, metal, h, ext, chip_k=1.0, bleach=.08, streak=1.2, mud_y=1.2)
-    base, rough, metal, h = realism(T, base, rough, metal, h, T.m(CONC, JOINT).astype(np.float32), chip_k=0, bleach=.05, streak=.8, scratch=0)
+    base, rough, metal, h = realism(T, base, rough, metal, h, T.m(CONC, JOINT).astype(np.float32), chip_k=0, bleach=.05, streak=1.6, scratch=0, mud_y=1.5, mud_k=.7)
     T.base, T.rough, T.metal, T.height = base, np.clip(rough, .04, 1), np.clip(metal, 0, 1), h
 
 

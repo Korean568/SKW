@@ -37,12 +37,10 @@ def wheel(b, x, z, r=.6, w=.46):
         xo = x + s * (w / 2 + .02)
         b.cyl((xo, r, z), (xo + s * .05, r, z), r * .55, r * .5, 20)
         b.cyl((xo + s * .05, r, z), (xo + s * .12, r, z), .16, .12, 14)
-        for k in range(8):
-            a = k / 8 * 2 * PI; b.cyl((xo + s * .05, r + math.cos(a) * .3, z + math.sin(a) * .3), (xo + s * .075, r + math.cos(a) * .3, z + math.sin(a) * .3), .025, .025, 6)
 
 
 def build(A):
-    b = A.part('body', bevel=.012, seg=1, angle=35)
+    b = A.part('body', bevel=.02, seg=1, angle=35)
     # ── chassis: ladder frame, bed deck, side boxes, fenders ──
     with b.S(MDARK, .8):
         for x in (.5, -.5): b.box(x - .12, .62, -4.05, x + .12, .95, 3.6)
@@ -130,8 +128,8 @@ def build(A):
         for cx in CAN_X:
             for cy in CAN_Y:
                 with T.S(CAN, 1.0):
-                    T.lathe(span(CAN_Z[0], CAN_Z[1], 6), lambda z: [CAN_R, CAN_R, cy, 2, cx], 28, cap=False)
-                    for z in (.6, 1.6, 2.7, 3.8): T.cyl((cx, cy, z - .05), (cx, cy, z + .05), CAN_R + .025, CAN_R + .025, 28)
+                    T.lathe(span(CAN_Z[0], CAN_Z[1], 2), lambda z: [CAN_R, CAN_R, cy, 2, cx], 24, cap=False)
+                    for z in (.6, 1.6, 2.7, 3.8): T.cyl((cx, cy, z - .05), (cx, cy, z + .05), CAN_R + .025, CAN_R + .025, 24)
                 with T.S(CANEND, 1.4):
                     T.cyl((cx, cy, CAN_Z[1]), (cx, cy, CAN_Z[1] + .05), CAN_R + .02, CAN_R - .02, 28)             # front frangible cover
                     T.cyl((cx, cy, CAN_Z[0] - .08), (cx, cy, CAN_Z[0]), CAN_R - .03, CAN_R + .02, 28)             # rear cap
@@ -156,7 +154,7 @@ def paint(T):
     nz = fbm(P, 5, 3, seed=3)
     base = np.zeros((n, 3), np.float32); rough = np.full(n, .6, np.float32); metal = np.zeros(n, np.float32); h = np.zeros(n, np.float32)
     ext = T.m(HULL, CAB, CAN)
-    cam = digital_camo(P, [hexc('5d6a4b'), hexc('77805c'), hexc('3f4a35')], px=.12, seed=7)
+    cam = digital_camo(P, [hexc('59634a'), hexc('6e7556'), hexc('434c38')], px=.055, seed=7)          # PLA Type 07 woodland digital: ~5 cm pixels, low contrast
     cam = cam * (1 + (fbm(P, 1.2, 3) - .5)[:, None] * .14)
     base[ext] = cam[ext]; rough[ext] = .62 + .1 * nz[ext]
     tab = [(MDARK, hexc('23261f'), .62, .1), (MBARE, hexc('b7babc'), .18, 1.0), (RUBBER, hexc('141414'), .9, 0), (HUBC, hexc('4c5640'), .5, .1),
@@ -173,6 +171,13 @@ def paint(T):
         lug = (np.sin(a * 22 + np.abs(np.abs(x) - 1.12) * 18) > .1) & roll & rub
         h += lug * .01; base[lug] = base[lug] * 1.15
         side = rub & ~roll; rr = np.hypot(dz, dy); h -= (np.abs(rr - .48) < .01) * side * .003
+    hb = T.m(HUBC) & (np.abs(N[:, 0]) > .7)                                  # wheel nuts (height-map domes instead of geometry)
+    if hb.any():
+        zc = np.array(WHEEL_Z, np.float32); k = np.argmin(np.abs(z[:, None] - zc[None, :]), 1); dz = z - zc[k]; dy = y - .6
+        rr = np.hypot(dz, dy); an = np.arctan2(dy, dz)
+        d = np.hypot(rr - .3, (((an / (2 * PI / 8)) + .5) % 1.0 - .5) * (2 * PI / 8) * .3)
+        nut = np.clip(1 - (d / .03) ** 2, 0, 1) * hb
+        h += nut * .008; base = mix(base, base * 1.3, nut * .5)
     # panels / rivets on the truck, canister ribs + stencils
     pl, _, _ = plane_lines(P, N, 2, [-3.2, -1.6, 0.2, 1.15, 2.25, 2.4], .006, T.ts); h -= pl * .002 * T.m(HULL, CAB)
     h += rivet_rows(P, N, 2, [-3.2, .2, 1.15], x, .02, .09, .008, T.ts) * .001 * T.m(HULL)

@@ -3,15 +3,15 @@
  "games": [
   "tkw"
  ],
- "sha256": "140bde3017d2eb6e9562c4048516d148fa91c3a1d9ccf7bf5e0106efb6a57f1f",
- "bytes": 322472,
- "tris": 14520,
+ "sha256": "64cc6ea990230e2b1e48ebd452c2fb2a77c4a1d14e5401095c9b029101a7998a",
+ "bytes": 804296,
+ "tris": 27834,
  "zero_tris_dropped": 4,
- "maps": 1024,
- "res": 1024,
+ "maps": 2048,
+ "res": 2048,
  "budget": {
-  "tris": 9000,
-  "mb": 0.3
+  "tris": 45000,
+  "mb": 0.7
  },
  "empties": {
   "pt_eye": [0, 0.36, -0.66],
@@ -35,8 +35,8 @@
   "pt_mz"
  ],
  "bbox": {
-  "min": [-0.14798, -0.32277, -0.36299],
-  "max": [0.24111, 0.18619, 0.7215]
+  "min": [-0.15483, -0.31495, -0.36299],
+  "max": [0.22743, 0.1862, 0.7215]
  },
  "src": "source/assets/blender/tkw/m134.py",
  "tools": {

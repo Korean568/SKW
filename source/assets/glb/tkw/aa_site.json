@@ -1,0 +1,56 @@
+{
+ "name": "tkw/aa_site",
+ "games": [
+  "tkw"
+ ],
+ "sha256": "3c3ba5af445f3bf073f4ff834107796cf74b427abdee1019697d88394c9160bf",
+ "bytes": 720672,
+ "tris": 22725,
+ "zero_tris_dropped": 16,
+ "maps": 1024,
+ "res": 1024,
+ "budget": {
+  "tris": 32000,
+  "mb": 0.5
+ },
+ "empties": {
+  "pt_ammo": [2.3, 0.5, -2.05],
+  "pt_eye": [0, 1.72, -0.72],
+  "pt_mz0": [0.47, 1.8912, 3.0438],
+  "pt_mz1": [0.47, 1.6346, 3.0852],
+  "pt_mz2": [-0.47, 1.8912, 3.0438],
+  "pt_mz3": [-0.47, 1.6346, 3.0852],
+  "pt_trunnion": [0, 1.32, 0.32],
+  "pt_turret": [0, 0.74, 0]
+ },
+ "pivots": {
+  "barrels": [0, 1.32, 0.32],
+  "turret": [0, 0.74, 0]
+ },
+ "nodes": [
+  "aa_site",
+  "barrels",
+  "barrels_mesh",
+  "body",
+  "pt_ammo",
+  "pt_eye",
+  "pt_mz0",
+  "pt_mz1",
+  "pt_mz2",
+  "pt_mz3",
+  "pt_trunnion",
+  "pt_turret",
+  "turret",
+  "turret_mesh"
+ ],
+ "bbox": {
+  "min": [-4.39608, -0.00976, -3.76945],
+  "max": [4.39169, 1.98003, 4.40577]
+ },
+ "src": "source/assets/blender/tkw/aa_site.py",
+ "tools": {
+  "blender": "4.0.2",
+  "gltf-transform": "4.5.1",
+  "skw3": 1
+ }
+}

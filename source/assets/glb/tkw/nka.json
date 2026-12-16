@@ -1,0 +1,80 @@
+{
+ "name": "tkw/nka",
+ "games": [
+  "tkw"
+ ],
+ "sha256": "283987576e8710a75d9d1d1114272a3ed0212e1ba027d03658b31389cf5fad9c",
+ "bytes": 474180,
+ "tris": 20856,
+ "zero_tris_dropped": 112,
+ "maps": 1024,
+ "res": 1024,
+ "budget": {
+  "tris": 45000,
+  "mb": 0.7
+ },
+ "empties": {
+  "pt_exh_l": [1, 1.78, -2.45],
+  "pt_exh_r": [-1, 1.78, -2.45],
+  "pt_gun": [0, -0.08, 8],
+  "pt_hub": [0, 2.78, 0.5],
+  "pt_nav_l": [3.42, 0.3, 0.2],
+  "pt_nav_r": [-3.42, 0.3, 0.2],
+  "pt_nav_tail": [0, 1.5, -10.25],
+  "pt_rk_l": [2.2, -0.02, 1.6],
+  "pt_rk_r": [-2.2, -0.02, 1.6],
+  "pt_smoke": [0, 1.8, -2],
+  "pt_th": [-0.22, 2.7, -10.1]
+ },
+ "pivots": {
+  "blade0": [0, 2.78, 0.5],
+  "blade1": [0, 2.78, 0.5],
+  "blade2": [0, 2.78, 0.5],
+  "blade3": [0, 2.78, 0.5],
+  "blade4": [0, 2.78, 0.5],
+  "hub": [0, 2.78, 0.5],
+  "tailrotor": [-0.22, 2.7, -10.1],
+  "turret": [0, -0.02, 7.1]
+ },
+ "nodes": [
+  "blade0",
+  "blade0_mesh",
+  "blade1",
+  "blade1_mesh",
+  "blade2",
+  "blade2_mesh",
+  "blade3",
+  "blade3_mesh",
+  "blade4",
+  "blade4_mesh",
+  "body",
+  "hub",
+  "hub_mesh",
+  "nka",
+  "pt_exh_l",
+  "pt_exh_r",
+  "pt_gun",
+  "pt_hub",
+  "pt_nav_l",
+  "pt_nav_r",
+  "pt_nav_tail",
+  "pt_rk_l",
+  "pt_rk_r",
+  "pt_smoke",
+  "pt_th",
+  "tailrotor",
+  "tailrotor_mesh",
+  "turret",
+  "turret_mesh"
+ ],
+ "bbox": {
+  "min": [-8.28692, -1.04627, -11.55481],
+  "max": [8.22883, 4.30007, 9.1]
+ },
+ "src": "source/assets/blender/tkw/nka.py",
+ "tools": {
+  "blender": "4.0.2",
+  "gltf-transform": "4.5.1",
+  "skw3": 1
+ }
+}

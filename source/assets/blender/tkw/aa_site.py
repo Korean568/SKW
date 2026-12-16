@@ -231,7 +231,7 @@ def paint(T):
         cid = cellhash(P, .45, 3)
         c1, c2, c3 = hexc('8f8763'), hexc('7a6e4e'), hexc('6b6a4c')
         bc = np.where((cid < .45)[:, None], c1, np.where((cid < .8)[:, None], c2, c3)) * (.85 + .3 * fbm(P, 3, 3, seed=6)[:, None])
-        weave = (np.sin(P[:, 0] * 520) * np.sin(P[:, 2] * 520 + P[:, 1] * 520)) * .5 + .5
+        weave = fbm(P, 9, 2, seed=20)                                   # coarse fill lumps (the real weave is sub-texel at 1k)
         bc = bc * (.9 + .12 * weave[:, None])
         damp = sstep(.35, .0, y) * (.6 + .4 * fbm(P, 2, 3, seed=11))
         bc = mix(bc, bc * .55, damp * .7)

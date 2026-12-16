@@ -17,17 +17,21 @@ import mathutils
 g = K.Kit('m134')
 g.define('housing', 'parkerized', c=(.045, .047, .045))
 g.define('barrel', 'parkerized', c=(.05, .05, .052), r=.5)
+g.define('barrel_hot', 'blued', c=(.03, .03, .038), r=.38, g=.8)                 # muzzle third: heat-blued, sooty
 g.define('drive', 'paint_blk')
 g.define('chute', 'olive', c=(.07, .075, .045))
 g.define('trig', 'paint_red')
 
 # ---------- receiver housing (rounded side profile across X) ----------
-prof = fillet([(-.275, -.07), (.075, -.07), (.075, .07), (.04, .088), (-.24, .088), (-.275, .06)], [.012, .006, .006, .01, .01, .012], 3)
-g.prism('housing', prof, .074, 'housing', bevel=.002, segs=2)
+g.lathe('housing', [(-.262, .0), (-.262, .06), (-.256, .074), (-.246, .079), (.064, .079), (.072, .076)], 'housing', segs=56, bevel=.0012)   # cylindrical rotor housing (M134D: ~160 mm dia)
+g.box('rearplate', (0, .0, -.268), (.082, .08, .008), 'housing', bevel=.002)          # rear plate carrying the spade-grip frame
+for k in range(4):                                                    # housing reinforcement rings
+    g.lathe('hring%d' % k, [(-.22 + k * .085, .0805), (-.208 + k * .085, .0805)], 'housing', segs=56, bevel=.0006)
+g.box('gcu', (-.045, .07, -.13), (.03, .03, .06), 'housing', bevel=.003)             # gun-control unit box on the upper right
 for s in (1, -1):                                                     # side cover plates + screws
-    g.box('cover%d' % s, (s * .077, 0, -.1), (.004, .052, .12), 'housing', bevel=.0015)
+    g.box('cover%d' % s, (s * .07, 0, -.1), (.012, .052, .12), 'housing', bevel=.0015)
     for (y, z) in ((.04, -.2), (-.04, -.2), (.04, .0), (-.04, .0)):
-        g.screw('scr%d%d%d' % (s, int(y * 100), int(z * 100)), (s * .081, y, z), (s, 0, 0), .004, 'steel')
+        g.screw('scr%d%d%d' % (s, int(y * 100), int(z * 100)), (s * .082, y, z), (s, 0, 0), .004, 'steel')
 g.lathe('nose', [(.07, .074), (.085, .074), (.09, .07), (.15, .066), (.16, .06)], 'housing', segs=48, bevel=.0012)
 g.lathe('bearing', [(.16, .062), (.175, .062)], 'steel', segs=48, bevel=.0008)
 # drive motor on the right side (-X), clamp bands
@@ -58,7 +62,7 @@ for s in (1, -1):
     g.cyl('trig%d' % s, (s * .088, .085, -.33), (s * .078, .085, -.33), .009, 'trig', segs=12)   # thumb triggers (inner face)
 g.box('safety', (0, .058, -.32), (.012, .008, .01), 'trig', bevel=.001)
 # ---------- top: sight post + ring sight, carry handle ----------
-g.box('sbase', (0, .098, -.13), (.05, .012, .075), 'housing', bevel=.002)
+g.box('sbase', (0, .086, -.13), (.03, .008, .06), 'housing', bevel=.0015)
 g.box('rearpost', (0, .13, -.19), (.006, .022, .006), 'steel', bevel=.0008)
 g.ring('ringsight', (0, .162, -.19), 'z', .022, .0022, 'steel', segs=20, rsegs=6)
 g.box('frontpost', (0, .125, .12), (.003, .018, .004), 'steel', bevel=.0005)
@@ -75,7 +79,8 @@ B = dict(node='barrels')
 g.pivot('barrels', (0, 0, .1))
 for i in range(6):
     a = i / 6 * 2 * PI; x, y = math.cos(a) * .038, math.sin(a) * .038
-    g.lathe('bar%d' % i, [(.08, .0115), (.5, .0115), (.505, .0105), (.72, .0105)], 'barrel', segs=20, c=(x, y), bevel=.0004, cap=True, **B)
+    g.lathe('bar%d' % i, [(.08, .0115), (.5, .0115), (.505, .0105), (.52, .0105)], 'barrel', segs=20, c=(x, y), bevel=.0004, cap=True, **B)
+    g.lathe('barh%d' % i, [(.52, .0105), (.72, .0105)], 'barrel_hot', segs=20, c=(x, y), bevel=.0004, cap=True, **B)
     g.cyl('bore%d' % i, (x, y, .719), (x, y, .7215), .0045, 'blackened', segs=12, **B)
     g.lathe('crown%d' % i, [(.705, .0118), (.712, .0122), (.719, .0118)], 'barrel', segs=20, c=(x, y), bevel=.0003, **B)   # muzzle crown ring
     for zz in (.2, .3): g.lathe('bfl%d%d' % (i, int(zz * 10)), [(zz, .0122), (zz + .012, .0122)], 'barrel', segs=20, c=(x, y), bevel=.0003, **B)   # barrel locking lugs
@@ -97,14 +102,14 @@ for j, (cy, cz) in enumerate(((.05, -.27), (.06, -.215))):            # MIL conn
     g.cyl('conncab%d' % j, (-.118, cy, cz), (-.14, cy - .01, cz - .03), .007, 'rubber', segs=10)
 g.box('ejport', (-.02, -.085, -.03), (.03, .016, .05), 'housing', bevel=.002)          # spent-case ejection chute (down)
 g.box('ejmouth', (-.02, -.103, -.03), (.024, .004, .042), 'blackened', bevel=.0008)
-g.box('dataplate', (.0782, .028, -.16), (.0012, .022, .04), 'steel', bevel=.0005)     # data plate on the left cover
+g.box('dataplate', (.0832, .028, -.16), (.0012, .022, .04), 'steel', bevel=.0005)     # data plate on the left cover
 for (y, z) in ((.045, -.195), (.011, -.195), (.045, -.125), (.011, -.125)):
-    g.screw('dps%d%d' % (int(y * 1000), int(-z * 1000)), (.0795, y, z), (1, 0, 0), .0018, 'steel')
+    g.screw('dps%d%d' % (int(y * 1000), int(-z * 1000)), (.0845, y, z), (1, 0, 0), .0018, 'steel')
 for s_ in (1, -1):                                                    # cover latches
-    g.box('latch%d' % s_, (s_ * .079, -.045, -.04), (.004, .008, .018), 'steel', bevel=.001)
-    g.cyl('latchp%d' % s_, (s_ * .081, -.045, -.055), (s_ * .081, -.045, -.025), .003, 'steel', segs=8)
+    g.box('latch%d' % s_, (s_ * .07, -.045, -.04), (.004, .008, .018), 'steel', bevel=.001)
+    g.cyl('latchp%d' % s_, (s_ * .074, -.045, -.055), (s_ * .074, -.045, -.025), .003, 'steel', segs=8)
 for k in range(10):                                                   # screw row along the top seam
-    g.screw('tops%d' % k, (.0, .089, -.23 + k * .03), (0, 1, 0), .0028, 'steel')
+    g.screw('tops%d' % k, (.03 * (1 if k % 2 else -1), .0745, -.23 + k * .03), (0, 1, .0), .0028, 'steel')
 for s_ in (1, -1):                                                    # spade-grip frames + trigger guards
     g.cyl('gframe%d' % s_, (s_ * .1, .02, -.315), (s_ * .1, -.07, -.34), .007, 'housing', segs=10)
     g.ring('tguard%d' % s_, (s_ * .093, .085, -.33), 'x', .016, .0022, 'housing', segs=16, rsegs=6)
@@ -116,4 +121,4 @@ g.anchor('grip_l', (.1, .02, -.34))
 g.anchor('grip_r', (-.1, .02, -.34))
 g.anchor('feed', (.2, -.3, -.16))
 g.finish()
-K.run(g, bake_kw=dict(edge_r=.0015, cav_d=.006, ao_d=.06))
+K.run(g, bake_kw=dict(edge_r=.0015, cav_d=.006, ao_d=.06, orm_soften=2))

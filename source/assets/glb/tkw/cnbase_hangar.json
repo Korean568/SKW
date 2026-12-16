@@ -1,0 +1,43 @@
+{
+ "name": "tkw/cnbase_hangar",
+ "games": [
+  "tkw"
+ ],
+ "sha256": "31134567bb12f2f09c68afb23c376bbee09726c02af04fcf4b0de869b16e4c75",
+ "bytes": 351960,
+ "tris": 19112,
+ "zero_tris_dropped": 16,
+ "maps": 1024,
+ "res": 1024,
+ "budget": {
+  "tris": 22000,
+  "mb": 0.35
+ },
+ "empties": {
+  "pt_door": [0, 0, 20.5],
+  "pt_exhaust": [0, 2.8, -19.6],
+  "pt_light_l": [6, 14.3, 20.95],
+  "pt_light_r": [-6, 14.3, 20.95],
+  "pt_roof": [0, 17, 0]
+ },
+ "pivots": {},
+ "nodes": [
+  "body",
+  "cnbase_hangar",
+  "pt_door",
+  "pt_exhaust",
+  "pt_light_l",
+  "pt_light_r",
+  "pt_roof"
+ ],
+ "bbox": {
+  "min": [-23.55902, -0.2012, -19.7],
+  "max": [23.55902, 20.5012, 32]
+ },
+ "src": "source/assets/blender/tkw/cnbase_hangar.py",
+ "tools": {
+  "blender": "4.0.2",
+  "gltf-transform": "4.5.1",
+  "skw3": 1
+ }
+}
