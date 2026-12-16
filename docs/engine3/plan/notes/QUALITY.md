@@ -67,3 +67,18 @@ notes); AKM: no bolt hold-open; K5: slide_stop. Never move gameplay anchors (pt_
 existing ammo / reload state, no timing or gameplay change): the bolt locks back on the last shot (bolt + bolt_catch held),
 an empty reload ends with the hand slapping bolt_catch (bolt slams home), a tactical reload skips it, the dust cover pops
 open on the first shot, M16 gets a forward-assist tap after an empty reload when the animation length allows.
+
+## 8. Shell-casing ejection (owner 2026-12-16 ~12:15 UTC: "탄피 배출도 구현해")
+Not in the game yet. Assets: every gun that ejects gets an empty `pt_ej` at the centre of its ejection port with its +Z
+axis = the real ejection direction (right, slightly up and back for AR-pattern rifles; up-right for the AKM; up-back for
+the K5 pistol; K14 bolt action ejects on the bolt cycle; RPG-7 / syringe / radio: none). Empties are ADDITIONS (keep every
+existing empty). P04b makes `common/casings.glb` with nodes `case_556` (K2 / K2C1 / M16 / K1 / AUG, brass), `case_762x39`
+(AKM, lacquered steel, green-grey), `case_9mm` (K5 / K7, brass), `case_762x51` (K14, M134, brass) and `link_m134`
+(steel belt link): real dimensions (5.56: 44.7 mm long, 9.6 mm rim), headstamp + primer detail in the normal map, fired
+look (powder soot at the mouth, extractor scratch), ≤ 400 tris each, one shared 256² texture set.
+Code (package P11b, after P11): CPU-simulated casings from `pt_ej` (first person from the viewmodel, third person from
+every NPC/online gun at bone 17): ejection velocity/spin per gun, gravity, bounce + roll on the ground and on surfaces
+with known height, settle and fade after ~8 s (pool, InstancedMesh, cap 96 live), no Math.random (seeded hash), no
+per-frame allocation, render only (prepare() stays sync without a renderer). Tinkle sounds on landing (brass vs steel)
+through the audio engine (mod_audio is FROZEN for Ship War — synthesise in the new module on G.sfx's context if exposed).
+M134: casings + links pour out under the door gun.
