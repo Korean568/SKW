@@ -303,10 +303,10 @@
     if (full) for (let i = 0; i < ni - 1; i++) for (let j = 0; j < nj - 1; j++) { V(i, j); V(i + 1, j); V(i, j + 1); V(i, j + 1); V(i + 1, j); V(i + 1, j + 1); }
     if (full) for (let z = Z0 - 800; z < ZE + 1000; z += 25) { const a = rx(z), b = rx(z + 25); quad([a - 46, hf(z) - 4, z], [b - 46, hf(z + 25) - 4, z + 25], [b + 46, hf(z + 25) - 4, z + 25], [a + 46, hf(z) - 4, z], [.016, .03, .036], .45); } // 강물
     const r = G.rng(77), near = (x, z, d) => FZ.some(f => hypot(x - f[0], z - f[1]) < f[2] + d);
-    const PD = [[.16, .24, .07], [.24, .26, .1], [.12, .17, .14], [.2, .22, .08]];
+    const PD = full ? [[.16, .24, .07], [.24, .26, .1], [.12, .17, .14], [.2, .22, .08]] : [[.05, .07, .025], [.07, .075, .03], [.03, .04, .035], [.06, .065, .03]], PG = full ? [-2, -2, -2, -2] : [-2, -2, .55, -2], PY = full ? 1.1 : .55; // 엔진 3: 톤 낮춘 논 · 물 댄 논은 반사
     for (let z = Z0 + 120; z < ZE + 500; z += 34) for (const sd of [1, -1]) for (let c = 0; c < 3; c++) { // 논
       const x = rx(z) + sd * (64 + c * 35 + r() * 6), hw = 15 + r() * 3, hl = 15; if (near(x, z, 25) || r() < .12) continue;
-      const y = (a, b) => gh(a, b) + 1.1; quad([x - hw, y(x - hw, z - hl), z - hl], [x - hw, y(x - hw, z + hl), z + hl], [x + hw, y(x + hw, z + hl), z + hl], [x + hw, y(x + hw, z - hl), z - hl], PD[r() * 4 | 0], -2);
+      const y = (a, b) => gh(a, b) + PY, pk = r() * 4 | 0; quad([x - hw, y(x - hw, z - hl), z - hl], [x - hw, y(x - hw, z + hl), z + hl], [x + hw, y(x + hw, z + hl), z + hl], [x + hw, y(x + hw, z - hl), z - hl], PD[pk], PG[pk]);
     }
     for (let i = 0; i < 2600; i++) { // 나무
       const z = Z0 - 650 + r() * (ZE - Z0 + 1550), sd = r() < .5 ? -1 : 1, x = rx(z) + sd * L(95, 1500, pow(r(), 1.3)); if (near(x, z, 15)) continue;
@@ -445,7 +445,7 @@
   const premul = m => { m.blending = T3.CustomBlending; m.blendEquation = m.blendEquationAlpha = T3.AddEquation; m.blendSrc = m.blendSrcAlpha = T3.OneFactor; m.blendDst = m.blendDstAlpha = T3.OneMinusSrcAlphaFactor; m.premultipliedAlpha = false; m.transparent = true; m.depthWrite = false; m.fog = false; m.lights = false; m.side = T3.DoubleSide; };
 
   const mkPuff = () => { // 덩이 사각형 (인스턴스 5 × vec4 · 먼 것부터 · 미리곱 알파) — 옛 WGSL PUFF 를 TSL Fn 으로 (WebGL2 에서도 돎)
-    const { Fn, attribute, varying, vec3, vec4, float, select, smoothstep, max, min, exp, sqrt, abs, atan, dot, cross, normalize, length, mix, saturate, round, floor, fract, sign, positionGeometry, cameraPosition, cameraProjectionMatrix, cameraViewMatrix } = TS, U = G.U;
+    const { Fn, attribute, varying, vec3, vec4, float, select, smoothstep, max, min, exp, sqrt, abs, atan, dot, cross, normalize, length, mix, saturate, round, floor, fract, sign, positionGeometry, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, uniform } = TS, U = G.U, gy = uniform(-1e5);
     const geo = new T3.InstancedBufferGeometry(); geo.setAttribute('position', new T3.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, -1, 1, 0, 1, 1, 0], 3)); geo.setIndex([0, 1, 2, 2, 1, 3]); geo.instanceCount = 0;
     const at = ['pa', 'pb', 'pc', 'pd', 'pe'].map(k => { const a = new T3.InstancedBufferAttribute(new Float32Array(PMAX * 4), 4); a.setUsage(T3.DynamicDrawUsage); geo.setAttribute(k, a); return a; });
     const m = new T3.MeshBasicNodeMaterial(); m.name = 'tkwair.puff'; premul(m);
@@ -467,7 +467,7 @@
       const a3 = smoothstep(1, .955, rr).mul(smoothstep(.05, .13, rr)).mul(mix(.3, 1.3, stk)).mul(mix(1.2, .7, rr)).add(smoothstep(.93, .965, rr).mul(smoothstep(1, .975, rr)).mul(.4));
       const N3 = normalize(cross(vX, vY)), N3s = N3.mul(sign(dot(N3, fV).add(1e-4)));
       const a4 = smoothstep(.5, .98, rr).mul(smoothstep(.98, 1, rr).oneMinus()); // 4 껍질 테두리
-      const a = select(ty.equal(0), a0, select(ty.equal(2), a2, select(ty.equal(3), a3, a4))).mul(vD.w).mul(inD);
+      const a = select(ty.equal(0), a0.mul(smoothstep(0, vK.z.mul(.5), vW.y.sub(gy))), select(ty.equal(2), a2, select(ty.equal(3), a3, a4))).mul(vD.w).mul(inD); // 덩이는 땅 (gy) 가까이서 옅어짐 — 땅에 잘린 곧은 모서리 없앰
       const N = select(ty.equal(0), N0, select(ty.equal(2), vec3(0, 1, 0), select(ty.equal(3), N3s, fV)));
       const dif = max(dot(N, U.sunDir), 0).mul(.85).add(.15), amb = k.skyBase(normalize(vec3(N.x, abs(N.y).mul(.6).add(.4), N.z))).mul(.9);
       const col = k.fogAt(vD.xyz.mul(U.sunCol.mul(dif).mul(.5).add(amb)).add(vE.xyz.mul(mix(float(1), saturate(float(.55).sub(uv.y.mul(.75))), vE.w))), vW);
@@ -476,7 +476,7 @@
     })();
     const mesh = new T3.Mesh(geo, m); mesh.name = 'tkwair.puff'; mesh.frustumCulled = false; mesh.renderOrder = 7; mesh.visible = false; mesh.matrixAutoUpdate = false;
     G.scene.add(mesh); G.warm && G.warm(mesh);
-    return { mesh, geo, at };
+    return { mesh, geo, at, gy };
   };
   const pCmp = (a, b) => PF[b].d - PF[a].d;
   const puffUp = () => { // prepare: 먼 것 → 가까운 것으로 정렬해 인스턴스 버퍼에 (할당 없음)
@@ -630,7 +630,7 @@
       const mat = new T3.MeshStandardNodeMaterial({ roughness: .9, metalness: 0 }); mat.name = 'tkwair.pine'; mat.colorNode = attribute('color', 'vec3').mul(vec3(.032, .072, .026)).mul(attribute('tt', 'float'));
       sets = [[{ g: pineGeo(0), mat }], [{ g: pineGeo(1), mat }]];
     }
-    for (let i = 0; i < n; i++) { const t = TPs[i]; pos[i * 4] = t[0]; pos[i * 4 + 1] = t[1] + t[4] * .5; pos[i * 4 + 2] = t[2]; pos[i * 4 + 3] = t[4] * .6; tr.set(t[0], t[1], t[2]); q.setFromAxisAngle(yA, (t[0] * 12.9898 + t[2] * 78.233) % (2 * PI)); sc.set(t[3] * hN, t[4], t[3] * hN); m4.compose(tr, q, sc); m4.toArray(MT, i * 16); tint[i] = t[5]; }
+    for (let i = 0; i < n; i++) { const t = TPs[i]; pos[i * 4] = t[0]; pos[i * 4 + 1] = t[1] + t[4] * .72; pos[i * 4 + 2] = t[2]; pos[i * 4 + 3] = t[4] * .85; tr.set(t[0], t[1], t[2]); q.setFromAxisAngle(yA, (t[0] * 12.9898 + t[2] * 78.233) % (2 * PI)); sc.set(t[3] * hN * 1.3, t[4] * 1.45, t[3] * hN * 1.3); m4.compose(tr, q, sc); m4.toArray(MT, i * 16); tint[i] = t[5]; }
     const L = sets.map((set, l) => { const im = new T3.InstancedBufferAttribute(new Float32Array(n * 16), 16), ta = new T3.InstancedBufferAttribute(new Float32Array(n), 1); im.setUsage(T3.DynamicDrawUsage); ta.setUsage(T3.DynamicDrawUsage);
       const ms = set.map(({ g, mat }) => { g.setAttribute('tt', ta); const k = new T3.InstancedMesh(g, mat, n); k.instanceMatrix = im; k.count = 0; k.frustumCulled = false; k.castShadow = l === 0; k.receiveShadow = true; k.name = 'tkwair.tree' + l; grp.add(k); G.warm && G.warm(k); return k; });
       return { im, ta, ms }; });
@@ -639,7 +639,7 @@
   };
   const treesUp = () => { // prepare: cull.inst (가까운 것부터 · LOD 별) → 인스턴스 행렬 · 색 (할당 없음)
     const T = R3.trees; if (!T || !T.grp.visible) return;
-    const lb = G.Q && G.Q.lodBias || 1, r = G.cull ? G.cull('tka.trees', T.pos, { stride: 4, lod: T.lod.map(d => d * lb), max: 6000 }) : null;
+    const lb = G.Q && G.Q.lodBias || 1, r = G.cull ? G.cull('tka.trees', T.pos, { stride: 4, lod: T.lod.map(d => d * lb), max: 9000 }) : null;
     if (!r || !r.idx || !r.cnt) { for (const S of T.L) for (const k of S.ms) k.count = 0; T.vis = 0; return; }
     if (r === T.last) return; T.last = r; let v = 0;
     for (let l = 0; l < T.L.length; l++) {
@@ -670,7 +670,9 @@
     const wm = new T3.Mesh(wg, mkWater(nn, nz)); wm.name = 'tkwair.river'; wm.receiveShadow = true; wm.frustumCulled = false; grp.add(wm);
     G.scene.add(grp); G.warm && (G.warm(lm), G.warm(wm));
     R3.land = { grp, verts: n, ao: G.pool && G.pool.run ? 'pool' : 'inline', ok: 1 };
-    if (TP) R3.trees = mkTrees(TP, pine);
+    if (TP) { const r = G.rng(78), nv = Math.round(2 * (G.Q && G.Q.veg || 0)), TX = TP.slice(); // 숲 덩어리: 품질 veg 만큼 나무 곁에 더 심음 (보이기만 · G.rng 따로)
+      for (const t of TP) for (let k = 0; k < nv; k++) { const a = r() * 2 * PI, d = 6 + r() * 22, x = t[0] + cos(a) * d, z = t[2] + sin(a) * d, f = .75 + r() * .4, g = t[5] * (.9 + r() * .2); if (abs(x - rx(z)) < 90 || FZ.some(q => hypot(x - q[0], z - q[1]) < q[2] + 15)) continue; TX.push([x, gh(x, z) - .5, z, t[3] * f, t[4] * f, g]); }
+      R3.trees = mkTrees(TX, pine); }
   };
   const nland3 = nz => { // 핵폭탄 구간 둘레 땅: 기지 · 대공포 · 미사일 자리를 덮는 반경 17.5 km 는 평평 (y −.6), 그 밖은 언덕 → 45 km
     const RS = [0]; for (let r = 160; r < 45000; r *= 1.11) RS.push(r); RS.push(45000);
@@ -864,7 +866,7 @@ html.touch #tkap small{display:none}
     for (const k in IN) IN[k] = 0;
     (seg === 'heli' ? heliInit : nukeInit)(NW && NW.late ? 1 : 0); // 늦게 온 친구: 조작 시작부터 (무적 3초)
     if (NW) NW.late = false;
-    G.cam.far = seg === 'heli' ? 16000 : 50000; seg3(seg); // 구간별 먼 평면 (골짜기 16 km · 폭격 50 km) · 엔진 3 자산 · 지형 (카드 뒤)
+    G.cam.far = seg === 'heli' ? 16000 : 50000; if (R3.puff) R3.puff.gy.value = seg === 'nuke' ? -.6 : -1e5; seg3(seg); // 구간별 먼 평면 (골짜기 16 km · 폭격 50 km) · 엔진 3 자산 · 지형 (카드 뒤)
     return true;
   }
   function stop() {
