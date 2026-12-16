@@ -55,3 +55,15 @@ Lighting does half of the "Modern Warfare" look: physically based sun/sky exposu
 hardening, GTAO, SSR on wet/metal, volumetric fog and light shafts, filmic tonemap + per-scene grade, TAA, bloom, lens
 dirt, subtle chromatic aberration, film grain, motion blur on t ≥ 7. Asset agents only make sure their materials are PBR-
 correct so that lighting can work.
+
+## 7. Guns: working controls (owner 2026-12-16 ~12:10 UTC: "노리쇠 전진기랑 노리쇠 멈치도 구현해야지")
+Every gun models the controls the REAL gun has, as separate glTF nodes with their pivot at the real hinge/axis, so the
+viewmodel can animate them (P11 / P11b): `bolt` (carrier, slides −Z), `charging_handle`, `bolt_catch` (노리쇠 멈치:
+rotates about its pin; pressed = releases the bolt), `fwd_assist` (노리쇠 전진기: plunger, slides along its axis), `mag`,
+`mag_release`, `selector` (rotates; stops at the real positions), `trigger`, `dust_cover` (hinged, opens on the first
+shot), `slide` / `slide_stop` / `hammer` (pistols), `safety`. Only on guns that really have them — e.g. M16: bolt_catch +
+fwd_assist + dust_cover; K2 / K2C1: bolt_catch, no forward assist (check the real gun and say what you found in the
+notes); AKM: no bolt hold-open; K5: slide_stop. Never move gameplay anchors (pt_*). Behaviour (render only, driven by the
+existing ammo / reload state, no timing or gameplay change): the bolt locks back on the last shot (bolt + bolt_catch held),
+an empty reload ends with the hand slapping bolt_catch (bolt slams home), a tactical reload skips it, the dust cover pops
+open on the first shot, M16 gets a forward-assist tap after an empty reload when the animation length allows.
