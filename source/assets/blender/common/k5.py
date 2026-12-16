@@ -1,6 +1,6 @@
 # k5.py — Daewoo K5 (DP51) 9 mm pistol (G.gunModels.k5; NPC alias 'pistol'): TKW viewmodel grade, 2k maps.
 # games: tkw skw
-# budget: 13000 0.6
+# budget: 22000 0.6
 # maps: 2k
 # Frame (bone 17, arms.md §8.4): origin = right-fist grip centre, +Z muzzle, +Y up, +X = the gun's left. Metres.
 # Empties pt_* = G.gunModels.k5.pt (source/mod_guns.js "R.k5 = D(", checked by check.js through k5.anchors.json).
@@ -10,13 +10,22 @@
 #   mag      drops along -Y
 #   hammer   rotates about +X (cocked ~ -0.9 rad) · trigger  rotates about +X
 # Ported from the scratch asset pass ($S/assets/guns/src/pistol.py) onto lib/skw3.py.
+# Real K5 (DP51): 190 mm long, 128 mm high, 105 mm barrel, 800 g, 13-rd double-stack 9 mm magazine.
+# P04b realism pass (RZ layer from k2.py): black-oxide slide with holster wear on the edges and muzzle, anodised alloy frame,
+# checkered polymer panels, stamped slide / frame markings, carbon at the muzzle and port. Nodes, pivots and empties unchanged.
 import os, sys, math
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'lib'))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import skw3 as K
+import k2 as RZ
 from skw3 import fillet, bez, arc, rrect, resample, PI
 
-g = K.Kit('k5', detail=0.9)
-g.define('slide', 'slide', wc=(.24, .24, .25), wa=.15)   # dense serrations: softer edge wear than the preset (they read white at 2k)
+g = K.Kit('k5', detail=1.0)
+g.define('slide', 'slide', c=(.042, .043, .047), r=.4, m=1.0, wc=(.5, .5, .52), wr=.22, wm=1.0, wa=.55, g=.6, mb=.08, kind='brushed', pw=.75, oil=.5)   # black oxide; serrations keep the edge wear lower
+g.define('blued', 'blued', c=(.045, .046, .05), r=.4, m=1.0, wc=(.5, .5, .52), wr=.22, wm=1.0, wa=.7, g=.6, kind='brushed', oil=.5)
+g.define('anodized', 'anodized', c=(.022, .023, .026), r=.44, m=0.0, wc=(.58, .58, .6), wr=.3, wm=1.0, wa=.8, g=.6, mb=.08, kind='brushed', pc=(.07, .071, .075), pr=.42)
+g.define('checker', 'checker', c=(.024, .024, .026), r=.66, m=0.0, wc=(.07, .07, .07), wr=.5, wm=0.0, wa=.45, g=.7, kind='checker', pp=.55)
+g.define('steel', 'steel', c=(.17, .17, .175), r=.36, m=1.0, wc=(.55, .55, .56), wr=.25, wm=1.0, wa=.6, g=.55, kind='brushed', oil=.6)
 B = .045        # bore height
 
 # ======================================================================= slide (blued steel) — part_slide
@@ -126,5 +135,24 @@ g.anchor('eye_front', (0, .07, .14))
 g.anchor('gl', (0, .06, .05))
 g.anchor('butt', (0, .045, -.05))
 
+RZ.setup(g, fp=dict(eye=(.07, .14, -.32), at=(-.005, .035, .25), fov=64.7),
+         closeups=[dict(eye=(.13, .06, .07), at=(.01, .045, .06), fov=34, w=640, h=480),
+                   dict(eye=(-.1, .1, .02), at=(-.005, .05, .04), fov=36, w=640, h=480),
+                   dict(eye=(.03, .1, -.17), at=(0, .06, -.02), fov=30, w=640, h=480)])
+RZ.polish((0, .052, -.04), (0, .052, .16), .03, .55)              # holster wear along the whole slide
+RZ.polish((0, .045, .16), (0, .045, .16), .02, .9)                # muzzle end (holster mouth)
+RZ.polish((0, .062, -.048), (0, .062, -.03), .014, .8)            # rear serrations / sights (racking)
+RZ.polish((0, -.02, .0), (0, -.07, -.02), .022, .7)               # grip
+RZ.polish((.012, .03, -.036), (.012, .03, -.036), .01, 1.0)       # safety lever
+RZ.polish((.012, .0105, -.001), (.012, .0105, -.001), .008, .9)   # mag release
+RZ.polish((0, .015, .03), (0, .015, .03), .009, .8)               # trigger
+RZ.polish((0, .022, .15), (0, .02, .1), .015, .6)                 # frame dust cover front
+RZ.carbon((0, .045, .155), (0, .045, .162), .011, 1.0)            # muzzle crown
+RZ.carbon((-.005, .058, .025), (-.005, .058, .05), .012, .7)      # ejection port
+RZ.decal('K5  9mm', (.0107, .0455, .085), (1, 0, 0), (0, 1, 0), .0034, 'fill', (.42, .42, .4), mats=['slide'], font='sans', band=.003)
+RZ.decal('권총 제조번호 91-008314', (.0109, .0255, .09), (1, 0, 0), (0, 1, 0), .0019, 'engrave', mats=['anodized'], font='ko', band=.0025)
+RZ.decal('008314', (-.0107, .0455, .12), (-1, 0, 0), (0, 1, 0), .0022, 'engrave', mats=['slide'], font='mono', band=.003)
+RZ.decal('안', (.0112, .0365, -.022), (1, 0, 0), (0, 1, 0), .0026, 'fill', (.62, .62, .58), mats=['anodized'], font='ko', band=.0025)
+RZ.decal('●', (.0112, .0255, -.03), (1, 0, 0), (0, 1, 0), .0022, 'paint', (.45, .04, .03), mats=['anodized'], font='sans', band=.0025)
 g.finish()
 K.run(g, lod=dict(target=900))      # k5_lod1: one static mesh in the rest pose for NPCs / props beyond the detail range (arms.md §8.1)
