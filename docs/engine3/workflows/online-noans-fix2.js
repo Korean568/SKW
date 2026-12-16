@@ -15,7 +15,7 @@ GOAL: make joining robust in the real world for BOTH games without being able to
 6. Versions + builds: SKW 2.12.4 (label stays 1.12): same file set as commit 0c9d42b/46992fb (desktop/package.json + package-lock.json version, \`cd desktop && node scripts/publish-update.js\` → desktop/update, play/index.html via web/scripts/build-web.js). TKW version 1.0.4 (label stays 1.01): source/tkw-version.json, third/index.html (\`NODE_PATH=desktop/node_modules node source/build.js --tkw\`), \`cd desktop && node scripts/publish-update.js --tkw\` → third/update. (If desktop/node_modules is missing in your worktree, symlink it to /home/user/SKW/desktop/node_modules and remove the symlink before committing.) Update CONTRACT.md.
 RULES: no new dialogue (no say( calls); '//' comments only at the end of a code line; node --check every edited JS file; do not touch mod_logo.js, clkky-opening.js, mod_voice.js; never commit secrets. Commit message(s) end with exactly:
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
-Claude-Session: https://claude.ai/code/session_01F2e3iR7dDyGPmV9Q38MtrS
+Claude-Session: https://claude.ai/code/session_01F2e3iS5MaQnWFpaeCXZqHv
 Return: worktree path, branch, commits, a clear explanation of the most likely root cause(s) and what each change covers, test results table, and risks (e.g. brokers blocked on some networks).`
 
 phase('Build')

@@ -4,7 +4,7 @@ Owner goal: both games on Three.js `three@0.187.0` (`three/webgpu` `WebGPURender
 
 Honest framing for the owner: we can reach a **modern AAA-style look in stills and in motion on mid/high GPUs** (PBR, real soft shadows, ambient occlusion, temporal AA, volumetric clouds/light shafts, bloom, filmic grade, Blender hard-surface models with baked wear) in 3.5 days. Not reachable this week: photoscanned humans, mocap animation, full ray tracing, hand-authored 4K textures everywhere. Characters stay procedural bodies with much better shading plus Blender gear. About 30 Blender **hero** assets (guns, helis, bomber, base kit, Mi-8, pines, gear) are reviewed against references; everything else stays procedural with new PBR materials. Most players will run tiers 2–4, so the night "wow" pack is designed to show from tier 3 up (§2.2), and the owner signs off on t2/t4 shots, not only t10.
 
-Inputs (read; this doc replaces most code reading): `understand/{core,people,arms,tkwground,tkwair,tests,spike}.md`, `source/CONTRACT.md` (TKW section on top). Paths below: `S=/tmp/claude-0/-home-user-SKW/7742648a-7a7c-5efd-b5e7-4c312f4bed53/scratchpad/three`, repo `R=/home/user/SKW`, base commit `0d648b0` (branch `claude/vigilant-lovelace-4stusw`).
+Inputs (read; this doc replaces most code reading): `understand/{core,people,arms,tkwground,tkwair,tests,spike}.md`, `source/CONTRACT.md` (TKW section on top). Paths below: `S=/tmp/claude-0/s/018716158753/scratchpad/three`, repo `R=/home/user/SKW`, base commit `0d648b0` (branch `claude/vigilant-lovelace-4stusw`).
 
 Verified while writing this (not assumptions):
 - `node source/build.js` with esbuild 0.28.2 from `$S/node_modules` reproduces `shipwar/index.html` **byte-identically today** (97,494 B). The Ship War gate is a plain `cmp`.
@@ -633,3 +633,9 @@ Already taken by default (critic round 2): **C7** (SKW scene Blender kits → pr
 
 ## Addendum (owner, Tue): GPU 75 %
 The owner also asked for the GPU to be used at about 75 %: mod_gpu3 gets a GPU governor (package P06) that measures GPU time (timestamps on WebGPU, timer query on WebGL2, else an estimate) and steers render scale and the auto tier so GPU busy time ≈ 75 % of the frame budget, with hysteresis; off in ?step/tests; G.gpuLoad + G.gpuGov exposed; readout next to the CPU pool readout.
+
+## Addendum (owner, Wed 12-16 11:20 UTC): realism bar + new deadline
+Owner: realism close to the Modern Warfare series, everything finished by Sat 12-19. Binding bar: notes/QUALITY.md.
+New plan: Wed–Thu A1 A2 A3 to the bar (e3-assets.js: build → 2 art-director critique/fix rounds → contract check) while
+P11–P14 port TKW; Thu M3 TKW merge → AQ-style LOOK pass (renderer realism, QUALITY.md §6) + V1 → Fri R-TKW (TKW 2.00);
+Thu–Fri P15–P19 (+A4 to the bar) → I-SKW + V2 → Sat R-SKW (SKW 2.00). Cuts C5 and C6 cancelled. Size caps A1 4.0 · A2 4.0 · A3 3.0.

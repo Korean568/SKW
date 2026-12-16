@@ -3,7 +3,7 @@ export const meta = {
   description: 'Engine-3 runner: implement work packages from packages.json (build → review → fix), each in its own worktree /home/user/wt/<id>',
   phases: [{ title: 'Build' }, { title: 'Review' }, { title: 'Fix' }],
 }
-const S = '/tmp/claude-0/-home-user-SKW/7742648a-7a7c-5efd-b5e7-4c312f4bed53/scratchpad/three'
+const S = '/tmp/claude-0/s/018716158753/scratchpad/three'
 const ids = args.ids
 const promptOf = (id) => {
   const parts = id.split('+')
@@ -12,7 +12,7 @@ const promptOf = (id) => {
     : `You implement package ${id}. When done, commit and append a line "<time> ${id} READY <sha>" to ${S}/notes/STATUS.`
   return `${head}
 Your complete instructions are the "prompt" field of the package object(s) with id ${parts.map(p => '"' + p + '"').join(' / ')} in ${S}/packages.json — read them with: python3 -c "import json;[print(x['prompt']) for x in json.load(open('${S}/packages.json')) if x['id'] in (${parts.map(p => "'" + p + "'").join(',')},)]"  and follow them exactly (they reference ${S}/DESIGN.md, the study reports and the helper scripts). Respect the heavy-job locks (h / hx) — the machine has only 4 cores shared by ~10 agents.
-Extra rules from the lead: never push; never edit files outside your package's "owns" list; if blocked by a missing dependency, implement against the interface in DESIGN.md with a stub and say so. If you find a design defect, note it in ${S}/notes/ISSUES.md (append) and choose the safest fix inside your files.
+Extra rules from the lead: never push; commit work-in-progress in your worktree at least every ~45 minutes (message starting 'WIP <id>:' with the two trailer lines) so nothing is lost if the session machine is replaced; never edit files outside your package's "owns" list; if blocked by a missing dependency, implement against the interface in DESIGN.md with a stub and say so. If you find a design defect, note it in ${S}/notes/ISSUES.md (append) and choose the safest fix inside your files.
 ${args.extra ? '\nEXTRA FROM THE LEAD: ' + args.extra : ''}
 Return: worktree, branch, commits (sha + title), acceptance-command results, open issues.`
 }

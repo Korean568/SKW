@@ -2,7 +2,7 @@
 # gate sw|frozen|nodlg|legacy|rand|all   (run inside your worktree)
 set -u
 R=$(git rev-parse --show-toplevel) || exit 2; cd "$R"
-S=/tmp/claude-0/-home-user-SKW/7742648a-7a7c-5efd-b5e7-4c312f4bed53/scratchpad/three
+S=/tmp/claude-0/s/018716158753/scratchpad/three
 export NODE_PATH=$S/node_modules:$(npm root -g)
 T=$(mktemp -d)
 FROZEN="source/core.js source/template.html source/mod_gpu.js source/mod_sky.js source/mod_post.js source/mod_mesh.js source/mod_fx.js source/mod_ocean.js source/mod_models.js source/mod_game.js source/mod_audio.js source/mod_i18n.js source/mod_enui.js source/mod_ennav.js source/stubs.js source/poses.js clkky-opening.js"

@@ -1,0 +1,15 @@
+#!/bin/bash
+# lead checkpoint: session branch follows e3/int, plan/notes copied in, WIP branches bundled, pushed
+set -e
+S=/tmp/claude-0/s/018716158753/scratchpad/three; cd /home/user/SKW
+git merge --no-edit -q e3/int
+mkdir -p docs/engine3/plan/notes docs/engine3/workflows
+cp -r $S/notes/. docs/engine3/plan/notes/; cp $S/packages.json $S/DESIGN.md docs/engine3/plan/; cp $S/bin/* docs/engine3/plan/bin/; cp $S/workflows/*.js docs/engine3/workflows/
+refs=$(git for-each-ref --format='%(refname)' refs/heads/e3/ refs/heads/worktree-* | grep -v 'refs/heads/e3/int$')
+git bundle create -q docs/engine3/e3-branches.bundle $refs ^e3/int
+git add docs/engine3; git commit -q -m "엔진 3 체크포인트: 노트 · 진행 중 브랜치 묶음 ($(date -u +%F_%T))
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01F2e3iS5MaQnWFpaeCXZqHv" || true
+for i in 1 2 3 4; do git push -q origin claude/jolly-curie-sgabbm && break; sleep $((2**i)); done
+git log --oneline -1
