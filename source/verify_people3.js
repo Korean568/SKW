@@ -310,6 +310,10 @@ if (has3) { // ── 6. P10c: 사실적인 사람 (A5 계약 glb) — 로프트
     G.camera.position.set(0, 1.6, -3); G.camera.lookAt(0, 1.2, 3); G.camera.updateMatrixWorld(); step(6);
     const RS = R.slots, MS = P3.data3().MS, rec = P => RS.find(r => r.P === P), hol = P => { const q = MS[rec(P).ms]; return q.c.filter(h => h.visible); }, gn = h => h.geometry.name;
     ok(G.errors.length === 0 && ppl.every(P => rec(P) && rec(P).vis && rec(P).c3 === 1), `tier 7: all ${ppl.length} people drawn with glb parts (c3 = 1) · errors ${JSON.stringify(G.errors)}`);
+    { const hs = ppl.flatMap(hol), cm = {}; for (const h of hs) { const m = h.material; cm[m.name.split(':').pop()] = (cm[m.name.split(':').pop()] || 0) + 1; }
+      const sk = hs.find(h => /skin_head/.test(h.material.name)), hr = hs.find(h => /:hair$/.test(h.material.name)), cl = hs.find(h => /:cloth$/.test(h.material.name)), lt = hs.find(h => /:leather$/.test(h.material.name));
+      ok(hs.every(h => /^pmat3:glb:/.test(h.material.name)) && sk && sk.material.constructor.type === 'MeshSSSNodeMaterial' && sk.material.colorNode && sk.material.thicknessColorNode && hr && hr.material.alphaTest >= .5 && hr.material.sheenNode && cl && cl.material.sheenNode && lt && lt.material.clearcoatNode && c.W.size >= Object.keys(cm).length,
+        `materials via G.pmat3.glb by glTF material name: ${JSON.stringify(cm)} · skin = MeshSSSNodeMaterial + tone tint (X[0].z) + thickness · hair alphaTest + sheen · cloth sheen · leather clearcoat · ${c.W.size} warm instances (G.warm)`); }
     { // PAL → 뼈: 그릇의 스키닝 (three 공식, bindMatrix = I) == 같은 정점을 로프트 경로 (PAL 행 · 같은 가중) 로 스키닝
       const r = rec(pk), h = hol(pk)[0], sk = h.skeleton; sk.update(); let e = 0, n = 0; const raw = c3parts(E7, 0, 0)[0], A = h.geometry.attributes, o = r.slot * 20 * 16, bm = sk.boneMatrices; let bmd = 0; for (let k = 0; k < 288; k++)bmd = Math.max(bmd, Math.abs(bm[k] - PAL[o + k]));
       const mv = (M, j, p) => [0, 1, 2].map(rr => M[j * 16 + rr] * p[0] + M[j * 16 + 4 + rr] * p[1] + M[j * 16 + 8 + rr] * p[2] + M[j * 16 + 12 + rr]);
