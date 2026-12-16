@@ -8,6 +8,7 @@
  "bytes": 43076,
  "tris": 18,
  "maps": 512,
+ "res": 512,
  "budget": {
   "tris": 200,
   "mb": 0.08
