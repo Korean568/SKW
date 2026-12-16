@@ -2,7 +2,83 @@
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const D = __dirname, rd = f => fs.readFileSync(path.join(D, f), 'utf8'), arg = k => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : null; };
 let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++; };
-const ctx = vm.createContext({ console, URLSearchParams, performance });
+const PAR3 = [-1, 0, 1, 2, 3, 2, 5, 6, 2, 8, 9, 0, 11, 12, 0, 14, 15, 10], BN3 = ['b00_pelvis', 'b01_waist', 'b02_chest', 'b03_neck', 'b04_head', 'b05_l_shoulder', 'b06_l_elbow', 'b07_l_wrist', 'b08_r_shoulder', 'b09_r_elbow', 'b10_r_wrist', 'b11_l_hip', 'b12_l_knee', 'b13_l_ankle', 'b14_r_hip', 'b15_r_knee', 'b16_r_ankle', 'b17_weapon']; // PEOPLE3 §1 rig (test glb: hierarchy by parent, rest rotation = identity)
+function glbW(J, nodes, o = {}) { // contract-conforming test glb (never committed): nodes = [{name, parts: [{P: Float32Array xyz (bind), N, SI (engine bone ids, Uint16 ×4), SW, idx: Uint32Array, mat: {name, rgb}, morphs: {name: Float32Array Δ}}]}] · o.q = KHR_mesh_quantization int16 positions + IBM·Dq (like gltf-transform quantize) · o.perm = joint order permutation
+  const bin = [], bvs = [], acc = [], J4 = i => [J[i * 3], J[i * 3 + 1], J[i * 3 + 2]]; let off = 0;
+  const view = (ta, tgt) => { const b = Buffer.from(ta.buffer, ta.byteOffset, ta.byteLength), pad = (4 - (b.length % 4)) % 4; bin.push(b, Buffer.alloc(pad)); bvs.push({ buffer: 0, byteOffset: off, byteLength: b.length, ...(tgt ? { target: tgt } : {}), ...(view.st ? { byteStride: view.st } : {}) }); view.st = 0; off += b.length + pad; return bvs.length - 1; };
+  const ac = (ta, type, ct, n, ex = {}) => { view.st = ex.st || 0; acc.push({ bufferView: view(ta, ex.tgt), componentType: ct, count: n, type, ...(ex.norm ? { normalized: true } : {}), ...(ex.min ? { min: ex.min, max: ex.max } : {}) }); return acc.length - 1; };
+  const perm = o.perm || BN3.map((_, i) => i), inv = []; perm.forEach((e, j) => inv[e] = j);
+  const gn = [{ name: 'rig', children: [] }]; const bi = []; for (let i = 0; i < 18; i++) { const p = PAR3[i], t = J4(i).map((v, k) => v - (p >= 0 ? J[p * 3 + k] : 0)); gn.push({ name: BN3[i], translation: t, children: [] }); bi[i] = gn.length - 1; }
+  for (let i = 0; i < 18; i++) { const p = PAR3[i]; (p >= 0 ? gn[bi[p]] : gn[0]).children.push(bi[i]); }
+  for (const g of gn) if (!g.children.length) delete g.children;
+  const mats = [], mi = new Map(), meshes = [], skins = [], root = [0];
+  for (const nd of nodes) {
+    let lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+    for (const p of nd.parts) for (let v = 0; v < p.P.length; v += 3) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], p.P[v + k]); hi[k] = Math.max(hi[k], p.P[v + k]); }
+    const c = lo.map((v, k) => (v + hi[k]) / 2), r = Math.max(...lo.map((v, k) => (hi[k] - v) / 2), 1e-4); // Dq = T(c)·S(r): p = Dq · q, q ∈ [−1, 1]
+    const ibm = new Float32Array(18 * 16); perm.forEach((e, j) => { const m = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -J[e * 3], -J[e * 3 + 1], -J[e * 3 + 2], 1]; if (o.q) { for (let k = 0; k < 12; k++)m[k] *= r; for (let k = 0; k < 3; k++)m[12 + k] += c[k]; } ibm.set(m, j * 16); }); // IBM · Dq
+    skins.push({ joints: perm.map(e => bi[e]), inverseBindMatrices: ac(ibm, 'MAT4', 5126, 18), skeleton: bi[0] });
+    const prims = []; let names = null;
+    for (const p of nd.parts) {
+      const n = p.P.length / 3, at = {};
+      if (o.q) { const q = new Int16Array(n * 4), qn = new Int8Array(n * 4); let mn = [32767, 32767, 32767], mx = [-32767, -32767, -32767]; for (let v = 0; v < n; v++) for (let k = 0; k < 3; k++) { q[v * 4 + k] = Math.round((p.P[v * 3 + k] - c[k]) / r * 32767); const f = q[v * 4 + k]; mn[k] = Math.min(mn[k], f); mx[k] = Math.max(mx[k], f); qn[v * 4 + k] = Math.round(p.N[v * 3 + k] * 127); }
+        at.POSITION = ac(q, 'VEC3', 5122, n, { norm: 1, min: mn, max: mx, tgt: 34962, st: 8 }); at.NORMAL = ac(qn, 'VEC3', 5120, n, { norm: 1, tgt: 34962, st: 4 }); } // padded to 4-byte strides like gltf-transform quantize
+      else { const mn = [0, 1, 2].map(k => { let m = Infinity; for (let v = 0; v < n; v++)m = Math.min(m, p.P[v * 3 + k]); return m; }), mx = [0, 1, 2].map(k => { let m = -Infinity; for (let v = 0; v < n; v++)m = Math.max(m, p.P[v * 3 + k]); return m; }); at.POSITION = ac(p.P, 'VEC3', 5126, n, { min: mn, max: mx, tgt: 34962 }); at.NORMAL = ac(p.N, 'VEC3', 5126, n, { tgt: 34962 }); }
+      const js = new Uint16Array(n * 4); for (let k = 0; k < n * 4; k++)js[k] = inv[p.SI[k]]; at.JOINTS_0 = ac(js, 'VEC4', 5123, n, { tgt: 34962 }); at.WEIGHTS_0 = ac(p.SW, 'VEC4', 5126, n, { tgt: 34962 });
+      let m = mi.get(p.mat.name); if (m == null) { mats.push({ name: p.mat.name, pbrMetallicRoughness: { baseColorFactor: [...p.mat.rgb, 1], metallicFactor: 0, roughnessFactor: p.mat.rough || .7 }, ...(p.mat.alpha ? { alphaMode: 'MASK', alphaCutoff: .5 } : {}) }); m = mats.length - 1; mi.set(p.mat.name, m); }
+      const pr = { attributes: at, indices: ac(p.idx, 'SCALAR', 5125, p.idx.length, { tgt: 34963 }), material: m };
+      if (p.morphs) { names = Object.keys(p.morphs); pr.targets = names.map(k => { const d = p.morphs[k], mn = [0, 1, 2].map(c2 => { let a = Infinity; for (let v = 0; v < n; v++)a = Math.min(a, d[v * 3 + c2]); return a; }), mx = [0, 1, 2].map(c2 => { let a = -Infinity; for (let v = 0; v < n; v++)a = Math.max(a, d[v * 3 + c2]); return a; }); const dq = o.q ? d.map(x => x / r) : d; return { POSITION: ac(new Float32Array(dq), 'VEC3', 5126, n, { min: o.q ? mn.map(x => x / r) : mn, max: o.q ? mx.map(x => x / r) : mx, tgt: 34962 }) }; }); }
+      prims.push(pr);
+    }
+    meshes.push({ name: nd.name, primitives: prims, ...(names ? { extras: { targetNames: names } } : {}) });
+    gn.push({ name: nd.name, mesh: meshes.length - 1, skin: skins.length - 1 }); root.push(gn.length - 1);
+  }
+  const B = Buffer.concat(bin), js = { asset: { version: '2.0', generator: 'P10c test glb (throw-away)' }, scene: 0, scenes: [{ nodes: root }], nodes: gn, meshes, skins, materials: mats, accessors: acc, bufferViews: bvs, buffers: [{ byteLength: B.length }], ...(o.q ? { extensionsUsed: ['KHR_mesh_quantization'], extensionsRequired: ['KHR_mesh_quantization'] } : {}) };
+  let J8 = Buffer.from(JSON.stringify(js)); J8 = Buffer.concat([J8, Buffer.alloc((4 - J8.length % 4) % 4, 32)]);
+  const h = Buffer.alloc(12); h.write('glTF', 0); h.writeUInt32LE(2, 4); h.writeUInt32LE(12 + 8 + J8.length + 8 + B.length, 8);
+  const c0 = Buffer.alloc(8); c0.writeUInt32LE(J8.length, 0); c0.write('JSON', 4); const c1 = Buffer.alloc(8); c1.writeUInt32LE(B.length, 0); c1.write('BIN\0', 4);
+  return Buffer.concat([h, c0, J8, c1, B]);
+}
+
+function c3glbs(E, o = {}) { // loft → contract glbs (char_<kind> · char_heads) for the char3 tests (and `--write <dir>` for local browser tests — NEVER commit them)
+  const V = E.V, I = E.I, MR = E.MR, HD = E.HD, QW = { k: 0, f: 0, w: 1, mw: 0, sm: 0, ja: 0, b: 0, c: 0, x: 0 }, wp = (i, q) => E.wpj([0, 0, 0], V, i * 10, Object.assign({}, QW, q));
+  const W = new Map(), wts = k => { if (W.has(k)) return W.get(k); const [t0, tn, v0, vn] = MR[k], SI = new Uint16Array(vn * 4), SW = new Float32Array(vn * 4); E.smw(v0, vn, t0, t0 + tn, .5, SI, SW, 0); const r = { SI, SW, v0, vn, t0, tn }; W.set(k, r); return r; };
+  const sub = (k, keep, q, mat, mor) => { // bundle k, vertex filter keep(i) → part (positions = wpj(q) like the loft at those params)
+    const w = wts(k), map = new Int32Array(w.vn).fill(-1), L = []; for (let v = 0; v < w.vn; v++) if (keep(w.v0 + v)) { map[v] = L.length; L.push(v); }
+    const idx = []; for (let t = w.t0; t < w.t0 + w.tn; t += 3) { const a = map[I[t] - w.v0], b = map[I[t + 1] - w.v0], c = map[I[t + 2] - w.v0]; if (a >= 0 && b >= 0 && c >= 0) idx.push(a, b, c); }
+    if (!idx.length) return null; const n = L.length, P = new Float32Array(n * 3), N = new Float32Array(n * 3), SI = new Uint16Array(n * 4), SW = new Float32Array(n * 4);
+    L.forEach((v, j) => { const i = w.v0 + v, p = wp(i, q), l = Math.hypot(V[i * 10 + 3], V[i * 10 + 4], V[i * 10 + 5]) || 1; P.set(p, j * 3); for (let c = 0; c < 3; c++)N[j * 3 + c] = V[i * 10 + 3 + c] / l; SI.set(w.SI.subarray(v * 4, v * 4 + 4), j * 4); SW.set(w.SW.subarray(v * 4, v * 4 + 4), j * 4); });
+    const part = { P, N, SI, SW, idx: new Uint32Array(idx), mat, src: L.map(v => w.v0 + v) };
+    if (mor) { part.morphs = {}; for (const [nm, f] of Object.entries(mor)) { const d = new Float32Array(n * 3); L.forEach((v, j) => { const i = w.v0 + v, a = f(i); for (let c = 0; c < 3; c++)d[j * 3 + c] = a[c] - P[j * 3 + c]; }); part.morphs[nm] = d; } }
+    return part;
+  };
+  const M = i => V[i * 10 + 9], mx = i => Math.max(V[i * 10 + 6], V[i * 10 + 7]), Y = i => V[i * 10 + 1], X = i => V[i * 10];
+  const CL = [[.04, .043, .05], [.04, .043, .05], [.2, .18, .1], [.16, .16, .18], [.17, .16, .09], [.17, .16, .09], [.26, .24, .2], [.05, .05, .055]], KN = ['rok', 'mask', 'nk', 'civ', 'nko', 'nkf', 'vil', 'suit'];
+  const out = {}, body = (kd, f, keep) => { const q = { k: kd, f }, nm = KN[kd];
+    return [sub(0, i => keep(i) && M(i) === 1, q, kd < 2 ? { name: 'glove_leather', rgb: [.03, .03, .033], rough: .5 } : { name: 'skin_hands', rgb: [.44, .305, .23], rough: .5 }), sub(0, i => keep(i) && (M(i) === 2 || M(i) === 3), q, { name: 'cloth_' + nm, rgb: CL[kd], rough: .85 }), sub(0, i => keep(i) && M(i) === 4, q, { name: 'boot_leather', rgb: [.03, .025, .02], rough: .45 })].filter(Boolean); };
+  if (o.raw) return body(o.raw[0], o.raw[1], () => true);
+  for (let kd = 0; kd < 8; kd++) { const nm = KN[kd], N = [], all = () => true, add = (name, parts) => { parts = parts.filter(Boolean); if (parts.length) N.push({ name, parts }); };
+    if (kd !== 5) add('body', body(kd, 0, all)); if (kd === 5 || kd === 3 || kd === 6) add(kd === 5 ? 'body' : 'body_f', body(kd, 1, all));
+    if (kd !== 5) add('body_lod1', body(kd, 0, all)); add('arms_fp', body(kd, kd === 5 ? 1 : 0, i => mx(i) > 4.5 && mx(i) < 10.5));
+    add('kneepads', [sub(0, i => M(i) === 5 && Y(i) < .7, { k: kd }, { name: 'cloth_pad', rgb: [.12, .13, .09] })]); add('holster', [sub(0, i => M(i) === 16 && X(i) < -.1 && Y(i) < 1.1, { k: kd }, { name: 'leather_holster', rgb: [.04, .035, .03] })]);
+    add('epaulets', [sub(0, i => M(i) === 16 && Y(i) > 1.3, { k: kd }, { name: 'metal_epaulet', rgb: [.4, .29, .07] })]); if (kd === 5) add('skirt', [sub(0, i => M(i) === 15, { k: kd, f: 1 }, { name: 'cloth_skirt', rgb: CL[kd] })]);
+    if (o.only && !o.only.includes(nm)) continue; out['char_' + nm] = glbW(E.J, N, o); }
+  const hd = (k, f, sx, nm) => { const q = { f }, kp = i => M(i) < .5; // head + morphs (blink / brows / gaze = small synthetic moves: the loft has no such geometry)
+    const ey = (i, dy, dx = 0) => { const p = wp(i, q), e = Math.abs(p[0]) > .015 && Math.abs(p[0]) < .05 && Math.abs(p[1] - 1.64) < .02 && p[2] > .06; return e ? [p[0] + dx, p[1] + dy, p[2]] : p; };
+    const mor = { jawOpen: i => wp(i, { f, ja: 1 }), blink: i => ey(i, -.003), smile: i => wp(i, { f, sm: 1 }), mouthWide: i => wp(i, { f, mw: 1 }), browUp: i => ey(i, .002), browKnit: i => ey(i, -.001), squint: i => ey(i, -.0015), faceWide: i => wp(i, { f, w: 1.05 / .96 }), gazeL: i => ey(i, 0, .001), gazeR: i => ey(i, 0, -.001), gazeU: i => ey(i, .001), gazeD: i => ey(i, -.001) };
+    const p = sub(k, kp, { f, w: 1 }, { name: 'skin_head', rgb: [.44, .305, .23].map(v => v * sx), rough: .55 }, mor); for (let j = 0; j < p.P.length; j += 3) p.P[j] *= .96 * sx; for (const d of Object.values(p.morphs)) for (let j = 0; j < d.length; j += 3) d[j] *= .96 * sx; return { name: nm, parts: [p] }; };
+  const hair = (f, s, nm, col) => { const p = sub(0, i => M(i) === 9, { f }, { name: 'hair_' + nm, rgb: col || [.022, .018, .016], rough: .45, alpha: 1 }); for (let j = 0; j < p.P.length; j += 3) { p.P[j] *= s; p.P[j + 1] = 1.635 + (p.P[j + 1] - 1.635) * s; p.P[j + 2] = .012 + (p.P[j + 2] - .012) * s; } return { name: nm, parts: [p] }; };
+  const H = [], h1 = HD + 1, h1f = HD + 3;
+  [1, .97, 1.03, .99].forEach((s, i) => { H.push(hd(h1, 0, s, 'head_m' + i), hd(h1, 0, s, 'head_m' + i + '_lod1'), hair(0, 1 + i * .004, 'hair_m' + i)); });
+  [1, .98, 1.02].forEach((s, i) => { H.push(hd(h1f, 1, s, 'head_f' + i), hd(h1f, 1, s, 'head_f' + i + '_lod1'), hair(1, 1, 'hair_f' + i)); });
+  H.push(hair(0, .985, 'hair_short_cap'), { name: 'hair_bun', parts: [sub(0, i => M(i) === 14, { f: 1 }, { name: 'hair_bun', rgb: [.022, .018, .016], alpha: 1 })] });
+  const NM = { minchul: [0, 1.01], minsu: [0, 1.005], changwon: [0, .975], jayong: [0, 1.02], youngho: [0, .99], jeonbu: [0, 1.03], chungsung: [0, 1.06], okseon: [1, 1], hyeokmyeong: [0, 1.04], seonok: [1, 1.01], maskcol: [0, 1] };
+  for (const [id, [f, s]] of Object.entries(NM)) { const h = hd(f ? h1f : h1, f, s, 'head_' + id); if (id === 'maskcol') h.parts[0].mat = { name: 'skin_mask', rgb: [.012, .012, .012], rough: .9 }; H.push(h); if (id !== 'maskcol') H.push(hair(f, 1.002, 'hair_' + id, [.03, .022, .016])); }
+  if (!o.only || o.only.includes('heads')) out.char_heads = glbW(E.J, H, o);
+  return out;
+}
+const c3parts = (E, kd, f) => c3glbs(E, { raw: [kd, f] });
+const ctx = vm.createContext({ console, URLSearchParams, performance, TextDecoder, TextEncoder, setTimeout, AbortController, Blob: typeof Blob !== 'undefined' ? Blob : undefined, URL });
 const core = rd('core.js'), a = core.indexOf('const V3 = {'), b = core.indexOf('G.err ='); // core.js 의 V3 · M4 · G.clamp · G.lerp · G.rng (읽기만)
 vm.runInContext(`const G={mods:{},order:[],errors:[],params:new URLSearchParams(''),time:0,dt:1/60,frame:0,fps:60,keys:{},lights:[],modelData:{},targets:{w:1280,h:720,cw:1280,ch:720},cam:{pos:[0,1.6,-3.2],target:[0,1.2,0],up:[0,1,0],fov:.87},Q:{level:1,tier:4,peopleShadowM:25}};
 globalThis.G=G;G.register=(n,h)=>{G.mods[n]=h;G.order.push(h);};G.err=m=>{G.errors.push(String(m));};` + core.slice(a, b) + ';globalThis.V3=V3;globalThis.M4=M4;', ctx);
@@ -12,6 +88,11 @@ console.log(has3 ? 'three ' + ctx.THREE3.REVISION + ' (' + t3 + ')' : 'three3.js
 for (const f of ['mod_people.js', 'mod_guns.js']) vm.runInContext(rd(f), ctx, { filename: f });
 const G = ctx.G, P3 = G.people, d0 = P3.data3(), { MORPH, PART, CK, PAL } = d0, NM = MORPH.length, NB = 20, YC = 1.635;
 ok(G.errors.length === 0, 'load: G.errors = ' + JSON.stringify(G.errors));
+if (arg('--write')) { // node source/verify_people3.js --write <dir> [--plain]: throw-away contract glbs from the loft for local browser tests (NEVER commit them) + sidecar json
+  G.Q = { level: 2, tier: 7, peopleShadowM: 60 }; P3.data3().build(2); const out = arg('--write'), fl = c3glbs(P3.data3(), { q: !process.argv.includes('--plain') }); fs.mkdirSync(out, { recursive: true });
+  for (const [n, b] of Object.entries(fl)) { fs.writeFileSync(path.join(out, n + '.glb'), b); fs.writeFileSync(path.join(out, n + '.json'), JSON.stringify({ games: ['tkw', 'skw'], test: 'P10c throw-away (verify_people3 --write)' }) + '\n'); console.log('wrote ' + n + '.glb ' + b.length + ' B'); }
+  process.exit(0);
+}
 
 const ssR = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, gsR = (a, b) => Math.exp(-a * a - b * b), mix = (a, b, t) => a * (1 - t) + b * t, sgn = Math.sign; // ── 독립 WGSL 이식 (base 0d648b0 의 mod_people.js wp() · hd 를 글자 그대로 옮김 — 모듈의 wpj 와 따로 씀) ──
 function wpRef(P, N, bA, bB, m, X, Z) { // X · Z = PAL 18 · 19 행 (열 우선: X[c][r] = X[c*4+r])
@@ -204,5 +285,70 @@ if (has3) { // ── 5. 칸 → three 메시 (렌더러 없이: init · prepare
   const nObj = (() => { let c = 0; G.scene.traverse(() => c++); return c; })(); for (let f = 0; f < 20; f++) { G.time += 1 / 30; G.frame++; G.mods.people.prepare(); } let c2 = 0; G.scene.traverse(() => c2++);
   ok(c2 === nObj && G.errors.length === 0, `no Object3D created per frame (${nObj} objects before and after 20 frames)`);
 }
-console.log(fails ? `FAIL verify_people3 (${fails})` : 'PASS verify_people3');
-process.exit(fails ? 1 : 0);
+
+if (has3) { // ── 6. P10c: 사실적인 사람 (A5 계약 glb) — 로프트로 만든 계약 glb (양자화 int16 + IBM·Dq · 뼈 순서 섞음) → GLTFLoader → 엔진 바인드 공간 · PAL 뼈 · 모프 · 이름 있는 얼굴 · 머리카락 · 로프트 나머지 ──
+  const T = ctx.THREE3, E7 = P3.data3(), perm = [3, 0, 17, 5, 1, 2, 4, 9, 6, 7, 8, 10, 12, 11, 13, 16, 14, 15], files = c3glbs(E7, { q: 1, perm }), RES = {};
+  const parse = b => new Promise((res, rej) => { const u = new (vm.runInContext('Uint8Array', ctx))(b.length); u.set(b); new T.GLTFLoader().parse(u.buffer, '', res, rej); }); // ArrayBuffer of the vm realm (GLTFLoader tests instanceof)
+  (async () => {
+    for (const [n, b] of Object.entries(files)) { const g = await parse(b), sc = g.scene; sc.updateMatrixWorld(true); const nodes = new Map(); sc.traverse(o => { for (const k of [o.name, o.userData && o.userData.name]) if (k && !nodes.has(k)) nodes.set(k, o); }); RES['common/' + n] = { name: 'common/' + n, scene: sc, nodes }; }
+    ok(Object.keys(RES).length === 9, `contract test glbs parsed by GLTFLoader (KHR_mesh_quantization int16 positions, IBM·Dq, joints in a shuffled order): ${Object.keys(RES).map(k => k.slice(7) + ' ' + (files[k.slice(7)].length >> 10) + ' KiB').join(' · ')}`);
+    let nl = 0; G.assets = { has: n => !!RES[n], load: ns => { nl++; return Promise.resolve(ns.map(n => RES[n] || null)); } };
+    vm.runInContext(rd('mod_pmat3.js'), ctx, { filename: 'mod_pmat3.js' }); G.mods.pmat3.init();
+    const C3 = () => P3.data3().C3; P3.clear(); P3.props.length = 0; P3.fp.on = 0;
+    const R = P3.rend; G.Q = { level: 2, tier: 7, peopleShadowM: 60 }; G.mods.people.init(); await Promise.resolve(); await new Promise(r => setTimeout(r, 0));
+    const c = C3(), st = c.st; ok(c.ok && st.bad.length === 0 && st.skip.length === 0 && Object.keys(c.K).length === 8 && c.GM.length === 4 && c.GF.length === 3 && ['short_cap', 'bun', 'minchul', 'okseon'].every(k => c.HR[k]) && c.H.maskcol && c.NC > 0 && P3.data3().MS.every(q => q.c && q.c.length === c.NC),
+      `char3 load: ${st.files.length} glbs · ${st.parts} parts · kinds ${Object.keys(c.K).join(',')} · heads ${Object.keys(c.H).join(',')} · ${c.NC} glb holders per mesh set · bad ${JSON.stringify(st.bad.slice(0, 2))} skip ${JSON.stringify(st.skip.slice(0, 2))}`);
+    { // 엔진 바인드 공간 (양자화 · IBM 풀기) + 뼈 번호 다시 매김: glb 부품 정점 == 로프트 정점 (같은 매개)
+      const body = c.K.rok.b; let dp = 0, di = 0, dw = 0, n = 0;
+      const raw = c3parts(E7, 0, 0); for (let pi = 0; pi < body.length; pi++) { const g = body[pi].g, A = g.attributes, rp = raw[pi]; for (let v = 0; v < A.position.count; v++) { n++; for (let k = 0; k < 3; k++)dp = Math.max(dp, Math.abs(A.position.getComponent(v, k) - rp.P[v * 3 + k])); for (let k = 0; k < 4; k++) { if (A.skinWeight.getComponent(v, k) > 1e-6 && A.skinIndex.getComponent(v, k) !== rp.SI[v * 4 + k]) di++; dw = Math.max(dw, Math.abs(A.skinWeight.getComponent(v, k) - rp.SW[v * 4 + k])); } } }
+      ok(n > 1000 && dp < 1e-4 && di === 0 && dw < 1e-6, `glb → engine bind space: ${n} body vertices == loft bind positions (max ${(dp * 1000).toFixed(3)} mm after int16 dequantisation + IBM·Dq) · skinIndex = bone number from the name bNN_ (shuffled joints: ${di} wrong) · weights Σ 1 (${dw.toExponential(1)})`);
+    }
+    const poses = ['stand', 'walk', 'aim', 'kneel', 'salute', 'sit', 'handsup', 'dead'], ppl = [];
+    const add = (k, o) => { const P = P3.add(k, Object.assign({ p: [(ppl.length % 4) * 1.4 - 2, 0, 2 + Math.floor(ppl.length / 4) * 1.5], yaw: Math.PI, pose: poses[ppl.length % 8], gun: 0, look: [0, 1.6, -3] }, o)); ppl.push(P); return P; };
+    const pk = add('rok', { seed: 5, gun: 'k2c1' }), pm = add('mask', { seed: 3 }), pc = add('rok', { seed: 3, hg: 9, pm: 8, vr: 1 }), pf = add('vil', { seed: 207, fem: true }), po = add('nkf', { seed: 71 }), pg = add('nk', { seed: 44 }), pn = add('nko', { seed: 23 }), pcv = add('civ', { seed: 12, fem: false });
+    const step = (k = 1) => { for (let f = 0; f < k; f++) { G.time += 1 / 30; G.dt = 1 / 30; G.frame++; G.mods.people.prepare(); } };
+    G.camera.position.set(0, 1.6, -3); G.camera.lookAt(0, 1.2, 3); G.camera.updateMatrixWorld(); step(6);
+    const RS = R.slots, MS = P3.data3().MS, rec = P => RS.find(r => r.P === P), hol = P => { const q = MS[rec(P).ms]; return q.c.filter(h => h.visible); }, gn = h => h.geometry.name;
+    ok(G.errors.length === 0 && ppl.every(P => rec(P) && rec(P).vis && rec(P).c3 === 1), `tier 7: all ${ppl.length} people drawn with glb parts (c3 = 1) · errors ${JSON.stringify(G.errors)}`);
+    { // PAL → 뼈: 그릇의 스키닝 (three 공식, bindMatrix = I) == 같은 정점을 로프트 경로 (PAL 행 · 같은 가중) 로 스키닝
+      const r = rec(pk), h = hol(pk)[0], sk = h.skeleton; sk.update(); let e = 0, n = 0; const raw = c3parts(E7, 0, 0)[0], A = h.geometry.attributes, o = r.slot * 20 * 16, bm = sk.boneMatrices; let bmd = 0; for (let k = 0; k < 288; k++)bmd = Math.max(bmd, Math.abs(bm[k] - PAL[o + k]));
+      const mv = (M, j, p) => [0, 1, 2].map(rr => M[j * 16 + rr] * p[0] + M[j * 16 + 4 + rr] * p[1] + M[j * 16 + 8 + rr] * p[2] + M[j * 16 + 12 + rr]);
+      for (let v = 0; v < A.position.count; v += 7) { n++; const p = [0, 1, 2].map(k => A.position.getComponent(v, k)), q = [0, 0, 0], q2 = [0, 0, 0], p2 = [raw.P[v * 3], raw.P[v * 3 + 1], raw.P[v * 3 + 2]]; for (let k = 0; k < 4; k++) { const w = A.skinWeight.getComponent(v, k), a = mv(bm, A.skinIndex.getComponent(v, k), p), w2 = raw.SW[v * 4 + k], b = mv(PAL.subarray(o), raw.SI[v * 4 + k], p2); for (let c2 = 0; c2 < 3; c2++) { q[c2] += w * a[c2]; q2[c2] += w2 * b[c2]; } } e = Math.max(e, Math.hypot(q[0] - q2[0], q[1] - q2[1], q[2] - q2[2])); }
+      ok(bmd < 1e-7 && e < 2e-4 && h.bindMatrix.equals(new T.Matrix4()) && h.skeleton === r.mesh.skeleton, `PAL → bones: glb holder skeleton.update copies PAL rows 0..17 of slot ${r.slot} (no retarget math, shared with the loft mesh) · ${n} posed glb vertices == loft PAL skinning of the same bind vertex (max ${(e * 1000).toFixed(3)} mm, pose ${pk.pose})`);
+    }
+    { // 머리 고르기 · 이름 있는 얼굴 · 머리카락 · 마스크 · 여성 · 로프트 나머지
+      const hn = P => hol(P).map(gn).join(' ');
+      const okN = /head_changwon/.test(hn(pk)) && /hair_short_cap/.test(hn(pk)) && /head_maskcol/.test(hn(pm)) && !/hair_/.test(hn(pm)) && /head_minsu/.test(hn(pc)) && /hair_minsu/.test(hn(pc)) && /head_okseon/.test(hn(po)) && /head_hyeokmyeong/.test(hn(pn)) && /head_m\d/.test(hn(pg)) && /head_m\d/.test(hn(pcv));
+      ok(okN, `heads: 박창원 rok:5 → ${hn(pk).match(/head_\w+/)} + hair_short_cap (helmet hg 6) · mask:3 → head_maskcol, no hair · rok:3 vr1 hg9 → head_minsu + hair_minsu · nkf:71 → head_okseon · nko:23 → head_hyeokmyeong · generic nk/civ → ${hn(pg).match(/head_m\d/)} / ${hn(pcv).match(/head_m\d/)} (seed hash)`);
+      const rf = rec(pf), rb = rec(pc), rk = rec(pk), rn = rec(pn);
+      ok(/body_f/.test(hn(pf)) && hol(pf).some(h => /hair_bun/.test(gn(h))) && rb.mesh.visible && (rb.mesh.userData.mask & 7172) === 0 && rb.mesh.userData.only === 0 && rk.mesh.visible && rk.mesh.userData.only === ((rk.mesh.userData.mask & 897) | 32768),
+        `villager woman: body_f + hair_bun (pm 4) · 김민수 vr 1 (no body_v1 in the test glb) → loft body + glb head (loft mask clears head bits: ${rb.mesh.userData.mask & 7168}) · 박창원: loft draws only gear (only = ${rk.mesh.userData.only}: plate + helmet + no loft knee pads)`);
+      const rpo = rec(po); ok(!rpo.mesh.visible || (rpo.mesh.userData.only & 32767) !== 0, `nkf officer: loft only for gear (cap 512 → ${rpo.mesh.visible ? 'visible, only ' + rpo.mesh.userData.only : 'hidden'})`);
+    }
+    { // 모프: X · Y 행 → 계약 이름 (§2)
+      const r = rec(pk), o = r.slot * 20 * 16, x = o + 288, y = o + 304, h = hol(pk).find(q => /head_/.test(gn(q))), g = h.geometry, mi = n => g.morphAttributes.position.findIndex(a => a.name === n), w = n => h.morphTargetInfluences[mi(n)];
+      const exp = { jawOpen: Math.min(1, Math.max(0, PAL[x + 7])), blink: Math.min(1, Math.max(0, PAL[x + 4])), smile: PAL[y + 14], mouthWide: PAL[y + 10], browUp: PAL[y + 12], browKnit: PAL[y + 13], squint: PAL[y + 15], faceWide: (PAL[x + 10] - .96) / .09, gazeL: Math.max(0, PAL[x + 5]), gazeR: Math.max(0, -PAL[x + 5]), gazeU: Math.max(0, PAL[x + 6]), gazeD: Math.max(0, -PAL[x + 6]) };
+      const bad = Object.entries(exp).filter(([k, v]) => Math.abs(w(k) - v) > 1e-6), b = hol(pk)[0], bw = b.morphTargetInfluences.length;
+      ok(g.morphAttributes.position.length === 12 && !bad.length && bw === 0, `morphs: ${Object.entries(exp).map(([k, v]) => k + ' ' + (+v.toFixed(3))).join(' · ')} (X[1] eyeClose/gaze/jaw · X[2].z face width · Y[2].z mouth · Y[3] brows/smile/squint) ${bad.length ? 'BAD ' + JSON.stringify(bad) : ''}`);
+      pk.talk = 1; step(8); const wj = w('jawOpen'); ok(Math.abs(wj - Math.min(1, Math.max(0, PAL[(rec(pk).slot * 20 + 18) * 16 + 7]))) < 1e-6, `talking: jawOpen follows X[1].w (the CPU half's procedural / G.voice lip-sync jaw) = ${wj.toFixed(3)}`); pk.talk = 0;
+    }
+    { // 1인칭: arms_fp (깊이 압축 재질 · 그림자 없음) · 로프트 숨김
+      P3.fp.on = 1; P3.fp.gun = 'k2c1'; step(2); const r = RS.find(q => q.fp), q = MS[r.ms], hs = q.c.filter(h => h.visible);
+      ok(r.c3 === 1 && !r.mesh.visible && hs.length > 0 && hs.every(h => /arms_fp/.test(gn(h)) && h.material.side === T.DoubleSide && h.material.vertexNode && !h.castShadow) && r.gun.visible, `first person: ${hs.length} arms_fp parts (DoubleSide · fp depth vertexNode · no shadow) · loft arms hidden · gun kept`);
+      P3.fp.on = 0; step(1);
+    }
+    { // 등급 2 · ?char3=0 → 로프트 (glb 그릇 모두 숨김)
+      G.Q = { level: 2, tier: 2, peopleShadowM: 25 }; step(2); const t2 = RS.every(r => !r.c3) && MS.every(q => !q.c.some(h => h.visible)) && ppl.every(P => rec(P).mesh.visible && rec(P).mesh.userData.only === 0);
+      G.Q = { level: 2, tier: 7, peopleShadowM: 60 }; step(2); const t7 = ppl.every(P => rec(P).c3 === 1);
+      ok(t2 && t7, 'tier ≤ 2 → loft only (holders hidden, loft only = 0) · back to tier 7 → glb again (switch is per frame state, no new objects)');
+    }
+    { // 프레임마다 Three 객체를 만들지 않음 (Object3D · BufferGeometry · Material id 로 확인) · prepare 는 렌더러 없이 동기
+      const ids = () => [new T.Object3D().id, new T.BufferGeometry().id, new T.Material().id]; let i0 = ids(); step(30); const i1 = ids();
+      ok(i1.every((v, k) => v === i0[k] + 1) && G.errors.length === 0, `no Three object created in 30 prepare frames with 8 glb people (Object3D / BufferGeometry / Material id counters advance only by the probe: ${i0} → ${i1})`);
+      pk.seed = 9; step(1); const hn = hol(pk).map(gn).join(' '); ok(/head_jayong/.test(hn), 'changed seed → head choice recomputed (rok:9 → head_jayong)'); pk.seed = 5; step(1);
+    }
+    console.log(fails ? `FAIL verify_people3 (${fails})` : 'PASS verify_people3'); process.exit(fails ? 1 : 0);
+  })().catch(e => { console.log('FAIL char3 ' + (e.stack || e)); process.exit(1); });
+}
+
+if (!has3) { console.log(fails ? `FAIL verify_people3 (${fails})` : 'PASS verify_people3'); process.exit(fails ? 1 : 0); }

@@ -274,6 +274,27 @@
     if (!T3) return null; kit(); o = o || {}; const fp = o.fp ? 1 : 0, k = KN.includes(kind) ? kind : 'rok', key = fp ? k + ':fp' : o.lod ? (k === 'prop' ? 'far:prop' : 'far') : k;
     let m = P3.cache[key]; if (!m) { m = P3.cache[key] = key.startsWith('far') ? far(k === 'prop') : build(k, fp); P3.made++; } return m;
   };
+  const GK = 'color map roughness metalness roughnessMap metalnessMap normalMap normalMapType normalScale aoMap aoMapIntensity emissive emissiveMap emissiveIntensity alphaMap alphaTest side'.split(' ');
+  P3.cls = n => /skin|face|head|hand|neck/i.test(n) ? 'skin' : /eye|cornea|iris/i.test(n) ? 'eye' : /hair|brow|lash|beard|scarf/i.test(n) ? 'hair' : /leather|boot|glove|belt|holster|strap/i.test(n) ? 'leather' : /rubber|sole/i.test(n) ? 'rubber' : /metal|buckle|badge|button|star|brass/i.test(n) ? 'metal' : 'cloth'; // glTF material name → shading class (A5: notes/P10c.md REQUESTS 1)
+  P3.glb = (src, o) => { // P10c: A5 character glTF material → cached node material per (source, class, fp): skin = SSS + Korean skin-tone tint from X[0].z (bake = mid tone) · eye = wet clearcoat · hair / brow / lash cards = alphaTest + sheen · leather = clearcoat · cloth = sheen · moon rim at night (t >= 3) like the loft materials · fp = viewmodel (depth squeeze, DoubleSide, ambient fill x1.6). ?fv3=0 → plain Standard copy (A/B)
+    if (!T3 || !src) return null; kit(); o = o || {}; const fp = o.fp ? 1 : 0, cls = o.cls || P3.cls(src.name || ''), nv3 = P3.fv3, key = 'glb:' + src.uuid + ':' + cls + (fp ? ':fp' : '') + (nv3 ? '' : ':fv0');
+    let m = P3.cache[key]; if (m) return m;
+    const { S, float, vec3, vec4, mix, select, pow, dot, step, normalView, positionViewDirection, transformDirection, cameraViewMatrix, UX, USD, USC, UT, UN, V3 } = N, { materialColor, materialAO } = S;
+    m = nv3 && cls === 'skin' ? new T3.MeshSSSNodeMaterial() : nv3 && cls !== 'metal' && cls !== 'rubber' ? new T3.MeshPhysicalNodeMaterial() : new T3.MeshStandardNodeMaterial();
+    for (const k of GK) { const v = src[k]; if (v === undefined || m[k] === undefined) continue; if (v && (v.isColor || v.isVector2) && m[k] && m[k].copy) m[k].copy(v); else m[k] = v; }
+    if (src.transparent || cls === 'hair') { m.alphaTest = Math.max(src.alphaTest || 0, .5); m.transparent = false; m.depthWrite = true; } // cards: alphaTest only (no sorting, shadows work)
+    const X0 = UX.element(0); let al = materialColor;
+    if (cls === 'skin') { const tn = mix(V3(.5, .36, .28), V3(.38, .25, .18), X0.z).div(V3(.44, .305, .23)).mul(select(X0.x.equal(6), V3(.92, .82, .74), V3(1))); al = materialColor.rgb.mul(vec3(tn)); m.colorNode = vec4(al, 1); // same range as the loft skin (K0 0..1 around the mid tone the bake uses) · villagers tanned
+      if (nv3) { m.thicknessColorNode = al.rgb.mul(V3(1, .3, .18)).mul(.32); m.thicknessDistortionNode = float(.15); m.thicknessPowerNode = float(3); m.thicknessScaleNode = float(2.5); m.thicknessAmbientNode = float(.04); m.thicknessAttenuationNode = float(1); } }
+    if (nv3 && cls === 'eye') { m.clearcoatNode = float(1); m.clearcoatRoughnessNode = float(.04); }
+    if (nv3 && cls === 'leather') { m.clearcoatNode = float(.35); m.clearcoatRoughnessNode = float(.38); }
+    if (nv3 && cls === 'hair') { m.sheenNode = materialColor.rgb.mul(.6).add(.06); m.sheenRoughnessNode = float(.32); m.side = T3.DoubleSide; } // strand highlight band (sheen lobe) on the cards
+    if (nv3 && cls === 'cloth') { m.sheenNode = materialColor.rgb.mul(.5).add(.02); m.sheenRoughnessNode = float(.6); }
+    if (nv3 && !fp) { const Lv = transformDirection(USD, cameraViewMatrix), nv = dot(normalView, positionViewDirection).max(0), rim = pow(nv.oneMinus(), 4).mul(dot(normalView, Lv).mul(.6).add(.4).max(0)).mul(dot(positionViewDirection, Lv).negate().mul(.5).add(.75)), a3 = al.rgb; // cold moon rim (night, t >= 3), same as build()
+      m.emissiveNode = USC.mul(vec3(.75, .88, 1.3)).mul(rim).mul(mix(a3, vec3(dot(a3, vec3(.3, .59, .11))), .7).mul(.8).add(.04)).mul(UN.mul(step(2.5, UT)).mul(8)); }
+    if (fp) { m.vertexNode = G.people && G.people.fpNode; m.side = T3.DoubleSide; m.aoNode = (src.aoMap ? materialAO : float(1)).mul(1.6); }
+    m.name = 'pmat3:glb:' + (src.name || 'mat') + ':' + cls + (fp ? ':fp' : '') + (nv3 ? '' : ':fv0'); P3.cache[key] = m; P3.made++; return m;
+  };
   P3.stats = () => ({ made: P3.made, keys: Object.keys(P3.cache), fv3: P3.fv3, pv: P3.pv, tex: N ? { noise: N.NT.value && N.NT.value.name, weave: N.WT.value && N.WT.value.name } : null });
   let sg = 0; // swap generation: only the latest swap's textures land (t2 → t1 → t2: the cached 1024² resolves at once, the stale 512² job later must not replace it)
   const swap = Q => { // pool detail textures → the shared texture nodes (no recompile: same format; the bindings follow the node value)
