@@ -41,7 +41,7 @@ Head centre YC = 1.635. Engine frame → Blender: engine +Z = Blender −Y, engi
   QUALITY.md), boots (leather/rubber, mud), gloves. Skin tone variation is done by P10c (tint from X[0].z), so bake the
   head base colour at a mid Korean skin tone with natural redness/variation; no tattoos/logos/real insignia.
 - Tri budgets (after meshopt): body LOD0 10–18 k, LOD1 4–6 k; head LOD0 8–14 k incl. eyes, LOD1 3 k; hair 2–6 k.
-- Size cap A5 = 2.0 MB total (tools/sizegate.js 'A5'): share textures between kinds (one cloth detail set + per-kind
+- Size cap A5 = 3.0 MB total (see §5) (tools/sizegate.js 'A5'): share textures between kinds (one cloth detail set + per-kind
   1k base colour), heads 1k (2k only head_m0/head_f0 if the cap allows).
 
 ## 3. Deformation acceptance (A5)
@@ -60,3 +60,40 @@ from mod_people) — no candy-wrapper elbows, no collapsing shoulders/hips, no h
   dedicated `arms_fp` node if A5 provides one — A5: please add `arms_fp` (both arms from the shoulder down)).
 - Draw gate stays: drawCalls ≤ 600 at t7 in G-VIS tkw:base and skw:s5grounds (shadows included).
 - Gear (P11 mod_gear3) keeps attaching helmets/plates/caps to bones; hair switches to `hair_short_cap` under headgear.
+
+## 5. NAMED CHARACTERS get their own faces (lead append 2026-12-16 11:50 UTC, owner asked about the characters' unique names)
+Cast (mod_credits.js CAST, mod_tkw.js CAST; stories in source/mod_story*.js, TKW in mod_tkw*.js; read the scripts/code for
+age, role, outfit and scenes; invent nothing beyond what they state):
+- ROK: **김민철 하사** (SKW player, Stories 1·4·5; in TKW the older brother of 김민수), **마스크 대령** (1·4·5 — keeps his mask:
+  balaclava/face covering; the face under it may stay generic), **박창원 중위** (1·4·5), **이자용 병장** (1·5), **신영호 상병** (1·5),
+  **김전부 일병** (1).
+- North: **리충성 최고령도자** (3), **리옥선** (female, 2·3·4·5), **고혁명** (2·3·4·5; the older brother of 고선옥),
+  **고선옥** (TKW: 후조선 officer, female, 고혁명's younger sister — family resemblance with 고혁명), 김준호 국무위원장 (news only — no model).
+- TKW player **김민수** (국정원 요원, 김민철's younger brother — family resemblance with 김민철; mostly first person but seen in
+  third person / cut scenes / online co-op).
+A5: one dedicated head per named character with a visible face (김민철, 김민수, 박창원, 이자용, 신영호, 김전부, 리충성, 리옥선,
+고혁명, 고선옥) + the 마스크 대령 masked head, as nodes `head_<id>` (+`_lod1`, + their hair node `hair_<id>`) with ids
+`minchul minsu changwon jayong youngho jeonbu chungsung okseon hyeokmyeong seonok maskcol`. Same topology/morph names as the
+generic heads (identity = sculpted shape + own base colour). Bytes: share the base topology (identity via geometry is cheap
+after meshopt), 1k base colour for the main cast (김민철 김민수 리옥선 고혁명 고선옥 마스크 대령), 512² for the rest. Split by game
+so each build embeds only its own: `char_heads.glb` (generic, both games), `char_heads_skw.glb` (games ['skw']),
+`char_heads_tkw.glb` (games ['tkw']: minsu seonok minchul hyeokmyeong if TKW shows them). A5 cap raised to 3.0 MB total
+(≤ 2.0 MB embedded per game).
+P10c: find how each story/TKW module creates these people (G.people.mk calls: kind, seed, vr, face params, story ids) and
+map them to `head_<id>`; everyone else keeps the generic seed-chosen heads. Add the mapping table to notes/P10c.md.
+
+## 6. REFERENCE = THE CURRENT IN-GAME LOOK (owner 2026-12-16 ~12:00 UTC: "이미 게임에 들어가 있으니까 보면서 약간씩 수정해")
+The characters already exist in the game (procedural bodies/faces the owner tuned on 12-07). Do NOT invent new looks:
+each realistic model must be recognisably the SAME person/kind as now, only more realistic.
+- A5, before modelling: capture reference shots of every kind and every named character as they look now on e3/int
+  (the loft renderer): find the scenes / G.people.mk calls that create them (story modules, mod_tkw*, mod_credits order),
+  and render close-ups front / 3-4 / side + full body (a small local page or verify_gfx3 / shot.js with a pose; reuse the
+  story's own camera if simpler) → $S/shots/assets/A5/ref/<id>_*.png. Write down each one's parameters from the code:
+  kind, seed-derived skin tone K0, bulk K1, face width K2, headgear hg, hair / bun / headscarf, female, look variant vr,
+  eye / brow / mouth params, outfit colours, insignia, armbands, glasses etc.
+- Keep: face shape and proportions, skin tone, hair style and colour, eyebrows, age impression, build, outfit cut and
+  colours, rank insignia / armbands / headgear placement, any distinguishing feature. Change only toward realism (anatomy
+  detail, skin pores, eyes, cloth construction, materials, wear) and fix things that look wrong anatomically.
+- The art-director critique compares new vs reference side by side: a player must recognise who it is at a glance.
+- P10c: keep feeding the same per-person parameters (skin tone, face width, expressions, headgear, part mask) so the new
+  models vary exactly like the old ones; the A/B flag ?char3=0 shows the old look for comparison.
