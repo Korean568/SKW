@@ -1,5 +1,5 @@
 # rpg7r.py — PG-7V rocket for the RPG-7: sustainer tail with nozzle ring, olive warhead (ogive + cone), piezo nose probe,
-# six stabiliser fins (deployed). Used loaded (parented to skw/rpg7 node 'rocket', fins hidden) and in flight (mod_arms).
+# six stabiliser fins (deployed). Used loaded (parented to common/rpg7 node 'rocket', fins hidden) and in flight (mod_arms).
 # games: skw
 # budget: 4000 0.12
 # maps: 512

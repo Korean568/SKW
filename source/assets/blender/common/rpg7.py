@@ -1,5 +1,5 @@
 # rpg7.py — RPG-7V launcher with the PGO-7 optic (left), wooden heat shield and grips, iron sights. Launcher only: the PG-7V
-# rocket is its own asset skw/rpg7r (check.js wants pt_mz at the +Z front of the bbox, which a loaded rocket would break).
+# rocket is its own asset common/rpg7r (check.js wants pt_mz at the +Z front of the bbox, which a loaded rocket would break).
 # games: skw
 # budget: 14000 0.4
 # maps: 1k
@@ -8,7 +8,7 @@
 # Reference (mod_guns.js R.rpg7 / arms.md §2.5): tube axis y .085, z -.74 (venturi) .. +.21 (muzzle); wooden heat shield
 # z -.569..-.226 r .0385; rear grip at z -.15 (h2); PGO-7 on the LEFT (x .06, axis y .165, eyecup to z -.205 = pt_opt).
 # Nodes:
-#   rocket    EMPTY (no mesh) at the muzzle (0,.085,.21) = pt_rkt: P11 parents a clone of skw/rpg7r here while loaded
+#   rocket    EMPTY (no mesh) at the muzzle (0,.085,.21) = pt_rkt: P11 parents a clone of common/rpg7r here while loaded
 #             (rpg7r origin = rocket base, +Z nose; hide its 'fins' node while it sits in the tube)
 #   trigger   rotates about X through (0,.022,.03)
 # Ported from the scratch asset pass ($S/assets/guns/src/rpg7.py, lib_gun API) onto lib/skw3.py.
