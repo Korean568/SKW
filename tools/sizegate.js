@@ -5,10 +5,10 @@ const { ALL3, TKW3, assets3, CAP } = require(path.join(SRC, 'build.js')); // 같
 const MB = 1 << 20, UPD = { html: 32 * MB, gz: 16 * MB }; // 설치된 Android · iOS 앱의 업데이트 한도 (Updater.java · Updater.swift: 16 << 20 gz · 32 << 20 HTML)
 const PKG = [ // 꾸러미별 자산 이름 (DESIGN §3.3) · 한도 MiB — 위에서부터 처음 맞는 것
   ['P04', 3.0, /^(glb\/common\/(k2|k5|akm|syr|radio|muzzle_cards)|tex\/common\/(?!gear_|mi8|pine).*)$/],
-  ['A1', 3.0, /^(glb|tex)\/tkw\/(heli_808|m134|bomber|nka|cna|sam|aa_site|ordnance|cnbase_hangar)/],
-  ['A2', 3.5, /^((glb|tex)\/tkw\/base_|(glb|tex)\/common\/(mi8|pine))/],
+  ['A1', 4.0, /^(glb|tex)\/tkw\/(heli_808|m134|bomber|nka|cna|sam|aa_site|ordnance|cnbase_hangar)/],
+  ['A2', 4.0, /^((glb|tex)\/tkw\/base_|(glb|tex)\/common\/(mi8|pine))/],
   ['A4', 3.0, /^(glb|tex)\/skw\/(airliner_cabin|village_house|palace_set)/],
-  ['A3', 2.5, /^((glb|tex)\/common\/gear_|(glb|tex)\/skw\/)/], // 장비 + SKW 총 (A4 이름이 아닌 skw/ 전부)
+  ['A3', 3.0, /^((glb|tex)\/common\/(gear_|k14|k2c1|k7|rpg7|m16|k1|aug)|(glb|tex)\/skw\/)/], // 장비 + SKW 총 (common/ 또는 skw/) · 2026-12-16 사실감 기준으로 한도 올림
 ];
 const a = process.argv.slice(2), mb = n => (n / MB).toFixed(2), pad = (s, n) => String(s).padEnd(n), lpad = (s, n) => String(s).padStart(n);
 const b64 = n => Math.ceil(n / 3) * 4;
