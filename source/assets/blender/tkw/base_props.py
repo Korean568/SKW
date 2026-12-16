@@ -15,7 +15,7 @@
 import os, sys, math
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'lib'))
 import skw3 as K
-import bpy, bmesh, json
+import bpy, bmesh, json, time
 from mathutils import Vector, Matrix
 
 PI = math.pi
@@ -212,12 +212,14 @@ def review(g, groups, size=512):
     return out
 
 
-def run(g, bake_kw=None, keep=(), custom=None, post=None, lod=None, turntable_kw=None, before_turntable=None, extra_stats=None, groups=None):
+def run(g, bake_kw=None, keep=(), custom=None, post=None, lod=None, turntable_kw=None, before_turntable=None, extra_stats=None, groups=None,
+        close=None):
     """K.run with keep-out materials: faces using `keep` materials skip unwrap + bake (hand-made UVs/materials, set by
     custom() after the bake); post() runs after the bake (replication / mirroring of baked masters, extra nodes)."""
     out = K.ARGS['out'] or os.path.join(os.getcwd(), 'out')
     os.makedirs(out, exist_ok=True)
     kept = split_keep(g, set(keep))
+    install(g)
     if bake_kw is not False:
         K.unwrap(g, margin=max(.0035, 4.0 / g.res))
         K.bake(g, **(bake_kw or {}))
@@ -233,12 +235,51 @@ def run(g, bake_kw=None, keep=(), custom=None, post=None, lod=None, turntable_kw
     if K.ARGS['turntable']:
         os.makedirs(K.ARGS['turntable'], exist_ok=True)
         if before_turntable: before_turntable()
-        if groups: st['turntable'] = review(g, groups)
+        if os.environ.get('A2_CLOSE_ONLY') == '1': st['turntable'] = []
+        elif groups: st['turntable'] = review(g, groups)
         else: st['turntable'] = K.turntable(g, os.path.join(K.ARGS['turntable'], g.id), **(turntable_kw or {}))
+        if close: st['turntable'] += closeups(g, close)
     with open(os.path.join(out, g.id + '.stats.json'), 'w') as f: json.dump(st, f, indent=1)
     print('SKW3_STATS ' + json.dumps(st), flush=True)
     K.log('DONE', g.id, st['tris'], 'tris', st['seconds'], 's')
     return st
+
+
+def closeups(g, shots, size=512, spp=40, sun=(.45, .75, .5)):
+    """close-up review renders: shots = [(suffix, centre (engine), view direction from the centre (engine), distance m, lens mm)]
+    -> <turntable dir>/<name>_<suffix>.png; outdoor-ish light: sun + sky gradient + ground plane at y 0."""
+    sc = g.scene
+    K._cycles(sc)
+    sc.cycles.samples = spp; sc.cycles.use_adaptive_sampling = True; sc.cycles.adaptive_threshold = .03
+    sc.render.resolution_x = sc.render.resolution_y = size
+    vt = [i.identifier for i in sc.view_settings.bl_rna.properties['view_transform'].enum_items]
+    sc.view_settings.view_transform = 'AgX' if 'AgX' in vt else 'Filmic'
+    added = []
+    wd = bpy.data.worlds.new('__sky'); sc.world = wd; wd.use_nodes = True
+    bg = wd.node_tree.nodes['Background']; bg.inputs['Color'].default_value = (.4, .48, .6, 1); bg.inputs['Strength'].default_value = .8
+    bpy.ops.mesh.primitive_plane_add(size=400, location=(0, 0, -.002)); fl = bpy.context.active_object; fl.name = '__floor'; added.append(fl)
+    fm = bpy.data.materials.new('__floorc'); fm.use_nodes = True
+    fb = fm.node_tree.nodes['Principled BSDF']; fb.inputs['Base Color'].default_value = (.09, .085, .075, 1); fb.inputs['Roughness'].default_value = .9
+    fl.data.materials.append(fm)
+    ld = bpy.data.lights.new('__sun', 'SUN'); ld.energy = 3.2; ld.angle = math.radians(2.5); ld.color = (1, .95, .88)
+    lo = bpy.data.objects.new('__sun', ld); sc.collection.objects.link(lo); added.append(lo)
+    lo.rotation_euler = (-K.g2b(sun)).to_track_quat('-Z', 'Y').to_euler()
+    cd = bpy.data.cameras.new('__cam'); cam = bpy.data.objects.new('__cam', cd); sc.collection.objects.link(cam); sc.camera = cam; added.append(cam)
+    out = []
+    for sh in shots:
+        suf, ctr, dv, dist, lens = sh[:5]
+        undo = sh[5]() if len(sh) > 5 and sh[5] else None
+        cd.lens = lens; cd.clip_start = .02; cd.clip_end = 2000
+        c = K.g2b(ctr); d = K.g2b(dv).normalized()
+        cam.location = c + d * dist
+        cam.rotation_euler = (c - cam.location).to_track_quat('-Z', 'Y').to_euler()
+        p = os.path.join(K.ARGS['turntable'], '%s_%s.png' % (g.id, suf))
+        sc.render.filepath = p; sc.render.image_settings.file_format = 'PNG'
+        t = time.time(); bpy.ops.render.render(write_still=True); K.log('closeup', p, round(time.time() - t, 1), 's')
+        out.append(p)
+        if undo: undo()
+    for o in added: bpy.data.objects.remove(o)
+    return out
 
 
 def spread(names, dx=None, dz=0.0):
@@ -251,6 +292,320 @@ def spread(names, dx=None, dz=0.0):
             e.location.x += xs; xs += 2.0
         else:
             e.location.x += dx[i]; e.location.y += -dz * (i % 2)
+
+
+# ──────────────────────────────────────────── A2 layered materials (QUALITY.md §2–3) ────────────────────────────────────────────
+# A local replacement for skw3.build_recipe (installed by run() below; the shared lib stays untouched): base finish + hue / value
+# variation, repaint patches, sun bleach, primer-then-metal edge chipping, cavity grime, dust on up faces, rain / rust streaks
+# running down, mud splash low on the object, oil, scratches, roughness variation, aircraft panel seams + rivet rows and baked
+# stencils / decals (Hangul + Latin text from Blender's Noto Sans CJK, hazard stripes, arrows).  Extra recipe keys (all optional):
+#   pc primer colour · hv hue/value variation · tint patch tint · patch repaint patches · sun bleach · st streaks (stc colour)
+#   mud (mh height m) · dust · oil · rv roughness variation · grain 'x'|'y'|'z' wood grain axis (engine) · panels (frame, stringer m)
+#   rivet pitch m · bd bump distance m per height unit · wet glossy low band
+CUR = {'kit': None}
+CJK = '/usr/share/blender/datafiles/fonts/Noto Sans CJK Regular.woff2'
+
+
+def _g2bv(v): return K.g2b(v)
+
+
+def decal(g, mat, img, c, u, v, w, h, col=(.8, .78, .7), depth=.03, wear=.35, node='body', rough=None, kind='img', n=6, col2=None):
+    """bake a stencil into material `mat`: image alpha (np_image / text_img) centred at engine point c, axes u (right) and v
+    (up) as engine unit vectors, size w x h metres, colour col; only faces within `depth` of the plane and facing along u x v.
+    kind 'stripes' = n diagonal hazard stripes (col / black) without an image."""
+    pv = g.pivots.get(node, (0, 0, 0))
+    cc = (c[0] - pv[0], c[1] - pv[1], c[2] - pv[2])
+    U, V = Vector(u).normalized(), Vector(v).normalized()
+    N = U.cross(V).normalized()
+    if not hasattr(g, 'decals'): g.decals = {}
+    g.decals.setdefault(mat, []).append(dict(img=img, c=_g2bv(cc), u=_g2bv(U), v=_g2bv(V), n=_g2bv(N), w=w, h=h, col=col,
+                                              depth=depth, wear=wear, rough=rough, kind=kind, ns=n, col2=col2))
+
+
+def _rast(tris, W, H, ss=2):
+    """rasterise 2-D triangles (pixel coords, y down) to a coverage mask (H, W) with ss x ss supersampling"""
+    import numpy as np
+    Wf, Hf = W * ss, H * ss
+    m = np.zeros((Hf, Wf), dtype=bool)
+    for (a, b, c) in tris:
+        P = np.array([a, b, c], dtype=np.float64) * ss
+        x0, y0 = np.floor(P.min(0)).astype(int); x1, y1 = np.ceil(P.max(0)).astype(int)
+        x0, y0 = max(x0, 0), max(y0, 0); x1, y1 = min(x1, Wf - 1), min(y1, Hf - 1)
+        if x1 < x0 or y1 < y0: continue
+        yy, xx = np.mgrid[y0:y1 + 1, x0:x1 + 1].astype(np.float64) + .5
+        (ax, ay), (bx_, by), (cx, cy) = P
+        d = (by - cy) * (ax - cx) + (cx - bx_) * (ay - cy)
+        if abs(d) < 1e-12: continue
+        l1 = ((by - cy) * (xx - cx) + (cx - bx_) * (yy - cy)) / d
+        l2 = ((cy - ay) * (xx - cx) + (ax - cx) * (yy - cy)) / d
+        ins = (l1 >= 0) & (l2 >= 0) & (l1 + l2 <= 1)
+        m[y0:y1 + 1, x0:x1 + 1] |= ins
+    return m.reshape(H, ss, W, ss).mean(axis=(1, 3))
+
+
+def text_img(name, lines, px=48, pad=6, stencil=True):
+    """white-on-transparent text image (np_image) from Blender's CJK font; returns (img, aspect w/h).  stencil=True cuts
+    the thin bridges a spray stencil leaves (horizontal 1 px gaps at 45 % height)."""
+    import numpy as np
+    f = None
+    for fo in bpy.data.fonts:
+        if fo.filepath == CJK: f = fo
+    if f is None: f = bpy.data.fonts.load(CJK)
+    rows = []
+    for ln in (lines if isinstance(lines, (list, tuple)) else [lines]):
+        cu = bpy.data.curves.new('__txt', 'FONT'); cu.body = ln; cu.font = f; cu.align_x = 'CENTER'
+        ob = bpy.data.objects.new('__txt', cu); bpy.context.scene.collection.objects.link(ob)
+        dg = bpy.context.evaluated_depsgraph_get()
+        me = bpy.data.meshes.new_from_object(ob.evaluated_get(dg))
+        bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.triangulate(bm, faces=bm.faces)
+        T = [[(l.vert.co.x, l.vert.co.y) for l in fc.loops] for fc in bm.faces]
+        bm.free(); bpy.data.meshes.remove(me); bpy.data.objects.remove(ob); bpy.data.curves.remove(cu)
+        if not T: continue
+        xs = [p[0] for t in T for p in t]
+        x0, x1 = min(xs), max(xs)
+        sc = px / .78                                 # cap height ~ .72 em
+        W = int((x1 - x0) * sc) + 2 * pad; H = px + 2 * pad
+        tris = [[((p[0] - x0) * sc + pad, H - pad - (p[1] + .08) * sc) for p in t] for t in T]
+        rows.append(_rast(tris, W, H))
+    W = max(r.shape[1] for r in rows); H = sum(r.shape[0] for r in rows)
+    A_ = np.zeros((H, W)); y = 0
+    for r in rows:
+        x = (W - r.shape[1]) // 2; A_[y:y + r.shape[0], x:x + r.shape[1]] = r; y += r.shape[0]
+    if stencil:
+        for y0 in range(0, H, px + 2 * pad):
+            yb = y0 + pad + int(px * .55)
+            A_[yb:yb + max(1, px // 24), :] *= .0
+    out = np.ones((H, W, 4)); out[..., 3] = A_
+    return np_image(name, out[::-1].copy()), W / H
+
+
+def poly_img(name, polys, W=128, H=128):
+    """white shapes on transparent: polys = list of convex polygons in [0,1]^2 (x right, y up)"""
+    import numpy as np
+    tris = []
+    for P in polys:
+        Q = [(x * W, (1 - y) * H) for (x, y) in P]
+        for k in range(1, len(Q) - 1): tris.append((Q[0], Q[k], Q[k + 1]))
+    m = _rast(tris, W, H)
+    out = np.ones((H, W, 4)); out[..., 3] = m
+    return np_image(name, out[::-1].copy())
+
+
+def layered_recipe(mat, R, mask_img, uvname='UVMap', scale=1.0):
+    """A2 replacement of skw3.build_recipe: same contract (returns nb, dict(col, rough, metal, height, ao, hs))."""
+    nt = mat.node_tree
+    for n in list(nt.nodes): nt.nodes.remove(n)
+    nb = K.NB(mat)
+    S = scale
+    co = nb.coord()
+    ti = nb.new('ShaderNodeTexImage'); ti.image = mask_img; ti.interpolation = 'Linear'
+    uv = nb.new('ShaderNodeUVMap'); uv.uv_map = uvname; nb.L.new(uv.outputs[0], ti.inputs[0])
+    edge, cav, ao = nb.sep(ti.outputs['Color'])
+    xyz = nb.new('ShaderNodeSeparateXYZ'); nb.L.new(co, xyz.inputs[0])
+    PX, PY, PZ = xyz.outputs['X'], xyz.outputs['Y'], xyz.outputs['Z']   # Blender object frame: Z up
+    nz = nb.sep(nb.geo('Normal'))[2]
+    up = nb.smooth(nz, .35, .95)
+    side = nb.sub(1.0, nb.smooth(nb.math('ABSOLUTE', nz), .5, .9))
+    n1 = nb.noise(co, 55 * S, 8, .62)                 # wear breakup (scaled like the lib)
+    n2 = nb.noise(co, 220 * S, 6, .6)                 # micro
+    n3 = nb.noise(co, 9 * S, 3, .5)                   # mid tone
+    nl = nb.noise(co, .35, 3, .55)                    # large-scale (metres): faded panels, dirt fields
+    nm = nb.noise(co, 2.2, 4, .55)                    # medium (metres)
+    kind = R.get('kind', '')
+    c = R['c']
+    # ---------- base colour: hue/value variation + patches + sun bleach
+    base = nb.rgb(c)
+    hv = R.get('hv', .14)
+    tone = nb.add(1.0 - hv, nb.mul(nb.add(nb.mul(nl, .65), nb.mul(n3, .35)), 2 * hv))
+    col = nb.mixc(1.0, base, nb.comb(tone, tone, tone), 'MULTIPLY')
+    tint = R.get('tint', (c[0] * 1.12, c[1] * 1.04, c[2] * .86))
+    col = nb.mixc(nb.mul(nb.smooth(nb.noise(co, .6, 2, .5), .45, .7), hv * 2.2), col, nb.rgb(tint))
+    if R.get('patch', 0):
+        vc = nb.voronoi(co, R.get('patch_f', .7), 'F1', 1.0, out='Color')
+        pr = nb.sep(vc)[0]
+        pm = nb.mul(nb.smooth(pr, .72, .76), R['patch'])
+        col = nb.mixc(pm, col, nb.rgb((c[0] * 1.18 + .005, c[1] * 1.14 + .005, c[2] * 1.06)))
+        pm2 = nb.mul(nb.smooth(pr, .18, .14), R['patch'] * .8)
+        col = nb.mixc(pm2, col, nb.rgb((c[0] * .78, c[1] * .8, c[2] * .82)))
+    for (cc_, fq, lo, hi, off) in R.get('camo', ()):          # disruptive camouflage: hard-edged low-frequency noise fields
+        tc_ = nb.new('ShaderNodeTexCoord'); mp_ = nb.new('ShaderNodeMapping'); nb.L.new(tc_.outputs['Object'], mp_.inputs['Vector'])
+        mp_.inputs['Location'].default_value = (off * 13.1, off * 7.3, off * 3.7); mp_.inputs['Scale'].default_value = (1, 1, 1.6)
+        cn = nb.noise(mp_.outputs['Vector'], fq, 3, .5, dist=.35)
+        cm = nb.smooth(cn, lo, hi)
+        col = nb.mixc(cm, col, nb.mixc(1.0, nb.rgb(cc_), nb.comb(tone, tone, tone), 'MULTIPLY'))
+    if R.get('belly'):                                     # two-tone: light underside on down-facing faces
+        bm_ = nb.smooth(nz, -.25, -.6)
+        col = nb.mixc(bm_, col, nb.mixc(1.0, nb.rgb(R['belly']), nb.comb(tone, tone, tone), 'MULTIPLY'))
+    sun = R.get('sun', .2)
+    if sun:
+        lum = (c[0] + c[1] + c[2]) / 3
+        col = nb.mixc(nb.mul(nb.mul(up, nb.smooth(nl, .25, .75)), sun), col,
+                      nb.rgb((c[0] * .6 + lum * .55 + .02, c[1] * .6 + lum * .55 + .02, c[2] * .6 + lum * .55 + .018)))
+    height = nb.mul(n2, R['mb'] * .6)
+    rv = R.get('rv', .16)
+    rough = nb.add(R['r'], nb.add(nb.mul(nb.sub(nl, .5), rv * 1.4), nb.mul(nb.sub(n1, .5), rv * .8)))
+    # ---------- material families (micro detail through height + colour)
+    if kind == 'wood':
+        ax = R.get('grain', 'z')
+        st_ = {'x': (.05, 1, 1), 'y': (1, 1, .05), 'z': (1, .05, 1)}[ax]          # Blender frame: engine y = B z, engine z = B y
+        cg = nb.coord(st_)
+        gr = nb.noise(cg, 45 * S, 4, .55, dist=3.0)
+        rings = nb.wave(cg, 70 * S, 'X' if ax != 'x' else 'Y', dist=10.0, prof='SIN', det=2.0)
+        g2 = nb.add(nb.mul(gr, .6), nb.mul(rings, .4))
+        dark = nb.rgb((c[0] * .5, c[1] * .44, c[2] * .4))
+        col = nb.mixc(nb.mul(nb.smooth(g2, .35, .75), .8), col, dark)
+        height = nb.add(height, nb.mul(g2, .25))
+        rough = nb.add(rough, nb.mul(g2, .08))
+        knot = nb.voronoi(nb.coord((st_[0] * 3, st_[1] * 3, st_[2] * 3)), 3.0 * S * 20, 'F1')
+        km = nb.smooth(knot, .06, .02)
+        col = nb.mixc(nb.mul(km, .7), col, nb.rgb((c[0] * .3, c[1] * .25, c[2] * .22)))
+        height = nb.sub(height, nb.mul(km, .2))
+    elif kind == 'concrete':
+        pits = nb.voronoi(co, 140, 'F1')
+        height = nb.add(height, nb.mul(nb.smooth(pits, .0, .25), .45))
+        height = nb.add(height, nb.mul(nm, .25))
+        col = nb.mixc(nb.mul(nb.smooth(nb.noise(co, 1.5, 4, .6), .4, .75), .45), col, nb.rgb((c[0] * .72, c[1] * .72, c[2] * .7)))
+        if R.get('form'):                          # formwork board lines (horizontal) every `form` m
+            fl = nb.math('ABSOLUTE', nb.sub(nb.math('FRACT', nb.add(nb.math('DIVIDE', PZ, R['form']), .5)), .5))
+            fm = nb.mul(nb.smooth(nb.mul(fl, R['form']), .006, .0015), .7)
+            height = nb.sub(height, nb.mul(fm, .5)); col = nb.mixc(nb.mul(fm, .3), col, nb.rgb((c[0] * .6, c[1] * .6, c[2] * .58)))
+        crack = nb.math('ABSOLUTE', nb.sub(nb.noise(co, 1.1, 6, .6, dist=.4), .5))
+        cm = nb.mul(nb.smooth(crack, .012, .004), nb.smooth(nb.noise(co, .5, 2, .5), .55, .7))
+        height = nb.sub(height, nb.mul(cm, .6)); col = nb.mixc(nb.mul(cm, .6), col, nb.rgb((c[0] * .4, c[1] * .4, c[2] * .4)))
+    elif kind == 'rust':
+        rs = nb.noise(co, 25 * S, 6, .65, dist=1.5)
+        streak = nb.noise(nb.coord((1.0, 1.0, .08)), 40 * S, 3, .5)
+        rm = nb.mul(nb.smooth(nb.add(nb.mul(rs, .7), nb.mul(streak, .3)), .5, .72), R['g'])
+        col = nb.mixc(rm, col, nb.mixc(nb.smooth(nm, .3, .7), nb.rgb((.16, .065, .022)), nb.rgb((.24, .11, .04))))
+        rough = nb.mixf(rm, rough, .88)
+        height = nb.add(height, nb.mul(rm, .25))
+    elif kind == 'weave':
+        k = 2 * PI / .0035
+        w1 = nb.math('SINE', nb.mul(nb.add(PX, PY), k)); w2 = nb.math('SINE', nb.mul(nb.sub(PY, PZ), k))
+        h = nb.add(nb.mul(w1, w2), nb.mul(n2, .6))
+        height = nb.add(height, nb.mul(h, .3))
+        col = nb.mixc(nb.mul(nb.smooth(n1, .3, .8), .4), col, nb.rgb((c[0] * .7, c[1] * .7, c[2] * .6)))
+    elif kind == 'blast':
+        bl = nb.noise(co, 900, 1, .5)
+        rough = nb.add(rough, nb.mul(nb.sub(bl, .5), .06)); height = nb.add(height, nb.mul(bl, .08))
+    elif kind == 'brushed':
+        br = nb.noise(nb.coord((1.0, .02, 1.0)), 900 * S, 2, .4)
+        rough = nb.add(rough, nb.mul(nb.sub(br, .5), .08)); height = nb.add(height, nb.mul(br, .05))
+    elif kind == 'stipple_fine':
+        height = nb.add(height, nb.mul(nb.noise(co, 1400 * S, 2, .5), .25))
+    elif kind == 'stipple':
+        st = nb.voronoi(co, 900 * S, 'F1')
+        height = nb.add(height, nb.mul(nb.smooth(st, 0.0, .9), .6)); rough = nb.add(rough, nb.mul(st, .06))
+    elif kind == 'blotch':
+        bl = nb.noise(co, 6 * S, 3, .5)
+        col = nb.mixc(nb.mul(nb.smooth(bl, .45, .65), .35), col, nb.rgb((c[0] * 1.35, c[1] * 1.35, c[2] * 1.3)))
+    elif kind == 'needles':
+        height = nb.add(height, nb.mul(nb.noise(nb.coord((1, 1, .2)), 300, 2, .5), .4))
+    # ---------- aircraft panel seams + rivet rows (engine z frames, engine y stringers)
+    if R.get('panels'):
+        fs, ss = R['panels']
+        dz = nb.mul(nb.math('ABSOLUTE', nb.sub(nb.math('FRACT', nb.add(nb.math('DIVIDE', PY, fs), .5)), .5)), fs)
+        dy = nb.mul(nb.math('ABSOLUTE', nb.sub(nb.math('FRACT', nb.add(nb.math('DIVIDE', PZ, ss), .5)), .5)), ss)
+        seam = nb.mx(nb.smooth(dz, .006, .002), nb.mul(nb.smooth(dy, .006, .002), side))
+        height = nb.sub(height, nb.mul(seam, 1.2))
+        col = nb.mixc(nb.mul(seam, .6), col, nb.rgb((c[0] * .35, c[1] * .35, c[2] * .33)))
+        if R.get('rivet'):
+            rp = R['rivet']
+            ry = nb.mul(nb.math('ABSOLUTE', nb.sub(nb.math('FRACT', nb.add(nb.math('DIVIDE', PZ, rp), .5)), .5)), rp)
+            rz = nb.mul(nb.math('ABSOLUTE', nb.sub(nb.math('FRACT', nb.add(nb.math('DIVIDE', PY, rp), .5)), .5)), rp)
+            d1 = nb.math('SQRT', nb.add(nb.mul(nb.sub(dz, .018), nb.sub(dz, .018)), nb.mul(ry, ry)))
+            d2 = nb.math('SQRT', nb.add(nb.mul(nb.sub(dy, .018), nb.sub(dy, .018)), nb.mul(rz, rz)))
+            riv = nb.mx(nb.smooth(d1, .0055, .0025), nb.mul(nb.smooth(d2, .0055, .0025), side))
+            height = nb.add(height, nb.mul(riv, .5))
+            rough = nb.sub(rough, nb.mul(riv, .08))
+    # ---------- wear: primer band then bare metal (edge mask x breakup), scratches
+    em = nb.smooth(edge, .08, .4)
+    brk = nb.add(nb.mul(n1, .7), nb.mul(n2, .3))
+    wa = R['wa']
+    wear = nb.mul(nb.mul(em, nb.smooth(brk, .4, .58)), wa)
+    wear = nb.mul(wear, nb.smooth(ao, .5, .85))
+    if R.get('pc'):
+        prim = nb.mul(nb.mul(nb.smooth(edge, .04, .3), nb.smooth(brk, .3, .48)), wa)
+        prim = nb.mul(prim, nb.smooth(ao, .45, .8))
+        col = nb.mixc(prim, col, nb.rgb(R['pc']))
+        rough = nb.mixf(prim, rough, min(.95, R['r'] + .12))
+        height = nb.sub(height, nb.mul(prim, .12))
+    sc = nb.noise(nb.coord((1.0, .03, 1.0)), 380 * S, 2, .5)
+    sc2 = nb.noise(nb.coord((.03, 1.0, 1.0)), 300 * S, 2, .5)
+    scr = nb.mx(nb.mul(nb.smooth(sc, .68, .73), nb.smooth(n3, .45, .7)), nb.mul(nb.smooth(sc2, .7, .74), nb.smooth(nm, .5, .7)))
+    # ---------- grime, streaks, dust, mud, oil
+    g_ = R['g']
+    gm = nb.mul(nb.add(nb.smooth(cav, .05, .5), nb.mul(nb.sub(1.0, ao), .7)), nb.add(.35, n3))
+    gm = nb.mul(nb.smooth(gm, .1, .9), g_)
+    grime_c = nb.rgb(R.get('gc', (.04, .035, .028)))
+    col = nb.mixc(nb.mul(gm, .62), col, grime_c)
+    st = R.get('st', .35)
+    if st:
+        sn = nb.noise(nb.coord((1.0, 1.0, .05)), 9.0, 4, .6)
+        sn2 = nb.noise(nb.coord((1.0, 1.0, .12)), 3.0, 3, .5)
+        stm = nb.mul(nb.mul(nb.smooth(nb.add(nb.mul(sn, .7), nb.mul(sn2, .3)), .5, .72), side), st)
+        stm = nb.mul(stm, nb.add(.4, nb.mul(nb.smooth(nl, .3, .7), .6)))
+        col = nb.mixc(stm, col, nb.rgb(R.get('stc', (.05, .043, .035))))
+        rough = nb.mixf(nb.mul(stm, .5), rough, R.get('str', min(.95, R['r'] + .1)))
+    dust = nb.mul(nb.mul(up, nb.smooth(nb.add(nb.mul(n1, .5), nb.mul(nl, .5)), .35, .75)), R.get('dust', g_ * .35))
+    col = nb.mixc(dust, col, nb.rgb(R.get('dc', (.2, .18, .145))))
+    rough = nb.mixf(dust, rough, .92)
+    if R.get('mud'):
+        mh = R.get('mh', .6)
+        low = nb.smooth(PZ, mh, mh * .15)
+        spl = nb.smooth(nb.add(nb.mul(nb.noise(co, 14, 5, .7), .6), nb.mul(nm, .4)), .45, .6)
+        mm = nb.mul(nb.mx(nb.mul(low, spl), nb.mul(nb.smooth(PZ, mh * .3, 0.0), .9)), R['mud'])
+        col = nb.mixc(mm, col, nb.mixc(nb.smooth(nm, .3, .7), nb.rgb((.085, .066, .045)), nb.rgb((.14, .115, .08))))
+        rough = nb.mixf(mm, rough, .9); height = nb.add(height, nb.mul(mm, .2))
+    if R.get('oil'):
+        om = nb.mul(nb.mul(nb.smooth(nb.noise(co, 3.5, 3, .6), .58, .7), nb.add(nb.smooth(cav, .1, .5), nb.mul(side, .3))), R['oil'])
+        col = nb.mixc(om, col, nb.rgb((.012, .011, .01)))
+        rough = nb.mixf(om, rough, .2)
+    col = nb.mixc(nb.mul(scr, .3 if wa > 0 else 0), col, nb.rgb(R['wc']))
+    col = nb.mixc(wear, col, nb.rgb(R['wc']))
+    rough = nb.mixf(gm, rough, .88)
+    rough = nb.mixf(nb.mul(scr, .6), rough, R['wr'])
+    rough = nb.mixf(wear, rough, R['wr'])
+    # ---------- decals / stencils (paint layer: under the chips, over the base)
+    for d in (getattr(CUR['kit'], 'decals', {}) or {}).get(mat.name, []):
+        dv = nb.new('ShaderNodeVectorMath', operation='SUBTRACT'); nb.L.new(co, dv.inputs[0]); dv.inputs[1].default_value = d['c']
+        du = nb.add(nb.math('DIVIDE', nb.vdot(dv.outputs[0], tuple(d['u'])), d['w']), .5)
+        dvv = nb.add(nb.math('DIVIDE', nb.vdot(dv.outputs[0], tuple(d['v'])), d['h']), .5)
+        dep = nb.math('ABSOLUTE', nb.vdot(dv.outputs[0], tuple(d['n'])))
+        face = nb.smooth(nb.vdot(nb.geo('Normal'), tuple(d['n'])), .55, .8)
+        inside = nb.mul(nb.mul(nb.lin(du, 0, .0001), nb.lin(du, 1, .9999)), nb.mul(nb.lin(dvv, 0, .0001), nb.lin(dvv, 1, .9999)))
+        msk = nb.mul(nb.mul(nb.smooth(dep, d['depth'], d['depth'] * .5), face), inside)
+        if d['kind'] == 'stripes':
+            sv = nb.math('FRACT', nb.mul(nb.add(nb.mul(du, d['w'] / d['h']), dvv), d['ns'] * .5))
+            a = nb.smooth(sv, .48, .52)
+            dc = nb.mixc(a, nb.rgb(d['col']), nb.rgb(d.get('col2') or (.02, .02, .02)))
+        else:
+            it = nb.new('ShaderNodeTexImage'); it.image = d['img']; it.extension = 'CLIP'; it.interpolation = 'Linear'
+            nb.L.new(nb.new('ShaderNodeCombineXYZ').outputs[0], it.inputs[0])
+            cx = it.inputs[0].links[0].from_node; nb.put(cx.inputs[0], du); nb.put(cx.inputs[1], dvv)
+            a = it.outputs['Alpha']; dc = nb.rgb(d['col'])
+        spray = nb.smooth(nb.noise(co, 160, 3, .6), .25, .55)
+        wo = nb.sub(1.0, nb.mul(nb.smooth(nb.add(nb.mul(n1, .6), nb.mul(n2, .4)), .5, .68), d['wear']))
+        am = nb.mul(nb.mul(nb.mul(msk, a), wo), nb.add(.55, nb.mul(spray, .45)))
+        am = nb.mul(am, nb.sub(1.0, wear))
+        col = nb.mixc(am, col, dc)
+        if d['rough'] is not None: rough = nb.mixf(am, rough, d['rough'])
+    if R.get('wet'):
+        wm = nb.mul(nb.smooth(PZ, .25, 0.0), R['wet'])
+        rough = nb.mixf(wm, rough, .25); col = nb.mixc(nb.mul(wm, .4), col, nb.rgb((c[0] * .55, c[1] * .55, c[2] * .55)))
+    rough = nb.math('MAXIMUM', nb.math('MINIMUM', rough, .96), .06)
+    metal = nb.mixf(wear, R['m'], R['wm'])
+    metal = nb.mixf(nb.mul(nb.add(gm, dust), .7), metal, 0.0)
+    height = nb.sub(height, nb.mul(wear, .15))
+    hs = R.get('hs', .6 if kind == 'stipple' else .5)
+    return nb, dict(col=col, rough=rough, metal=metal, height=height, ao=ao, hs=hs)
+
+
+def install(g):
+    """use the layered recipe for this kit's bake (skw3.bake looks build_recipe up at call time)"""
+    CUR['kit'] = g
+    if not hasattr(K, '_lib_build_recipe'): K._lib_build_recipe = K.build_recipe
+    K.build_recipe = layered_recipe
 
 
 # ──────────────────────────────────────────── the props ────────────────────────────────────────────
@@ -418,6 +773,9 @@ def build():
     drum(g, 'drum', 'drum_olive'); drum(g, 'drum_rust', 'drum_rust')
     sandbag(g, 'sandbag', 0); sandbag(g, 'sandbag_b', 1)
     generator(g)
+    t1, a1 = text_img('st_gen', ['위험 고압', 'DANGER 380V'], px=48)
+    decal(g, 'gen_paint', t1, (1.47, 1.95, .68), (0, 0, -1), (0, 1, 0), .9, .9 / a1, col=(.72, .62, .1), node='generator')
+    decal(g, 'gen_dark', None, (0, .3, 1.47), (-1, 0, 0), (0, 1, 0), 2.3, .2, col=(.75, .55, .05), kind='stripes', n=16, node='generator')
     g.finish()
 
     def tall():                              # crate_tall = two linked copies of the crate mesh (no extra bytes), top one turned 90 deg
