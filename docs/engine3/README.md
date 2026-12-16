@@ -13,3 +13,10 @@ This branch = integration branch e3/int (wave 1 merged and review-fixed; gates +
   복원 / restore: `git fetch docs/engine3/e3-branches.bundle 'refs/heads/*:refs/heads/*'`
 
 다음 순서 / next: A1 A2 A3 마무리 → P11 P12 P13 P14 → AQ/AF → I-TKW + V1 → R-TKW (TKW 2.00 / 2.0.0) → P15–P19 → I-SKW + V2 → R-SKW (SKW 2.00 / 3.0.0).
+
+## 2026-12-16 업데이트 (새 세션 session_01F2e3iS5MaQnWFpaeCXZqHv)
+- 이 브랜치 (claude/jolly-curie-sgabbm) = e3/int + docs/engine3 체크포인트. 복원: `git bundle verify docs/engine3/e3-branches.bundle && git fetch docs/engine3/e3-branches.bundle 'refs/heads/*:refs/heads/*'`, `git branch e3/int HEAD~0` (이 브랜치의 e3/int 부분), 워크트리 /home/user/wt/<id>.
+- 도구: `apt-get install -y blender` (4.0.2) · `npm i --prefix $S esbuild@0.28.2 three@0.187.0 @gltf-transform/cli@4.5.1 sharp` · `pip3 install --target $S/pydeps312 --python-version 3.12 --only-binary=:all: --platform manylinux2014_x86_64 "numpy<2.3"`. plan/ 을 $S 로 복사하고 옛 S 경로를 sed 로 바꿈.
+- 형 (owner) 새 요구: 모던워페어 수준 사실감 (plan/notes/QUALITY.md) · 사람도 블렌더로 (plan/notes/PEOPLE3.md, 이름 있는 인물 얼굴 = 지금 게임 모습 기준) · 총 조작부 (노리쇠 전진기 · 멈치) · 탄피 배출 · 반동 · 슬라이딩 · 마감 토요일 12-19 전부.
+- 새 패키지: P04b (총 다듬기 + 탄피 모델) · A5 (사람 모델) · P10c (사람 붙이기) · G1 (반동 + 슬라이딩) · P11b (P11 뒤: 총 조작부 동작 + 탄피 배출 코드). 워크플로: workflows/e3-assets.js (만들기 → 미술 감독 검사 2번 → 고치기 → 계약 검사), workflows/e3-packages.js.
+- 매일 0시 (한국 시간) 예약 trig_01WLGbepA8RKUkQ15vdQkGWY 가 이 세션을 깨움.
