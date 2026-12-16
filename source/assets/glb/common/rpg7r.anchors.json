@@ -1,0 +1,22 @@
+{
+ "note": "G.gunModels.rpg7r.pt: origin = rocket base (sits at the rpg7 muzzle when loaded), pt_mz = nose tip; 'fins' hidden while loaded",
+ "code": {
+  "src": "source/mod_guns.js:174",
+  "find": "R.rpg7r = {"
+ },
+ "nodes": [
+  "rpg7r",
+  "body",
+  "fins",
+  "fins_mesh"
+ ],
+ "empties": {
+  "pt_mz": {
+   "v": [
+    0,
+    0,
+    0.39
+   ]
+  }
+ }
+}

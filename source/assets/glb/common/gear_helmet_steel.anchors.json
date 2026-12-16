@@ -1,0 +1,10 @@
+{
+ "note": "gear on bone 4 (head): origin = J[4] (0,1.57,.005) bind pose; no gameplay sockets",
+ "nodes": [
+  "gear_helmet_steel",
+  "body",
+  "gear_helmet_steel_lod0",
+  "gear_helmet_steel_lod1"
+ ],
+ "empties": {}
+}

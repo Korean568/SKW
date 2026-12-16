@@ -1,0 +1,72 @@
+{
+ "note": "G.gunModels.k14.pt: eye [sightY, zRear, zFront] -> pt_eye_rear/front (0, y, z); butt = z only; r skipped; bip = bipod hinge",
+ "code": {
+  "src": "source/mod_guns.js:121",
+  "find": "R.k14 = D("
+ },
+ "nodes": [
+  "k14",
+  "body",
+  "bolt",
+  "bolt_mesh",
+  "mag",
+  "mag_mesh",
+  "bipod",
+  "bipod_mesh",
+  "bipod_l",
+  "bipod_l_mesh",
+  "bipod_r",
+  "bipod_r_mesh",
+  "trigger",
+  "trigger_mesh",
+  "k14_lod0",
+  "k14_lod1"
+ ],
+ "empties": {
+  "pt_mz": {
+   "v": [
+    0,
+    0.07,
+    0.95
+   ]
+  },
+  "pt_h2": {
+   "v": [
+    0,
+    -0.01,
+    0.3
+   ]
+  },
+  "pt_eye_rear": {
+   "v": [
+    0,
+    0.137,
+    -0.1
+   ]
+  },
+  "pt_eye_front": {
+   "v": [
+    0,
+    0.137,
+    0.27
+   ]
+  },
+  "pt_gl": {
+   "v": [
+    0,
+    0.17,
+    0.05
+   ]
+  },
+  "pt_bip": {
+   "v": [
+    0,
+    0.035,
+    0.38
+   ]
+  },
+  "pt_butt": {
+   "z": -0.38
+  }
+ }
+}
