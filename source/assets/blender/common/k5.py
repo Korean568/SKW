@@ -9,6 +9,10 @@
 #   slide    translate local -Z up to .045 (recoil / locked back)
 #   mag      drops along -Y
 #   hammer   rotates about +X (cocked ~ -0.9 rad) · trigger  rotates about +X
+#   slide_stop  about +X through its pin, ~ -0.1 rad = up (locks the slide back on the last round) · rest down
+#   safety   ambidextrous frame safety, about +X through the shaft: rest 0 = safe (안), ~ +0.45 rad = fire
+#   mag_release  button (left), pressed = local -X ~ .0025
+# Real K5 controls (QUALITY §7): slide, slide_stop, hammer (exposed), frame safety (ambi), mag release button, trigger. No bolt catch / fwd assist.
 # Ported from the scratch asset pass ($S/assets/guns/src/pistol.py) onto lib/skw3.py.
 # Real K5 (DP51): 190 mm long, 128 mm high, 105 mm barrel, 800 g, 13-rd double-stack 9 mm magazine.
 # P04b realism pass (RZ layer from k2.py): black-oxide slide with holster wear on the edges and muzzle, anodised alloy frame,
@@ -98,12 +102,25 @@ for s in (1, -1):
     g.screw('panel_screw', (s * .0119, sy(-.026), zc(sy(-.026)) + .001), (s, 0, 0), .0028, 'steel', h=.0005)
 
 # controls on the left (+X): slide stop, ambidextrous safety/decocker, mag release; pins
-g.prism('slide_stop', fillet([(.026, .0262), (.058, .0262), (.0605, .0306), (.05, .0335), (.03, .0333)], .0015), 0, 'blued', xs=(.0106, .0122), bevel=.0003)
-g.cyl('slide_stop_pin', (-.0112, .0285, .03), (-.0109, .0285, .03), .0021, 'blued', segs=12)
+# slide stop (left): pivots on its cross pin above the front of the trigger guard, thumb pad + notch lug at the rear end
+#   slide_stop: rotates about +X through the pin, ~ -0.1 rad = up (slide locked back on the last round); rest = down
+g.cyl('slide_stop_pin', (-.0112, .0285, .054), (-.0108, .0285, .054), .0019, 'blued', segs=12)                 # pin end on the right side
+g.pivot('slide_stop', (.0114, .0285, .054))
+ss = g.prism('slide_stop', fillet([(.0585, .0262), (.0585, .0312), (.05, .0318), (.036, .0318), (.031, .0342), (.0265, .0332), (.0255, .0292), (.03, .0262)],
+                                  [.002, .002, .001, .001, .0015, .0015, .0015, .001]), 0, 'blued', xs=(.0106, .0122), node='slide_stop', bevel=.0003)
+g.cut_many(ss, [g.box('cut', (.0124, .0318, .0278 + i * .0012), (.0004, .0026, .00028), 'blued') for i in range(4)])   # serrated thumb pad
+g.cyl('slide_stop_hub', (.0106, .0285, .054), (.0124, .0285, .054), .0026, 'blued', segs=14, node='slide_stop', bevel=.0002)
+# ambidextrous frame safety at the rear (both levers + cross shaft) — safety: about +X through the shaft, ~ +0.45 rad = fire (down), rest = safe
+g.pivot('safety', (0, .0318, -.0395))
+g.cyl('safety_shaft', (-.0122, .0318, -.0395), (.0122, .0318, -.0395), .0018, 'steel', segs=12, node='safety')
 for s in (1, -1):
-    g.prism('safety', fillet([(-.044, .0278), (-.03, .0284), (-.026, .0322), (-.031, .036), (-.044, .0345)], .0012), 0, 'blued',
-            xs=(s * .0104, s * .0123) if s > 0 else (-.0123, -.0104), bevel=.0003)
-g.cyl('mag_release', (.0104, .0105, -.001), (.0126, .0105, -.001), .0036, 'blued', segs=16)
+    sf = g.prism('safety', fillet([(-.0445, .0284), (-.0375, .0278), (-.026, .0306), (-.0248, .0334), (-.0262, .0358), (-.031, .0362), (-.0445, .035)], [.0012, .002, .0015, .0012, .0012, .002, .0012]), 0, 'blued',
+                 xs=(.0104, .0123) if s > 0 else (-.0123, -.0104), node='safety', bevel=.0003)
+    g.cut_many(sf, [g.box('cut', (s * .0124, .0334, -.0292 + i * .0011), (.0004, .0026, .00026), 'blued') for i in range(3)])
+# magazine release button (left, behind the trigger guard) — mag_release: pressed = -X translation ~ .0025
+g.pivot('mag_release', (.0115, .0105, -.001))
+g.cyl('mag_release', (.0104, .0105, -.001), (.0126, .0105, -.001), .0036, 'blued', segs=18, node='mag_release', bevel=.0003)
+g.cut_many(g.objs[-1][0], [g.box('cut', (.0127, .0105 + d, -.001), (.0003, .00028, .004), 'blued') for d in (-.0018, -.0006, .0006, .0018)])
 for (z, y) in ((.03, .022), (-.0442, .0332), (-.031, .0175)):
     for s in (1, -1):
         g.screw('pin', (s * .0107, y, z), (s, 0, 0), .0016, 'steel', slot=False, h=.0004)
@@ -134,6 +151,8 @@ g.anchor('eye_rear', (0, .07, -.04))
 g.anchor('eye_front', (0, .07, .14))
 g.anchor('gl', (0, .06, .05))
 g.anchor('butt', (0, .045, -.05))
+# casing ejection (QUALITY §8, addition): top-right port in the slide (rest position), 9 mm cases fly up, back and to the right
+RZ.eject(g, (-.006, .0622, .036), (-.45, .78, -.43), 'case_9mm', v=3.5, spin=160)
 
 RZ.setup(g, fp=dict(eye=(.07, .14, -.32), at=(-.005, .035, .25), fov=64.7),
          closeups=[dict(eye=(.13, .06, .07), at=(.01, .045, .06), fov=34, w=640, h=480),
@@ -143,7 +162,8 @@ RZ.polish((0, .052, -.04), (0, .052, .16), .03, .55)              # holster wear
 RZ.polish((0, .045, .16), (0, .045, .16), .02, .9)                # muzzle end (holster mouth)
 RZ.polish((0, .062, -.048), (0, .062, -.03), .014, .8)            # rear serrations / sights (racking)
 RZ.polish((0, -.02, .0), (0, -.07, -.02), .022, .7)               # grip
-RZ.polish((.012, .03, -.036), (.012, .03, -.036), .01, 1.0)       # safety lever
+RZ.polish((.012, .033, -.028), (.012, .033, -.028), .01, 1.0)      # safety lever
+RZ.polish((.012, .032, .03), (.012, .032, .03), .008, .9)         # slide stop pad
 RZ.polish((.012, .0105, -.001), (.012, .0105, -.001), .008, .9)   # mag release
 RZ.polish((0, .015, .03), (0, .015, .03), .009, .8)               # trigger
 RZ.polish((0, .022, .15), (0, .02, .1), .015, .6)                 # frame dust cover front

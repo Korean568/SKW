@@ -8,7 +8,15 @@
 #   bolt     charging handle + visible bolt carrier, slides -Z ~.09
 #   mag      STANAG magazine, drops along -Y (pivot = top of the well)
 #   stock    folding stock, folds to the RIGHT about +Y through the hinge (rotate up to ~-180 deg)
-#   trigger  rotates about X through its pin · selector  rotates about X through its axle
+#   trigger  rotates about X through its pin · selector  rotates about X through its axle: stops 0 = 안 (safe), +0.44 = 단 (semi),
+#            +0.87 = 점 (3-round burst), +1.31 rad = 연 (auto)
+#   bolt_catch  left, behind the magwell, rocks about +Z through its roll pin: ~ -0.12 rad = locked (bolt held open), ~ +0.1 = pressed (release)
+#   dust_cover  ejection-port cover, hinged at the bottom of the port, about +Z: rest 0 = closed, ~ +2.2 rad = open (pops on the first shot)
+#   mag_release  button (right side), pressed = local +X ~ .003
+#   charging_handle  nested under bolt (fixed to the carrier on the real K2: reciprocating, AK-style) — no own motion
+# Real K2 controls (QUALITY §7): bolt carrier + reciprocating charging handle, bolt catch (last-round hold-open), ejection-port dust
+# cover, selector 안/단/점/연, mag release button (right), trigger. NO forward assist (the handle rides on the carrier, so the bolt is
+# pushed home by hand) — unlike the M16.
 # Real K2: length 980 mm stock open (here muzzle .66 -> pad -.303 = 963 mm + device), barrel 465 mm, 3.26 kg, 30-rd STANAG.
 # P04b realism pass: layered materials (RZ section below, also imported by k5/akm/syr/radio/muzzle_cards), stamped
 # markings, selector 안/단/점/연, handled-spot polish, carbon at the muzzle / gas port / ejection port, open dust cover,
@@ -48,6 +56,35 @@ def decal(text, at, n, up, h, mode='engrave', col=(.75, .75, .72), mats=None, fo
     mode: engrave (cut, grime-filled) | fill (engraved + paint) | paint | raised (moulded) | recess (vents, deep, dark)"""
     CTX['decals'].append(dict(text=text, at=tuple(at), n=tuple(n), up=tuple(up), h=h, mode=mode, col=col, mats=mats, font=font,
                               depth=depth, band=band, spacing=spacing))
+
+
+EJ = {}            # directed empties (QUALITY §8): name -> dict(dir, extras) — applied after skw3 made the EMPTY objects
+_ORIG = {}
+
+
+def eject(kit, p, d, case, v=None, spin=None, name='pt_ej'):
+    """pt_ej: EMPTY at the ejection-port centre p, local +Z = ejection direction d (engine frame), extras for the casing sim (P11b):
+    dir (unit, gun frame), case (node in common/casings.glb), v (nominal exit speed m/s), spin (end-over-end tumble, rad/s,
+    about the axis dir x bore; case long axis starts parallel to the bore = gun +Z, mouth forward)"""
+    kit.empty(name, p)
+    dv = Vector(d).normalized()
+    ex = dict(dir=[round(c, 4) for c in dv], case=case)
+    if v is not None: ex['v'] = v
+    if spin is not None: ex['spin'] = spin
+    EJ[name] = ex
+    if 'empties' not in _ORIG:
+        _ORIG['empties'] = K.empties; K.empties = _empties
+
+
+def _empties(kit):
+    objs = _ORIG['empties'](kit)
+    for e in objs:
+        ex = EJ.get(e.name)
+        if not ex: continue
+        e.rotation_mode = 'QUATERNION'
+        e.rotation_quaternion = Vector(K.g2b(ex['dir'])).to_track_quat('-Y', 'Z')   # Blender -Y = engine +Z
+        for k, v in ex.items(): e[k] = v
+    return objs
 
 
 def _atlas(path):
@@ -397,8 +434,7 @@ def materials(g):
 
 def realism(g):
     """K2: handled spots, fouling, markings, review cameras"""
-    RZ_ = sys.modules[__name__]
-    RZ_.setup(g, fp=dict(eye=(.075, .215, -.26), at=(-.005, .095, .45), fov=64.7),
+    setup(g, fp=dict(eye=(.075, .215, -.26), at=(-.005, .095, .45), fov=64.7),
               closeups=[dict(eye=(.17, .085, .07), at=(.022, .062, .07), fov=28, w=640, h=480),
                         dict(eye=(.13, .16, .76), at=(0, .095, .56), fov=32, w=640, h=480),
                         dict(eye=(-.16, .13, .05), at=(-.02, .09, .07), fov=30, w=640, h=480)])
@@ -406,6 +442,7 @@ def realism(g):
     polish((-.038, .1003, .12), (-.038, .1003, .12), .013, 1.0)    # charging-handle knob
     polish((.028, .064, .02), (.028, .064, .02), .016, 1.0)        # selector lever
     polish((-.025, .0505, .0675), (-.025, .0505, .0675), .011, .9) # mag release
+    polish((.025, .066, .0635), (.025, .066, .0635), .009, .9)     # bolt-catch release pad
     polish((0, .045, .215), (0, .045, .34), .032, .7)              # handguard underside (support hand)
     polish((0, -.004, .11), (0, -.004, .11), .03, .55)             # magwell mouth (mag changes)
     polish((0, .015, .036), (0, .015, .036), .01, .8)              # trigger face
@@ -413,7 +450,8 @@ def realism(g):
     polish((0, -.07, .12), (0, -.1, .14), .02, .5)                 # magazine floor / lower body (handling)
     carbon((0, .075, .61), (0, .075, .662), .022, 1.0)             # flash hider
     carbon((0, .103, .535), (0, .103, .545), .013, .7)             # gas regulator
-    carbon((-.022, .0935, .05), (-.022, .0935, .075), .018, .8)    # ejection port + bolt face
+    carbon((-.016, .0935, .045), (-.016, .0935, .075), .014, .8)   # ejection port + bolt face (inside the port)
+    carbon((-.0232, .0931, .068), (-.0232, .0931, .08), .01, .45)  # dust cover front edge (brass / gas flash)
     W, RED = (.62, .62, .58), (.45, .05, .03)
     for (txt, a, c) in (('안', 15, W), ('단', -10, W), ('점', -35, W), ('연', -60, RED)):   # selector: safe / semi / 3-burst / auto
         r = math.radians(a)
@@ -485,10 +523,17 @@ def build():
     g.intersect(up, g.loft('upper_x', [(-.06, sect), (.19, sect)], 'anodized'))
     g.cut(up, g.box('cut', (-.0185, .0935, .053), (.0085, .0082, .0235), 'anodized'))      # ejection port (right), 8.5 mm deep pocket
     g.cut(up, g.box('cut', (-.0225, .1003, .131), (.0032, .0026, .041), 'anodized'))       # charging-handle slot (right)
-    g.cyl('port_hinge', (-.0213, .0838, .026), (-.0213, .0838, .081), .0011, 'steel', segs=10)
-    g.box('port_cover', (-.0237, .0778, .0535), (.0007, .0062, .0268), 'anodized', rz=-15, bevel=.0003)        # dust cover, swung open
-    g.box('port_cover_lip', (-.0262, .0722, .0535), (.0005, .0009, .025), 'anodized', rz=-15, bevel=.0002)
-    g.box('port_cover_detent', (-.0247, .0785, .067), (.0006, .0016, .0016), 'steel', rz=-15, bevel=.0002)
+    g.cyl('port_hinge', (-.0226, .0838, .0262), (-.0226, .0838, .0808), .0010, 'steel', segs=10)                # dust-cover hinge rod (spring inside)
+    for z in (.0258, .0812):
+        g.box('port_hinge_lug', (-.0222, .0836, z), (.0012, .0018, .0012), 'anodized', bevel=.0003)
+    # dust cover (spring-loaded, hinged at the bottom of the port) — dust_cover: closed at rest, opens about +Z (top swings out, ~ +2.2 rad)
+    g.pivot('dust_cover', (-.0226, .0838, .0535))
+    g.box('dust_cover_plate', (-.0226, .0931, .0535), (.00042, .0082, .0248), 'anodized', node='dust_cover', bevel=.00025)
+    g.box('dust_cover_rib', (-.0232, .0985, .0535), (.0003, .0011, .0236), 'anodized', node='dust_cover', bevel=.0002)       # stiffening rib pressed into the cover
+    g.box('dust_cover_lip', (-.0219, .1008, .0535), (.0005, .0006, .0236), 'anodized', node='dust_cover', bevel=.0002)       # top lip that clips into the receiver
+    g.box('dust_cover_detent', (-.0221, .1003, .0712), (.0006, .0012, .0015), 'steel', node='dust_cover', bevel=.0002)
+    for z in (.0285, .0395, .0505, .0615, .0725):                                                                               # rolled hinge knuckles
+        g.cyl('dust_cover_knuckle', (-.0226, .0838, z - .0045), (-.0226, .0838, z + .0045), .0016, 'anodized', segs=12, node='dust_cover', bevel=.0002)
     # scope mount base on the receiver top (the T-scope clamps here; its plate bottom is at y .119)
     g.prism('scope_base', fillet([(.03, .1150), (.122, .1150), (.122, .1172), (.118, .1192), (.034, .1192), (.03, .1172)], .001), .0095, 'anodized', bevel=.0004)
     for z in (.045, .107):
@@ -516,9 +561,21 @@ def build():
     for z in (-.034, .168):
         for s in (1, -1):
             g.screw('pin', (s * .0235, .062, z), (s, 0, 0), .0033, 'parker', slot=False, h=.0009)
-    g.cyl('mag_release', (-.0232, .0505, .0675), (-.0268, .0505, .0675), .0045, 'parker', segs=18)
+    # magazine release button (right side) — mag_release: pressed = +X translation ~ .003
+    g.pivot('mag_release', (-.025, .0505, .0675))
+    g.cyl('mag_release', (-.0232, .0505, .0675), (-.0268, .0505, .0675), .0045, 'parker', segs=20, node='mag_release', bevel=.0004)
+    g.cut_many(g.objs[-1][0], [g.box('cut', (-.0269, .0505 + d, .0675), (.0003, .0003, .005), 'parker') for d in (-.0024, -.0012, 0, .0012, .0024)])   # checkered face
     g.ring('mag_release_fence', (-.0237, .0505, .0675), 'x', .0063, .0011, 'anodized')
-    g.prism('bolt_catch', fillet([(.128, .057), (.15, .057), (.153, .066), (.13, .0705)], .0015), 0, 'parker', xs=(.0232, .0262), bevel=.0004)
+    # bolt catch (left, behind the magwell, AR pattern: rocks about a longitudinal roll pin) — bolt_catch: +Z rotation ~ +0.1 rad = top
+    # paddle pressed in (bolt released), ~ -0.12 rad = locked (bolt held open on the last round)
+    for z in (.0505, .0765):
+        g.box('bc_boss', (.0243, .0605, z), (.0012, .0042, .0022), 'anodized', bevel=.0005)
+    g.cyl('bc_rollpin', (.0247, .0605, .0475), (.0247, .0605, .0795), .00105, 'steel', segs=10)
+    g.pivot('bolt_catch', (.0247, .0605, .0635))
+    g.prism('bolt_catch', fillet([(.0545, .0478), (.0725, .0478), (.0738, .0605), (.0728, .0712), (.0548, .0712), (.0534, .0605)], [.0015, .0015, .001, .0015, .0015, .001]),
+            0, 'parker', xs=(.0237, .0257), node='bolt_catch', bevel=.0004)
+    g.cut_many(g.objs[-1][0], [g.box('cut', (.0259, .0655 + i * .0013, .0636), (.0006, .00032, .0084), 'parker') for i in range(4)])   # serrations on the upper (release) pad
+    g.cyl('bc_hub', (.0237, .0605, .0545), (.0237, .0605, .0725), .0021, 'parker', segs=12, node='bolt_catch', bevel=.0003)
     g.screw('lower_screw', (.0235, .046, .145), (1, 0, 0), .0022, 'steel')
     g.screw('lower_screw2', (-.0235, .046, .145), (-1, 0, 0), .0022, 'steel')
 
@@ -578,8 +635,14 @@ def build():
 
     # ======================================================================= charging handle + visible bolt carrier — bolt
     g.pivot('bolt', (-.0215, .1003, .12))
-    g.box('ch_stem', (-.0262, .1003, .12), (.0058, .0022, .0036), 'steel', node='bolt', bevel=.0004)
-    g.cyl('ch_knob', (-.0305, .1003, .12), (-.0447, .1003, .12), .0054, 'grip', segs=20, node='bolt', bevel=.0008, bsegs=3)
+    # charging handle: fixed to the carrier on the real K2 (reciprocates, AK-style) — charging_handle is nested under bolt, no own motion
+    g.pivot('charging_handle', (-.0262, .1003, .12))
+    g.nest('charging_handle', 'bolt')
+    g.box('ch_stem', (-.0262, .1003, .12), (.0058, .0022, .0036), 'steel', node='charging_handle', bevel=.0004)
+    g.cyl('ch_knob', (-.0305, .1003, .12), (-.0447, .1003, .12), .0054, 'grip', segs=24, node='charging_handle', bevel=.0008, bsegs=3)
+    for i in range(6):                                                                     # grip grooves around the knob
+        a = i * PI / 3
+        g.box('ch_knob_groove', (-.0385, .1003 + .0055 * math.sin(a), .12 + .0055 * math.cos(a)), (.0048, .0004, .0004), 'grip', node='charging_handle', bevel=0)
     g.cyl('carrier', (-.0098, .0935, -.002), (-.0098, .0935, .07), .0088, 'steel', segs=28, node='bolt', bevel=.0005)          # bolt carrier seen in the port
     g.box('carrier_rail', (-.0098, .0935, .03), (.0072, .0094, .03), 'steel', node='bolt', bevel=.0004)
     g.cyl('bolt_head', (-.0098, .0935, .07), (-.0098, .0935, .0835), .0062, 'steel', segs=24, node='bolt', bevel=.0004)
@@ -621,6 +684,8 @@ def build():
     g.anchor('mount', (0, .175, .07))
     g.anchor('gl', (0, .118, .06))
     g.anchor('butt', (0, .05, -.3))
+    # casing ejection (QUALITY §8, addition): port centre on the receiver skin, right (-X), slightly up and back like the AR pattern
+    eject(g, (-.0215, .0935, .053), (-1.0, .32, -.22), 'case_556', v=4.5, spin=140)
 
     realism(g)
     g.finish()
