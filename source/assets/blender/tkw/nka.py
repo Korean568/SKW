@@ -235,6 +235,7 @@ def paint_livery(T, liv):
         emit[T.m(sid_)] = e
     base, rough, metal = weather(T, base, rough, metal, ext.astype(np.float32) * (1 if liv == 'nk' else .7),
                                  exhausts=[((1.0, 1.78, -2.45), (.38, -.12, -.9)), ((-1.0, 1.78, -2.45), (-.38, -.12, -.9))], oil_band=(.9, 2.0), chip_k=.9)
+    base, rough, metal, h = AK.realism(T, base, rough, metal, h, ext.astype(np.float32), chip_k=.9, bleach=.08, mud_y=.7, ground=-1.04)
     gl = T.m(GLASS, CABIN); base[gl] = hexc('0b0f12'); rough[gl] = .05; metal[gl] = 0
     em = emit.sum(1) > 0; base[em] = np.maximum(base[em], emit[em] / 6)
     return base, rough, metal, h, emit

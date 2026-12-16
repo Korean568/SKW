@@ -1,6 +1,6 @@
 # games: tkw
-# budget: 40000 0.95
-# maps: 1k
+# budget: 70000 1.5
+# maps: 2k
 # heli_808.py — HERO: friendly ROK Army transport helicopter (fictional KUH-1 Surion-class, 808th unit) for the TKW heli
 # sortie, seen from the door gunner's seat (full cabin interior) and from outside (co-op mates, intro, landing).
 # Replaces mod_tkwair.js buildHeli(): 'tka_kh' (hull + cabin), 'tka_kr' (main rotor), 'tka_ktr' (tail rotor).
@@ -256,15 +256,19 @@ class Part:
         """bevel (angle limited, 'nobev' faces excluded) + weighted normals; after the UV atlas so chamfers inherit UVs"""
         ob = self.obj; me = ob.data
         if self.bevel > 0 and len(me.polygons):
-            vg = ob.vertex_groups.new(name='bev')
-            nb = me.attributes['nobev'].data
-            idx = set()
-            for p in me.polygons:
-                if nb[p.index].value == 0: idx.update(p.vertices)
-            vg.add(list(idx), 1.0, 'REPLACE')
+            # Blender's Bevel modifier ignores vertex_group unless limit_method == 'VGROUP' (the old ANGLE + vertex group
+            # bevelled 'nobev' rods too -> thousands of sliver tris). Angle test + nobev exclusion -> edge bevel weights.
+            bm = bmesh.new(); bm.from_mesh(me); lay = bm.faces.layers.int.get('nobev')
+            wl = bm.edges.layers.float.get('bevel_weight_edge') or bm.edges.layers.float.new('bevel_weight_edge')
+            lim = math.radians(self.angle)
+            for e in bm.edges:
+                lf = e.link_faces
+                ok = len(lf) == 2 and all(f[lay] == 0 for f in lf) and lf[0].normal.angle(lf[1].normal, 0.0) > lim
+                e[wl] = 1.0 if ok else 0.0
+            bm.to_mesh(me); bm.free()
             b = ob.modifiers.new('Bevel', 'BEVEL'); b.width = self.bevel; b.segments = self.seg
-            b.limit_method = 'ANGLE'; b.angle_limit = math.radians(self.angle); b.harden_normals = True
-            b.miter_outer = 'MITER_ARC'; b.use_clamp_overlap = True; b.vertex_group = 'bev'
+            b.limit_method = 'WEIGHT'; b.harden_normals = True
+            b.miter_outer = 'MITER_ARC'; b.use_clamp_overlap = True
         w = ob.modifiers.new('WN', 'WEIGHTED_NORMAL'); w.keep_sharp = True; w.weight = 50; w.mode = 'FACE_AREA_WITH_ANGLE'
         tr = ob.modifiers.new('tri', 'TRIANGULATE'); tr.keep_custom_normals = True; tr.quad_method = 'BEAUTY'; tr.ngon_method = 'BEAUTY'
         with bpy.context.temp_override(object=ob, active_object=ob, selected_objects=[ob]):
@@ -877,6 +881,44 @@ def weather(T, base, rough, metal, ext, exhausts=(), oil_band=(1.0, 2.2), dust_y
     return base, np.clip(rough, .05, 1), np.clip(metal, 0, 1)
 
 
+def realism(T, base, rough, metal, h, ext, primer='6c6a45', chip_k=1.0, bleach=.1, streak=1.0, scratch=1.0, mud_y=None, mud_k=1.0,
+            smudge=0.0, ground=0.0):
+    """QUALITY.md §3 layers on top of an asset's paint (all driven by P / N / edge / AO, ext = painted-exterior mask 0..1):
+    sun bleach on up faces, primer halo around the edge chips (same noise as weather()/heli chips), dirt streaks running
+    down vertical faces (darker + rougher, from the top of each streak), fine multi-directional scratches (mostly roughness),
+    broad roughness breakup + orange-peel micro height, optional mud splatter below mud_y (metres above `ground`) and hand
+    smudges (glossy). Returns base, rough, metal, h."""
+    P, N = T.P, T.N; y = P[:, 1] - ground; n = T.n; ext = np.asarray(ext, np.float32)
+    up = np.clip(N[:, 1], 0, 1) ** 1.5
+    lum = base.mean(1, keepdims=True)
+    base = mix(base, base * .82 + lum * .18 + .02, up * bleach * (.6 + .4 * fbm(P, 1.7, 3, seed=51)) * ext)
+    e = T.edge * (.5 + .9 * fbm(P, 18, 3, seed=4)) * chip_k
+    band = sstep(.3, .38, e) * (1 - sstep(.43, .47, e)) * ext
+    base = mix(base, np.tile(hexc(primer), (n, 1)), band * .7); rough = mix(rough, np.full(n, .7, np.float32), band * .5)
+    vert = sstep(.75, .4, np.abs(N[:, 1]))
+    s1 = sstep(.6, .8, fbm(P * np.array([22, .9, 22], np.float32), 1, 3, seed=52))
+    s2 = sstep(.55, .75, fbm(P * np.array([6, .35, 6], np.float32), 1, 3, seed=53))
+    st = np.clip(s1 * .7 + s2 * .5, 0, 1) * vert * streak * ext * (.4 + .6 * T.ao)
+    base = mix(base, base * .55 + hexc('2a261f') * .1, st * .55); rough = rough + st * .1
+    sc = np.zeros(n, np.float32)
+    for k, d in enumerate(((1, 9, 1), (9, 1, 1), (1, 1, 9), (6, 6, 1))):
+        v = fbm(P * np.array(d, np.float32), 14, 2, seed=60 + k)
+        sc = np.maximum(sc, sstep(.015, .0, np.abs(v - .5)) * sstep(.55, .7, fbm(P, 2.5, 2, seed=70 + k)))
+    sc = sc * scratch * ext
+    rough = rough - sc * .18; base = mix(base, base * 1.25 + .01, sc * .35); h -= sc * .00015
+    rough = rough + (fbm(P, 3.5, 3, seed=55) - .5) * .12 * ext + (fbm(P, 60, 2, seed=56) - .5) * .05 * ext
+    h += (fbm(P, 90, 2, seed=57) - .5) * .00008 * ext
+    if smudge > 0:
+        sm = sstep(.62, .75, fbm(P, 9, 3, seed=58)) * smudge * ext
+        rough = rough - sm * .2
+    if mud_y is not None:
+        drop = sstep(.82, .9, fbm(P, 22, 2, seed=59)) + sstep(.6, .75, fbm(P, 5, 3, seed=61)) * .8
+        md = np.clip(drop, 0, 1) * sstep(mud_y, 0.0, y) * mud_k * ext * (N[:, 1] < .7)
+        base = mix(base, np.tile(hexc('4a3d2c'), (n, 1)), md * .75); rough = mix(rough, np.full(n, .92, np.float32), md); h += md * .0006
+        metal = metal * (1 - md)
+    return base, np.clip(rough, .04, 1), np.clip(metal, 0, 1), h
+
+
 def basic_mats(T, base, rough, metal, table, nz):
     for sid_, colr, rg, mt in table:
         m = T.m(sid_)
@@ -904,6 +946,7 @@ HK = [[-9.75, .14, .16, 1.5, 2], [-9.4, .2, .22, 1.48, 2], [-6.8, .32, .34, 1.34
       [-2.6, 1.17, 1.12, .76, 3.4], [1.8, 1.2, 1.14, .73, 3.4], [2.7, 1.12, 1.08, .74, 3], [3.5, .93, .9, .72, 2.5], [4.15, .62, .62, .63, 2.2],
       [4.6, .2, .24, .54, 2], [4.7, .02, .03, .52, 2]]                 # hull sections from buildHeli() (z, halfW, halfH, yc, exp)
 DOOR_SLIDE = 2.15
+NJ_HULL = 72                                                       # hull segments around (silhouette round at play distance)
 SC_IN = .93
 
 door = lambda c: c[0] > .45 and -.62 < c[2] < 1.55 and -.02 < c[1] < 1.62          # mod_tkwair door() cut-out
@@ -962,10 +1005,10 @@ def section_poly(z, s=SC_IN, n=48, ymin=0.0):
 
 def build_heli(A):
     b = A.part('body', bevel=.008, seg=1, angle=34)
-    ZS = span(-9.75, -4.3, 10) + [-4.0, -3.7, -3.4, -3.1, -2.8, -2.5, -2.2, -1.9, -1.6, -1.4, -1.1, -.8, -.62, -.42, -.22, .1, .42, .63, .85,
+    ZS = span(-9.75, -4.3, 18) + [-4.0, -3.7, -3.4, -3.1, -2.8, -2.5, -2.2, -1.9, -1.6, -1.4, -1.1, -.8, -.62, -.42, -.22, .1, .42, .63, .85,
                                   1.15, 1.45, 1.55, 1.85, 2.2, 2.45, 2.7, 2.95, 3.2, 3.45, 3.7, 3.9, 4.05, 4.2, 4.35, 4.48, 4.58, 4.65, 4.7]
     ZS = sorted(set(round(z, 4) for z in ZS))
-    AN = angles(46)
+    AN = angles(NJ_HULL)
     # ---- outer hull (door cut out, glass faces flagged) ----
     P = [ring(z, 1.0, AN) for z in ZS]
     with b.S(HULL, 1.0, nobev=1):
@@ -1222,7 +1265,7 @@ def build_heli(A):
     with d.xf(trs((0, 0, -DOOR_SLIDE))):
         with d.S(HULL, 1.3):
             Zd = span(-.66, 1.59, 12); w0, h0, yc0, e0 = sec(0)
-            Ad = sorted((a + PI) % (2 * PI) - PI for a in angles(46) if math.cos(a) > 0 and -.04 <= yc0 + h0 * sq(math.sin(a), e0) <= 1.66)
+            Ad = sorted((a + PI) % (2 * PI) - PI for a in angles(NJ_HULL) if math.cos(a) > 0 and -.04 <= yc0 + h0 * sq(math.sin(a), e0) <= 1.66)
             ring_d = lambda z, off: [Vector((w0 * sq(math.cos(a), e0) + off, yc0 + h0 * sq(math.sin(a), e0), z)) for a in Ad]
             Po = [ring_d(z, .055) for z in Zd]; Pi = [ring_d(z, .02) for z in Zd]
             win = lambda c: -.25 < c.z < .45 and .82 < c.y < 1.3
@@ -1459,6 +1502,9 @@ def paint_heli(T):
     base = mix(base, np.tile(hexc('8c8d88'), (n, 1)), chip * .8); metal = np.maximum(metal, chip * .75); rough = mix(rough, np.full(n, .38, np.float32), chip)
     scr = sstep(.7, .78, fbm(P * np.array([1, 1, 6], np.float32), 30, 2, seed=12)) * (T.m(IFLOOR) | (T.m(HULL) & (y < .1) & (x > .9)))
     base = mix(base, base * 1.6 + .03, scr * .5)
+    base, rough, metal, h = realism(T, base, rough, metal, h, ext.astype(np.float32), chip_k=1.0, bleach=.06, mud_y=.9, ground=-1.21, smudge=.3)
+    inner = T.m(IFLOOR, IFRAME, IPANEL, AMMO, KIT, PSEAT).astype(np.float32)
+    base, rough, metal, h = realism(T, base, rough, metal, h, inner, bleach=0, streak=.25, scratch=1.6, smudge=1.0)
     gl = T.m(GLASS); base[gl] = hexc('0a0d0f'); rough[gl] = .05; metal[gl] = 0
     em = (emit.sum(1) > 0); base[em] = np.maximum(base[em], emit[em] / 6)
     T.base, T.rough, T.metal, T.height, T.emit = base, np.clip(rough, .05, 1), np.clip(metal, 0, 1), h, emit

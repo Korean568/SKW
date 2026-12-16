@@ -1,0 +1,77 @@
+{
+ "note": "mod_tkwair.js:1063 draw('tka_aa', M4.trs(t.p, yaw-to-player)) (no turret split in the code today). 'turret' EMPTY [0,.74,0] yaws about +Y; child 'barrels' EMPTY [0,1.32,.32] pitches about +X (rest = .16 rad modelled; rotate by -(e-.16)).",
+ "nodes": [
+  "aa_site",
+  "body",
+  "turret",
+  "turret_mesh",
+  "barrels",
+  "barrels_mesh"
+ ],
+ "empties": {
+  "pt_turret": {
+   "v": [
+    0,
+    0.74,
+    0
+   ],
+   "src": "aa_site.py PIV_T turret yaw pivot"
+  },
+  "pt_trunnion": {
+   "v": [
+    0,
+    1.32,
+    0.32
+   ],
+   "src": "aa_site.py PIV_B trunnion"
+  },
+  "pt_mz0": {
+   "v": [
+    0.47,
+    1.8912,
+    3.0438
+   ],
+   "src": "aa_site.py muzzle (rest elevation .16 rad)"
+  },
+  "pt_mz1": {
+   "v": [
+    0.47,
+    1.6346,
+    3.0852
+   ],
+   "src": "aa_site.py muzzle (rest elevation .16 rad)"
+  },
+  "pt_mz2": {
+   "v": [
+    -0.47,
+    1.8912,
+    3.0438
+   ],
+   "src": "aa_site.py muzzle (rest elevation .16 rad)"
+  },
+  "pt_mz3": {
+   "v": [
+    -0.47,
+    1.6346,
+    3.0852
+   ],
+   "src": "aa_site.py muzzle (rest elevation .16 rad)"
+  },
+  "pt_eye": {
+   "v": [
+    0,
+    1.72,
+    -0.72
+   ],
+   "src": "aa_site.py gunner eye"
+  },
+  "pt_ammo": {
+   "v": [
+    2.3,
+    0.5,
+    -2.05
+   ],
+   "src": "aa_site.py ammo crates"
+  }
+ }
+}

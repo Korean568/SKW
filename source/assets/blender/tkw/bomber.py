@@ -13,7 +13,7 @@
 #   [+-25.85,.025,-8.1] (:355, red at +X) · pt_hinge_l / pt_hinge_r = door hinges.
 import os, sys, math
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from heli_808 import Part, Asset, trs, span, kf, smooth, lerp, np, PI, fbm, cellhash, sstep, mix, hexc, line_cov, text_mask, star_sd, Vector, \
+from heli_808 import realism, Part, Asset, trs, span, kf, smooth, lerp, np, PI, fbm, cellhash, sstep, mix, hexc, line_cov, text_mask, star_sd, Vector, \
     shot, E2B
 
 SKIN, INTAKE, EXHD, BAYW, BAYM, DOORIN, LIGHTR, LIGHTG, LIGHTW, MBARE, RUBBER, GLASSP = range(1, 13)
@@ -337,6 +337,7 @@ def paint(T):
     base = base * (1 - .45 * cav[:, None]); rough = rough + .1 * cav
     chip = sstep(.5, .8, T.edge * (.5 + .9 * fbm(P, 14, 3, seed=4))) * (T.m(BAYM, MBARE) | T.m(DOORIN))
     base = mix(base, np.tile(hexc('8c8d88'), (n, 1)), chip * .5); metal = np.maximum(metal, chip * .6)
+    base, rough, metal, h = realism(T, base, rough, metal, h, sk.astype(np.float32), primer='3d4044', chip_k=.6, bleach=.05, streak=.5, scratch=.5)
     emit[T.m(LIGHTR)] = (4, .2, .1); emit[T.m(LIGHTG)] = (.2, 4, .6); emit[T.m(LIGHTW)] = (4, 4, 4)
     em = emit.sum(1) > 0; base[em] = np.maximum(base[em], emit[em] / 6)
     T.base, T.rough, T.metal, T.height, T.emit = base, np.clip(rough, .04, 1), np.clip(metal, 0, 1), h, emit

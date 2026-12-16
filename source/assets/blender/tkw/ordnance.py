@@ -13,7 +13,7 @@
 import os, sys, math
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from heli_808 import Asset, trs, span, smooth, lerp, np, PI, fbm, cellhash, sstep, mix, hexc, plane_lines, rivet_rows, \
+from heli_808 import realism, Asset, trs, span, smooth, lerp, np, PI, fbm, cellhash, sstep, mix, hexc, plane_lines, rivet_rows, \
     rect_outline, text_mask, make_emissive_material, Vector, Matrix
 
 M_BODY, M_NOSE, M_FIN, M_NOZ, M_CONDUIT, R_BODY, R_NOSE, R_FIN, R_NOZ, B_BODY, B_FIN, B_METAL, B_DARK, B_RUB, FLARE, M_CANARD = range(1, 17)
@@ -190,7 +190,8 @@ def paint(T):
     grime = (1 - T.ao) * .8 + sstep(.55, .8, fbm(P * np.array([1, 1, .25], np.float32), 6, 4)) * .2
     grime = np.clip(grime, 0, 1) * (~fl)
     base = base * (1 - .5 * grime)[:, None]; rough = np.clip(rough + .18 * grime, 0, 1)
-    T.base, T.rough, T.metal, T.height = base, rough, metal, h
+    base, rough, metal, h = realism(T, base, rough, metal, h, items.astype(np.float32), chip_k=1.0, bleach=.04, streak=.35, scratch=1.3, smudge=.6)
+    T.base, T.rough, T.metal, T.height = base, np.clip(rough, .04, 1), np.clip(metal, 0, 1), h
 
 
 if __name__ == '__main__':

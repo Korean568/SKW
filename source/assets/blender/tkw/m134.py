@@ -1,7 +1,7 @@
 # m134.py — HERO: M134 7.62 mm minigun on the heli_808 door mount (first-person gun of the TKW heli sortie).
 # games: tkw
-# budget: 15000 0.32
-# maps: 1k
+# budget: 45000 0.7
+# maps: 2k
 # Replaces mod_tkwair.js 'tka_g' (housing, origin = mount axis, +Z = muzzle side) and 'tka_gb' (6-barrel cluster).
 # Drawn today as draw('tka_g', frame(piv, dw, hu)) and draw('tka_gb', GM * trs([0,0,.1], 0, 0, ga)):
 #   origin = the mount (yaw/pitch) axis = heli PIV; 'barrels' EMPTY at [0,0,.1] rolls about +Z (identity child barrels_mesh).
@@ -28,8 +28,8 @@ for s in (1, -1):                                                     # side cov
     g.box('cover%d' % s, (s * .077, 0, -.1), (.004, .052, .12), 'housing', bevel=.0015)
     for (y, z) in ((.04, -.2), (-.04, -.2), (.04, .0), (-.04, .0)):
         g.screw('scr%d%d%d' % (s, int(y * 100), int(z * 100)), (s * .081, y, z), (s, 0, 0), .004, 'steel')
-g.lathe('nose', [(.07, .074), (.085, .074), (.09, .07), (.15, .066), (.16, .06)], 'housing', segs=28, bevel=.0012)
-g.lathe('bearing', [(.16, .062), (.175, .062)], 'steel', segs=28, bevel=.0008)
+g.lathe('nose', [(.07, .074), (.085, .074), (.09, .07), (.15, .066), (.16, .06)], 'housing', segs=48, bevel=.0012)
+g.lathe('bearing', [(.16, .062), (.175, .062)], 'steel', segs=48, bevel=.0008)
 # drive motor on the right side (-X), clamp bands
 g.lathe('motor', [(-.25, .034), (-.245, .04), (-.085, .04), (-.08, .034)], 'drive', segs=24, c=(-.105, .03), bevel=.001)
 for z in (-.22, -.12):
@@ -38,11 +38,20 @@ g.cyl('motorcable', (-.105, .07, -.24), (-.06, .095, -.3), .008, 'rubber', segs=
 # delinking feeder on the left (+X) + flexible chute stub (code chute [.09,-.02,-.1] -> [.2,-.3,-.16])
 g.box('feeder', (.1, -.01, -.08), (.028, .045, .075), 'housing', bevel=.003)
 g.box('feedlip', (.13, -.045, -.08), (.008, .012, .06), 'steel', bevel=.001)
-pts = [(.12, -.05, -.1), (.15, -.12, -.12), (.18, -.21, -.14), (.2, -.3, -.16)]
-for i in range(len(pts) - 1):                                         # chute: articulated links
+pts = [(.12 + .08 * t, -.05 - .25 * t, -.1 - .06 * t) for t in [k / 7 for k in range(8)]]   # code chute [.09,-.02,-.1] -> [.2,-.3,-.16]
+pts = [(x, y - .025 * math.sin(math.pi * k / 7), z) for k, (x, y, z) in enumerate(pts)]                    # sag between the ends
+for i in range(len(pts) - 1):                                         # flexible chute: articulated links + flanges
     a, b = pts[i], pts[i + 1]
-    g.cyl('chute%d' % i, a, b, .036, 'chute', segs=12, r1=.038, bevel=.002)
-    g.cyl('chring%d' % i, b, tuple(b[k] + (b[k] - a[k]) * .12 for k in range(3)), .041, 'chute', segs=12, bevel=.001)
+    c = tuple((a[k] + b[k]) / 2 for k in range(3)); cb = mathutils.Vector(K.g2b(c))
+    g.box('chute%d' % i, c, (.034, .02, math.dist(a, b) * .52), 'chute', bevel=.004)
+    d = mathutils.Vector(K.g2b(b)) - mathutils.Vector(K.g2b(a))       # align the link (engine +Z = Blender -Y) with the chute path
+    g.objs[-1][0].data.transform(mathutils.Matrix.Translation(cb) @ d.to_track_quat('-Y', 'Z').to_matrix().to_4x4() @ mathutils.Matrix.Translation(-cb))
+    g.cyl('chring%d' % i, b, tuple(b[k] + (b[k] - a[k]) * .1 for k in range(3)), .043, 'steel', segs=4, bevel=.001)
+for j in range(5):                                                    # 7.62 rounds visible in the feeder mouth (belt)
+    z0 = -.125 + j * .012
+    g.cyl('rnd%d' % j, (.15, -.035, z0), (.205, -.035, z0), .0045, 'brass', segs=10, r1=.0042)
+    g.cyl('rtip%d' % j, (.205, -.035, z0), (.232, -.035, z0), .0042, 'brass', segs=10, r1=.0012)
+    g.box('lnk%d' % j, (.17, -.035, z0), (.012, .0055, .0055), 'blackened', bevel=.0006)
 # ---------- spade grips + cross bar + side rails ----------
 g.box('xbar', (0, .035, -.315), (.115, .015, .045), 'housing', bevel=.003)
 for s in (1, -1):
@@ -73,14 +82,40 @@ B = dict(node='barrels')
 g.pivot('barrels', (0, 0, .1))
 for i in range(6):
     a = i / 6 * 2 * PI; x, y = math.cos(a) * .038, math.sin(a) * .038
-    g.lathe('bar%d' % i, [(.08, .0115), (.5, .0115), (.505, .0105), (.72, .0105)], 'barrel', segs=10, c=(x, y), bevel=.0004, cap=True, **B)
-    g.cyl('bore%d' % i, (x, y, .719), (x, y, .7215), .0045, 'blackened', segs=8, **B)
-g.lathe('hub', [(.075, .06), (.085, .062), (.14, .062), (.15, .05)], 'housing', segs=28, bevel=.0012, **B)
-g.lathe('clamp1', [(.375, .056), (.41, .056)], 'housing', segs=28, bevel=.0012, **B)
-g.lathe('clamp2', [(.68, .053), (.705, .053)], 'housing', segs=28, bevel=.001, **B)
+    g.lathe('bar%d' % i, [(.08, .0115), (.5, .0115), (.505, .0105), (.72, .0105)], 'barrel', segs=20, c=(x, y), bevel=.0004, cap=True, **B)
+    g.cyl('bore%d' % i, (x, y, .719), (x, y, .7215), .0045, 'blackened', segs=12, **B)
+    g.lathe('crown%d' % i, [(.705, .0118), (.712, .0122), (.719, .0118)], 'barrel', segs=20, c=(x, y), bevel=.0003, **B)   # muzzle crown ring
+    for zz in (.2, .3): g.lathe('bfl%d%d' % (i, int(zz * 10)), [(zz, .0122), (zz + .012, .0122)], 'barrel', segs=20, c=(x, y), bevel=.0003, **B)   # barrel locking lugs
+g.lathe('hub', [(.075, .06), (.085, .062), (.14, .062), (.15, .05)], 'housing', segs=48, bevel=.0012, **B)
+g.lathe('clamp1', [(.375, .056), (.41, .056)], 'housing', segs=48, bevel=.0012, **B)
+g.lathe('clamp2', [(.68, .053), (.705, .053)], 'housing', segs=48, bevel=.001, **B)
 for i in range(6):                                                    # clamp bolts
     a = (i + .5) / 6 * 2 * PI
     g.screw('cb%d' % i, (math.cos(a) * .056, math.sin(a) * .056, .392), (math.cos(a), math.sin(a), 0), .004, 'steel', **B)
+
+# ---------- secondary detail (QUALITY.md §1): connectors, gear cover, ejection chute, data plate, latches, screws ----------
+g.lathe('gearcov', [(-.29, .0), (-.288, .03), (-.275, .046), (-.255, .05)], 'housing', segs=40, c=(-.105, .03), bevel=.0008)   # motor gear cover
+for k in range(6):
+    a = k / 6 * 2 * PI
+    g.screw('gcs%d' % k, (-.105 + math.cos(a) * .036, .03 + math.sin(a) * .036, -.29), (0, 0, -1), .0035, 'steel')
+for j, (cy, cz) in enumerate(((.05, -.27), (.06, -.215))):            # MIL connector plugs on the control box (knurled shells)
+    g.cyl('conn%d' % j, (-.074, cy, cz), (-.1, cy, cz), .011, 'steel', segs=20)
+    g.cyl('connk%d' % j, (-.1, cy, cz), (-.118, cy, cz), .013, 'blackened', segs=24)
+    g.cyl('conncab%d' % j, (-.118, cy, cz), (-.14, cy - .01, cz - .03), .007, 'rubber', segs=10)
+g.box('ejport', (-.02, -.085, -.03), (.03, .016, .05), 'housing', bevel=.002)          # spent-case ejection chute (down)
+g.box('ejmouth', (-.02, -.103, -.03), (.024, .004, .042), 'blackened', bevel=.0008)
+g.box('dataplate', (.0782, .028, -.16), (.0012, .022, .04), 'steel', bevel=.0005)     # data plate on the left cover
+for (y, z) in ((.045, -.195), (.011, -.195), (.045, -.125), (.011, -.125)):
+    g.screw('dps%d%d' % (int(y * 1000), int(-z * 1000)), (.0795, y, z), (1, 0, 0), .0018, 'steel')
+for s_ in (1, -1):                                                    # cover latches
+    g.box('latch%d' % s_, (s_ * .079, -.045, -.04), (.004, .008, .018), 'steel', bevel=.001)
+    g.cyl('latchp%d' % s_, (s_ * .081, -.045, -.055), (s_ * .081, -.045, -.025), .003, 'steel', segs=8)
+for k in range(10):                                                   # screw row along the top seam
+    g.screw('tops%d' % k, (.0, .089, -.23 + k * .03), (0, 1, 0), .0028, 'steel')
+for s_ in (1, -1):                                                    # spade-grip frames + trigger guards
+    g.cyl('gframe%d' % s_, (s_ * .1, .02, -.315), (s_ * .1, -.07, -.34), .007, 'housing', segs=10)
+    g.ring('tguard%d' % s_, (s_ * .093, .085, -.33), 'x', .016, .0022, 'housing', segs=16, rsegs=6)
+g.box('safetyplate', (0, .052, -.32), (.022, .003, .014), 'paint_blk', bevel=.0006)
 
 g.anchor('mz', (0, 0, .74))
 g.anchor('eye', (0, .36, -.66))

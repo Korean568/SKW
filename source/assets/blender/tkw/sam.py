@@ -13,7 +13,7 @@
 import os, sys, math
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from heli_808 import Asset, trs, span, smooth, lerp, np, PI, fbm, cellhash, sstep, mix, hexc, plane_lines, rivet_rows, \
+from heli_808 import realism, Asset, trs, span, smooth, lerp, np, PI, fbm, cellhash, sstep, mix, hexc, plane_lines, rivet_rows, \
     rect_outline, text_mask, weather, Vector, Matrix
 
 HULL, CAB, GLASS, MDARK, MBARE, RUBBER, HUBC, CAN, CANEND, LIGHTW, LIGHTA, EXH, GRILLE, PLATE, STEP = range(1, 16)
@@ -197,6 +197,7 @@ def paint(T):
                                  oil_band=(1.0, 1.6), dust_y=(1.3, 0.0), chip_k=.8, soot_len=1.6)
     mud = sstep(1.0, .2, y) * (.6 + .4 * fbm(P, 2.2, 3, seed=9)) * T.m(HULL, MDARK, RUBBER, HUBC, CAB)
     base = mix(base, np.tile(hexc('4d4234'), (n, 1)), np.clip(mud * .55, 0, .7)); rough = np.clip(rough + mud * .2, 0, 1)
+    base, rough, metal, h = realism(T, base, rough, metal, h, T.m(HULL, CAB, CAN, MDARK, HUBC, STEP).astype(np.float32), chip_k=.9, bleach=.1, mud_y=1.3, mud_k=1.2)
     gl = T.m(GLASS); base[gl] = hexc('0c1114'); rough[gl] = .06; metal[gl] = 0
     T.base, T.rough, T.metal, T.height = base, np.clip(rough, .04, 1), np.clip(metal, 0, 1), h
 
