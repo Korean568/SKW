@@ -1,6 +1,6 @@
 # base_props.py — TKW night-base props (mod_tkwmap.js build(): crate(), drum(), sandbags(), the generator box): 1k maps.
 # games: tkw
-# budget: 18000 0.5
+# budget: 20000 0.6
 # maps: 1k
 # Nodes (EMPTY at the placement origin = footprint centre on the ground, + mesh child '<node>_mesh'; +Z = front):
 #   crate       1.2 m wooden crate (code crate(x, z, s, h=s, yaw)): place at (x, 0, z), rotation.y = yaw, uniform scale s/1.2
@@ -72,14 +72,16 @@ def split_keep(g, mats):
             kill = [f for f in bm.faces if (f.material_index in idx) == drop_kept]
             bmesh.ops.delete(bm, geom=kill, context='FACES')
             bm.to_mesh(o.data); bm.free(); o.data.update()
-        out.append((cp, ob))
+        nm = ob.name
+        if len(ob.data.polygons) == 0: ob.name = '__empty_' + nm          # keep-only node: invisible to unwrap / bake
+        out.append((cp, ob, nm))
     return out
 
 
 def rejoin(kept):
-    for cp, ob in kept:
+    for cp, ob, nm in kept:
         if len(ob.data.polygons) == 0:                 # the node had only keep faces: the copy becomes the node mesh
-            nm = ob.name; dn = ob.data.name; par = ob.parent
+            dn = ob.data.name; par = ob.parent
             me = ob.data; bpy.data.objects.remove(ob); bpy.data.meshes.remove(me)
             cp.name = nm; cp.data.name = dn; cp.parent = par
             continue
@@ -243,6 +245,19 @@ def run(g, bake_kw=None, keep=(), custom=None, post=None, lod=None, turntable_kw
     print('SKW3_STATS ' + json.dumps(st), flush=True)
     K.log('DONE', g.id, st['tris'], 'tris', st['seconds'], 's')
     return st
+
+
+def lights_at(g, pts, energy=150, col=(1, .85, .65)):
+    """review helper: point lights at engine points; returns an undo() for closeups()"""
+    def pre():
+        obs = []
+        for p in pts:
+            ld = bpy.data.lights.new('__pl', 'POINT'); ld.energy = energy; ld.color = col; ld.shadow_soft_size = .3
+            o = bpy.data.objects.new('__pl', ld); g.scene.collection.objects.link(o); o.location = K.g2b(p); obs.append(o)
+        def undo():
+            for o in obs: bpy.data.objects.remove(o)
+        return undo
+    return pre
 
 
 def closeups(g, shots, size=512, spp=40, sun=(.45, .75, .5)):
@@ -433,6 +448,10 @@ def layered_recipe(mat, R, mask_img, uvname='UVMap', scale=1.0):
         cn = nb.noise(mp_.outputs['Vector'], fq, 3, .5, dist=.35)
         cm = nb.smooth(cn, lo, hi)
         col = nb.mixc(cm, col, nb.mixc(1.0, nb.rgb(cc_), nb.comb(tone, tone, tone), 'MULTIPLY'))
+    if R.get('vgrad'):                                     # vertical colour gradient (object z): e.g. red-pine bark grey below, orange above
+        z0, z1, c2 = R['vgrad']
+        vg = nb.smooth(nb.add(PZ, nb.mul(nb.sub(nm, .5), (z1 - z0) * .5)), z0, z1)
+        col = nb.mixc(vg, col, nb.mixc(1.0, nb.rgb(c2), nb.comb(tone, tone, tone), 'MULTIPLY'))
     if R.get('belly'):                                     # two-tone: light underside on down-facing faces
         bm_ = nb.smooth(nz, -.25, -.6)
         col = nb.mixc(bm_, col, nb.mixc(1.0, nb.rgb(R['belly']), nb.comb(tone, tone, tone), 'MULTIPLY'))
@@ -499,6 +518,15 @@ def layered_recipe(mat, R, mask_img, uvname='UVMap', scale=1.0):
     elif kind == 'blotch':
         bl = nb.noise(co, 6 * S, 3, .5)
         col = nb.mixc(nb.mul(nb.smooth(bl, .45, .65), .35), col, nb.rgb((c[0] * 1.35, c[1] * 1.35, c[2] * 1.3)))
+    elif kind == 'bark':                                  # furrowed plates, elongated vertically (object z)
+        bc = nb.coord((1.0, 1.0, .35))
+        f1 = nb.voronoi(bc, R.get('bf', 9.0), 'DISTANCE_TO_EDGE')
+        fur = nb.smooth(f1, .0, .12)
+        fl = nb.noise(bc, 30, 4, .6)
+        height = nb.add(height, nb.add(nb.mul(fur, .9), nb.mul(fl, .25)))
+        col = nb.mixc(nb.mul(nb.sub(1.0, fur), .75), col, nb.rgb((c[0] * .3, c[1] * .28, c[2] * .26)))
+        col = nb.mixc(nb.mul(nb.smooth(fl, .55, .75), .4), col, nb.rgb((c[0] * 1.4, c[1] * 1.3, c[2] * 1.2)))
+        rough = nb.add(rough, nb.mul(nb.sub(1.0, fur), .08))
     elif kind == 'needles':
         height = nb.add(height, nb.mul(nb.noise(nb.coord((1, 1, .2)), 300, 2, .5), .4))
     # ---------- aircraft panel seams + rivet rows (engine z frames, engine y stringers)
@@ -621,24 +649,24 @@ def crate(g, node, y0=0.0, s=1.2, h=1.2, k=0):
             j = (i * 7 + side * 3 + k) % 5 * .002
             if side == 0: bx(g, 'bd', -hs + e, ya, hs - e, hs - e, yb, hs + j * 0, 'crate_wood', node=node, bevel=.003)
             if side == 1: bx(g, 'bd', -hs + e, ya, -hs, hs - e, yb, -hs + e, 'crate_wood', node=node, bevel=.003)
-            if side == 2: bx(g, 'bd', hs - e, ya, -hs + e, hs, yb, hs - e, 'crate_wood', node=node, bevel=.003)
-            if side == 3: bx(g, 'bd', -hs, ya, -hs + e, -hs + e, yb, hs - e, 'crate_wood', node=node, bevel=.003)
+            if side == 2: bx(g, 'bd', hs - e, ya, -hs + e, hs, yb, hs - e, 'crate_wood_z', node=node, bevel=.003)
+            if side == 3: bx(g, 'bd', -hs, ya, -hs + e, -hs + e, yb, hs - e, 'crate_wood_z', node=node, bevel=.003)
     for i in range(5):                       # lid boards (along Z)
         w = (s - 2 * e) / 5
         xa = -hs + e + i * w + .0025
-        bx(g, 'lid', xa, y0 + h - .015 - e, -hs + e, xa + w - .005, y0 + h, hs - e, 'crate_wood', node=node, bevel=.003)
+        bx(g, 'lid', xa, y0 + h - .015 - e, -hs + e, xa + w - .005, y0 + h, hs - e, 'crate_wood_z', node=node, bevel=.003)
     t = .024                                 # battens: vertical corners, top/bottom rails, darker middle band (code 45-55 %)
     for sx in (-1, 1):
         for sz in (-1, 1):
-            bx(g, 'post', sx * (hs - .09), y0, sz * hs, sx * (hs + t), y0 + h, sz * (hs + t), 'crate_wood', node=node, bevel=.005)
-            bx(g, 'post', sx * hs, y0, sz * (hs - .09), sx * (hs + t), y0 + h, sz * hs, 'crate_wood', node=node, bevel=.005)
+            bx(g, 'post', sx * (hs - .09), y0, sz * hs, sx * (hs + t), y0 + h, sz * (hs + t), 'crate_wood_y', node=node, bevel=.005)
+            bx(g, 'post', sx * hs, y0, sz * (hs - .09), sx * (hs + t), y0 + h, sz * hs, 'crate_wood_y', node=node, bevel=.005)
     for (ya, yb, m) in ((y0, y0 + .085, 'crate_wood'), (y0 + h - .085, y0 + h, 'crate_wood'), (y0 + h * .45, y0 + h * .55, 'crate_band')):
         bx(g, 'rail', -hs + .09, ya, hs, hs - .09, yb, hs + t, m, node=node, bevel=.004)
         bx(g, 'rail', -hs + .09, ya, -hs - t, hs - .09, yb, -hs, m, node=node, bevel=.004)
         bx(g, 'rail', hs, ya, -hs + .09, hs + t, yb, hs - .09, m, node=node, bevel=.004)
         bx(g, 'rail', -hs - t, ya, -hs + .09, -hs, yb, hs - .09, m, node=node, bevel=.004)
     for xx in (-.33, .33):                   # lid battens
-        bx(g, 'lidb', xx - .045, y0 + h, -hs + .02, xx + .045, y0 + h + .022, hs - .02, 'crate_wood', node=node, bevel=.004)
+        bx(g, 'lidb', xx - .045, y0 + h, -hs + .02, xx + .045, y0 + h + .022, hs - .02, 'crate_wood_z', node=node, bevel=.004)
     for sx in (-1, 1):                       # rope handles through wooden cleats on the X sides
         x = sx * (hs + t)
         bx(g, 'cleat', x - (0 if sx > 0 else .03), y0 + h * .66, -.2, x + (.03 if sx > 0 else 0), y0 + h * .66 + .05, -.12, 'crate_wood', node=node, bevel=.004)
@@ -756,23 +784,41 @@ def generator(g, node='generator'):
 
 def build():
     g = K.Kit('base_props')
-    g.define('crate_wood', 'wood', c=(.25, .155, .075), r=.72, wc=(.36, .25, .14), wa=.5, g=.75, mb=.35)
+    WD = dict(c=(.1, .1, .06), r=.74, wc=(.3, .22, .13), wr=.82, wa=.75, g=.8, mb=.35, pc=(.24, .17, .09), hv=.18, st=.5, stc=(.04, .035, .025),
+              dust=.45, mud=.5, mh=.35, sun=.25)
+    g.define('crate_wood', 'wood', grain='x', **WD)                              # olive-painted ammunition boxes, paint worn to the wood
+    g.define('crate_wood_z', 'wood', grain='z', **WD)
+    g.define('crate_wood_y', 'wood', grain='y', **WD)
     g.define('crate_in', 'wood', c=(.05, .035, .02), r=.85, wa=0, g=.9, mb=.1)
-    g.define('crate_band', 'wood', c=(.11, .07, .035), r=.7, wc=(.2, .13, .07), wa=.4, g=.8, mb=.3)
-    g.define('steel_cap', 'painted_steel', c=(.07, .072, .07), r=.5, wa=.8, g=.7)
-    g.define('rope', 'canvas', c=(.2, .17, .11), r=.92, wa=.1, g=.6, mb=.6)
-    g.define('drum_olive', 'painted_steel', c=(.07, .085, .045), r=.5, wa=.55, g=.75, mb=.12)
-    g.define('drum_rust', 'corrugated', c=(.12, .065, .03), r=.75, m=.2, wc=(.2, .1, .045), wr=.9, wm=0.0, wa=.5, g=1.0, mb=.25)
-    g.define('sandbag', 'canvas', c=(.24, .2, .125), r=.93, wc=(.3, .26, .17), wa=.3, g=.85, mb=.55)
-    g.define('gen_paint', 'painted_steel', c=(.06, .075, .045), r=.55, wa=.7, g=.8, mb=.12)
-    g.define('gen_dark', 'painted_steel', c=(.025, .028, .025), r=.6, wa=.6, g=.85, mb=.1)
-    g.define('exhaust', 'corrugated', c=(.1, .06, .035), r=.8, m=.3, wc=(.16, .08, .04), wm=0.0, wa=.4, g=1.0, mb=.2)
+    g.define('crate_band', 'wood', c=(.05, .05, .03), r=.7, wc=(.25, .18, .1), wa=.6, g=.8, mb=.3, grain='x', pc=(.2, .14, .08))
+    g.define('steel_cap', 'painted_steel', c=(.05, .052, .05), r=.5, wc=(.35, .33, .3), wa=.85, g=.75, kind='rust', st=.4, stc=(.1, .05, .02))
+    g.define('rope', 'canvas', c=(.2, .17, .11), r=.92, wa=.1, g=.6, mb=.6, st=0)
+    g.define('drum_olive', 'painted_steel', c=(.05, .06, .032), r=.52, wc=(.32, .3, .27), wa=.7, g=.8, mb=.12, pc=(.18, .07, .035),
+             st=.55, stc=(.03, .025, .02), oil=.55, mud=.5, mh=.25, dust=.4, hv=.18, sun=.3)
+    g.define('drum_rust', 'corrugated', c=(.1, .055, .028), r=.78, m=.25, wc=(.22, .11, .05), wr=.9, wm=0.0, wa=.6, g=1.0, mb=.3,
+             st=.6, stc=(.06, .025, .01), oil=.3, mud=.5, mh=.25, hv=.25)
+    g.define('sandbag', 'canvas', c=(.2, .17, .105), r=.94, wc=(.28, .24, .16), wa=.3, g=.9, mb=.55, mud=.8, mh=.22, dust=.6, hv=.22,
+             st=.3, stc=(.08, .065, .045), sun=.25)
+    g.define('gen_paint', 'painted_steel', c=(.045, .055, .032), r=.55, wc=(.34, .33, .3), wa=.75, g=.85, mb=.12, pc=(.17, .07, .03),
+             st=.7, stc=(.025, .02, .016), oil=.5, mud=.55, mh=.5, dust=.4, hv=.15, patch=.6, patch_f=1.0, sun=.3)
+    g.define('gen_dark', 'painted_steel', c=(.022, .024, .022), r=.6, wc=(.3, .3, .3), wa=.6, g=.9, mb=.1, oil=.6, st=.5)
+    g.define('exhaust', 'corrugated', c=(.06, .04, .028), r=.8, m=.3, wc=(.16, .08, .04), wm=0.0, wa=.4, g=1.0, mb=.2, gc=(.008, .008, .008),
+             st=.6, stc=(.01, .01, .01))
     g.define('gauge_face', 'whitepl', c=(.55, .55, .5), r=.25)
     for n in ('crate', 'drum', 'drum_rust', 'sandbag', 'sandbag_b', 'generator'): g.pivot(n, (0, 0, 0))
     crate(g, 'crate')
     drum(g, 'drum', 'drum_olive'); drum(g, 'drum_rust', 'drum_rust')
     sandbag(g, 'sandbag', 0); sandbag(g, 'sandbag_b', 1)
     generator(g)
+    t3, a3 = text_img('st_crate', ['탄약 7.62', '1-24-37'], px=48)
+    decal(g, 'crate_wood', t3, (0, .78, .625), (1, 0, 0), (0, 1, 0), .62, .62 / a3, col=(.62, .6, .5), node='crate', depth=.04, wear=.5)
+    t4, a4 = text_img('st_crate2', ['중량 38kg'], px=48)
+    decal(g, 'crate_wood_z', t4, (.625, .3, 0), (0, 0, -1), (0, 1, 0), .5, .5 / a4, col=(.62, .6, .5), node='crate', depth=.04, wear=.5)
+    t5, a5 = text_img('st_drum', ['디젤유', '200L'], px=48)
+    for nd, m_ in (('drum', 'drum_olive'), ('drum_rust', 'drum_rust')):
+        decal(g, m_, t5, (0, .45, .29), (1, 0, 0), (0, 1, 0), .34, .34 / a5, col=(.66, .6, .3), node=nd, depth=.12, wear=.55)
+    t6, a6 = text_img('st_plate', ['발전기 30kW', '제조 1987'], px=40, stencil=False)
+    decal(g, 'steel_cap', t6, (0, 2.06, 1.501), (1, 0, 0), (0, 1, 0), .5, .5 / a6, col=(.02, .02, .02), node='generator', depth=.01, wear=.3)
     t1, a1 = text_img('st_gen', ['위험 고압', 'DANGER 380V'], px=48)
     decal(g, 'gen_paint', t1, (1.47, 1.95, .68), (0, 0, -1), (0, 1, 0), .9, .9 / a1, col=(.72, .62, .1), node='generator')
     decal(g, 'gen_dark', None, (0, .3, 1.47), (-1, 0, 0), (0, 1, 0), 2.3, .2, col=(.75, .55, .05), kind='stripes', n=16, node='generator')

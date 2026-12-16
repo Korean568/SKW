@@ -1,7 +1,7 @@
-# base_lamp.py — TKW night-base street lamp (mod_tkwmap.js lampPost(x, z, {h})): 6 m and 4 m poles, 1k maps.
+# base_lamp.py — TKW night-base street lamp (mod_tkwmap.js lampPost(x, z, {h})): 6 m and 4 m poles, 512 maps.
 # games: tkw
-# budget: 5000 0.2
-# maps: 1k
+# budget: 6000 0.3
+# maps: 512
 # Nodes (EMPTY at the pole foot = code (x, 0, z), mesh child '<node>_mesh'; no yaw: the arm points +X like the code):
 #   lamp6   pole r .07 to 6 m, outreach arm to +X, sodium luminaire  (code lampPost default h 6)
 #   lamp4   the same on a 4 m pole (code lampPost(..., {h: 4}) at the HQ entrance)
@@ -74,15 +74,19 @@ def _xloft(rows, closed=True):
 
 
 g = K.Kit('base_lamp')
-g.define('pole_paint', 'painted_steel', c=(.11, .12, .105), r=.55, wa=.65, g=.85, mb=.12)
-g.define('pole_dark', 'painted_steel', c=(.04, .042, .04), r=.6, wa=.5, g=.85, mb=.1)
-g.define('lamp_housing', 'painted_steel', c=(.16, .165, .16), r=.45, wa=.5, g=.7, mb=.08)
-g.define('footing', 'concrete', c=(.26, .25, .23))
+g.define('pole_paint', 'painted_steel', c=(.09, .1, .085), r=.55, wc=(.2, .1, .045), wr=.85, wm=0.0, wa=.7, g=.9, mb=.12, kind='rust',
+         st=.7, stc=(.1, .045, .02), mud=.6, mh=.6, hv=.15, pc=(.17, .07, .03))
+g.define('pole_dark', 'painted_steel', c=(.035, .037, .035), r=.6, wc=(.22, .1, .045), wa=.6, g=.9, mb=.1, kind='rust', st=.6)
+g.define('lamp_housing', 'painted_steel', c=(.13, .135, .13), r=.45, wc=(.35, .34, .32), wa=.55, g=.75, mb=.08, st=.6, stc=(.05, .045, .04))
+g.define('footing', 'concrete', c=(.26, .25, .23), mud=.8, mh=.15, st=.4)
 g.define('lamp_glow', 'emissive', c=(1.0, .62, .3), e=6.0)
 g.define('lamp_lens', 'emissive', c=(0, 0, 0), e=0.0)
 for nd, h in (('lamp6', 6.0), ('lamp4', 4.0)):
     g.pivot(nd, (0, 0, 0))
     lamp(g, nd, h)
+tn, an = A.text_img('lamp_num', ['17'], px=48, stencil=False)
+for nd, h in (('lamp6', 6.0), ('lamp4', 4.0)):
+    A.decal(g, 'pole_paint', tn, (0, 1.8, .074), (1, 0, 0), (0, 1, 0), .09 * an, .09, col=(.65, .62, .5), depth=.02, wear=.4, node=nd)
 g.anchor('light6', (.46, 5.7, 0))
 g.anchor('light4', (.46, 3.7, 0))
 g.finish()

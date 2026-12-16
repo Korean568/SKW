@@ -516,12 +516,17 @@ def build():
         def undo(): d.location.y -= 1.45
         return undo
 
+    def open_door_lit():
+        u1 = open_door(); u2 = A.lights_at(g, [(0, 2.6, 2.0), (0, 2.6, -2.5)], energy=60)()
+        def undo(): u1(); u2()
+        return undo
+
     V = [Vector((-1.0, -.85, .32)), Vector((1.0, -.6, .45)), Vector((-.7, .9, .25)), Vector((.15, -1.0, .9))]
     A.run(g, bake_kw=dict(edge_r=.012, cav_d=.05, ao_d=.7, scale=.1), keep=('heli_glass', 'nav_red', 'nav_grn', 'nav_wht', 'beacon', 'land_lens'),
           custom=custom, post=post, turntable_kw=dict(views=V), before_turntable=None,
           close=[('c_nose', (0, 2.0, 7.0), (1, .35, .8), 5.0, 35), ('c_door', (1.2, 1.7, 3.2), (1, .12, .35), 4.5, 30),
                  ('c_hub', (0, 4.2, -.6), (.8, .55, .6), 4.5, 35), ('c_tail', (.3, 3.2, -13.0), (1, .25, .45), 5.0, 35),
-                 ('c_side', (0, 2.4, -2.8), (1, .06, 0.0), 30, 50), ('c_in', (.3, 1.6, 1.0), (.25, .15, 1.0), 2.6, 18, open_door)])
+                 ('c_side', (0, 2.4, -2.8), (1, .06, 0.0), 30, 50), ('c_in', (.3, 1.6, 1.0), (.25, .15, 1.0), 2.6, 18, open_door_lit)])
 
 
 def side_cowl(z): return .95

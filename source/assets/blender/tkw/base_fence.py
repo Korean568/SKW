@@ -1,7 +1,7 @@
-# base_fence.py — TKW night-base perimeter kit (mod_tkwmap.js build(): fence run(), gate, boom barrier, torn hole): 512 maps.
+# base_fence.py — TKW night-base perimeter kit (mod_tkwmap.js build(): fence run(), gate, boom barrier, torn hole): 1k maps.
 # games: tkw
-# budget: 6500 0.2
-# maps: 512
+# budget: 8000 0.4
+# maps: 1k
 # Every node is one placeable piece: EMPTY at the piece origin (on the ground) + mesh child '<node>_mesh'.  Panel frame:
 # the fence line runs along local X, the outrigger (barbed-wire arm) leans to local +Z (= the OUTSIDE of the base; the
 # code draws it outward on the N / W sides and inward on E / S — P12 picks the yaw), origin = the panel centre on the line.
@@ -15,7 +15,7 @@
 #   barrier  boom barrier: pedestal at x -3.95, rest fork at x 3.3; child node barrier_arm (pivot = hinge [-3.75, 1.015, 0],
 #            bar to x 3.6 at y .95..1.08 like code box(-3.6, .95, ..., 3.6, 1.08, ...)): rotation.z > 0 raises the tip.
 #            Place at (0, 0, -42.74).
-# Materials: base_fence_mat (baked), chainlink (alpha MASK .5, 256^2 tile = .3 m, galvanised, UV = metres / .3, double-sided),
+# Materials: base_fence_mat (baked, 1k), chainlink (alpha MASK .5, 256^2 tile = .3 m, galvanised, UV = metres / .3, double-sided),
 # barbwire (alpha MASK, crossed ribbon cards, UV u = metres / .25).
 import os, sys, math
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -196,13 +196,9 @@ def gate(g, node='gate'):
         a = k * PI / 3
         g.ring('chain', (.08 * math.cos(a) * .0, 1.05 + .03 * k, .05), 'x' if k % 2 else 'z', .022, .005, 'gate_dark', node=node, segs=8, rsegs=4)
     bx(g, 'lock', -.035, .9, .035, .035, .98, .07, 'brass_dull', node=node, bevel=.006, segs=2)
-    bx(g, 'sign', -.6, 1.75, .04, .6, 2.2, .06, 'sign_red', node=node, bevel=.004)              # red sign plate with a white star
-    pts = []
-    for k in range(10):
-        r = .16 if k % 2 == 0 else .065
-        a = PI / 2 + k * PI / 5
-        pts.append((r * math.cos(a), 1.975 + r * math.sin(a), .062))
-    g.mesh('star', [(0, 1.975, .062)] + pts, [(0, k + 1, (k + 1) % 10 + 1) for k in range(10)], 'sign_white', node=node)
+    bx(g, 'sign', -.6, 1.75, .04, .6, 2.2, .06, 'sign_red', node=node, bevel=.004)              # red sign plate: 출입금지 / 군사구역
+    for x in (-.5, .5):
+        g.cyl('sbolt', (x, 1.975, .06), (x, 1.975, .068), .012, 'gate_dark', segs=6, node=node, bevel=0)
 
 
 def barrier(g, node='barrier'):
@@ -224,22 +220,26 @@ def barrier(g, node='barrier'):
 
 
 g = K.Kit('base_fence')
-g.define('galv', 'steel', c=(.36, .37, .37), r=.5, m=.85, wc=(.5, .5, .5), wa=.3, g=.75, mb=.06)
-g.define('footing', 'concrete', c=(.24, .235, .22))
-g.define('pillar', 'concrete', c=(.27, .265, .25))
-g.define('gate_paint', 'painted_steel', c=(.07, .085, .06), r=.55, wa=.7, g=.8)
-g.define('gate_dark', 'painted_steel', c=(.035, .036, .035), r=.6, wa=.5, g=.8)
+g.define('galv', 'steel', c=(.3, .31, .31), r=.5, m=.85, wc=(.5, .5, .5), wa=.3, g=.8, mb=.06, kind='rust', st=.6, stc=(.11, .05, .02),
+         hv=.15, rv=.2)
+g.define('footing', 'concrete', c=(.24, .235, .22), mud=.8, mh=.2, st=.5)
+g.define('pillar', 'concrete', c=(.3, .29, .27), mud=.7, mh=.5, st=.8, stc=(.09, .085, .075), form=.3, patch=.5)
+g.define('gate_paint', 'painted_steel', c=(.05, .062, .04), r=.55, wc=(.3, .29, .27), wa=.75, g=.85, pc=(.17, .07, .03), st=.6, mud=.5, mh=.6)
+g.define('gate_dark', 'painted_steel', c=(.03, .031, .03), r=.6, wc=(.25, .12, .05), wa=.6, g=.9, kind='rust', st=.5)
 g.define('brass_dull', 'brass', c=(.35, .26, .12), r=.5)
-g.define('sign_red', 'paint_red', c=(.38, .025, .02), wa=.3, wc=(.35, .33, .3), g=.6)
-g.define('sign_white', 'paint_wht', c=(.62, .6, .55), g=.5)
-g.define('barrier_red', 'paint_red', c=(.45, .03, .02), wa=.35, wc=(.3, .3, .28), g=.55)
-g.define('barrier_wht', 'paint_wht', c=(.7, .69, .64), wa=.35, wc=(.3, .3, .28), g=.55)
-g.define('barrier_yel', 'painted_steel', c=(.5, .36, .04), wa=.5, g=.8)
+g.define('sign_red', 'paint_red', c=(.36, .025, .02), wa=.45, wc=(.3, .29, .26), g=.7, st=.6, sun=.35, pc=(.25, .24, .22))
+g.define('barrier_red', 'paint_red', c=(.42, .03, .02), wa=.45, wc=(.3, .3, .28), g=.65, st=.4, sun=.3, mud=.3, mh=1.0)
+g.define('barrier_wht', 'paint_wht', c=(.62, .61, .56), wa=.45, wc=(.3, .3, .28), g=.65, st=.4, sun=.2, mud=.3, mh=1.0)
+g.define('barrier_yel', 'painted_steel', c=(.45, .32, .03), wa=.6, wc=(.3, .29, .27), g=.85, st=.5, mud=.6, mh=.5)
 g.define('chainlink', 'emissive', c=(0, 0, 0), e=0)
 g.define('barbwire', 'emissive', c=(0, 0, 0), e=0)
 for nd in ('panel', 'post', 'torn', 'gate', 'barrier'): g.pivot(nd, (0, 0, 0))
 g.pivot('barrier_arm', (-3.75, 1.015, 0)); g.nest('barrier_arm', 'barrier')
 panel(g); post(g); torn(g); gate(g); barrier(g)
+ts, at = A.text_img('fence_sign', ['출입금지', '군사구역'], px=48, stencil=False)
+A.decal(g, 'sign_red', ts, (0, 1.975, .061), (1, 0, 0), (0, 1, 0), .9, .9 / at, col=(.75, .73, .66), depth=.01, wear=.4, node='gate')
+tb, ab = A.text_img('barrier_t', ['정지'], px=48, stencil=False)
+A.decal(g, 'barrier_yel', tb, (-3.95, .55, -.181), (-1, 0, 0), (0, 1, 0), .28, .28 / ab, col=(.03, .03, .03), depth=.01, wear=.4, node='barrier')
 g.finish()
 
 

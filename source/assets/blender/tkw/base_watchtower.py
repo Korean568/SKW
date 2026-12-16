@@ -1,6 +1,6 @@
 # base_watchtower.py — TKW night-base wooden watchtower with a searchlight (mod_tkwmap.js build(): tower loop, M.TOWERS): 1k maps.
 # games: tkw
-# budget: 9000 0.35
+# budget: 14000 0.5
 # maps: 1k
 # Origin = tower centre on the ground, +Y up.  Model = the (-56, -41) tower: the searchlight sits at the local +X+Z corner
 # (code o = [tx + sx*1.1, 7.75, tz + sz*1.1], sx = sz = +1 there) and the ladder on the +Z face.  Place the other towers
@@ -18,12 +18,17 @@ from base_props import K, bpy, Vector, PI, bx
 
 g = K.Kit('base_watchtower')
 W, WD = 'timber', 'timber_dark'
-g.define(W, 'wood', c=(.15, .105, .068), r=.78, wc=(.3, .26, .2), wr=.85, wa=.6, g=.85, mb=.45)
-g.define(WD, 'wood', c=(.085, .06, .04), r=.8, wc=(.22, .18, .13), wr=.85, wa=.5, g=.9, mb=.45)
-g.define('footing', 'concrete', c=(.25, .245, .23))
-g.define('iron', 'painted_steel', c=(.04, .042, .04), r=.6, wa=.6, g=.9)
-g.define('roof_rust', 'corrugated', c=(.2, .19, .17), r=.55, m=.6, wc=(.17, .075, .03), wr=.85, wm=0.0, wa=.55, g=1.0, mb=.15)
-g.define('lamp_olive', 'painted_steel', c=(.07, .08, .05), r=.5, wa=.6, g=.7)
+TW = dict(c=(.13, .11, .085), r=.8, wc=(.26, .24, .2), wr=.88, wa=.55, g=.9, mb=.5, hv=.22, st=.65, stc=(.035, .03, .025), dust=.25,
+          sun=.35, patch=.4, patch_f=1.5, rv=.12)                     # weathered grey-brown timber (silvered on the sun side)
+g.define(W, 'wood', grain='z', **TW)
+g.define('timber_x', 'wood', grain='x', **TW)
+g.define('timber_y', 'wood', grain='y', **TW)
+g.define(WD, 'wood', c=(.07, .055, .04), r=.82, wc=(.2, .17, .13), wr=.88, wa=.5, g=.95, mb=.5, grain='y', hv=.2, st=.6, stc=(.03, .025, .02))
+g.define('footing', 'concrete', c=(.25, .245, .23), mud=.8, mh=.25, st=.5)
+g.define('iron', 'painted_steel', c=(.035, .037, .035), r=.6, wc=(.25, .12, .05), wa=.7, g=.95, kind='rust', st=.6, stc=(.09, .045, .02))
+g.define('roof_rust', 'corrugated', c=(.2, .19, .17), r=.55, m=.6, wc=(.17, .075, .03), wr=.85, wm=0.0, wa=.55, g=1.0, mb=.15,
+         st=.8, stc=(.13, .055, .02), str=.85, hv=.2)
+g.define('lamp_olive', 'painted_steel', c=(.05, .06, .035), r=.5, wc=(.33, .32, .3), wa=.7, g=.75, pc=(.17, .07, .03), st=.5, sun=.3)
 g.define('spot_lens', 'emissive', c=(.85, .92, 1.0), e=8.0)
 D = dict(bevel=.006, segs=1)
 
@@ -34,7 +39,7 @@ def plank(name, p0, p1, w=.16, t=.045, mat=W):
 
 for a in (-1, 1):                               # legs on concrete footings with steel shoes
     for b in (-1, 1):
-        g.cyl('leg', (a * 1.3, .3, b * 1.3), (a * 1.3, 6.0, b * 1.3), .1, W, segs=10, bevel=.006, r1=.082)
+        g.cyl('leg', (a * 1.3, .3, b * 1.3), (a * 1.3, 6.0, b * 1.3), .1, 'timber_y', segs=12, bevel=.006, r1=.082)
         bx(g, 'foot', a * 1.3 - .22, -.05, b * 1.3 - .22, a * 1.3 + .22, .22, b * 1.3 + .22, 'footing', bevel=.02, segs=2)
         bx(g, 'shoe', a * 1.3 - .13, .22, b * 1.3 - .13, a * 1.3 + .13, .42, b * 1.3 + .13, 'iron', bevel=.006)
         for k in range(2):
@@ -46,18 +51,18 @@ for y0, y1 in ((.55, 3.1), (3.1, 5.8)):         # X bracing on the -Z, +X, -X fa
         plank('brace', (1.39 + o, y0, s0 * 1.3), (1.39 + o, y1, s1 * 1.3))
         plank('brace', (-1.39 - o, y0, s0 * 1.3), (-1.39 - o, y1, s1 * 1.3))
 for y in (.55, 3.1, 5.8):                       # girts
-    bx(g, 'girt', -1.44, y - .08, -1.44, 1.44, y + .08, -1.37, W, **D); bx(g, 'girt', -1.44, y - .08, 1.37, 1.44, y + .08, 1.44, W, **D)
+    bx(g, 'girt', -1.44, y - .08, -1.44, 1.44, y + .08, -1.37, 'timber_x', **D); bx(g, 'girt', -1.44, y - .08, 1.37, 1.44, y + .08, 1.44, 'timber_x', **D)
     bx(g, 'girt', -1.44, y - .08, -1.37, -1.37, y + .08, 1.37, W, **D); bx(g, 'girt', 1.37, y - .08, -1.37, 1.44, y + .08, 1.37, W, **D)
 for x in (-1.3, 0, 1.3):                        # deck joists + planks (code box +-1.7, 6..6.18)
     bx(g, 'joist', x - .07, 5.88, -1.72, x + .07, 6.06, 1.72, WD, **D)
 for k in range(17):
     z = -1.7 + k * .2
-    bx(g, 'deck', -1.72, 6.06, z + .006, 1.72, 6.18, z + .194, W, bevel=.005, segs=1)
+    bx(g, 'deck', -1.72, 6.06, z + .006, 1.72, 6.18, z + .194, 'timber_x', bevel=.005, segs=1)
 bx(g, 'hatch', .25, 6.18, .95, .95, 6.195, 1.62, 'iron', bevel=.003)
 for (x0, z0, x1, z1) in ((-1.7, -1.7, 1.7, -1.6), (-1.7, 1.6, 1.7, 1.7), (-1.7, -1.6, -1.6, 1.6), (1.6, -1.6, 1.7, 1.6)):
     for k in range(4):                          # parapet boards 6.18..7.15 + top rail
         y = 6.2 + k * .235
-        bx(g, 'board', x0, y + .008, z0, x1, y + .228, z1, W, bevel=.005, segs=1)
+        bx(g, 'board', x0, y + .008, z0, x1, y + .228, z1, 'timber_x' if x1 - x0 > 1 else W, bevel=.005, segs=1)
     thin_x = x1 - x0 < .2
     bx(g, 'toprail', x0 - (.025 if thin_x else 0), 7.1, z0 - (0 if thin_x else .025), x1 + (.025 if thin_x else 0), 7.17, z1 + (0 if thin_x else .025), WD, **D)
 for a in (-1, 1):                               # corner posts to the roof + knee braces
@@ -104,7 +109,7 @@ def roof():
 
 roof()
 for x in (-.22, .22):                           # ladder on the +Z face (code rungs at x +-.2, z 1.35)
-    bx(g, 'lrail', x - .035, 0, 1.47, x + .035, 6.22, 1.55, W, **D)
+    bx(g, 'lrail', x - .035, 0, 1.47, x + .035, 6.22, 1.55, 'timber_y', **D)
 for k in range(12):
     g.cyl('rung', (-.21, .32 + k * .5, 1.51), (.21, .32 + k * .5, 1.51), .022, WD, segs=6, bevel=0)
 g.cyl('spole', (1.1, 6.18, 1.1), (1.1, 7.5, 1.1), .075, 'iron', segs=10, bevel=.004)        # searchlight pole + cable + box
@@ -134,6 +139,10 @@ for z in (-.12, .12):
 for k in range(4):
     bx(g, 'vent', O[0] - .16, O[1] - .15 + k * .09, O[2] - .318, O[0] + .16, O[1] - .13 + k * .09, O[2] - .305, 'iron', node=HEAD, bevel=0)
 g.define('sandbag', 'canvas', c=(.24, .2, .125), r=.93, wa=.3, g=.85, mb=.55)
+tn, an = A.text_img('tw_num', ['감시초소 2'], px=48)
+A.decal(g, 'timber_x', tn, (0, 6.55, -1.705), (-1, 0, 0), (0, 1, 0), .9, .9 / an, col=(.62, .6, .52), depth=.03, wear=.5)
+td, ad = A.text_img('tw_dng', ['위험', 'DANGER'], px=48)
+A.decal(g, 'lamp_olive', td, (1.585, 6.66, .965), (0, 0, -1), (0, 1, 0), .2, .2 / ad, col=(.7, .55, .08), depth=.01, wear=.3)
 g.anchor('spot', O)
 g.anchor('guard', (-.3, 6.18, -.3))
 g.finish()
