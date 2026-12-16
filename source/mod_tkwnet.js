@@ -236,7 +236,7 @@
       sm(P.p, m.p, dt, 12); P.yaw = lerpA(P.yaw, m.yaw, min(1, dt * 14));
       const f = [sin(m.yaw) * cos(m.pit), sin(m.pit), cos(m.yaw) * cos(m.pit)], e = [P.p[0], P.p[1] + 1.5, P.p[2]], fr = m.fire, ad = m.f & 8, cr = m.f & 128;
       P.gun = AVG[m.x[1]] ?? 0; P.vis = true; P.dead = m.down;
-      P.pose = m.down ? 'dead' : fr ? 'fire' : ad ? 'aim' : cr ? 'crouch' : m.f & 16 ? 'run' : m.mv ? 'walk' : 'stand';
+      P.pose = m.down ? 'dead' : cr && m.f & 16 ? 'slide' : fr ? 'fire' : ad ? 'aim' : cr ? 'crouch' : m.f & 16 ? 'run' : m.mv ? 'walk' : 'stand';
       P.aim = !m.down && (fr || ad) ? [e[0] + f[0] * 20, e[1] + f[1] * 20, e[2] + f[2] * 20] : null; P.look = m.down ? null : [e[0] + f[0] * 5, e[1] + f[1] * 5, e[2] + f[2] * 5];
       const ds = (m.shots - P._sh) & 255; P._sh = m.shots;
       if (ds > 0 && ds < 64 && !m.down && P._ok && G.fx) for (let k = 0; k < min(4, ds); k++) try {
