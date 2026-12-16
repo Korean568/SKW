@@ -1,0 +1,5 @@
+#!/bin/bash
+# both heavy slots (multi-page suites: verify_tkw_online, verify_online, verify_campaign, full G-VIS matrix): hx <cmd...>
+L=/tmp/claude-0/-home-user-SKW/7742648a-7a7c-5efd-b5e7-4c312f4bed53/scratchpad/three/locks; mkdir -p $L
+echo "$(date +%F_%T) ${PKG:-?} hx $*" >> $L/queue.log
+exec flock $L/heavy-a.lock flock $L/heavy-b.lock "$@"
