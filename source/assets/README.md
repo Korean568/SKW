@@ -20,17 +20,23 @@ tex/<game>/<name>_{c,orm}.webp   tileables: BaseColor (sRGB) + ORM (R occlusion,
 source $S/bin/env.sh                       # puts h, hx on PATH; S = shared scratch
 node source/assets/make.js common/k2       # one script (also: k2, common, all, tex)
 node source/assets/make.js all --turntable # every script + tileables; review shots -> $S/shots/assets/<name>_{0..3}.png
-node source/assets/make.js common/k5 --fast --keep   # quick geometry check (256² maps, 1-4 spp), keep the raw Blender glb
+node source/assets/make.js common/k5 --fast --keep   # quick geometry check (256² maps, 1-4 spp), keep the raw Blender glb;
+                                           # --fast writes ONLY to $S/tmp/make3/fast/{glb,tex,shots}/ (never the committed glb/tex or $S/shots/assets)
 node source/assets/check.js                # all assets; exit 1 on any FAIL
 node source/assets/check.js common/k2      # just one
 ```
 
 - Blender: `PYTHONPATH=$S/pydeps312 h blender -b --factory-startup --python-use-system-env --python <script> -- <tmpdir> [--turntable <dir>] [--fast]`
   (make.js does this; `SKW3_NOLOCK=1` skips `h`, `SKW3_PYDEPS` overrides the numpy path).
-- gltf-transform is resolved from `$GLTF_TRANSFORM`, `tools/node_modules/.bin`, `$S/node_modules/.bin`, then `PATH`:
-  `optimize --compress meshopt --texture-compress webp --texture-size <maps> --simplify false --join false --flatten false
-  --instance false --palette false --prune false`. **`--prune false` is required**: optimize's prune runs with
-  `keepLeaves: false` and deletes the `pt_*` empties.
+- gltf-transform is resolved from `$GLTF_TRANSFORM`, `tools/node_modules/.bin`, `$S/node_modules/.bin`, then `PATH`
+  (`@gltf-transform/{core,extensions,functions}` and `meshoptimizer` from `NODE_PATH` or next to that CLI). Two stages:
+  1. `optimize --compress false --texture-compress webp --texture-size <maps> --simplify false --join false --flatten false
+     --instance false --palette false --prune false` (dedup, weld, WebP, resize). **`--prune false` is required**:
+     optimize's prune runs with `keepLeaves: false` and deletes the `pt_*` empties.
+  2. in make.js: `meshopt({level: 'high'})` (the same reorder + 14-bit position quantisation that `--compress meshopt` runs),
+     then every triangle whose corners share a quantised position is dropped (zero area, draws nothing: sub-step bevel
+     edges and clamp-overlap zero-width faces; e.g. half of the K5 slide) and the primitive compacted; then the meshopt
+     encode. With nothing to drop the output is byte-identical to the one-shot `optimize --compress meshopt`.
 - Blender exports PNG textures; the only lossy encode is the WebP step (gltf-transform for glb textures, sharp for tileables:
   quality 82 BaseColor / 72 ORM).
 - Tileables: `make.js tex` runs `blender/lib/tileables.py` (numpy; Blender is only the Python 3.12 + numpy host) and encodes
@@ -74,7 +80,9 @@ node source/assets/check.js common/k2      # just one
 | `common/muzzle_cards` | tkw skw | 512 | `star0 star1 star2`: one flash each (front star card + 2 crossed side cards); origin = muzzle, +Z forward; material `muzzle_flash` = RGBA atlas (alpha = coverage), emissive, double-sided, BLEND | — |
 
 LOD1 (`<name>_lod1`): k2 ≈ 1.75k, akm ≈ 1.8k, k5 ≈ 0.9k, radio ≈ 0.5k triangles (the sidecar has `tris_lod1`); syr and
-muzzle_cards have none. Exact triangle counts and bytes are in each sidecar `<name>.json`.
+muzzle_cards have none. Exact triangle counts and bytes are in each sidecar `<name>.json`: `{name, games, sha256, bytes,
+tris, tris_lod1, zero_tris_dropped, maps, res (actual bake size from skw3), fast (only on --fast builds), budget, empties,
+pivots, nodes, bbox, src, tools}`.
 
 Tileables `tex/common/{concrete,asphalt,dirt,grass,rock,bark,canvas,wood,plaster,marble,fabric,metal}_{c,orm}.webp`
 (512², seamless; detail normals come from the pool's `tex.gen`). Load with `G.assets.tex('common/concrete_c')`.
@@ -97,7 +105,9 @@ g = K.Kit('k2', detail=.8)   # empty scene; res from '# maps:' (or --res); detai
   `screw(name, c, axis, r, mat, slot)`, `mesh(name, verts, faces, mat, uvs=)`.
 - Edits: `cut(target, cutter)`, `cut_many(target, cutters)`, `union`, `intersect`, `mirror_x`, `deform(ob, fn)`, `setmat`, `drop`.
 - Pivots / sockets: `pivot(node, p)`, `nest(child, parent)`, `anchor('mz', p)` (= EMPTY `pt_mz`), `empty(name, p)`.
-- `g.finish()` → bevel + weighted normals applied, one mesh per node, triangulated.
+- `g.finish()` → bevel + weighted normals applied, one mesh per node, triangulated. Blender's triangle count still holds
+  zero-area triangles (bevel edges shorter than the 14-bit quantisation step of that mesh); make.js drops them after
+  quantisation, so the sidecar `tris` (and the budget check) count only real triangles.
 - `K.run(g, bake_kw=None|False, lod=None|dict(target=), turntable_kw=None)` = `unwrap` → `bake` → `empties` → (`lod1`) →
   `export` → `<out>/<name>.glb` + `<out>/<name>.stats.json` + a `SKW3_STATS {json}` line (+ `turntable` with `--turntable`).
   `bake_kw=False` skips UV + bake (hand-made materials, e.g. muzzle_cards).
@@ -114,7 +124,9 @@ g = K.Kit('k2', detail=.8)   # empty scene; res from '# maps:' (or --res); detai
 
 ## check.js
 
-Per glb: name rule, sidecar sha256/tris/games, header budget (tris, MiB), every image WebP and ≤ `maps`, no
+Per glb: name rule, sidecar sha256/tris/games, **FAIL on a `--fast` build** (sidecar `fast`, sidecar `res` < `maps`, or a
+baked map `<name>_{base,orm,normal}` smaller than `maps`), header budget (tris, MiB), every image WebP and ≤ `maps`,
+WARN on zero-area triangles (decoded with meshopt; 0 for anything built by the current make.js), no
 `KHR_draco_mesh_compression` / `KHR_texture_basisu`, meshopt present, warn on a doubleSided OPAQUE material, root without rotation/scale (Y-up), guns: `pt_mz` at the +Z front of the bbox and length (Z) > height (Y)
 (catches Z-up or flipped exports), single root named
 after the file, required `nodes`, and every expected empty within **1 mm**. Expectations come from `<name>.anchors.json`:
