@@ -1,0 +1,91 @@
+# m134.py — HERO: M134 7.62 mm minigun on the heli_808 door mount (first-person gun of the TKW heli sortie).
+# games: tkw
+# budget: 9000 0.3
+# maps: 1k
+# Replaces mod_tkwair.js 'tka_g' (housing, origin = mount axis, +Z = muzzle side) and 'tka_gb' (6-barrel cluster).
+# Drawn today as draw('tka_g', frame(piv, dw, hu)) and draw('tka_gb', GM * trs([0,0,.1], 0, 0, ga)):
+#   origin = the mount (yaw/pitch) axis = heli PIV; 'barrels' EMPTY at [0,0,.1] rolls about +Z (identity child barrels_mesh).
+# Code constants: muzzle = piv + dw*.74 -> pt_mz [0,0,.74]; gunner eye = piv - dw*.66 + up*.36 -> pt_eye [0,.36,-.66].
+# Spade grips at z -.34, x +-.1 (pt_grip_l / pt_grip_r for the gunner's hands), feed chute toward [.2,-.3,-.16] (pt_feed).
+# Frame: +X = gun's left (engine convention), +Y up, +Z muzzle. Fully procedural on lib/skw3.py.
+import os, sys, math
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'lib'))
+import skw3 as K
+from skw3 import fillet, rrect, PI
+import mathutils
+
+g = K.Kit('m134')
+g.define('housing', 'parkerized', c=(.045, .047, .045))
+g.define('barrel', 'parkerized', c=(.05, .05, .052), r=.5)
+g.define('drive', 'paint_blk')
+g.define('chute', 'olive', c=(.07, .075, .045))
+g.define('trig', 'paint_red')
+
+# ---------- receiver housing (rounded side profile across X) ----------
+prof = fillet([(-.275, -.07), (.075, -.07), (.075, .07), (.04, .088), (-.24, .088), (-.275, .06)], [.012, .006, .006, .01, .01, .012], 3)
+g.prism('housing', prof, .074, 'housing', bevel=.002, segs=2)
+for s in (1, -1):                                                     # side cover plates + screws
+    g.box('cover%d' % s, (s * .077, 0, -.1), (.004, .052, .12), 'housing', bevel=.0015)
+    for (y, z) in ((.04, -.2), (-.04, -.2), (.04, .0), (-.04, .0)):
+        g.screw('scr%d%d%d' % (s, int(y * 100), int(z * 100)), (s * .081, y, z), (s, 0, 0), .004, 'steel')
+g.lathe('nose', [(.07, .074), (.085, .074), (.09, .07), (.15, .066), (.16, .06)], 'housing', segs=28, bevel=.0012)
+g.lathe('bearing', [(.16, .062), (.175, .062)], 'steel', segs=28, bevel=.0008)
+# drive motor on the right side (-X), clamp bands
+g.lathe('motor', [(-.25, .034), (-.245, .04), (-.085, .04), (-.08, .034)], 'drive', segs=24, c=(-.105, .03), bevel=.001)
+for z in (-.22, -.12):
+    g.lathe('band%d' % int(-z * 100), [(z, .043), (z + .012, .043)], 'steel', segs=24, c=(-.105, .03), bevel=.0006)
+g.cyl('motorcable', (-.105, .07, -.24), (-.06, .095, -.3), .008, 'rubber', segs=8)
+# delinking feeder on the left (+X) + flexible chute stub (code chute [.09,-.02,-.1] -> [.2,-.3,-.16])
+g.box('feeder', (.1, -.01, -.08), (.028, .045, .075), 'housing', bevel=.003)
+g.box('feedlip', (.13, -.045, -.08), (.008, .012, .06), 'steel', bevel=.001)
+pts = [(.12, -.05, -.1), (.15, -.12, -.12), (.18, -.21, -.14), (.2, -.3, -.16)]
+for i in range(len(pts) - 1):                                         # chute: articulated links
+    a, b = pts[i], pts[i + 1]
+    g.cyl('chute%d' % i, a, b, .036, 'chute', segs=12, r1=.038, bevel=.002)
+    g.cyl('chring%d' % i, b, tuple(b[k] + (b[k] - a[k]) * .12 for k in range(3)), .041, 'chute', segs=12, bevel=.001)
+# ---------- spade grips + cross bar + side rails ----------
+g.box('xbar', (0, .035, -.315), (.115, .015, .045), 'housing', bevel=.003)
+for s in (1, -1):
+    g.box('rail%d' % s, (s * .07, .02, -.3), (.008, .02, .04), 'housing', bevel=.0015)
+    g.lathe('grip%d' % s, [(-.06, .02), (-.055, .023), (.08, .021), (.1, .019)], 'grip', segs=16,
+            c=(0, 0), bevel=.0006)
+    # lathe() revolves along Z: re-orient the grip vertically below the bar (y -.06..1 at x +-.1, z -.34)
+    ob = g.objs[-1][0]
+    ob.data.transform(mathutils.Matrix.Translation(K.g2b((s * .1, 0, -.34))) @ mathutils.Matrix.Rotation(-PI / 2, 4, 'X'))
+    g.cyl('gcap%d' % s, (s * .1, .1, -.34), (s * .1, .108, -.34), .016, 'housing', segs=14)
+    g.cyl('trig%d' % s, (s * .088, .085, -.33), (s * .078, .085, -.33), .009, 'trig', segs=12)   # thumb triggers (inner face)
+g.box('safety', (0, .058, -.32), (.012, .008, .01), 'trig', bevel=.001)
+# ---------- top: sight post + ring sight, carry handle ----------
+g.box('sbase', (0, .098, -.13), (.05, .012, .075), 'housing', bevel=.002)
+g.box('rearpost', (0, .13, -.19), (.006, .022, .006), 'steel', bevel=.0008)
+g.ring('ringsight', (0, .162, -.19), 'z', .022, .0022, 'steel', segs=20, rsegs=6)
+g.box('frontpost', (0, .125, .12), (.003, .018, .004), 'steel', bevel=.0005)
+g.cyl('fpbase', (0, .07, .12), (0, .11, .12), .007, 'steel', segs=10)
+# ---------- mount: trunnion pins + yoke + pintle stub (sits on the heli_808 pintle pin, top at -.19) ----------
+for s in (1, -1):
+    g.cyl('trun%d' % s, (s * .074, 0, 0), (s * .1, 0, 0), .018, 'steel', segs=16)
+    g.box('yoke%d' % s, (s * .104, -.045, 0), (.006, .055, .03), 'housing', bevel=.0015)
+g.box('yokebase', (0, -.105, 0), (.11, .008, .03), 'housing', bevel=.0015)
+g.cyl('pintle', (0, -.11, 0), (0, -.19, 0), .028, 'steel', segs=16, r1=.024)
+g.box('adapter', (0, -.085, -.065), (.03, .016, .08), 'housing', bevel=.002)
+# ---------- barrel cluster (node 'barrels', pivot [0,0,.1]; geometry in the gun frame, z .1 .. .72) ----------
+B = dict(node='barrels')
+g.pivot('barrels', (0, 0, .1))
+for i in range(6):
+    a = i / 6 * 2 * PI; x, y = math.cos(a) * .038, math.sin(a) * .038
+    g.lathe('bar%d' % i, [(.08, .0115), (.5, .0115), (.505, .0105), (.72, .0105)], 'barrel', segs=10, c=(x, y), bevel=.0004, cap=True, **B)
+    g.cyl('bore%d' % i, (x, y, .719), (x, y, .7215), .0045, 'blackened', segs=8, **B)
+g.lathe('hub', [(.075, .06), (.085, .062), (.14, .062), (.15, .05)], 'housing', segs=28, bevel=.0012, **B)
+g.lathe('clamp1', [(.375, .056), (.41, .056)], 'housing', segs=28, bevel=.0012, **B)
+g.lathe('clamp2', [(.68, .053), (.705, .053)], 'housing', segs=28, bevel=.001, **B)
+for i in range(6):                                                    # clamp bolts
+    a = (i + .5) / 6 * 2 * PI
+    g.screw('cb%d' % i, (math.cos(a) * .056, math.sin(a) * .056, .392), (math.cos(a), math.sin(a), 0), .004, 'steel', **B)
+
+g.anchor('mz', (0, 0, .74))
+g.anchor('eye', (0, .36, -.66))
+g.anchor('grip_l', (.1, .02, -.34))
+g.anchor('grip_r', (-.1, .02, -.34))
+g.anchor('feed', (.2, -.3, -.16))
+g.finish()
+K.run(g, bake_kw=dict(edge_r=.0015, cav_d=.006, ao_d=.06))

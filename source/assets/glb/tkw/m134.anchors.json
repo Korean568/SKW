@@ -1,0 +1,32 @@
+{
+ "note": "mod_tkwair.js:774 draw('tka_g', frame(piv, dw, hu)) + 'tka_gb' at trs([0,0,.1], 0, 0, ga): origin = mount axis; muzzle = piv + dw*.74 (L777 area), gunner eye = piv - dw*.66 + up*.36. 'barrels' EMPTY at [0,0,.1] rolls about +Z.",
+ "nodes": [
+  "m134",
+  "body",
+  "barrels",
+  "barrels_mesh"
+ ],
+ "empties": {
+  "pt_mz": {
+   "v": [
+    0,
+    0,
+    0.74
+   ],
+   "src": "source/mod_tkwair.js:796 (muzzle = piv + dw*.74)"
+  },
+  "pt_eye": {
+   "v": [
+    0,
+    0.36,
+    -0.66
+   ],
+   "src": "source/mod_tkwair.js:728 (eye = piv - dw*.66 + up*.36)"
+  }
+ },
+ "extra": [
+  "pt_grip_l",
+  "pt_grip_r",
+  "pt_feed"
+ ]
+}
