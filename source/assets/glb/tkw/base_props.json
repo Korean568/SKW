@@ -1,0 +1,52 @@
+{
+ "name": "tkw/base_props",
+ "games": [
+  "tkw"
+ ],
+ "sha256": "d97a1899003b9328a6659acfd8e135b12626a579f2e73b62b8fd189ea83dce2f",
+ "bytes": 199560,
+ "tris": 16596,
+ "maps": 1024,
+ "budget": {
+  "tris": 16000,
+  "mb": 0.5
+ },
+ "empties": {},
+ "pivots": {
+  "crate": [0, 0, 0],
+  "crate_tall": [0, 0, 0],
+  "drum": [0, 0, 0],
+  "drum_rust": [0, 0, 0],
+  "generator": [0, 0, 0],
+  "sandbag": [0, 0, 0],
+  "sandbag_b": [0, 0, 0]
+ },
+ "nodes": [
+  "base_props",
+  "crate",
+  "crate_mesh",
+  "crate_tall",
+  "crate_tall_mesh",
+  "crate_tall_top",
+  "drum",
+  "drum_mesh",
+  "drum_rust",
+  "drum_rust_mesh",
+  "generator",
+  "generator_mesh",
+  "sandbag",
+  "sandbag_b",
+  "sandbag_b_mesh",
+  "sandbag_mesh"
+ ],
+ "bbox": {
+  "min": [-1.8, -0.00004, -1.51663],
+  "max": [1.51646, 3.12665, 1.52493]
+ },
+ "src": "source/assets/blender/tkw/base_props.py",
+ "tools": {
+  "blender": "4.0.2",
+  "gltf-transform": "4.5.1",
+  "skw3": 1
+ }
+}
