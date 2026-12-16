@@ -1,6 +1,6 @@
 # gear_helmet_hc.py — high-cut ballistic helmet (FAST-style) of the ROK special forces (people hg 6: rok / mask), with NVG.
 # games: tkw skw
-# budget: 12500 0.28
+# budget: 13500 0.28
 # maps: 512
 # Frame: head bone 4 in the people bind pose (understand/people.md §1.2). Origin = J[4] = (0, 1.57, .005) model space,
 # axes = model axes (+Z forward / face, +Y up, +X = the character's left). Metres. P11 attaches it with

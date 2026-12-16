@@ -1,7 +1,7 @@
 # gear_plate.py — plate carrier (black cordura): front + back plate bags, cummerbund, padded shoulder straps, MOLLE rows,
 # triple rifle-magazine pouch, radio pouch (upper left), drag handle. People part 5 (rok / mask / nk with the plate bit).
 # games: tkw skw
-# budget: 10000 0.22
+# budget: 11000 0.22
 # maps: 512
 # Frame: chest bone 2 in the people bind pose (understand/people.md §1.2). Origin = J[2] = (0, 1.24, 0) model space,
 # axes = model axes (+Z forward, +Y up, +X = the character's left). Metres. P11: matrix = boneWorld(2) = PAL[2] · T(J[2]).
