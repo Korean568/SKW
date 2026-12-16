@@ -1,5 +1,5 @@
 # games: tkw
-# budget: 9000 0.3
+# budget: 12000 0.25
 # maps: 1k
 # ordnance.py — HERO: the four stores of the TKW air segments in one glb, one node each (shared baked material):
 #   'missile' = SAM (replaces mod_tkwair.js 'tka_msl': r .2, z -2.6 .. 3.0, 4 tail fins to r .7)   drawn M4.fromDir(p, v)

@@ -40,18 +40,11 @@ g.box('feeder', (.1, -.01, -.08), (.028, .045, .075), 'housing', bevel=.003)
 g.box('feedlip', (.13, -.045, -.08), (.008, .012, .06), 'steel', bevel=.001)
 pts = [(.12 + .08 * t, -.05 - .25 * t, -.1 - .06 * t) for t in [k / 7 for k in range(8)]]   # code chute [.09,-.02,-.1] -> [.2,-.3,-.16]
 pts = [(x, y - .025 * math.sin(math.pi * k / 7), z) for k, (x, y, z) in enumerate(pts)]                    # sag between the ends
-for i in range(len(pts) - 1):                                         # flexible chute: articulated links + flanges
-    a, b = pts[i], pts[i + 1]
-    c = tuple((a[k] + b[k]) / 2 for k in range(3)); cb = mathutils.Vector(K.g2b(c))
-    g.box('chute%d' % i, c, (.034, .02, math.dist(a, b) * .52), 'chute', bevel=.004)
-    d = mathutils.Vector(K.g2b(b)) - mathutils.Vector(K.g2b(a))       # align the link (engine +Z = Blender -Y) with the chute path
-    g.objs[-1][0].data.transform(mathutils.Matrix.Translation(cb) @ d.to_track_quat('-Y', 'Z').to_matrix().to_4x4() @ mathutils.Matrix.Translation(-cb))
-    g.cyl('chring%d' % i, b, tuple(b[k] + (b[k] - a[k]) * .1 for k in range(3)), .043, 'steel', segs=4, bevel=.001)
-for j in range(5):                                                    # 7.62 rounds visible in the feeder mouth (belt)
-    z0 = -.125 + j * .012
-    g.cyl('rnd%d' % j, (.15, -.035, z0), (.205, -.035, z0), .0045, 'brass', segs=10, r1=.0042)
-    g.cyl('rtip%d' % j, (.205, -.035, z0), (.232, -.035, z0), .0042, 'brass', segs=10, r1=.0012)
-    g.box('lnk%d' % j, (.17, -.035, z0), (.012, .0055, .0055), 'blackened', bevel=.0006)
+g.tube('chute', pts, .03, 'chute', res=12, smooth_path=True)          # flexible feed chute (round-cornered links)
+for i in range(1, len(pts) - 1):                                      # link joint flanges along the path
+    a, b = pts[i - 1], pts[i + 1]; d = [(b[k] - a[k]) for k in range(3)]; L = math.sqrt(sum(v * v for v in d)); d = [v / L for v in d]
+    c = pts[i]
+    g.cyl('chring%d' % i, tuple(c[k] - d[k] * .006 for k in range(3)), tuple(c[k] + d[k] * .006 for k in range(3)), .034, 'steel', segs=12, bevel=.001)
 # ---------- spade grips + cross bar + side rails ----------
 g.box('xbar', (0, .035, -.315), (.115, .015, .045), 'housing', bevel=.003)
 for s in (1, -1):

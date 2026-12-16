@@ -127,7 +127,7 @@ def paint(T):
     cc = T.m(CONC, JOINT, APRON)
     # cast concrete: per-segment pour tone, formwork board marks, tie-rod holes, pores, efflorescence and rain streaks
     seg = np.floor((z + L) / SEG); segt = cellhash(np.stack([seg, seg * 0, seg * 0], 1).astype(np.float32), 1.0, 4)
-    ccol = hexc('8a8a84') * (.88 + .18 * segt[:, None]) * (.9 + .2 * nz[:, None])
+    ccol = hexc('76756e') * (.88 + .18 * segt[:, None]) * (.9 + .2 * nz[:, None])
     ang = np.arctan2(y, x) * R                                              # arc length around the arch
     board = np.where(np.abs(N[:, 2]) > .7, y, ang)                         # boards run horizontally on walls, along the arch
     bl = (np.abs(((board / .3) % 1.0) - .5) < .04).astype(np.float32)
@@ -148,7 +148,7 @@ def paint(T):
     ccol = mix(ccol, hexc('4a4236'), grime * .55)
     base[cc] = ccol[cc]; rough[cc] = (.88 - streak * vert * .05 + moss * .05)[cc]
     jt = T.m(JOINT)
-    base[jt] = base[jt] * .8
+    base[jt] = base[jt] * .92; rough[jt] = rough[jt] * .95
     ap = T.m(APRON)
     if ap.any():
         jx = (np.abs(((x / 5.0) % 1.0) - .5) > .48) | (np.abs((((z - L) / 5.0) % 1.0) - .5) > .48)

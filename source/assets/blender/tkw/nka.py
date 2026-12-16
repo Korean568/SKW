@@ -1,5 +1,5 @@
 # games: tkw
-# budget: 30000 0.75
+# budget: 45000 0.7
 # maps: 1k
 # nka.py — HERO: enemy attack helicopter (Mi-24 'Hind'-class: stepped tandem canopies, anhedral stub wings, 2 rocket pods,
 # ATGM rails, chin gun turret) for the TKW heli waves. Replaces mod_tkwair.js buildEnemies() 'tka_nka' + rotor 'tka_nkar'
@@ -58,7 +58,7 @@ def rocket_pod(p, c, r, L):
 def build(A):
     b = A.part('body', bevel=.01, seg=1, angle=34)
     with b.S(HULL, 1.0, nobev=1):
-        fuselage(b, KS, -10.2, 7.6, 46, 28, glass_fn=lambda c: c.z > 6.75 and c.y > .25 and abs(c.x) < .3)
+        fuselage(b, KS, -10.2, 7.6, 72, 56, glass_fn=lambda c: c.z > 6.75 and c.y > .25 and abs(c.x) < .3)
     with b.S(GLASS, 1.2, nobev=1):                                     # stepped tandem canopies (gunner front, pilot higher behind)
         b.ball((0, .88, 5.95), .5, 10, .82, 1.3)
         b.ball((0, 1.42, 4.55), .56, 10, .74, 1.35)
@@ -187,7 +187,7 @@ def paint_livery(T, liv):
     base = np.zeros((n, 3), np.float32); rough = np.full(n, .6, np.float32); metal = np.zeros(n, np.float32); emit = np.zeros((n, 3), np.float32)
     ext = T.m(HULL)
     if liv == 'nk':
-        cam = blotch_camo(P, [hexc('5b6334'), hexc('7a6238'), hexc('323c22')], .42, seed=17)
+        cam = blotch_camo(P, [hexc('535b38'), hexc('74644a'), hexc('2f3824')], .42, seed=17)
         belly = hexc('8d9ea6'); bl = sstep(-.05, -.3, y - .12 * np.clip(np.abs(x) - 1, 0, 9)) * (N[:, 1] < .2)
         cam = mix(cam, np.tile(belly, (n, 1)), bl)
         cam = cam * (1 + (cellhash(P, .8, 4) * .1 - .05)[:, None] + (fbm(P, 1.4, 3) - .5)[:, None] * .15)

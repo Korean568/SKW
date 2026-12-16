@@ -1,5 +1,5 @@
 # games: tkw
-# budget: 26000 0.5
+# budget: 40000 0.55
 # maps: 1k
 # bomber.py — HERO: stealth flying-wing bomber (B-2-like, fictional; flown by the CIA agent) for the TKW nuke segment (chase cam).
 # Replaces mod_tkwair.js buildNuke() 'tka_bmb' (wing, l.335-356) + bomb-bay doors 'tka_bdl' / 'tka_bdr' (l.357-358).
@@ -55,7 +55,7 @@ def uz(x, z): return (le(x) - z) / (le(x) - te(x))
 def ylow(x, z): return lower(x, uz(x, z))
 
 
-NU = 44
+NU = 56
 US = [(1 - math.cos(t * PI)) / 2 for t in np.linspace(0, 1, NU + 1)]
 K1 = min(range(1, NU), key=lambda k: abs(US[k] - .26)); K2 = min(range(1, NU), key=lambda k: abs(US[k] - .59))
 
@@ -71,7 +71,7 @@ def lower_u(x, k):
 
 
 def stations():
-    xs = list(np.linspace(-26, -11.2, 12)) + list(np.linspace(-10.6, 10.6, 44)) + list(np.linspace(11.2, 26, 12))
+    xs = list(np.linspace(-26, -11.2, 20)) + list(np.linspace(-10.6, 10.6, 64)) + list(np.linspace(11.2, 26, 20))
     xs += [-17.6, -11.2, -5.6, -BX, 0, BX, 5.6, 11.2, 17.6, -25.8, 25.8, -26, 26]
     xs = sorted(set(round(v, 4) for v in xs)); out = []
     for v in xs:

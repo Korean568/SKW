@@ -1,5 +1,5 @@
 # games: tkw
-# budget: 16000 0.4
+# budget: 30000 0.5
 # maps: 1k
 # sam.py — HERO: Chinese long-range SAM launcher (HQ-9-class 8x8 TEL, 4 canisters elevated) of the TKW nuke run.
 # Replaces mod_tkwair.js 'tka_sl' (box truck 2.8 x 1.4 x 8 + 4 tubes r .42 pitched .9 rad), drawn today as
@@ -31,8 +31,8 @@ def pitch_pt(p):
 def wheel(b, x, z, r=.6, w=.46):
     s = 1 if x > 0 else -1
     with b.S(RUBBER, 1.2):
-        b.cyl((x - w / 2, r, z), (x + w / 2, r, z), r, r, 28)
-        b.cyl((x - w / 2 - .02, r, z), (x - w / 2, r, z), r * .9, r * .9, 28) if s < 0 else b.cyl((x + w / 2, r, z), (x + w / 2 + .02, r, z), r * .9, r * .9, 28)
+        b.cyl((x - w / 2, r, z), (x + w / 2, r, z), r, r, 24)
+        b.cyl((x - w / 2 - .02, r, z), (x - w / 2, r, z), r * .9, r * .9, 24) if s < 0 else b.cyl((x + w / 2, r, z), (x + w / 2 + .02, r, z), r * .9, r * .9, 24)
     with b.S(HUBC, 1.6):
         xo = x + s * (w / 2 + .02)
         b.cyl((xo, r, z), (xo + s * .05, r, z), r * .55, r * .5, 20)

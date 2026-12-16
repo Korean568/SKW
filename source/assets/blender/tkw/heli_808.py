@@ -357,6 +357,7 @@ def bake_data(objs, res, bmin, bmax, ao_dist=0.6, ao_samples=16, edge_r=0.012, d
         im = _img('bk_' + name, res, float_buf=True); tex.image = im
         if src_fn: src_fn()
         sc.cycles.samples = samples
+        sc.cycles.filter_width = .01 if name in ('pos', 'nor', 'sid') else 1.5   # point-sample ids: a 1.5 px filter mixes two faces' sid
         t = time.time(); bpy.ops.object.bake(type=kind); log('bake', name, res, '%.1fs' % (time.time() - t))
         R[name] = _px(im); bpy.data.images.remove(im)
 
@@ -1520,6 +1521,6 @@ def heli_shots(A, d):
 
 
 if __name__ == '__main__':
-    A = Asset('heli_808', emissive=True, glass=dict(tint=(.03, .04, .045), alpha=.32, rough=.03), ao_dist=.7, ao_samples=16)
+    A = Asset('heli_808', emissive=True, glass=dict(tint=(.03, .04, .045), alpha=.32, rough=.03), ao_dist=.7, ao_samples=12)
     A.glass_sids = {GLASS}
     A.run(build_heli, paint_heli, after_build=gun_arc_check, extra_shots=heli_shots)

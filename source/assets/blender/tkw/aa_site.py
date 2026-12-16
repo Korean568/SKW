@@ -33,22 +33,18 @@ def bpt(p):
 
 
 def sandbag(b, c, yaw, L=BAG_L, W=BAG_W, H=BAG_H, seed=0):
-    """filled sandbag: flattened pillow, folded/tied ends, flat bottom, sagging top (5 rings x 8)"""
+    """filled sandbag: flattened pillow, folded/tied ends, flat bottom (4 rings x 6: ~44 tris; shape detail in the normal map)"""
     rnd = lambda k: ((math.sin(seed * 12.9898 + k * 78.233) * 43758.5453) % 1.0)
     L = L * (.94 + .1 * rnd(1)); W = W * (.93 + .12 * rnd(2)); H = H * (.9 + .18 * rnd(3))
-    ts = [-1, -.78, 0, .78, 1]; P = []
-    for i, t in enumerate(ts):
-        s = (1 - abs(t) ** 5) ** .2 if abs(t) < 1 else .5
-        hs = s * (1.0 if abs(t) < 1 else .55)
+    P = []
+    for t in (-1, -.74, .74, 1):
+        s = 1.0 if abs(t) < 1 else .58; hs = 1.0 if abs(t) < 1 else .5
         ring = []
-        for j in range(8):
-            a = j / 8 * 2 * PI + PI / 8
+        for j in range(6):
+            a = j / 6 * 2 * PI + PI / 6
             ca, sa = math.cos(a), math.sin(a)
-            x = math.copysign(abs(ca) ** .55, ca) * W / 2 * s
-            y = math.copysign(abs(sa) ** .7, sa) * H / 2 * hs
-            if y < 0: y = max(y, -H / 2) * .8                          # flat bottom where it sits
-            y += H / 2 * .8
-            if y > H * .5: y -= (1 - abs(t)) * .012 * (1 - abs(x) / (W / 2))   # top sag between the ends
+            x = math.copysign(abs(ca) ** .5, ca) * W / 2 * s
+            y = (math.copysign(abs(sa) ** .8, sa) * .5 + .5) * H * hs + (1 - hs) * H * .25
             ring.append((x, y, t * L / 2))
         P.append(ring)
     M = trs(c, yaw, 0, (rnd(4) - .5) * .06)
