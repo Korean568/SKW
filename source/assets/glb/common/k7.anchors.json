@@ -18,7 +18,9 @@
   "selector",
   "selector_mesh",
   "k7_lod0",
-  "k7_lod1"
+  "k7_lod1",
+  "mag_release",
+  "mag_release_mesh"
  ],
  "empties": {
   "pt_mz": {
@@ -58,6 +60,13 @@
   },
   "pt_butt": {
    "z": -0.3
+  },
+  "pt_ej": {
+   "v": [
+    -0.0242,
+    0.0832,
+    0.046
+   ]
   }
  }
 }

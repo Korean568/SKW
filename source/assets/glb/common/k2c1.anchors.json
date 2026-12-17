@@ -18,7 +18,15 @@
   "selector",
   "selector_mesh",
   "k2c1_lod0",
-  "k2c1_lod1"
+  "k2c1_lod1",
+  "charging_handle",
+  "charging_handle_mesh",
+  "bolt_catch",
+  "bolt_catch_mesh",
+  "dust_cover",
+  "dust_cover_mesh",
+  "mag_release",
+  "mag_release_mesh"
  ],
  "empties": {
   "pt_mz": {
@@ -65,6 +73,13 @@
   },
   "pt_butt": {
    "z": -0.29
+  },
+  "pt_ej": {
+   "v": [
+    -0.0222,
+    0.0935,
+    0.053
+   ]
   }
  }
 }

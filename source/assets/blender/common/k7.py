@@ -11,7 +11,10 @@
 #   bolt      cocking knob (right) + bolt face in the port, slides -Z ~.06
 #   mag       straight 9 mm magazine, drops along -Y (pivot = top of the well)
 #   stock     yoke + two struts + butt plate + pad, folds to the RIGHT about +Y through (x -.025, z -.07) (fold = rotate pi)
-#   trigger   rotates about X through its pin · selector  rotates about X through its axle
+#   trigger   rotates about X through its pin · selector  rotates about X through its axle (안 단 점 연)
+#   mag_release  push button (right side), slides +X (into the well) when pressed
+# Empty pt_ej (QUALITY §8): ejection-port centre, local +Z = ejection direction (right, up, slightly back). No bolt catch / forward
+# assist / dust cover modelled (QUALITY §7: K7 controls = cocking handle, mag release, selector, trigger).
 # Ported from the scratch asset pass ($S/assets/guns/src/k7.py) onto lib/skw3.py.
 import os, sys, math
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'lib'))
@@ -227,9 +230,20 @@ def a3_closeup(kit, tag, target, eye, lens=50, size=640, spp=64):
     sc.render.filepath = os.path.join(K.ARGS['turntable'], '%s_%s.png' % (kit.id, tag)); _bpy.ops.render.render(write_still=True)
     for o in added: _bpy.data.objects.remove(o)
     for o in kit.meshes(): o.hide_render = False
+A3_DIR = {}                                                               # empty name -> engine-frame direction of its local +Z (pt_ej: ejection)
+def a3_ej(kit, p, d, name='pt_ej'):
+    """QUALITY §8: EMPTY at the ejection-port centre, its +Z axis (engine/glTF frame) = the real ejection direction d"""
+    kit.empty(name, p); A3_DIR[name] = d
+_orig_empties = K.empties
+def _a3_empties(kit):
+    out = _orig_empties(kit)
+    for e in out:
+        if e.name in A3_DIR: e.rotation_mode = 'QUATERNION'; e.rotation_quaternion = (-_vb(A3_DIR[e.name]).normalized()).to_track_quat('Y', 'Z')   # glTF +Z = Blender -Y
+    return out
+K.empties = _a3_empties
 # </A3L>
 
-g = K.Kit('k7')
+g = K.Kit('k7', detail=.9)                                          # sizegate A3 3.0 MiB: 10 % fewer round segments, sub-0.7 mm bevels single-chamfer
 # finishes (QUALITY §3): parkerized steel shroud / suppressor (oil, carbon at the muzzle), hard-anodised aluminium receiver
 # (edges worn to bright metal, faded to grey), polymer grip / butt (hand polish), blued steel magazine
 g.define('parker', 'parker', hue=.5, fade=(1.12, 1.1, 1.06), streak=.5, streak_c=(.03, .028, .024), smudge=.8, bleach=.3)
@@ -298,8 +312,9 @@ g.cut(mwo, g.box('cut', (0, -.004, .0725), (.0115, .012, .0215), 'anodized'))
 outer = [(.0415, .031), (.0425, .0), (.0385, -.0092), (.0305, -.0118), (.0015, -.0118), (-.0075, -.0082)]
 inner = [(-.0025, -.0042), (.0035, -.0074), (.0285, -.0074), (.0342, -.0048), (.0378, .0005), (.0368, .031)]
 g.prism('trigger_guard', fillet(outer + inner, [.002, .003, .004, .003, .004, .002, .002, .003, .002, .003, .003, .001]), .0058, 'anodized', bevel=.0007)
-g.cyl('mag_release', (.0158, .018, .039), (.0185, .018, .039), .0042, 'parker', segs=16)      # left side, behind the well
-g.ring('mag_release_fence', (.0162, .018, .039), 'x', .0058, .001, 'anodized')
+g.pivot('mag_release', (-.0158, .018, .039))                                                  # push button (right side, K1 family), slides +X (in) when pressed
+g.cyl('mag_release', (-.0158, .018, .039), (-.0185, .018, .039), .0042, 'parker', segs=16, node='mag_release')    # right side, behind the well
+g.ring('mag_release_fence', (-.0162, .018, .039), 'x', .0058, .001, 'anodized')
 g.pivot('selector', (.024, .062, -.03))
 g.cyl('sel_axle', (.023, .062, -.03), (.0258, .062, -.03), .0042, 'parker', segs=16, node='selector')
 g.prism('sel_lever', fillet([(-.034, .0655), (-.026, .0656), (-.008, .0698), (-.0065, .0655), (-.026, .0584), (-.034, .0585)], [.002, 0, .002, .002, 0, .002]),
@@ -376,8 +391,10 @@ g.anchor('eye_front', (0, EYE, .1))
 g.anchor('gl', (0, .108, .03))
 g.anchor('butt', (0, .02, -.3))
 
+a3_ej(g, (-.0242, .0832, .046), (-.8, .4, -.3))                                   # QUALITY §8: port centre (right side), 9 mm ejects right, up, slightly back
+
 # ======================================================================= stamped / painted markings, hand polish (QUALITY §3)
-for i, (ch, dy, dz) in enumerate((ch, .031 * math.sin(math.radians(a)), .031 * math.cos(math.radians(a))) for ch, a in (('안', 46), ('단', 15), ('점', -15), ('연', -46))):   # selector arc ahead of the lever (left)
+for i, (ch, dy, dz) in enumerate((ch, .028 * math.sin(math.radians(a)), .028 * math.cos(math.radians(a))) for ch, a in (('안', 38), ('단', 13), ('점', -13), ('연', -38))):   # selector arc ahead of the lever (left)
     decal(['anodized'], a3_text('k7sel%d' % i, [ch], px=64, pad=4), (.0241, .062 + dy, -.03 + dz), (0, 0, -1), (1, 0, 0), .0062,
           col=(.72, .71, .66), rough=.5, depth=.35, wear=.5, tol=.004)
 decal(['anodized'], a3_text('k7ser', ['K7  9mm', 'No. 0719308'], px=64, spacing=1.1), (.0241, .048, .058), (0, 0, -1), (1, 0, 0), .0095,
@@ -387,7 +404,7 @@ decal(['anodized'], a3_text('k7r', ['9mm PARA'], px=64), (-.0241, .046, .06), (0
 decal(['mag'], a3_text('k7mag', ['30 RD  9mm'], px=64), (.0112, -.06, .072), (0, 0, -1), (1, 0, 0), .005, col=(.5, .5, .48), rough=.5, depth=.25, wear=.6, tol=.004)
 polish(['grip'], (0, -.03, -.016), .035, .55)                                    # grip front strap / backstrap
 polish(['steel', 'grip'], (-.0273, .09, .032), .009, 1.0)                        # cocking knob
-polish(['parker', 'anodized'], (.017, .018, .039), .008, .9)                     # mag release
+polish(['parker', 'anodized'], (-.017, .018, .039), .008, .9)                     # mag release
 polish(['mag'], (0, -.143, .075), .022, .8)                                       # mag floor plate (dragged, slapped)
 polish(['mag'], (0, .0, .072), .03, .45)                                          # mag body where the support hand grips
 polish(['anodized'], (.025, .064, -.022), .011, .8)                               # selector lever sweep

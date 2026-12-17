@@ -221,6 +221,17 @@ def a3_closeup(kit, tag, target, eye, lens=50, size=640, spp=64):
     sc.render.filepath = os.path.join(K.ARGS['turntable'], '%s_%s.png' % (kit.id, tag)); _bpy.ops.render.render(write_still=True)
     for o in added: _bpy.data.objects.remove(o)
     for o in kit.meshes(): o.hide_render = False
+A3_DIR = {}                                                               # empty name -> engine-frame direction of its local +Z (pt_ej: ejection)
+def a3_ej(kit, p, d, name='pt_ej'):
+    """QUALITY §8: EMPTY at the ejection-port centre, its +Z axis (engine/glTF frame) = the real ejection direction d"""
+    kit.empty(name, p); A3_DIR[name] = d
+_orig_empties = K.empties
+def _a3_empties(kit):
+    out = _orig_empties(kit)
+    for e in out:
+        if e.name in A3_DIR: e.rotation_mode = 'QUATERNION'; e.rotation_quaternion = (-_vb(A3_DIR[e.name]).normalized()).to_track_quat('Y', 'Z')   # glTF +Z = Blender -Y
+    return out
+K.empties = _a3_empties
 # </A3L>
 
 g = K.Kit('gear_helmet_steel')

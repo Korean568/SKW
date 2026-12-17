@@ -9,7 +9,14 @@
 #   bolt      charging handle + visible bolt face in the port, slides -Z ~.09
 #   mag       STANAG magazine, drops along -Y (pivot = top of the well)
 #   stock     hinge knuckle + buffer tube side + skeleton stock + pad, folds to the RIGHT about +Y through the hinge
-#   trigger   rotates about X through its pin · selector  rotates about X through its axle
+#   trigger   rotates about X through its pin · selector  rotates about X through its axle (안 단 점 연)
+#   bolt      carrier face in the port, slides -Z ~.09 (lock back = bolt held by bolt_catch)
+#   charging_handle  K2 reciprocating handle (right), nested under bolt (rides with the carrier)
+#   bolt_catch  노리쇠 멈치 (left, above the magwell front): rocks about X on its pin (.0247,.0605,.1385)
+#   dust_cover  hinged on the port rod (-.0213,.0838), rotate about +Z (negative = swings down/out) to open; authored CLOSED
+#   mag_release  push button (right), slides +X when pressed
+# The real K2 / K2C1 has NO forward assist (the reciprocating charging handle closes the bolt): no fwd_assist node (QUALITY §7).
+# Empty pt_ej (QUALITY §8): port centre, local +Z = ejection direction.
 # Ported from the scratch asset pass ($S/assets/guns/src/k2c1.py + lib_k2fam.py) onto lib/skw3.py.
 import os, sys, math
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'lib'))
@@ -162,7 +169,7 @@ def _a3_recipe(mat, R, mask_img, uvname='UVMap', scale=1.0):
     s.update(col=col, rough=rough, metal=metal, height=height)
     return nb, s
 K.build_recipe = _a3_recipe
-A3_ORM = dict(half=True)                                                  # ORM at half detail (box down + bilinear up): AO bake noise and
+A3_ORM = dict(half=True)                                                          # ORM at half detail (box down + bilinear up): AO bake noise and
 _orig_bake = K.bake                                                       # sub-mm roughness noise cost WebP bytes and are invisible in game
 def _a3_bake(kit, *a, **kw):
     imgs = _orig_bake(kit, *a, **kw)
@@ -225,9 +232,20 @@ def a3_closeup(kit, tag, target, eye, lens=50, size=640, spp=64):
     sc.render.filepath = os.path.join(K.ARGS['turntable'], '%s_%s.png' % (kit.id, tag)); _bpy.ops.render.render(write_still=True)
     for o in added: _bpy.data.objects.remove(o)
     for o in kit.meshes(): o.hide_render = False
+A3_DIR = {}                                                               # empty name -> engine-frame direction of its local +Z (pt_ej: ejection)
+def a3_ej(kit, p, d, name='pt_ej'):
+    """QUALITY §8: EMPTY at the ejection-port centre, its +Z axis (engine/glTF frame) = the real ejection direction d"""
+    kit.empty(name, p); A3_DIR[name] = d
+_orig_empties = K.empties
+def _a3_empties(kit):
+    out = _orig_empties(kit)
+    for e in out:
+        if e.name in A3_DIR: e.rotation_mode = 'QUATERNION'; e.rotation_quaternion = (-_vb(A3_DIR[e.name]).normalized()).to_track_quat('Y', 'Z')   # glTF +Z = Blender -Y
+    return out
+K.empties = _a3_empties
 # </A3L>
 
-g = K.Kit('k2c1')
+g = K.Kit('k2c1', detail=.9)                                          # sizegate A3 3.0 MiB: 10 % fewer round segments, sub-0.7 mm bevels single-chamfer
 # finishes (QUALITY §3 layers on the lib presets): oil / carbon streaks, faded anodising, hand polish, scuffed polymer
 g.define('parker', 'parker', hue=.5, fade=(1.12, 1.1, 1.06), streak=.5, streak_c=(.03, .028, .024), smudge=.8, bleach=.3)
 g.define('anodized', 'anodized', r=.46, wa=.85, hue=.6, fade=(1.25, 1.22, 1.2), streak=.35, smudge=.9, bleach=.35)
@@ -280,8 +298,13 @@ g.cut(up, g.box('cut', (-.0225, .0935, .053), (.0042, .0082, .0235), 'anodized')
 g.cut(up, g.box('cut', (-.0225, .1003, .131), (.0032, .0026, .041), 'anodized'))       # charging-handle slot (right)
 g.cyl('port_hinge', (-.0213, .0838, .026), (-.0213, .0838, .081), .0011, 'steel', segs=8)
 g.box('port_shadow', (-.0198, .0935, .053), (.001, .0076, .0228), 'blackened', bevel=0)  # dark chamber seen through the port
-g.box('fwd_assist', (-.0205, .0905, .02), (.0045, .006, .01), 'anodized', bevel=.0008)
-g.cyl('fwd_assist_btn', (-.024, .0905, .016), (-.0285, .0905, .016), .0044, 'parker', segs=14, bevel=.0006)
+g.prism('deflector', fillet([(.018, .086), (.03, .086), (.029, .1015), (.021, .1015)], .0015), 0, 'anodized', xs=(-.0262, -.0212), bevel=.0005)   # case deflector (K2: no forward assist)
+g.pivot('dust_cover', (-.0213, .0838, .053))                                                # hinged on the port rod, swings down/out (about +Z) on the first shot
+dc = g.prism('dust_cover', fillet([(.0285, .0846), (.0775, .0846), (.0775, .1022), (.0285, .1022)], .0012), 0, 'steel', xs=(-.0228, -.0217),
+             node='dust_cover', bevel=.0003)
+g.box('dc_rib', (-.0229, .0965, .053), (.0004, .0016, .021), 'steel', node='dust_cover', bevel=.0002)      # pressed stiffening rib
+g.box('dc_latch', (-.0229, .1005, .0735), (.0005, .0014, .0025), 'steel', node='dust_cover', bevel=.0002)  # latch bump
+g.cyl('dc_knuckle', (-.0213, .0838, .029), (-.0213, .0838, .077), .0017, 'steel', segs=10, node='dust_cover')
 
 
 def pic_rail(z0, z1, r, ang=0.0, cx=0.0, slots=True, node='body', mat='anodized'):
@@ -317,9 +340,13 @@ g.prism('trigger_guard', fillet(outer + inner, [.002, .003, .004, .003, .004, .0
 for z in (-.034, .168):
     for s in (1, -1):
         g.screw('pin', (s * .0235, .062, z), (s, 0, 0), .0033, 'parker', slot=False, h=.0009)
-g.cyl('mag_release', (-.0232, .0505, .0675), (-.0268, .0505, .0675), .0045, 'parker', segs=18)
+g.pivot('mag_release', (-.0232, .0505, .0675))                                              # push button (right), slides +X when pressed
+g.cyl('mag_release', (-.0232, .0505, .0675), (-.0268, .0505, .0675), .0045, 'parker', segs=18, node='mag_release')
 g.ring('mag_release_fence', (-.0237, .0505, .0675), 'x', .0063, .0011, 'anodized')
-g.prism('bolt_catch', fillet([(.128, .057), (.15, .057), (.153, .066), (.13, .0705)], .0015), 0, 'parker', xs=(.0232, .0262), bevel=.0004)
+g.pivot('bolt_catch', (.0247, .0605, .1385))                                                # 노리쇠 멈치 (left): rocks about X on its roll pin; paddle pressed = bolt released
+g.prism('bolt_catch', fillet([(.128, .057), (.15, .057), (.153, .066), (.13, .0705)], .0015), 0, 'parker', xs=(.0232, .0262), bevel=.0004, node='bolt_catch')
+g.box('bc_serr', (.0263, .0592, .146), (.0002, .0012, .004), 'parker', node='bolt_catch', bevel=0)      # paddle serrations
+g.cyl('bc_pin', (.0235, .0605, .1385), (.0266, .0605, .1385), .0015, 'steel', segs=8)
 g.screw('lower_screw', (.0235, .046, .145), (1, 0, 0), .0022, 'steel')
 g.screw('lower_screw2', (-.0235, .046, .145), (-1, 0, 0), .0022, 'steel')
 
@@ -376,8 +403,9 @@ g.prism('mag_floor', fillet([(zb - .0365, -.0985), (zb + .0385, -.0985), (zb + .
 
 # ======================================================================= charging handle + bolt face — bolt
 g.pivot('bolt', (-.0215, .1003, .12))
-g.box('ch_stem', (-.0262, .1003, .12), (.0058, .0022, .0036), 'steel', node='bolt', bevel=.0004)
-g.cyl('ch_knob', (-.0305, .1003, .12), (-.0345, .1003, .12), .0054, 'grip', segs=20, node='bolt', bevel=.0008, bsegs=3)
+g.pivot('charging_handle', (-.0215, .1003, .12)); g.nest('charging_handle', 'bolt')        # K2: reciprocating handle fixed to the carrier (rides with bolt)
+g.box('ch_stem', (-.0262, .1003, .12), (.0058, .0022, .0036), 'steel', node='charging_handle', bevel=.0004)
+g.cyl('ch_knob', (-.0305, .1003, .12), (-.0345, .1003, .12), .0054, 'grip', segs=20, node='charging_handle', bevel=.0008, bsegs=3)
 g.box('bolt_face', (-.0182, .0935, .053), (.0012, .0074, .022), 'steel', node='bolt', bevel=.0003)
 g.cyl('bolt_lug', (-.0195, .0935, .045), (-.0195, .0935, .062), .0022, 'steel', segs=10, node='bolt')
 
@@ -445,8 +473,10 @@ g.anchor('mount', (0, .175, .07))
 g.anchor('gl', (0, .12, .06))
 g.anchor('butt', (0, .024, -.29))
 
+a3_ej(g, (-.0222, .0935, .053), (-.8, .3, -.5))                                   # QUALITY §8: port centre (right), 5.56 ejects right + back (~4 o'clock), slightly up
+
 # ======================================================================= markings + hand polish (QUALITY §3)
-for i, (ch, dy, dz) in enumerate((ch, .031 * math.sin(math.radians(a)), .031 * math.cos(math.radians(a))) for ch, a in (('안', 46), ('단', 15), ('점', -15), ('연', -46))):   # selector arc ahead of the lever (left)
+for i, (ch, dy, dz) in enumerate((ch, .028 * math.sin(math.radians(a)), .028 * math.cos(math.radians(a))) for ch, a in (('안', 38), ('단', 13), ('점', -13), ('연', -38))):   # selector arc ahead of the lever (left)
     decal(['anodized'], a3_text('k2c1sel%d' % i, [ch], px=64, pad=4), (.0235 + .0001, .061 + dy, .008 + dz), (0, 0, -1), (1, 0, 0), .0062,
           col=(.72, .71, .66), rough=.5, depth=.35, wear=.5, tol=.004)
 decal(['anodized'], a3_text('k2ser', ['K2C1  5.56mm', 'No. 2C 104732'], px=64, spacing=1.1), (.0236, .05, .112), (0, 0, -1), (1, 0, 0), .0095,
