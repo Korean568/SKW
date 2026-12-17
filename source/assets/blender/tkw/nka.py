@@ -1,5 +1,5 @@
 # games: tkw
-# budget: 45000 0.4
+# budget: 45000 0.52
 # maps: 1k
 # nka.py — HERO: enemy attack helicopter (Mi-24 'Hind'-class: stepped tandem canopies, anhedral stub wings, 2 rocket pods,
 # ATGM rails, chin gun turret) for the TKW heli waves. Replaces mod_tkwair.js buildEnemies() 'tka_nka' + rotor 'tka_nkar'
@@ -302,7 +302,7 @@ if __name__ == '__main__':
     AK.DEN_BY_SID.update({HULL: 2.2, FAIR: 1.6, BLADE: 1.4, COCK: .6, SEAT: .6, LEDGE: .5})            # hull texels first (seen from outside only)
     def shots(A, d):
         out = AK_cu((3.8, 1.9, 10.0), (0, .9, 5.4), 38)(A, d)
-        out.append(AK.shot(A, os.path.join(d, 'nka_beauty_fl.png'), (9.5, 2.6, 11.5), (0, 1.0, -.6), 40, size=(960, 540), spp=56, sun=(32, 120)))
+        out.append(AK.shot(A, os.path.join(d, 'nka_beauty_fl.png'), (11.5, 3.0, 13.5), (0, 1.0, .6), 42, size=(960, 540), spp=56, sun=(32, 120)))
         out.append(AK.shot(A, os.path.join(d, 'nka_cockpit.png'), (1.8, 2.6, 7.6), (0, 1.0, 5.0), 34, size=(960, 540), spp=56, sun=(40, 120)))
         return out
     A.run(build, paint, extra_shots=shots)

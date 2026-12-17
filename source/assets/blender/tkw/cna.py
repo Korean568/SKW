@@ -155,9 +155,9 @@ def paint(T):
     base = np.zeros((n, 3), np.float32); rough = np.full(n, .6, np.float32); metal = np.zeros(n, np.float32); emit = np.zeros((n, 3), np.float32)
     ext = T.m(HULL)
     # PLA-style grey-green, soft darker grey disruptive band on top, lighter grey belly, per-panel tone
-    c = np.tile(hexc('4c554c'), (n, 1))
-    c = mix(c, np.tile(hexc('383f3a'), (n, 1)), sstep(.56, .62, fbm(P * np.array([1, .7, .4], np.float32), .5, 3, seed=23)) * .8)
-    c = mix(c, np.tile(hexc('646b66'), (n, 1)), sstep(.15, -.25, y - .12 * np.clip(np.abs(x) - .9, 0, 9)) * (N[:, 1] < .3) * .75)
+    c = np.tile(hexc('414a43'), (n, 1))
+    c = mix(c, np.tile(hexc('30372f'), (n, 1)), sstep(.56, .62, fbm(P * np.array([1, .7, .4], np.float32), .5, 3, seed=23)) * .8)
+    c = mix(c, np.tile(hexc('59615b'), (n, 1)), sstep(.15, -.25, y - .12 * np.clip(np.abs(x) - .9, 0, 9)) * (N[:, 1] < .3) * .75)
     pt = cellhash(P + np.array([.11, .05, .27], np.float32), .7, 4) * .12 - .06
     c = c * (1 + pt[:, None] + (nz1[:, None] - .5) * .14)
     c = mix(c, c * 1.3 + .01, np.clip(N[:, 1], 0, 1) ** 2 * sstep(.3, .7, fbm(P, 2.2, 3, seed=9)) * .2)
@@ -231,7 +231,7 @@ def paint(T):
 
 def cna_shots(A, d):
     out = AK.cu_shot((3.2, 1.9, 8.6), (0, 1.0, 4.2), 36)(A, d)
-    out.append(AK.shot(A, os.path.join(d, 'cna_beauty_fl.png'), (8.0, 2.4, 9.5), (0, 1.0, -.8), 40, size=(960, 540), spp=56, sun=(32, 120)))
+    out.append(AK.shot(A, os.path.join(d, 'cna_beauty_fl.png'), (10.0, 2.8, 11.8), (0, 1.0, .2), 42, size=(960, 540), spp=56, sun=(32, 120)))
     out.append(AK.shot(A, os.path.join(d, 'cna_cockpit.png'), (3.4, 2.7, 8.0), (0, 1.15, 3.9), 30, size=(960, 540), spp=56, sun=(40, 120)))
     return out
 

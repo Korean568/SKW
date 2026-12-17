@@ -807,7 +807,9 @@ class Asset:
             remap = {m: i for i, m in enumerate(used)}
             mi = np.array([remap.get(special.get(s, 0), 0) for s in sid], np.int32); me.polygons.foreach_set('material_index', mi)
         for ob in objs:                                         # keep custom (weighted) normals through the exporter's validate
-            for a in [a for a in ob.data.attributes if a.name in ('sid', 'den', 'nobev')]: ob.data.attributes.remove(a)
+            for nm in ('sid', 'den', 'nobev'):                  # by name, one at a time: a held attribute reference goes stale after a remove
+                a = ob.data.attributes.get(nm)                  #   (it then pointed at 'material_index' and dropped nka's glass assignment)
+                if a is not None: ob.data.attributes.remove(a)
             ob.data.validate(verbose=False, clean_customdata=False)
         glb = os.path.join(out, self.name + '.glb')
         export_air(self.kit, glb)
@@ -1085,7 +1087,7 @@ SC_IN = .93
 door = lambda c: c[0] > .45 and -.62 < c[2] < 1.55 and -.02 < c[1] < 1.62          # mod_tkwair door() cut-out
 rwin = lambda c: c[0] < -.8 and .82 < c[1] < 1.22 and (abs(c[2] - .1) < .32 or abs(c[2] - 1.15) < .3 or abs(c[2] + 1.1) < .3)
 lwin = lambda c: c[0] > .8 and .82 < c[1] < 1.22 and abs(c[2] + 1.7) < .3
-wscreen = lambda c: c[2] > 3.2 and A_WS < sec_ang(c) < PI - A_WS                   # glass edges follow hull rows (no face staircase)
+wscreen = lambda c: 3.2 < c[2] < 4.25 and A_WS < sec_ang(c) < PI - A_WS                   # glass edges follow hull rows (no face staircase)
 cwin = lambda c: 2.45 < c[2] < 3.45 and (A82 < sec_ang(c) < A15 or PI - A15 < sec_ang(c) < PI - A82)
 glass = lambda c: wscreen(c) or cwin(c) or rwin(c) or lwin(c)
 
@@ -1105,7 +1107,7 @@ def ang_y(z, y):
     w, h, yc, e = sec(z); t = max(-1, min(1, (y - yc) / h)); return math.asin(math.copysign(abs(t) ** (e / 2), t))
 
 
-A_WS, A82, A15 = ang_y(4.0, .8), ang_y(0, .82), ang_y(2.95, 1.5)
+A_WS, A82, A15 = ang_y(4.0, .95), ang_y(0, .82), ang_y(2.95, 1.5)          # windscreen sill = glare-shield line
 
 
 def angles(nj=60):
@@ -1163,7 +1165,7 @@ def build_heli(A):
             if f is None: continue
             c = f.calc_center_median()
             if glass(c): f[b.L_sid] = GLASS
-            elif c.z > 4.32 and c.y < .78: f[b.L_sid] = RADOME
+            elif c.z > 4.25: f[b.L_sid] = RADOME                  # nose cap ahead of the windscreen (ring edge)
         F.append(b.f(Vo[-1])); F.append(b.f(Vo[0][::-1]))
     # ---- windscreen frame: centre post + aft hoop (glass reads as panes in a frame, not a visor) ----
     def skin(xx, zz, off=.016):
@@ -1171,8 +1173,13 @@ def build_heli(A):
         nx = math.copysign(t ** (e - 1) / w, xx) if xx else 0.0; ny = ((yy - yc) / h) ** (e - 1) / h; nl = math.hypot(nx, ny)
         return (xx + nx / nl * off, yy + ny / nl * off, zz)
     with b.S(HULL, 2.0):
-        pts = [skin(0.0, zz, .012) for zz in span(3.2, 4.6, 15) if skin(0.0, zz, 0)[1] > .8]
-        b.tube(pts, .018, 6, True)
+        b.tube([skin(0.0, zz, .012) for zz in span(3.2, 4.2, 10)], .018, 6, True)
+        def rowp(zz, a, off=.012):                                     # hull point at section parameter a (glass edges follow these rows)
+            w, h, yc, e = sec(zz); p = Vector((w * sq(math.cos(a), e), yc + h * sq(math.sin(a), e), zz))
+            q = Vector((w * sq(math.cos(a + .01), e), yc + h * sq(math.sin(a + .01), e), zz)) - p
+            return p + Vector((q.y, -q.x, 0)).normalized() * off
+        for a in (A_WS, PI - A_WS): b.tube([rowp(zz, a) for zz in span(3.2, 4.2, 10)], .02, 6, True)   # windscreen sills
+        b.tube([rowp(4.2, A_WS + (PI - 2 * A_WS) * k / 16) for k in range(17)], .02, 6, True)              # windscreen front edge
         for zz in (3.21,):
             w, h, yc, e = sec(zz)
             pts = []
@@ -1624,11 +1631,11 @@ def paint_heli(T):
     ck = T.m(COCK)
     if ck.any():                                                               # cockpit: grey walls, matt black glare shield, dark panels with knobs / switches
         ii = np.nonzero(ck)[0]; xx, yy, zz = x[ii], y[ii], z[ii]
-        gs = (zz > 3.46) & (yy > 1.085) & (np.abs(xx) < .85) & (zz < 4.06)
+        gs = (zz > 3.46) & (yy > .9) & (np.abs(xx) < .85) & (zz < 4.06) & (N[ii, 1] > .3)
         pn = ((zz > 3.5) & (zz < 3.84) & (yy < 1.12) & (np.abs(xx) < .82)) | ((np.abs(xx) < .18) & (zz > 2.7) & (yy < .72)) | ((yy > 1.55) & (np.abs(xx) < .41) & (zz < 3.12))
         base[ii[pn]] = hexc('2a2d2c') * (.9 + .2 * nz2[ii[pn], None]); rough[ii[pn]] = .55
         fu = np.where(np.abs(N[ii, 2]) > .5, xx, xx) / .048; fv = np.where(np.abs(N[ii, 2]) > .5, yy, zz) / .042
-        knob = pn & (np.hypot((fu % 1) - .5, (fv % 1) - .5) < .17) & ~((yy > .73) & (yy < 1.05) & (zz > 3.5))     # not on the MFD bezels
+        knob = pn & ((N[ii, 2] < -.5) | ((N[ii, 1] > .5) & (np.abs(xx) < .18))) & (np.hypot((fu % 1) - .5, (fv % 1) - .5) < .17) & ~((yy > .73) & (yy < 1.05) & (zz > 3.5))
         base[ii[knob]] = hexc('a3a59c'); rough[ii[knob]] = .4
         base[ii[gs]] = hexc('121313'); rough[ii[gs]] = .95
     ps = T.m(PSEAT)
