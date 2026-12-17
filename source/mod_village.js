@@ -351,7 +351,7 @@
   const S=T3.TSL,{ Fn,If,float,vec2,vec3,vec4,uniform,uniformArray,attribute,varying,mix,select,max,min,abs,fract,floor,sin,cos,exp,pow,sqrt,length,normalize,dot,cross,step,fwidth,round,texture,output,positionWorld,positionGeometry,positionLocal,normalGeometry,normalViewGeometry,normalWorldGeometry,positionViewDirection,cameraPosition,cameraProjectionMatrix,cameraViewMatrix,inverseSqrt,materialColor,materialAO,materialRoughness,materialMetalness,normalMap }=S;
   const GU=G.U,TL=G.tsl||null,UT=GU.time,USD=GU.sunDir,USC=GU.sunCol;
   const v4s=n=>uniformArray([...Array(n)].map(()=>new T3.Vector4()),'vec4');
-  const U=U3={ d: v4s(12),f: v4s(12),s: uniform(new T3.Vector4()),ch: v4s(10),cs: uniform(new T3.Vector4(0,9,1,0)),kin: uniform(.55),gf: uniform(new T3.Vector2(55,95)),env: uniform(new T3.Vector4(.75,1.04,1,.94)),kg: uniform(.82),kp: uniform(.4) };// per house: door · burn / roof fire xyz · strength / fire · time · LOW / chimney tops / smoke: on · rise · drift · - / interior light gain / grass fade (m)
+  const U=U3={ d: v4s(12),f: v4s(12),s: uniform(new T3.Vector4()),ch: v4s(10),cs: uniform(new T3.Vector4(0,9,1,0)),kin: uniform(.55),gf: uniform(new T3.Vector2(55,95)),env: uniform(new T3.Vector4(.75,1.04,1,.94)),kg: uniform(.82),kp: uniform(.4),kt: uniform(1) };// per house: door · burn / roof fire xyz · strength / fire · time · LOW / chimney tops / smoke: on · rise · drift · - / interior light gain / grass fade (m) · env grey / ground gain / puddle sky gain / kit tin toning (0 = as authored)
   const nzd=new Uint8Array(65536),r7=G.rng(7); for (let i=0; i<262144; i++) { const v=r7()*256; if (!(i&3)) nzd[i>>2]=v; }// the old core.js noiseTex (G.rng(7) R channel, 256², repeat, linear)
   const nt=new T3.DataTexture(nzd,256,256,T3.RedFormat,T3.UnsignedByteType); nt.wrapS=nt.wrapT=T3.RepeatWrapping; nt.magFilter=nt.minFilter=T3.LinearFilter; nt.generateMipmaps=false; nt.colorSpace=T3.NoColorSpace; nt.name='village.noise'; nt.needsUpdate=true;
   const NT=texture(nt),nz=p=>NT.sample(p.mul(.0039)).level(0).x;// old nz(p)
@@ -387,7 +387,7 @@
    const on=step(.001,burn),sd=vec2(sin(kf.mul(2.3)).mul(2.6),cos(kf.mul(1.7)).mul(1.4)),q=o.xz;
    const d=length(q.sub(sd)).add(vn(q.mul(.7).add(kf.mul(3.1))).mul(1.6)).add(vn(q.mul(2.3)).mul(.5)),r=burn.mul(9.5).sub(.4),f=r.sub(d);// f > 0 behind the front
    const ch=ss(-.15,.5,f).mul(on),hot=ss(3.2,0,f).max(.3).mul(ch),rim=ss(.55,0,abs(f.sub(.1))).mul(on);
-   const n1=vn(q.mul(2.7).add(kf.mul(5.3))),n2=vn(q.mul(6.1).sub(kf)),cr=mix(float(.16),ss(.075,.0,abs(n1.sub(.5)).add(n2.sub(.5).mul(.06))),fd(.35,px)).add(mix(float(.06),ss(.05,.0,abs(n2.sub(.5))),fd(.16,px)).mul(.55));// thin cracks · their mean glow far away
+   const n1=vn(q.mul(4.3).add(kf.mul(5.3))),n2=vn(q.mul(9.1).sub(kf)),br=ss(.48,.72,vn(q.mul(1.2).add(kf.mul(2.9)))),cr=mix(float(.05),ss(.045,.0,abs(n1.sub(.5)).add(n2.sub(.5).mul(.08))),fd(.22,px)).mul(br).add(mix(float(.02),ss(.03,.0,abs(n2.sub(.5))),fd(.11,px)).mul(.4).mul(br));// thin broken cracks (only in patches) · their mean glow far away
    const eg=max(ss(4.45,4.95,abs(o.x)),ss(2.85,3.35,abs(o.z))).max(ss(.35,0,abs(o.z)).mul(ss(3.4,3.55,o.y))).mul(ch).mul(vn(q.mul(1.7).add(UT.mul(.2))).mul(1.2).add(.1));// eaves + ridge burn longest
    const fl=sin(UT.mul(6.3).add(q.x.mul(2.1)).add(q.y.mul(1.3)).add(kf)).mul(.22).add(sin(UT.mul(13.7).add(q.y.mul(3.1))).mul(.12)).add(.78);
    const cc=vec3(.032,.028,.025).mul(vn(q.mul(9)).mul(.5).add(.75)),ash=ss(.62,.8,vn(q.mul(1.4).add(7))).mul(ss(2.5,6,f)).mul(.55);
@@ -567,7 +567,7 @@
   const smoke=new T3.MeshBasicNodeMaterial(); smoke.name='village.smoke';
   smoke.blending=T3.CustomBlending; smoke.blendEquation=smoke.blendEquationAlpha=T3.AddEquation; smoke.blendSrc=smoke.blendSrcAlpha=T3.OneFactor; smoke.blendDst=smoke.blendDstAlpha=T3.OneMinusSrcAlphaFactor; smoke.premultipliedAlpha=false; smoke.transparent=true; smoke.depthWrite=false; smoke.fog=false; smoke.lights=false; smoke.side=T3.DoubleSide;
   { const pk=attribute('pk','vec2'),k=pk.x.toInt(),j=pk.y,B=U.ch.element(k),Q=U.cs,h=h33(vec3(j,pk.x,5.3)),bk=U.d.element(k).y,bn=step(.02,bk).mul(step(.5,B.w)),per=mix(float(14),float(8),bn),ph=fract(j.div(NPF).add(UT.div(per)).add(h.x.mul(.3).div(NPF)));// bn: the house burns → its puffs leave the roof (fire xyz) as flames → thick dark smoke
-   const F=U.f.element(k),y=mix(Q.y,float(15),bn).mul(pow(ph,.75)),wd=pow(ph,.8).mul(1.5).add(.2).add(bn.mul(float(1).sub(ph).mul(2.2))),dr=vec3(GU.wind.x,0,GU.wind.y).mul(y.mul(Q.z).mul(.55)),c=mix(B.xyz,F.xyz.add(vec3(0,-.35,0)),bn).add(dr).add(vec3(h.y.sub(.5).mul(wd).mul(.7),y,h.z.sub(.5).mul(wd).mul(.7)));
+   const F=U.f.element(k),y=mix(Q.y,float(15),bn).mul(pow(ph,.75)),wd=pow(ph,.8).mul(1.5).add(.2).add(bn.mul(pow(float(1).sub(ph),2).mul(6))),dr=vec3(GU.wind.x,0,GU.wind.y).mul(y.mul(Q.z).mul(.55)),c=mix(B.xyz,F.xyz.add(vec3(0,-.35,0)),bn).add(dr).add(vec3(h.y.sub(.5).mul(wd).mul(.7),y,h.z.sub(.5).mul(wd).mul(.7)));
    const sz=pow(ph,.7).mul(1.4).add(.18).mul(h.y.mul(.4).add(.8)).mul(bn.mul(1.5).add(1)),f=normalize(cameraPosition.sub(c)),rr=normalize(cross(vec3(0,1,0),f)),up=cross(f,rr);
    const q0=positionGeometry.xy,an=h.z.mul(6.28).add(UT.mul(.05).mul(h.x.sub(.5))),q=vec2(q0.x.mul(cos(an)).sub(q0.y.mul(sin(an))),q0.x.mul(sin(an)).add(q0.y.mul(cos(an))));
    const live=B.w.greaterThan(.5).and(Q.x.greaterThan(.01).or(bn.greaterThan(.5))),w=c.add(rr.mul(q.x).add(up.mul(q.y)).mul(sz)),al=ss(0,.06,ph).mul(float(1).sub(ss(.35,1,ph))).mul(mix(Q.x,bk.mul(1.6).min(1),bn)),vF=varying(vec2(bn,ss(.3,.03,ph).mul(bk.mul(2).min(1)).mul(bn)),'vViPf');
@@ -576,7 +576,7 @@
    smoke.outputNode=Fn(()=>{ const d=length(vU),n=fbm4(vU.mul(1.5).add(vB.z.mul(17))),a=ss(1,.2,d.add(n.sub(.5).mul(.9))).mul(vB.x).mul(.42).mul(step(d,1));
     const Nn=normalize(vR.mul(vU.x).add(vUp.mul(vU.y)).add(normalize(cameraPosition.sub(vW)).mul(sqrt(max(float(1).sub(d.mul(d)),0)))));
     const sh=mix(float(.55),float(.7),ss(0,.6,vB.y)).mul(n.mul(.4).add(.8)),c0=vec3(sh).mul(vec3(.92,.94,1)).mul(ambAt(Nn).mul(1.3).add(USC.mul(max(dot(Nn,USD),0).mul(.6).add(.3)).mul(.5)));
-    const fa=vF.y.mul(ss(1,.1,d.add(n.sub(.5).mul(.7)))),c1=mix(c0.mul(mix(float(1),float(.32),vF.x)),vec3(1,.45,.12).mul(n.mul(1.6).add(1.2)),fa);// flame core at the roof · dark smoke above
+    const fa=vF.y.mul(ss(1,.1,d.add(n.sub(.5).mul(.7)))),c1=mix(c0.mul(mix(float(1),float(.32),vF.x)),vec3(1,.42,.1).mul(n.mul(2.4).add(1.8)),fa);// flame core at the roof · dark smoke above
     return vec4(fogAt(c1,vW).mul(a.add(fa.mul(.5)).min(1)),a.mul(float(1).sub(fa.mul(.6)))); })(); }
   const kitMat=(src,kind)=>{ // skw/village_house (A4: one atlas base · normal · ORM) → house (walls · interior · door · jar = part 1/2/3 in iext.x: burn · interior daylight like the procedural) · roof (A tiles / B tin by the house's iext.y, the procedural rule; tin toned down: less saturated rust, matte, flatter corrugation from afar) · bulb
    const m=new T3.MeshStandardNodeMaterial({ roughness: 1,metalness: 0 }); m.name='village.kit.'+kind;
@@ -584,11 +584,11 @@
    if (kind==='bulb') { m.color.setRGB(.95,.93,.85); m.roughness=.12; m.emissive.setRGB(.45,.38,.25); return m; }
    for (const k of ['map','roughnessMap','metalnessMap','aoMap']) m[k]=src[k]||null;
    m.color.copy(src.color); m.roughness=src.roughness; m.metalness=src.metalness; m.aoMapIntensity=src.aoMapIntensity;
-   const ex=varying(attribute('iext','vec4'),'vVkExt'),rf=kind==='roof',tin=rf?step(.45,ex.y):float(0),KV={ em: vec3(0).toVar('vkEm'),ao: float(1).toVar('vkAo') };
+   const ex=varying(attribute('iext','vec4'),'vVkExt'),rf=kind==='roof',tin=rf?step(.45,ex.y).mul(U.kt):float(0),KV={ em: vec3(0).toVar('vkEm'),ao: float(1).toVar('vkAo') };
    m.colorNode=Fn(()=>{
     const o=positionGeometry,P=positionWorld,pt=round(ex.x),Dh=U.d.element(round(ex.z).toInt()),burn=select(pt.equal(1),Dh.y,float(0)),px=length(fwidth(P)).add(1e-4),N=normalWorldGeometry;
     const al=materialColor.rgb.toVar(),em=vec3(0).toVar(),ao=materialAO.toVar();
-    if (rf) { al.assign(mix(al,mix(vec3(lum(al)),al,.5).mul(.78),tin)); roofBurn(o,burn,ex.z,al,em,px); em.addAssign(al.mul(fireL(P,N))); }
+    if (rf) { al.mulAssign(1.2); al.assign(mix(al,mix(vec3(lum(al)),al,.7).mul(.9),tin)); roofBurn(o,burn,ex.z,al,em,px); em.addAssign(al.mul(fireL(P,N))); }// roof: a touch lighter (reads black under the grey sky) · tin: rust patches less saturated
     else { const inn=pt.equal(1).and(abs(o.x).lessThan(HW-.07)).and(abs(o.z).lessThan(HD-.07)).and(o.y.lessThan(2.41)).and(o.y.greaterThan(.25));
      If(inn,()=>{ em.addAssign(al.mul(inDay(o,normalGeometry,Dh.x)).mul(ao).mul(U.kin)); em.addAssign(al.mul(fireL(P,N)).mul(.25)); ao.mulAssign(.3); })
      .Else(()=>{ al.mulAssign(float(1).sub(burn.mul(ss(1.2,2.6,o.y.add(nz(vec2(o.x.add(o.z.mul(.83)),o.y).mul(.8)).mul(.5)))).mul(.7))); em.addAssign(al.mul(fireL(P,N))); }); }
@@ -596,8 +596,8 @@
     return vec4(al,1);
    })();
    m.emissiveNode=KV.em; m.aoNode=KV.ao;
-   if (src.normalMap) m.normalNode=normalMap(texture(src.normalMap),vec2(src.normalScale.x,src.normalScale.y).mul(rf?mix(float(1),ss(70,15,length(positionWorld.sub(cameraPosition))).mul(.35),tin):float(1)));
-   if (rf) { m.metalnessNode=materialMetalness.mul(tin.mul(-.75).add(1)); m.roughnessNode=max(materialRoughness,tin.mul(.6)); }
+   if (src.normalMap) m.normalNode=normalMap(texture(src.normalMap),vec2(src.normalScale.x,src.normalScale.y).mul(rf?mix(float(1),ss(70,15,length(positionWorld.sub(cameraPosition))).mul(.5).add(.1),tin):float(1)));
+   if (rf) { m.metalnessNode=materialMetalness.mul(tin.mul(-.55).add(1)); m.roughnessNode=max(materialRoughness,tin.mul(.48)); }
    return m;
   };
   const envOf=src=>Fn(()=>{ const c=src,g=lum(c),k=U.env.x.mul(ss(.6,1.2,GU.cloud)); return mix(c,vec3(g).mul(U.env.yzw),k); })();// overcast: the sky light turns grey (old shader: ambient mixed to its grey · warm tint); the PMREM context (uv · level) passes through to the scene's pmremTexture
