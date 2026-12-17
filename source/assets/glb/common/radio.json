@@ -4,16 +4,16 @@
   "tkw",
   "skw"
  ],
- "sha256": "95914c2c0f68be54461d7452744ca88379938fcef577df4abbc3de25aba0b898",
- "bytes": 186080,
- "tris": 6224,
+ "sha256": "2a982de7a27f002acf2670ee61d36735a8ef1cea75f3a0d7e5788bc18faa829d",
+ "bytes": 244568,
+ "tris": 8964,
  "tris_lod1": 484,
- "zero_tris_dropped": 52,
+ "zero_tris_dropped": 292,
  "maps": 1024,
  "res": 1024,
  "budget": {
-  "tris": 8000,
-  "mb": 0.25
+  "tris": 12000,
+  "mb": 0.3
  },
  "empties": {
   "pt_antenna_tip": [0, 0.1905, -0.024],

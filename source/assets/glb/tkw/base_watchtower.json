@@ -1,0 +1,44 @@
+{
+ "name": "tkw/base_watchtower",
+ "games": [
+  "tkw"
+ ],
+ "sha256": "4dc12294683d4c440c21a906540dc595cd2c2db5925e8619bb88561567426a3b",
+ "bytes": 372144,
+ "tris": 9626,
+ "zero_tris_dropped": 36,
+ "maps": 1024,
+ "res": 1024,
+ "budget": {
+  "tris": 14000,
+  "mb": 0.5
+ },
+ "empties": {
+  "pt_guard": [-0.3, 6.18, -0.3],
+  "pt_spot": [1.1, 7.75, 1.1]
+ },
+ "pivots": {
+  "spot_head": [1.1, 7.75, 1.1],
+  "spot_yaw": [1.1, 7.5, 1.1]
+ },
+ "nodes": [
+  "base_watchtower",
+  "body",
+  "pt_guard",
+  "pt_spot",
+  "spot_head",
+  "spot_head_mesh",
+  "spot_yaw",
+  "spot_yaw_mesh"
+ ],
+ "bbox": {
+  "min": [-2.05359, -0.05, -2.05359],
+  "max": [2.05359, 8.76393, 2.05359]
+ },
+ "src": "source/assets/blender/tkw/base_watchtower.py",
+ "tools": {
+  "blender": "4.0.2",
+  "gltf-transform": "4.5.1",
+  "skw3": 1
+ }
+}

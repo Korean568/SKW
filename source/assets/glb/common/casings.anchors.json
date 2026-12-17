@@ -1,0 +1,17 @@
+{
+ "note": "P04b casings for the ejection sim (QUALITY §8): one node per case / link (EMPTY at its centre of mass + mesh child <node>_mesh centred on it; long axis +Z, mouth +Z); no sockets",
+ "nodes": [
+  "casings",
+  "case_556",
+  "case_556_mesh",
+  "case_762x39",
+  "case_762x39_mesh",
+  "case_9mm",
+  "case_9mm_mesh",
+  "case_762x51",
+  "case_762x51_mesh",
+  "link_m134",
+  "link_m134_mesh"
+ ],
+ "empties": {}
+}

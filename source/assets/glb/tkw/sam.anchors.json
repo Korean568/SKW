@@ -1,0 +1,61 @@
+{
+ "note": "mod_tkwair.js:1064 draw('tka_sl', M4.trs(t.p, yaw-to-player)). 'launcher' EMPTY [0,1.62,-2.6] yaws about +Y; child 'tubes' EMPTY [0,1.95,-3.25] pitches about +X (rest = .9 rad modelled; rotate by -(e-.9)).",
+ "nodes": [
+  "sam",
+  "body",
+  "launcher",
+  "launcher_mesh",
+  "tubes",
+  "tubes_mesh"
+ ],
+ "empties": {
+  "pt_launch": {
+   "v": [
+    0,
+    4,
+    0
+   ],
+   "src": "source/mod_tkwair.js:1088 missile spawn t.p+[0,4,0]"
+  },
+  "pt_muzzle0": {
+   "v": [
+    0.44,
+    6.2912,
+    -0.5965
+   ],
+   "src": "sam.py canister front (rest elevation .9 rad)"
+  },
+  "pt_muzzle1": {
+   "v": [
+    -0.44,
+    6.2912,
+    -0.5965
+   ],
+   "src": "sam.py canister front (rest elevation .9 rad)"
+  },
+  "pt_muzzle2": {
+   "v": [
+    0.44,
+    6.7885,
+    -1.2232
+   ],
+   "src": "sam.py canister front (rest elevation .9 rad)"
+  },
+  "pt_muzzle3": {
+   "v": [
+    -0.44,
+    6.7885,
+    -1.2232
+   ],
+   "src": "sam.py canister front (rest elevation .9 rad)"
+  },
+  "pt_exhaust": {
+   "v": [
+    -1.05,
+    2.62,
+    1.2
+   ],
+   "src": "sam.py exhaust stack"
+  }
+ }
+}

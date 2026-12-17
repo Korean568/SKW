@@ -1,7 +1,7 @@
 # k5.py — Daewoo K5 (DP51) 9 mm pistol (G.gunModels.k5; NPC alias 'pistol'): TKW viewmodel grade, 2k maps.
 # games: tkw skw
-# budget: 13000 0.6
-# maps: 2k
+# budget: 22000 0.6
+# maps: 1k
 # Frame (bone 17, arms.md §8.4): origin = right-fist grip centre, +Z muzzle, +Y up, +X = the gun's left. Metres.
 # Empties pt_* = G.gunModels.k5.pt (source/mod_guns.js "R.k5 = D(", checked by check.js through k5.anchors.json).
 # Grip + magazine below the fist are scaled 0.9 so the overall height stays at the reference .151 (sights on y .07).
@@ -9,14 +9,28 @@
 #   slide    translate local -Z up to .045 (recoil / locked back)
 #   mag      drops along -Y
 #   hammer   rotates about +X (cocked ~ -0.9 rad) · trigger  rotates about +X
+#   slide_stop  about +X through its pin, ~ -0.1 rad = up (locks the slide back on the last round) · rest down
+#   safety   ambidextrous frame safety, about +X through the shaft: rest 0 = safe (안), ~ +0.45 rad = fire
+#   mag_release  button (left), pressed = local -X ~ .0025
+# Real K5 controls (QUALITY §7): slide, slide_stop, hammer (exposed), frame safety (ambi), mag release button, trigger. No bolt catch / fwd assist.
 # Ported from the scratch asset pass ($S/assets/guns/src/pistol.py) onto lib/skw3.py.
+# Real K5 (DP51): 190 mm long, 128 mm high, 105 mm barrel, 800 g, 13-rd double-stack 9 mm magazine.
+# maps 1k (P04 3 MiB cap): the pistol's surface is ~1/4 of the K2's, so 1k keeps a texel density >= the K2's at 2k.
+# P04b realism pass (RZ layer from k2.py): black-oxide slide with holster wear on the edges and muzzle, anodised alloy frame,
+# checkered polymer panels, stamped slide / frame markings, carbon at the muzzle and port. Nodes, pivots and empties unchanged.
 import os, sys, math
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'lib'))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import skw3 as K
+import k2 as RZ
 from skw3 import fillet, bez, arc, rrect, resample, PI
 
-g = K.Kit('k5', detail=0.9)
-g.define('slide', 'slide', wc=(.24, .24, .25), wa=.15)   # dense serrations: softer edge wear than the preset (they read white at 2k)
+g = K.Kit('k5', detail=1.0)
+g.define('slide', 'slide', c=(.042, .043, .047), r=.4, m=1.0, wc=(.4, .4, .42), wr=.22, wm=1.0, wa=.55, g=.6, mb=.08, kind='brushed', pw=.22, var=.07, oil=.5)   # black oxide; holster wear stays on edges / muzzle end (no clouds)
+g.define('blued', 'blued', c=(.045, .046, .05), r=.4, m=1.0, wc=(.5, .5, .52), wr=.22, wm=1.0, wa=.7, g=.6, kind='brushed', oil=.5)
+g.define('anodized', 'anodized', c=(.022, .023, .026), r=.44, m=0.0, wc=(.58, .58, .6), wr=.3, wm=1.0, wa=.8, g=.6, mb=.08, kind='brushed', pc=(.07, .071, .075), pr=.42)
+g.define('checker', 'checker', c=(.024, .024, .026), r=.66, m=0.0, wc=(.07, .07, .07), wr=.5, wm=0.0, wa=.45, g=.7, kind='checker', pp=.55)
+g.define('steel', 'steel', c=(.17, .17, .175), r=.36, m=1.0, wc=(.55, .55, .56), wr=.25, wm=1.0, wa=.6, g=.55, kind='brushed', oil=.6)
 B = .045        # bore height
 
 # ======================================================================= slide (blued steel) — part_slide
@@ -89,12 +103,25 @@ for s in (1, -1):
     g.screw('panel_screw', (s * .0119, sy(-.026), zc(sy(-.026)) + .001), (s, 0, 0), .0028, 'steel', h=.0005)
 
 # controls on the left (+X): slide stop, ambidextrous safety/decocker, mag release; pins
-g.prism('slide_stop', fillet([(.026, .0262), (.058, .0262), (.0605, .0306), (.05, .0335), (.03, .0333)], .0015), 0, 'blued', xs=(.0106, .0122), bevel=.0003)
-g.cyl('slide_stop_pin', (-.0112, .0285, .03), (-.0109, .0285, .03), .0021, 'blued', segs=12)
+# slide stop (left): pivots on its cross pin above the front of the trigger guard, thumb pad + notch lug at the rear end
+#   slide_stop: rotates about +X through the pin, ~ -0.1 rad = up (slide locked back on the last round); rest = down
+g.cyl('slide_stop_pin', (-.0112, .0285, .054), (-.0108, .0285, .054), .0019, 'blued', segs=12)                 # pin end on the right side
+g.pivot('slide_stop', (.0114, .0285, .054))
+ss = g.prism('slide_stop', fillet([(.0585, .0262), (.0585, .0312), (.05, .0318), (.036, .0318), (.031, .0342), (.0265, .0332), (.0255, .0292), (.03, .0262)],
+                                  [.002, .002, .001, .001, .0015, .0015, .0015, .001]), 0, 'blued', xs=(.0106, .0122), node='slide_stop', bevel=.0003)
+g.cut_many(ss, [g.box('cut', (.0124, .0318, .0278 + i * .0012), (.0004, .0026, .00028), 'blued') for i in range(4)])   # serrated thumb pad
+g.cyl('slide_stop_hub', (.0106, .0285, .054), (.0124, .0285, .054), .0026, 'blued', segs=14, node='slide_stop', bevel=.0002)
+# ambidextrous frame safety at the rear (both levers + cross shaft) — safety: about +X through the shaft, ~ +0.45 rad = fire (down), rest = safe
+g.pivot('safety', (0, .0318, -.0395))
+g.cyl('safety_shaft', (-.0122, .0318, -.0395), (.0122, .0318, -.0395), .0018, 'steel', segs=12, node='safety')
 for s in (1, -1):
-    g.prism('safety', fillet([(-.044, .0278), (-.03, .0284), (-.026, .0322), (-.031, .036), (-.044, .0345)], .0012), 0, 'blued',
-            xs=(s * .0104, s * .0123) if s > 0 else (-.0123, -.0104), bevel=.0003)
-g.cyl('mag_release', (.0104, .0105, -.001), (.0126, .0105, -.001), .0036, 'blued', segs=16)
+    sf = g.prism('safety', fillet([(-.0445, .0284), (-.0375, .0278), (-.026, .0306), (-.0248, .0334), (-.0262, .0358), (-.031, .0362), (-.0445, .035)], [.0012, .002, .0015, .0012, .0012, .002, .0012]), 0, 'blued',
+                 xs=(.0104, .0123) if s > 0 else (-.0123, -.0104), node='safety', bevel=.0003)
+    g.cut_many(sf, [g.box('cut', (s * .0124, .0334, -.0292 + i * .0011), (.0004, .0026, .00026), 'blued') for i in range(3)])
+# magazine release button (left, behind the trigger guard) — mag_release: pressed = -X translation ~ .0025
+g.pivot('mag_release', (.0115, .0105, -.001))
+g.cyl('mag_release', (.0104, .0105, -.001), (.0126, .0105, -.001), .0036, 'blued', segs=18, node='mag_release', bevel=.0003)
+g.cut_many(g.objs[-1][0], [g.box('cut', (.0127, .0105 + d, -.001), (.0003, .00028, .004), 'blued') for d in (-.0018, -.0006, .0006, .0018)])
 for (z, y) in ((.03, .022), (-.0442, .0332), (-.031, .0175)):
     for s in (1, -1):
         g.screw('pin', (s * .0107, y, z), (s, 0, 0), .0016, 'steel', slot=False, h=.0004)
@@ -125,6 +152,28 @@ g.anchor('eye_rear', (0, .07, -.04))
 g.anchor('eye_front', (0, .07, .14))
 g.anchor('gl', (0, .06, .05))
 g.anchor('butt', (0, .045, -.05))
+# casing ejection (QUALITY §8, addition): top-right port in the slide (rest position), 9 mm cases fly up, back and to the right
+RZ.eject(g, (-.006, .0622, .036), (-.45, .78, -.43), 'case_9mm', v=3.5, spin=160)
 
+RZ.setup(g, fp=dict(eye=(.07, .14, -.32), at=(-.005, .035, .25), fov=64.7),
+         closeups=[dict(eye=(.13, .06, .07), at=(.01, .045, .06), fov=34, w=640, h=480),
+                   dict(eye=(-.1, .1, .02), at=(-.005, .05, .04), fov=36, w=640, h=480),
+                   dict(eye=(.03, .1, -.17), at=(0, .06, -.02), fov=30, w=640, h=480)])
+RZ.polish((0, .052, -.04), (0, .052, .16), .03, .3)               # holster wear along the whole slide
+RZ.polish((0, .045, .16), (0, .045, .16), .02, .9)                # muzzle end (holster mouth)
+RZ.polish((0, .062, -.048), (0, .062, -.03), .014, .5)            # rear serrations / sights (racking)
+RZ.polish((0, -.02, .0), (0, -.07, -.02), .022, .7)               # grip
+RZ.polish((.012, .033, -.028), (.012, .033, -.028), .01, 1.0)      # safety lever
+RZ.polish((.012, .032, .03), (.012, .032, .03), .008, .9)         # slide stop pad
+RZ.polish((.012, .0105, -.001), (.012, .0105, -.001), .008, .9)   # mag release
+RZ.polish((0, .015, .03), (0, .015, .03), .009, .8)               # trigger
+RZ.polish((0, .022, .15), (0, .02, .1), .015, .6)                 # frame dust cover front
+RZ.carbon((0, .045, .155), (0, .045, .162), .011, 1.0)            # muzzle crown
+RZ.carbon((-.005, .058, .025), (-.005, .058, .05), .012, .7)      # ejection port
+RZ.decal('K5  9mm', (.0107, .0455, .085), (1, 0, 0), (0, 1, 0), .0034, 'fill', (.42, .42, .4), mats=['slide'], font='sans', band=.003)
+RZ.decal('권총 제조번호 91-008314', (.0109, .0255, .09), (1, 0, 0), (0, 1, 0), .0019, 'engrave', mats=['anodized'], font='ko', band=.0025)
+RZ.decal('008314', (-.0107, .0455, .12), (-1, 0, 0), (0, 1, 0), .0022, 'engrave', mats=['slide'], font='mono', band=.003)
+RZ.decal('안', (.0112, .0365, -.022), (1, 0, 0), (0, 1, 0), .0026, 'fill', (.62, .62, .58), mats=['anodized'], font='ko', band=.0025)
+RZ.decal('●', (.0112, .0255, -.03), (1, 0, 0), (0, 1, 0), .0022, 'paint', (.45, .04, .03), mats=['anodized'], font='sans', band=.0025)
 g.finish()
 K.run(g, lod=dict(target=900))      # k5_lod1: one static mesh in the rest pose for NPCs / props beyond the detail range (arms.md §8.1)
