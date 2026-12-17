@@ -501,13 +501,15 @@ def shell(P, N, F, fmask, off, W, smooth=8, min_off=.002, hem=.0025, mat=1, name
         X = laplace(X, Fs, it=smooth, pin=pin, lam=lam, mu=mu)
     for lp in boundary(Fs):  # level openings (cuffs, hems): the loop's ragged triangle edge becomes one clean cut
         lp = np.array(lp)
-        if np.ptp(X[lp, 1]) < .07 and len(lp) > 6:
-            yl = np.median(X[lp, 1])
-            X[lp, 1] = yl
+        neck = X[lp, 1].mean() > 1.35  # the neck opening is level in y + .25 z (lower in front), not in y
+        kk = (lambda Q: Q[:, 1] + .25 * Q[:, 2]) if neck else (lambda Q: Q[:, 1])
+        if np.ptp(kk(X[lp])) < .07 and len(lp) > 6:
+            yl = np.median(kk(X[lp]))
+            X[lp, 1] += yl - kk(X[lp])
             ring = np.unique(Fs[np.isin(Fs, lp).any(1)].ravel())
             ring = ring[~np.isin(ring, lp)]
-            up = 1 if X[ring, 1].mean() > yl else -1
-            X[ring, 1] = up * np.maximum(up * X[ring, 1], up * yl + .006)  # first row stays clear of the cut (no folded slivers)
+            up = 1 if kk(X[ring]).mean() > yl else -1
+            X[ring, 1] += np.maximum(up * (yl - kk(X[ring])) + .006, 0) * up  # first row stays clear of the cut (no folded slivers)
     parts = [Part(X, Fs, W[vids], mat, name)]
     if hem:
         Xn = vnormals(X, Fs)
@@ -539,8 +541,8 @@ NECK_CUT = 1.448  # head/body seam: neck_k(p) > NECK_CUT is head (base of the ne
 
 
 def neck_k(Q):
-    """seam level: y − .25 z, rising fast beside the neck (|x| > 5.5 cm) so the shoulders stay body"""
-    return Q[..., 1] - .25 * Q[..., 2] - 1.2 * np.maximum(np.abs(Q[..., 0]) - .055, 0)
+    """seam level: y + .25 z (the neck base is lower in front: jugular notch, higher at the back: C7), rising fast beside the neck (|x| > 5.5 cm) so the shoulders stay body"""
+    return Q[..., 1] + .25 * Q[..., 2] - 1.2 * np.maximum(np.abs(Q[..., 0]) - .055, 0)
 _BODY = {}
 
 
@@ -760,7 +762,9 @@ def recipe(nb, R):
         drape = nb.noise(st.outputs[0], 1.0, 3, .5)
         h = nb.add(nb.mul(drape, .55 * R.get('fold', 1)), nb.mul(n_mid, .25 * R.get('fold', 1)))
         for (jy, w, xlo, amp, per) in R.get('bends', []):
-            band = nb.math('SINE', nb.add(nb.mul(ey, 2 * math.pi / per), nb.mul(n_mid, 5.0)))
+            amp, per = amp * .6, per * 1.5  # softer, wider bend folds (narrow ones read as stripes in the 1k atlas)
+            band = nb.math('SINE', nb.add(nb.add(nb.mul(ey, 2 * math.pi / per), nb.mul(n_mid, 7.0)), nb.add(nb.mul(n_big, 9.0), nb.mul(ex, 40.0))))
+            band = nb.mul(band, nb.add(.25, nb.mul(nb.smooth(nb.noise(co, 9.0, 2, .5), .38, .66), .75)))  # folds break up, not stripes
             env = nb.math('EXPONENT', nb.mul(nb.math('POWER', nb.div(nb.sub(ey, jy), w) if hasattr(nb, 'div') else nb.mul(nb.sub(ey, jy), 1.0 / w), 2.0), -1.0))
             m = nb.smooth(nb.math('ABSOLUTE', ex), xlo, xlo + .01) if xlo > 0 else 1.0
             h = nb.add(h, nb.mul(nb.mul(band, env), nb.mul(m, amp)))
@@ -792,8 +796,8 @@ def recipe(nb, R):
         col = nb.mixc(dust, col, nb.rgb((.32, .29, .25)))
         rough = nb.add(nb.add(R.get('rough', .82), nb.mul(nb.sub(n_mid, .5), .12)), nb.mul(dirt, .1))
     elif k == 'leather':
-        cr = nb.voronoi(co, 380, 'F1', 1.0)
-        h = nb.add(nb.mul(cr, .12), nb.mul(n_mid, .35))
+        cr = nb.voronoi(co, 700, 'F1', 1.0)
+        h = nb.add(nb.mul(cr, .05), nb.mul(n_mid, .12))
         for (jy, w, amp) in R.get('creases', []):
             band = nb.math('SINE', nb.add(nb.mul(ey, 2 * math.pi / .009), nb.mul(n_mid, 6.0)))
             env = nb.math('EXPONENT', nb.mul(nb.math('POWER', nb.mul(nb.sub(ey, jy), 1 / w), 2.0), -1.0))
@@ -839,7 +843,7 @@ def recipe(nb, R):
         h, col, rough, alpha = hair_layers(nb, R, co, ex, ey, ez, n_mid, n_fine)
     elif k == 'lash':
         st = nb.noise(nb.comb(nb.mul(ex, 2600.0), nb.mul(ey, 90.0), nb.mul(ez, 90.0)), 1.0, 2, .5)
-        alpha = nb.smooth(st, .38, .52)
+        alpha = nb.smooth(st, .47, .6)
         col = nb.rgb(R.get('hair', (.02, .017, .015)))
         rough = .5
         h = nb.mul(st, .3)
@@ -853,7 +857,7 @@ def recipe(nb, R):
         sl = nb.add(nb.mul(u, 1.0), nb.mul(v, nb.mixf(u, .9, .25)))
         st = nb.noise(nb.comb(nb.mul(sl, 70.0), nb.mul(v, 3.0), 0.0), 1.0, 2, .5)
         dens = nb.mul(nb.mul(nb.smooth(nb.math('ABSOLUTE', nb.sub(v, .5)), .5, .18), nb.smooth(u, .0, .12)), nb.smooth(u, 1.0, .8))
-        dens = nb.mul(dens, R.get('brow_dens', 1.0))
+        dens = nb.mul(dens, .8 * R.get('brow_dens', 1.0))
         alpha = nb.smooth(nb.sub(st, nb.mul(nb.sub(1.0, dens), .5)), .3, .42)
         col = nb.mixc(nb.mul(st, .4), nb.rgb(R.get('hair', (.02, .017, .015))), nb.rgb([c * 1.8 for c in R.get('hair', (.02, .017, .015))]))
         rough = .5
@@ -928,7 +932,7 @@ def seam_dist(nb, sd, ex, ey, ez):
 def decal(nb, dc, ex, ey, ez):
     """rectangle / circle / strip masks on the body (engine coords). dc: {shape, c (x,y,z-side), hs (hx, hy), side: +1/-1 for x}"""
     s = dc.get('shape', 'rect')
-    c = dc['c']
+    c = dc.get('c', (0, 0, 0))
     ax = dc.get('axis', 'z')  # projection axis: 'z' front/back (uses x,y), 'x' side (uses z,y)
     u = nb.sub(ez, c[2]) if ax == 'x' else nb.sub(ex, c[0])
     v = nb.sub(ey, c[1])
@@ -1030,7 +1034,7 @@ def bake_set(objs, recipes, res, name, passes=('ao', 'base', 'orm', 'normal'), a
         em = nb.new('ShaderNodeEmission')
         bs = nb.new('ShaderNodeBsdfPrincipled')
         nb.put(bs.inputs['Base Color'], s_['col']); nb.put(bs.inputs['Roughness'], s_['rough']); nb.put(bs.inputs['Metallic'], s_['metal'])
-        nb.put(bs.inputs['Normal'], nb.bump(s_['height'], s_['hs'], .0006))
+        nb.put(bs.inputs['Normal'], nb.bump(s_['height'], s_['hs'], recipes[m.name].get('bd', .0025)))
         out = nb.new('ShaderNodeOutputMaterial')
         socks[m.name] = (nb, s_, em, bs, out)
     imgs = {}
@@ -1168,6 +1172,10 @@ def regions(b):
     R['hand'] = np.isin(dom, [7, 10]) & (c[:, 1] < .92)
     R['arm'] = np.isin(dom, list(ARM)) & ~R['hand']
     R['leg'] = ~R['head'] & ~R['arm'] & ~R['hand']
+    kq = c[:, 1] + .25 * c[:, 2]
+    nk_ = (kq > NECK_CUT + .02) & (kq < NECK_CUT + .045) & (np.abs(c[:, 0]) < .08)
+    zc = (c[nk_][:, 2].max() + c[nk_][:, 2].min()) / 2
+    R['neckhole'] = R['head'] | ((kq > NECK_CUT - .03) & (np.hypot(c[:, 0], c[:, 2] - zc) < .1))  # shirts / tunics stop here: round opening under the collar
     return R
 
 
@@ -1296,11 +1304,42 @@ def boot_part(b, R, mat, top=.235, name='boots', ease=.009, welt=.005, sole=.024
 def collar_part(b, R, mat, h=.038, off=.011, name='collar', below=.014, flare=.004):
     """stand-up collar over the head/body seam (hides the neck edge of every head): clean ring around the neck"""
     P, W = b['P'], b['W']
-    k = P[:, 1] - .25 * P[:, 2]
-    sel = (k > NECK_CUT - below - .02) & (k < NECK_CUT + h + .01) & (np.abs(P[:, 0]) < .1)
-    zc = (P[sel][:, 2].max() + P[sel][:, 2].min()) / 2
+    k = P[:, 1] + .25 * P[:, 2]
+    nk_ = (k > NECK_CUT + .02) & (k < NECK_CUT + .045) & (np.abs(P[:, 0]) < .08)  # the neck itself → its axis
+    zc = (P[nk_][:, 2].max() + P[nk_][:, 2].min()) / 2
+    sel = (k > NECK_CUT - below - .02) & (k < NECK_CUT + h + .01) & (np.hypot(P[:, 0], P[:, 2] - zc) < .078)
     lv = np.linspace(NECK_CUT - below, NECK_CUT + h, 5)
-    return [ring_band(P, lv, off, (0, zc), mat, P, W, name, tilt=.25, flare=np.linspace(flare, 0, 5), sel=sel, thick=.005)]
+    return [ring_band(P, lv, off, (0, zc), mat, P, W, name, tilt=-.25, flare=np.linspace(flare, 0, 5), sel=sel, thick=.005)]
+
+
+def collar_on(b, X, mat, h=.036, below=.012, ease=.013, name='collar'):
+    """stand collar on a garment's neck opening: a clean ring around the neck (+ ease), level in y + .25 z (low in front,
+    high at the back); the garment's opening is gathered in to the collar's bottom edge (a sewn seam, no ragged hem).
+    → (parts, X with the gathered opening)"""
+    P, W = b['P'], b['W']
+    k = P[:, 1] + .25 * P[:, 2]
+    nk_ = (k > NECK_CUT + .02) & (k < NECK_CUT + .045) & (np.abs(P[:, 0]) < .08)
+    zc = (P[nk_][:, 2].max() + P[nk_][:, 2].min()) / 2
+    lv = np.linspace(NECK_CUT - below, NECK_CUT + h, 5)
+    nn = (k > NECK_CUT + .015) & (k < NECK_CUT + .04) & (np.hypot(P[:, 0], P[:, 2] - zc) < .085) & (np.hypot(P[:, 0], P[:, 2] - zc) > .035)  # the neck's own cross-section
+    Qn = P[nn]; kn = k[nn]
+    Q = np.vstack([Qn + np.outer(l - kn, [0, 1, 0]) for l in lv])  # the same cross-section at every collar level
+    ring = ring_band(Q, lv, ease, (0, zc), mat, P, W, name, tilt=-.25, thick=.005, dk=.03, flare=np.linspace(.012, 0, 5))
+    # collar bottom radius per direction (first ring of the band) → gather the garment opening onto it
+    nth = 48
+    R0 = np.hypot(ring.V[:nth, 0], ring.V[:nth, 2] - zc)
+    A = np.linspace(-np.pi, np.pi, nth, endpoint=False)
+    X = X.copy()
+    kx = X[:, 1] + .25 * X[:, 2]
+    dx, dz = X[:, 0], X[:, 2] - zc
+    r = np.hypot(dx, dz); th = np.arctan2(dz, dx)
+    rc = np.interp(th, A, R0, period=2 * np.pi) - .002
+    t = smoothstep(NECK_CUT - below - .05, NECK_CUT - below, kx) * smoothstep(.15, .115, r)
+    rn = r + (np.minimum(r, rc) - r) * t
+    X[:, 0] = rn * np.cos(th); X[:, 2] = zc + rn * np.sin(th)
+    top = (kx > NECK_CUT - below) & (rn < np.interp(th, A, R0, period=2 * np.pi) + .05)  # nothing of the opening above the collar's bottom edge
+    X[top, 1] -= (kx[top] - (NECK_CUT - below))
+    return [ring], X
 
 
 def _collar_old(b, R, mat, h=.04, off=.009, name='collar', below=.022):
@@ -1615,7 +1654,9 @@ HEAD_MAT = ['skin', 'eye', 'teeth', 'tongue', 'lash', 'brow']  # material ids of
 
 def head_region(P, F):
     c = P[F].mean(1)
-    return neck_k(c) > NECK_CUT - .012  # 1.2 cm under the collar line: the head's neck overlaps the body seam
+    k = neck_k(c)
+    rr = np.hypot(c[:, 0], c[:, 2] - .019)  # from the neck axis (collar_on: zc ≈ .019)
+    return (k > NECK_CUT - .012) & ((rr < .088) | (k > NECK_CUT + .035))  # neck cylinder only (no bib over the trapezius), 1.2 cm under the collar line
 
 
 def eyeball(center, r, seg=18, ring=12):
@@ -1651,13 +1692,19 @@ def head_build(spec, female=False, ptris=6000, lod=0):
     v_id = human(**prm, mods=dict(spec.get('mods', {})))
     P_id, _ = repose(v_id)
     P0, v0 = bb['P'], bb['v']
-    t = np.clip((P0[:, 1] - .25 * P0[:, 2] - (NECK_CUT - .01)) / .07, 0, 1)
+    t = np.clip((P0[:, 1] + .25 * P0[:, 2] - (NECK_CUT - .01)) / .07, 0, 1)
     t = t * t * (3 - 2 * t)
     P = P0 + (P_id - P0) * t[:, None]  # identity only above the collar: every head fits every body's neck hole
     s = (J[0][1] - J[13][1]) / ((v0[G['joint-pelvis']].mean(0)[1] - v0[G['joint-l-ankle']].mean(0)[1]) * .1)
     Vs = proxy_apply(P, pr)
     Ns = vnormals(Vs, pr['F'])
     Vs = Vs + Ns * pr['off'][:, None]
+    kq = neck_k(Vs)  # the neck tucks into every collar: below the collar top pull the skin toward the neck axis
+    rim = (kq > NECK_CUT + .015) & (kq < NECK_CUT + .04) & (np.abs(Vs[:, 0]) < .07)
+    if rim.any():
+        zc = (Vs[rim, 2].max() + Vs[rim, 2].min()) / 2
+        tq = np.clip((NECK_CUT + .045 - kq) / .05, 0, 1) ** 1.5 * .28
+        Vs = Vs.copy(); Vs[:, 0] *= 1 - tq; Vs[:, 2] = zc + (Vs[:, 2] - zc) * (1 - tq)
     Fs = pr['F']
     Ws = proxy_apply(bb['W'], pr)
     hv, hf, hm = [], [], []
@@ -1740,7 +1787,7 @@ def head_proxy(target_tris=6000):
     """our reduced head topology (computed once in Blender, cached): decimate the MH head skin with the face protected, then
     map every kept vertex to a triangle of the MH mesh (barycentric, like a MakeHuman proxy) so identity + expression
     targets transfer: V_proxy = Σ w_k · V_mh[i_k] + offset · normal. → dict(F (m,3), idx (n,3), w (n,3), off (n,))"""
-    p = os.path.join(CACHE, 'headproxy_v2_%d.npz' % target_tris)
+    p = os.path.join(CACHE, 'headproxy_v4_%d.npz' % target_tris)
     if os.path.exists(p):
         d = np.load(p)
         return {k: d[k] for k in d.files}
@@ -1848,13 +1895,13 @@ def face_layers(nb, R, co, ex, ey, ez, n_big, n_mid, n_fine):
     arch = nb.add(ey0 + R.get('brow_dy', .021), nb.mul(nb.math('POWER', nb.mul(nb.sub(bx, .03), 1 / .022), 2.0), -.004))
     brow = nb.mul(nb.mul(nb.smooth(nb.math('ABSOLUTE', nb.sub(ey, arch)), R.get('brow_w', .0042), .0018), nb.mul(nb.smooth(bx, .009, .014), nb.smooth(bx, .056, .048))), front)
     strokes = nb.smooth(nb.noise(nb.comb(nb.mul(ex, 900.0), nb.mul(ey, 220.0), 0.0), 1.0, 2, .5), .35, .6)
-    col = nb.mixc(nb.mul(brow, nb.add(.55, nb.mul(strokes, .4))), col, nb.rgb(R.get('hair', (.02, .017, .015))))
+    col = nb.mixc(nb.mul(brow, nb.add(.3, nb.mul(strokes, .3))), col, nb.rgb(R.get('hair', (.02, .017, .015))))
     # lid line + double-lid crease, lash line
     for (cen, r) in R['eyes']:
         sgn = 1 if cen[0] > 0 else -1
         d = nb.math('SQRT', nb.add(nb.add(nb.math('POWER', nb.sub(ex, cen[0]), 2.0), nb.math('POWER', nb.sub(ey, cen[1]), 2.0)), nb.math('POWER', nb.sub(ez, cen[2]), 2.0)))
         rim = nb.mul(nb.smooth(d, r * 1.35, r * 1.08), nb.smooth(ez, cen[2] + r * .2, cen[2] + r * .5))
-        col = nb.mixc(nb.mul(rim, .3), col, nb.rgb((base[0] * .7, base[1] * .6, base[2] * .6)))
+        col = nb.mixc(nb.mul(rim, .16), col, nb.rgb((base[0] * .75, base[1] * .64, base[2] * .64)))
     # lips
     lx = nb.math('ABSOLUTE', ex)
     lw = nb.smooth(lx, R.get('lip_w', .025), R.get('lip_w', .025) - .006)
@@ -1867,8 +1914,8 @@ def face_layers(nb, R, co, ex, ey, ez, n_big, n_mid, n_fine):
         at = nb.new('ShaderNodeAttribute', attribute_name='hm').outputs['Fac']
         sc = nb.mul(nb.smooth(at, .05, .6), R['scalp'])
         sd = nb.smooth(nb.voronoi(co, 2600, 'F1', 1.0), .3, .1)
-        col = nb.mixc(nb.mul(sc, .7), col, nb.rgb((base[0] * .5, base[1] * .5, base[2] * .54)))
-        col = nb.mixc(nb.mul(nb.mul(sc, sd), .8), col, nb.rgb(R.get('hair', (.02, .017, .015))))
+        col = nb.mixc(nb.mul(sc, .45), col, nb.rgb((base[0] * .6, base[1] * .58, base[2] * .6)))
+        col = nb.mixc(nb.mul(nb.mul(sc, sd), .5), col, nb.rgb(R.get('hair', (.02, .017, .015))))
     # bump: pores, fine wrinkles; age: forehead lines, crow's feet
     pores = nb.voronoi(co, 1500, 'F1', 1.0)
     h = nb.add(nb.mul(pores, .5), nb.mul(n_fine, .25))
@@ -1876,7 +1923,7 @@ def face_layers(nb, R, co, ex, ey, ez, n_big, n_mid, n_fine):
     fl = nb.mul(nb.mul(nb.math('SINE', nb.mul(nb.add(ey, nb.mul(n_mid, .004)), 2 * math.pi / .0065)), nb.mul(nb.smooth(ey, ey0 + .025, ey0 + .035), nb.smooth(ey, ey0 + .07, ey0 + .055))), nb.mul(front, age))
     cf = nb.mul(nb.math('SINE', nb.mul(nb.add(nb.mul(ey, 1.0), nb.mul(nb.math('ABSOLUTE', ex), .4)), 2 * math.pi / .004)), nb.mul(gauss2(nb, ex, ey, .058, ey0, .008, .01), age))
     h = nb.add(h, nb.mul(nb.add(fl, cf), 1.2))
-    rough = nb.add(nb.add(.5, nb.mul(nb.sub(n_mid, .5), .12)), nb.mul(lips, -.12))
+    rough = nb.add(nb.add(.56, nb.mul(nb.sub(n_mid, .5), .14)), nb.mul(lips, -.12))
     tz = nb.mul(nb.add(gauss2(nb, ex, ey, 0, ey0 - .03, .01, .02, False), gauss2(nb, ex, ey, 0, ey0 + .04, .03, .02, False)), front)
     rough = nb.sub(rough, nb.mul(tz, .12))
     return h, col, rough
@@ -1890,12 +1937,12 @@ def eye_layers(nb, R, ex, ey, ez, n_fine):
     w = nb.sub(ez, cen[2])
     rad = nb.math('SQRT', nb.add(nb.mul(u, u), nb.mul(v, v)))
     front = nb.smooth(w, r * .5, r * .8)
-    iris_r, pup_r = r * .5, r * .19
+    iris_r, pup_r = r * .56, r * .2
     iris = nb.mul(nb.smooth(rad, iris_r + .0004, iris_r - .0003), front)
     pup = nb.mul(nb.smooth(rad, pup_r + .0003, pup_r - .0002), front)
     ang = nb.math('ARCTAN2', v, u)
     fib = nb.noise(nb.comb(nb.mul(ang, 6.0), nb.mul(rad, 900.0), 0.0), 1.0, 3, .6)
-    scl = nb.mixc(nb.smooth(nb.math('ABSOLUTE', u), r * .3, r * .9), nb.rgb((.68, .64, .6)), nb.rgb((.62, .46, .43)))
+    scl = nb.mixc(nb.smooth(nb.math('ABSOLUTE', u), r * .3, r * .9), nb.rgb((.5, .47, .44)), nb.rgb((.47, .35, .32)))
     veins = nb.mul(nb.smooth(nb.noise(nb.comb(nb.mul(ang, 4.0), nb.mul(rad, 300.0), 0.0), 1.0, 6, .7), .62, .7), nb.smooth(rad, r * .55, r * .9))
     scl = nb.mixc(nb.mul(veins, .5), scl, nb.rgb((.55, .2, .18)))
     ir = nb.mixc(fib, nb.rgb((.035, .02, .012)), nb.rgb((.11, .065, .03)))
@@ -2083,7 +2130,7 @@ def hair_layers(nb, R, co, ex, ey, ez, n_mid, n_fine):
     alpha = nb.smooth(nb.sub(st, nb.mul(nb.sub(1.0, at), .9)), .18, .3)
     col = nb.mixc(nb.mul(nb.sub(1.0, at), .6), col, nb.rgb([c * .5 for c in hc]))
     h = nb.add(nb.mul(st, .7), nb.mul(clump, .3))
-    rough = nb.add(.42, nb.mul(st, .12))
+    rough = nb.add(.55, nb.mul(st, .12))
     return h, col, rough, alpha
 
 
@@ -2138,12 +2185,33 @@ def head_uv(ob, part, lm, extra_uv, cache=True):
     import bpy
     me = ob.data
     nF = len(part.F)
-    key = os.path.join(CACHE, 'headuv_v8_%d.npz' % nF)
+    key = os.path.join(CACHE, 'headuv_v19_%d.npz' % nF)
     if cache and os.path.exists(key):
         return np.load(key)['uv']
     mat = part.mat
     cF = part.V[part.F].mean(1)
-    front = (mat == 0) & (cF[:, 2] > .015) & (cF[:, 1] > 1.49) & (cF[:, 1] < 1.76) & (np.abs(cF[:, 0]) < .062)  # the face gets ~45 % of the skin texels
+    T = part.V[part.F]; nz = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]); nz = nz[:, 2] / (np.linalg.norm(nz, axis=1) + 1e-12)
+    front = (mat == 0) & (cF[:, 2] > .052) & (nz > .2) & (cF[:, 1] > 1.5 + .5 * np.maximum(np.abs(cF[:, 0]) - .03, 0)) & (cF[:, 1] < 1.725) & (np.abs(cF[:, 0]) < .058)  # the face gets ~45 % of the skin texels
+    # hidden skin (eye sockets behind the balls, inner lips, nostrils) would overlap the outer face in the spherical projection
+    from mathutils.bvhtree import BVHTree
+    fi = np.where(front)[0]
+    tree = BVHTree.FromPolygons([tuple(map(float, v)) for v in part.V], [tuple(map(int, f)) for f in part.F[fi]])
+    ctr = np.array([0, 1.615, -.045])
+    hid_ = np.zeros(len(fi), bool)
+    for k, c in enumerate(cF[fi]):
+        dvec = (c - ctr) / np.linalg.norm(c - ctr)
+        hid_[k] = tree.ray_cast(tuple(map(float, c + dvec * .0008)), tuple(map(float, dvec)), .06)[0] is not None
+    Nf = np.cross(T[fi, 1] - T[fi, 0], T[fi, 2] - T[fi, 0]); Nf /= np.linalg.norm(Nf, axis=1)[:, None] + 1e-12
+    Dv = cF[fi] - ctr; Dv /= np.linalg.norm(Dv, axis=1)[:, None]
+    hid_ |= (Nf * Dv).sum(1) < .3  # inner lips / socket walls run along the projection rays (they fold over the face)
+    Vf = part.V[np.unique(part.F[fi])]; gx, gy = np.floor(Vf[:, 0] / .002).astype(int), np.floor(Vf[:, 1] / .002).astype(int)
+    zmax = {}
+    for a_, b_, z_ in zip(gx, gy, Vf[:, 2]):
+        for i in (-1, 0, 1):
+            for j in (-1, 0, 1):
+                zmax[(a_ + i, b_ + j)] = max(zmax.get((a_ + i, b_ + j), -1), z_)
+    hid_ |= np.array([c[2] < zmax.get((int(np.floor(c[0] / .002)), int(np.floor(c[1] / .002))), -1) - .01 for c in cF[fi]])  # mouth roof / sockets behind the lips and lids
+    front[fi[hid_]] = False
     groups = [(front, 'skin_face', True), ((mat == 0) & ~front & (cF[:, 0] > 0), 'skin_l', True), ((mat == 0) & ~front & (cF[:, 0] <= 0), 'skin_r', True), ((2, 3), 'mouth', True), ((4,), 'lash', True)]
     if not me.uv_layers:
         me.uv_layers.new(name='UVMap')
@@ -2160,10 +2228,13 @@ def head_uv(ob, part, lm, extra_uv, cache=True):
         me.polygons.foreach_set('select', sel)
         bpy.ops.object.mode_set(mode='EDIT')
         bpy.ops.mesh.select_mode(type='FACE')
-        bpy.ops.uv.smart_project(angle_limit=math.radians(88 if cell == 'skin_face' else 66), island_margin=.004, area_weight=0.0, correct_aspect=True, scale_to_bounds=False)
+        bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=.004, area_weight=0.0, correct_aspect=True, scale_to_bounds=False)
         bpy.ops.object.mode_set(mode='OBJECT')
         a = np.zeros(len(me.loops) * 2); me.uv_layers[0].data.foreach_get('uv', a)
         g = a.reshape(nF, 3, 2)[sel]
+        if cell == 'skin_face':  # one spherical-projected island around the face centre → no seams, fills its cell
+            P = part.V[part.F[sel]] - np.array([0, 1.615, -.045])
+            g = np.stack([np.arctan2(P[..., 0], P[..., 2]), np.arctan2(P[..., 1], np.hypot(P[..., 0], P[..., 2]))], -1)
         lo, hi = g.reshape(-1, 2).min(0), g.reshape(-1, 2).max(0)
         u0, v0, du, dv = CELLS[cell]
         sc = np.array([du, dv]) / (hi - lo)
@@ -2252,6 +2323,24 @@ def head_recipes(spec, lm, hid):
     return R
 
 
+_MREF = {}
+
+
+def share_morphs(sp, part, M, lod):
+    """every head of one sex (same topology) uses the first head's morph deltas → char_check shares the accessors (bytes once)"""
+    if not M or sp.get('own_morphs'):
+        return M
+    k = (lod, bool(sp.get('female')), len(part.V))
+    if k not in _MREF:
+        _MREF[k] = M
+        return M
+    R = dict(_MREF[k])
+    for n in M:
+        if n not in R:
+            R[n] = M[n]
+    return R
+
+
 def run_heads(fname, heads, extras=(), hair_res=1024):
     """heads: list of spec dicts (id, female, age, mods, beard, hair style, hair_col, grey, res, mask, …) →
     <out>/<fname>.glb with head_<id>, head_<id>_lod1, hair_<id> (+ extras: 'cap' → hair_short_cap, 'bun' → hair_bun,
@@ -2287,6 +2376,7 @@ def run_heads(fname, heads, extras=(), hair_res=1024):
             UV = head_uv(ob, part, lm, xuv)
         set_uv(ob, UV)
         set_attr(ob, 'hm', hm)
+        M = share_morphs(sp, part, M, 0)
         add_keys(ob, part, M)
         objs[ob.name] = ob
         built.append((sp, ob, part, lm))
@@ -2350,6 +2440,7 @@ def run_heads(fname, heads, extras=(), hair_res=1024):
         o1 = make_obj('head_' + hid + '_lod1', p1, mats)
         transfer_uv(o1, ob)
         bind(o1, ar)
+        M1 = share_morphs(sp, p1, M1, 1)
         add_keys(o1, p1, M1)
         objs[o1.name] = o1
         log('head lod1', hid, tri_count(o1), 'tris')

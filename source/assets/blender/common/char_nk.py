@@ -26,7 +26,7 @@ RECIPES = [
          dirt_spots=[(.5, .06)]),
     dict(name='collar', out='cloth_nk', kind='cloth', col=KH, rough=.85, var=.2, fold=.3, dirt=.1, dust=.1,
          decals=[dict(shape='rect', c=(sx * .035, 1.475, .06), hs=(.016, .011), col=(.25, .02, .02), rough=.7) for sx in (1, -1)]),
-    dict(name='boots', out='leather_boots', kind='leather', col=(.016, .015, .016), rough=.32, wear=.3, mud=.45, dust=.25, creases=[(.13, .02, .8), (.24, .03, .6)], sole=.026),
+    dict(name='boots', out='leather_boots', kind='leather', col=(.016, .015, .016), rough=.32, wear=.14, mud=.4, dust=.12, creases=[(.13, .02, .8), (.24, .03, .6)], sole=.026),
     dict(name='belt', out='leather_belt', kind='leather', col=(.09, .042, .02), rough=.45, wear=.35, mud=0, dust=.15),
     dict(name='brass', out='metal_brass', kind='metal', col=(.5, .38, .12), rough=.35, metal=1.0),
     dict(name='pouch', out='cloth_pouch', kind='cloth', col=(.085, .08, .05), rough=.85, var=.3, fold=.4, dirt=.3, dust=.2),
@@ -42,12 +42,12 @@ def build():
     y = c[:, 1]
     ss = C.smoothstep
     foot = (y < .2) & ~R['arm'] & ~R['hand']
-    tunic = ~R['head'] & ~R['hand'] & (y > .84) & ~(R['leg'] & (y < .86))
+    tunic = ~R['neckhole'] & ~R['hand'] & (y > .84) & ~(R['leg'] & (y < .86))
     trous = ~R['head'] & ~foot & (y < 1.0) & R['leg']
     arm = lambda Wv: Wv[:, [5, 6, 7, 8, 9, 10]].sum(1)
     # tunic: cotton drill, roomy (KPA cut), hem over the hips, gathered under the belt (y 1.045)
-    tu_off = lambda X, Wv: (.03 + .006 * ss(1.1, 1.35, X[:, 1]) + .008 * C.gauss(X[:, 1], 1.0, .04) + .01 * ss(.98, .88, X[:, 1])) * (1 - arm(Wv)) + (.02 + .004 * C.gauss(X[:, 1], 1.13, .05) - .008 * ss(.99, .93, X[:, 1])) * arm(Wv)
-    tu_min = lambda X, Wv: (.022 + .004 * ss(1.05, 1.3, X[:, 1]) - .008 * C.gauss(X[:, 1], 1.045, .022) + .012 * ss(.98, .88, X[:, 1])) * (1 - arm(Wv)) + (.014 + .003 * C.gauss(X[:, 1], 1.13, .05) - .006 * ss(.99, .93, X[:, 1])) * arm(Wv)
+    tu_off = lambda X, Wv: (.024 + .005 * ss(1.1, 1.35, X[:, 1]) + .008 * C.gauss(X[:, 1], 1.0, .04) + .01 * ss(.98, .88, X[:, 1])) * (1 - arm(Wv)) + (.02 + .004 * C.gauss(X[:, 1], 1.13, .05) - .008 * ss(.99, .93, X[:, 1])) * arm(Wv)
+    tu_min = lambda X, Wv: (.016 + .004 * ss(1.05, 1.3, X[:, 1]) - .008 * C.gauss(X[:, 1], 1.045, .022) + .012 * ss(.98, .88, X[:, 1])) * (1 - arm(Wv)) + (.014 + .003 * C.gauss(X[:, 1], 1.13, .05) - .006 * ss(.99, .93, X[:, 1])) * arm(Wv)
     tr_off = lambda X, Wv: .026 + .012 * C.gauss(X[:, 1], .78, .16) + .006 * C.gauss(X[:, 1], .5, .05)
     tr_min = lambda X, Wv: .016 + .01 * C.gauss(X[:, 1], .76, .14) - .01 * ss(.36, .29, X[:, 1])  # tucked into the boots below the shaft top
     parts = []
@@ -75,9 +75,10 @@ def build():
     parts[k] = C.Part(TX, parts[k].F, parts[k].W, M['trousers'], 'trousers')
     p, _, _ = C.boot_part(b, R, M['boots'], top=.3, ease=.012); parts += p
     p, _, _ = C.shell(P, N, F, R['hand'], .0012, W, smooth=2, min_off=.0008, mat=M['skin'], name='hands', proxy=0, hem=0); parts += p
-    parts += C.collar_part(b, R, M['collar'], h=.036, off=.012)
-    zc = C.axis_of(SX, np.abs(SX[:, 1] - 1.045) < .04)(1.045)[1]
-    sel = np.abs(SX[:, 1] - 1.045) < .05
+    cp, SX = C.collar_on(b, SX, M['collar'], h=.036); parts += cp
+    parts[0] = C.Part(SX, parts[0].F, parts[0].W, M['tunic'], 'tunic')
+    sel = (np.abs(SX[:, 1] - 1.045) < .05) & (arm(Ws) < .2)  # the torso only (the hanging sleeves pass the belt line)
+    zc = C.axis_of(SX, sel & (np.abs(SX[:, 1] - 1.045) < .04))(1.045)[1]
     parts.append(C.ring_band(SX, [1.021, 1.045, 1.069], .004, (0, zc), M['belt'], P, W, 'belt', sel=sel, thick=.005))
     bz = SX[sel & (np.abs(SX[:, 0]) < .02)][:, 2].max() + .006
     parts.append(C.rbox((0, 1.045, bz + .003), (.03, .026, .005), M['brass'], P, W, 'buckle'))

@@ -44,7 +44,7 @@ async function optimizeChar(raw, out, maps) { // like make.js optimize, but posi
   const doc = await io.read(mid); doc.setLogger(new Logger(Logger.Verbosity.WARN));
   await fixSkin(doc);
   await doc.transform(F.reorder({ encoder: MeshoptEncoder, target: 'size' }), F.quantize({ pattern: /^(NORMAL|TEXCOORD|JOINTS|WEIGHTS)(_\d+)?$/, patternTargets: /^NORMAL$/, quantizeNormal: 8, quantizeTexcoord: 12, quantizeWeight: 8, normalizeWeights: true }));
-  shareArms(doc);
+  shareArms(doc); shareMorphs(doc);
   doc.createExtension(E.EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: E.EXTMeshoptCompression.EncoderMethod.FILTER });
   await doc.transform(F.unpartition());
   await io.write(out, doc); fs.rmSync(mid, { force: true });
@@ -52,6 +52,20 @@ async function optimizeChar(raw, out, maps) { // like make.js optimize, but posi
 }
 
 function tagMaterials(file) { const b = fs.readFileSync(file), jl = b.readUInt32LE(12), j = JSON.parse(b.slice(20, 20 + jl).toString()); for (const m of j.materials || []) m.extras = Object.assign({}, m.extras, { cls: m.name }); let js = Buffer.from(JSON.stringify(j)); js = Buffer.concat([js, Buffer.alloc((4 - js.length % 4) % 4, 32)]); const rest = b.slice(20 + jl), hdr = Buffer.alloc(20); hdr.writeUInt32LE(0x46546c67, 0); hdr.writeUInt32LE(2, 4); hdr.writeUInt32LE(20 + js.length + rest.length, 8); hdr.writeUInt32LE(js.length, 12); hdr.writeUInt32LE(0x4e4f534a, 16); fs.writeFileSync(file, Buffer.concat([hdr, js, rest])); }
+
+function shareMorphs(doc) { // heads of one sex carry the same morph deltas (char_lib share_morphs): point them at one accessor each
+  const ref = new Map(); let n = 0;
+  for (const m of doc.getRoot().listMeshes()) m.listPrimitives().forEach((p, pi) => {
+    const T = p.listTargets(); if (!T.length) return;
+    const key = pi + ':' + p.getAttribute('POSITION').getCount() + ':' + T.length + ':' + Array.from(p.getIndices().getArray().subarray(0, 60)).join(',');
+    if (!ref.has(key)) ref.set(key, []);
+    const L = ref.get(key);
+    T.forEach((t, i) => { const a = t.getAttribute('POSITION'); if (!a) return; const x = a.getArray();
+      for (const q of L) { const b = q.listTargets()[i] && q.listTargets()[i].getAttribute('POSITION'); if (!b || a === b) continue; const y = b.getArray(); let d = 0; for (let k = 0; k < x.length && d < 4e-4; k++) d = Math.max(d, Math.abs(x[k] - y[k])); if (d < 4e-4) { t.setAttribute('POSITION', b); if (!a.listParents().some(z => z.propertyType !== 'Root')) a.dispose(); n++; break; } } });
+    L.push(p);
+  });
+  if (n) console.log(`  shareMorphs: ${n} morph targets share their accessors`);
+}
 
 function shareArms(doc) { // arms_fp = faces of body: point its primitives at the body's vertex accessors (own index buffer only)
   const root = doc.getRoot(), byName = n => root.listNodes().find(x => x.getName() === n && x.getMesh());
