@@ -278,8 +278,27 @@
   };
   const GK = 'color map roughness metalness roughnessMap metalnessMap normalMap normalMapType normalScale aoMap aoMapIntensity emissive emissiveMap emissiveIntensity alphaMap alphaTest side'.split(' ');
   P3.cls = n => /skin|face|head|hand|neck/i.test(n) ? 'skin' : /eye|cornea|iris/i.test(n) ? 'eye' : /hair|brow|lash|beard|scarf/i.test(n) ? 'hair' : /leather|boot|glove|belt|holster|strap/i.test(n) ? 'leather' : /rubber|sole/i.test(n) ? 'rubber' : /metal|buckle|badge|button|star|brass/i.test(n) ? 'metal' : 'cloth'; // glTF material name → shading class (A5: notes/P10c.md REQUESTS 1)
+  const glbU = (src, o) => { // P10c: one material per A5 texture set for a MERGED part (body + its pouches / boots / hands, or head skin + eyes + lashes, or all hair cards) — the shading class comes per vertex (c3c: 0 cloth 1 leather 2 metal 3 rubber 4 skin 5 eye 6 hair / lash) and the glTF roughness / metalness factors per vertex (c3f) → one draw per merged part
+    const fp = o.fp ? 1 : 0, a = o.a ? 1 : 0, nv3 = P3.fv3, tk = [src.map, src.normalMap, src.roughnessMap].map(t => t ? t.uuid : '-').join(), key = 'glbU:' + tk + ':' + a + (fp ? ':fp' : '') + (nv3 ? '' : ':fv0');
+    let m = P3.cache[key]; if (m) return m;
+    const { S, float, vec3, vec4, mix, select, pow, dot, step, normalView, positionViewDirection, transformDirection, cameraViewMatrix, UX, USD, USC, UT, UN, V3 } = N, { materialColor } = S, { attribute, materialRoughness, materialMetalness, materialAO } = T3.TSL;
+    m = nv3 ? new T3.MeshSSSNodeMaterial() : new T3.MeshStandardNodeMaterial();
+    for (const k of GK) { const v = src[k]; if (v === undefined || m[k] === undefined) continue; if (v && (v.isColor || v.isVector2) && m[k] && m[k].copy) m[k].copy(v); else m[k] = v; }
+    m.roughness = 1; m.metalness = 1; m.transparent = false; m.depthWrite = true; m.alphaTest = a ? .5 : 0; if (a) m.side = T3.DoubleSide; // a = the part holds hair / lash cards (alphaTest; skin / eyes keep alpha 1)
+    const cc = attribute('c3c', 'float'), cf = attribute('c3f', 'vec2'), isC = cc.lessThan(.5), isL = cc.greaterThan(.5).and(cc.lessThan(1.5)), isK = cc.greaterThan(3.5).and(cc.lessThan(4.5)), isE = cc.greaterThan(4.5).and(cc.lessThan(5.5)), isH = cc.greaterThan(5.5), X0 = UX.element(0);
+    m.roughnessNode = materialRoughness.mul(cf.x); m.metalnessNode = materialMetalness.mul(cf.y);
+    const tn = mix(V3(.5, .36, .28), V3(.38, .25, .18), X0.z).div(V3(.44, .305, .23)).mul(select(X0.x.equal(6), V3(.92, .82, .74), V3(1))), al = select(isK, materialColor.rgb.mul(vec3(tn)), materialColor.rgb); // skin: same tone range as the loft (bake = mid tone)
+    m.colorNode = vec4(al, a ? select(isH, materialColor.a, float(1)) : float(1));
+    if (nv3) { m.thicknessColorNode = select(isK, al.mul(V3(1, .3, .18)).mul(.32), vec3(0)); m.thicknessDistortionNode = float(.15); m.thicknessPowerNode = float(3); m.thicknessScaleNode = float(2.5); m.thicknessAmbientNode = float(.04); m.thicknessAttenuationNode = float(1);
+      m.clearcoatNode = select(isE, float(1), select(isL, float(.35), float(0))); m.clearcoatRoughnessNode = select(isE, float(.04), float(.38)); // eyes: wet clearcoat · leather: soft coat
+      m.sheenNode = select(isC, materialColor.rgb.mul(.5).add(.02), select(isH, materialColor.rgb.mul(.6).add(.06), vec3(0))); m.sheenRoughnessNode = select(isH, float(.32), float(.6)); } // cloth fuzz · hair strand band
+    if (nv3 && !fp) { const Lv = transformDirection(USD, cameraViewMatrix), nv = dot(normalView, positionViewDirection).max(0), rim = pow(nv.oneMinus(), 4).mul(dot(normalView, Lv).mul(.6).add(.4).max(0)).mul(dot(positionViewDirection, Lv).negate().mul(.5).add(.75));
+      m.emissiveNode = USC.mul(vec3(.75, .88, 1.3)).mul(rim).mul(mix(al, vec3(dot(al, vec3(.3, .59, .11))), .7).mul(.8).add(.04)).mul(UN.mul(step(2.5, UT)).mul(8)); } // cold moon rim (night, t >= 3)
+    if (fp) { m.vertexNode = G.people && G.people.fpNode; m.side = T3.DoubleSide; m.aoNode = (src.aoMap ? materialAO : float(1)).mul(1.6); }
+    m.name = 'pmat3:glbU:' + (src.name || 'mat').replace(/_v\d+$|\.\d+$/, '') + (a ? ':a' : '') + (fp ? ':fp' : '') + (nv3 ? '' : ':fv0'); P3.cache[key] = m; P3.made++; return m;
+  };
   P3.glb = (src, o) => { // P10c: A5 character glTF material → cached node material per (source, class, fp): skin = SSS + Korean skin-tone tint from X[0].z (bake = mid tone) · eye = wet clearcoat · hair / brow / lash cards = alphaTest + sheen · leather = clearcoat · cloth = sheen · moon rim at night (t >= 3) like the loft materials · fp = viewmodel (depth squeeze, DoubleSide, ambient fill x1.6). ?fv3=0 → plain Standard copy (A/B)
-    if (!T3 || !src) return null; kit(); o = o || {}; const fp = o.fp ? 1 : 0, cls = o.cls || P3.cls(src.name || ''), nv3 = P3.fv3, key = 'glb:' + src.uuid + ':' + cls + (fp ? ':fp' : '') + (nv3 ? '' : ':fv0');
+    if (!T3 || !src) return null; kit(); o = o || {}; if (o.u) return glbU(src, o); const fp = o.fp ? 1 : 0, cls = o.cls || P3.cls(src.name || ''), nv3 = P3.fv3, key = 'glb:' + src.uuid + ':' + cls + (fp ? ':fp' : '') + (nv3 ? '' : ':fv0');
     let m = P3.cache[key]; if (m) return m;
     const { S, float, vec3, vec4, mix, select, pow, dot, step, normalView, positionViewDirection, transformDirection, cameraViewMatrix, UX, USD, USC, UT, UN, V3 } = N, { materialColor, materialAO } = S;
     m = nv3 && cls === 'skin' ? new T3.MeshSSSNodeMaterial() : nv3 && cls !== 'metal' && cls !== 'rubber' ? new T3.MeshPhysicalNodeMaterial() : new T3.MeshStandardNodeMaterial();

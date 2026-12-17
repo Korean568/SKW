@@ -550,7 +550,7 @@
  };
 
  let lod=-1,n=0,rn=0,fpn=-1,gkey='',HD=0,rend=null,PNH=null,PNW=null,FPN=null,WSK=null,PM=null,fc=0;const MR=[],GS={},GX=[],RS=[],PG=[],WG=[],MC={},FB={},WM=new Map(),WF=[],MS=[],PV=[],FL=[],OWN=new Map(); // lod 만든 등급 (Q.level) · n 이번 프레임 칸 수 · fpn 1인칭 칸 · RS 칸 기록 (칸 번호 = PAL 칸) · PG 사람 묶음 6 (머리 LOD × 남/여) · WG 무기 묶음 (MR 번호) · MC 재질 · PM MC 를 채운 pmat3.make · fc sync 횟수 · MS 메시 묶음 (주인이 그려지는 동안 고정 → TRAA 이전 행렬이 같은 사람) · PV 칸별 PAL 0..17 행 보기 · FL 빈 MS 번호 · OWN 주인 → MS 번호 · WF 남는 예열 메시
- for(let s=0;s<MAXP;s++)RS.push({P:null,slot:-1,kind:'',fp:0,lod:0,hl:0,fe:0,vis:false,d:0,wb:-1,ab:-1,ms:-1,c3:0,mesh:null,gun:null,aux:null}); // wb 무기 묶음 · ab 1인칭 조준경 묶음 (−1 없음) · d 카메라 거리 · ms 주인의 메시 묶음 (−1 빈 칸: mesh · gun · aux = null)
+ for(let s=0;s<MAXP;s++)RS.push({P:null,slot:-1,kind:'',fp:0,lod:0,hl:0,fe:0,vis:false,d:0,wb:-1,ab:-1,ms:-1,c3:0,g3:0,mesh:null,gun:null,aux:null}); // wb 무기 묶음 · ab 1인칭 조준경 묶음 (−1 없음) · d 카메라 거리 · ms 주인의 메시 묶음 (−1 빈 칸: mesh · gun · aux = null)
  const wb=(g,det)=>{if(g==='knife')return 2;if(g==='radio')return 3;const k=gid(g);return k&&GI[k]!=null?GI[k]+(det?0:1):-1;}; // 무기 묶음 번호 (상세 / LOD) — 예전 pushG
  const sr=(s,P,k,fp,d,w,a)=>{const r=RS[s];r.P=P;r.slot=s;r.kind=k;r.fp=fp;r.d=d;r.wb=w;r.ab=a;r.hl=0;return r;};
  const at3=(g,o)=>{for(const a in o)g.setAttribute(a,new T3.BufferAttribute(o[a][0],o[a][1]));return g;};
@@ -646,7 +646,7 @@
  const wset=(g,w,r,o,sh)=>{g.geometry=w;g.material=mat('prop',r.fp,r.lod);g.matrixWorld.fromArray(PAL,o+272);const u=g.userData;u.gx.fromArray(PAL,o+304);u.pal17.fromArray(PAL,o+272);u.X.fromArray(PAL,o+288);u.mask=30720|PAL[o+301]&127;u.P=r.P;u.slot=r.slot;g.castShadow=sh;};
  const sync=()=>{ // 칸 기록 → three 메시 (prepare 끝, 렌더러 호출 없음 · 할당 없음): 주인별 메시 묶음 · 머리 LOD × 성별 묶음 · 재질 · 모프 가중 · 부품 마스크 · 무기 행렬 · 손 컬링 · 그림자 거리
   const Q=G.Q||{},cam=G.camera,shM=Q.peopleShadowM||0,t4=(Q.tier||1)<=4,F=rend.fr,M=rend.pm,c3on=C3.ok&&C3F&&(Q.tier||1)>=3;fc++;
-  cam.updateMatrixWorld();M.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);F.setFromProjectionMatrix(M);
+  cam.updateMatrixWorld();M.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);F.setFromProjectionMatrix(M);if(c3on)c3sel(n,F,Q);
   for(let s=0;s<n;s++){const r=RS[s],k=r.P?OWN.get(r.P):undefined;r.ms=-1;if(k!==undefined&&MS[k].P===r.P&&MS[k].f!==fc){MS[k].f=fc;r.ms=k;}} // 지난 프레임에도 그린 주인 → 같은 메시 묶음 (칸이 밀려도 이전 뼈 · 모델 행렬이 같은 사람 것: TRAA 잔상 없음)
   for(let k=0;k<MAXP;k++){const q=MS[k];if(q.P&&q.f!==fc){if(OWN.get(q.P)===k)OWN.delete(q.P);q.P=null;q.s=-1;q.on=0;q.m.visible=q.g.visible=q.a.visible=false;c3h(q,0);FL.push(k);}} // 이번에 없는 주인 → 묶음을 비움
   for(let s=0;s<MAXP;s++){const r=RS[s];
@@ -665,7 +665,7 @@
    const vv=m.visible||q.cn>0;if(vv&&!q.on)m.skeleton.boneMatrices.set(PV[s]);q.on=+vv; // glb 그릇은 같은 뼈대를 씀 // 새 주인 · 컬링 뒤 다시 보임: 이번 프레임의 이전 뼈 행렬 = 지금 (속도 0 — 다른 사람 · 오래된 자세의 잔상 없음)
   }
  };
- const C3F=!(G.params&&G.params.get&&G.params.get('char3')==='0'),HM=['jawOpen','blink','smile','mouthWide','browUp','browKnit','squint','faceWide','gazeL','gazeR','gazeU','gazeD','bulk'],NHM=HM.length,BRE=/^b(\d\d)_/,GEAR=1|128|256|512,HEADB=4096|2048|1024|4; // 사실적인 사람 (PEOPLE3 §4 · P10c): A5 glb (char_<kind> 몸 · char_heads* 머리 + 머리카락) 을 같은 PAL 행 0..17 로 스키닝 — 등급 ≥ 3 · ?char3=0 = 예전 로프트 (A/B) · glb 가 없는 부분은 로프트가 그림 · HM = 모프 이름 (계약 §2) 정해진 순서 · GEAR = 로프트가 계속 그리는 장비 비트 (방탄판 · 헬멧 둘 · 모자) · HEADB = 로프트 머리 비트 (머리 피부 · 귀 · 머리카락 · 쪽머리)
+ const C3F=!(G.params&&G.params.get&&G.params.get('char3')==='0'),HM=['jawOpen','blink','smile','mouthWide','browUp','browKnit','squint','faceWide','gazeL','gazeR','gazeU','gazeD','bulk'],NHM=HM.length,BRE=/^b(\d\d)_/,GEAR=1|128|256|512; // 사실적인 사람 (PEOPLE3 §4 · P10c): A5 glb (char_<kind> 몸 · char_heads* 머리 + 머리카락) 을 같은 PAL 행 0..17 로 스키닝 — 등급 ≥ 3 · ?char3=0 = 예전 로프트 (A/B) · glb 가 없는 부분은 로프트가 그림 · HM = 모프 이름 (계약 §2) 정해진 순서 · GEAR = 로프트가 계속 그리는 장비 비트 (방탄판 · 헬멧 둘 · 모자)
  const NAMED={'mask:3':'maskcol','rok:5':'changwon','rok:7':'jeonbu','rok:9':'jayong','rok:11':'youngho','rok:3':'minchul','rok:3:1':'minsu','nko:23':'hyeokmyeong','nkf:71':'okseon','nkf:73:2':'seonok','suit:5':'chungsung'}; // 이름 있는 인물 (§5): 'kind:seed[:vr]' → head_<id> (스토리 / TKW 모듈의 G.people.add 호출 · notes/P10c.md 표) · P.cid 가 있으면 그것
  const C3={ok:0,ld:null,K:{},H:{},HR:{},GM:[],GF:[],NC:0,MC:[],PC:new WeakMap(),W:new Map(),HI:new Float32Array(NHM),parts:[],st:{files:[],bad:[],skip:[],parts:0,nodes:{}}}; // K 종류별 몸 · H 머리 (l0 · l1) · HR 머리카락 · GM / GF 일반 남 / 여 머리 id · NC 메시 묶음마다 glb 그릇 수 · MC 그릇이 쓸 모프 가중 배열 길이 · PC 사람 → 고른 머리 · W 예열 메시 · HI 머리 모프 가중 (할당 없음)
  const c3v=T3?new T3.Vector3():null,c3w=T3?new T3.Vector3():null;
@@ -695,33 +695,48 @@
   g.name='char3:'+(o.name||'part');g.computeBoundingSphere();st.parts++;
   const src=Array.isArray(o.material)?o.material[0]:o.material;return{g,src,mi,nmc:mp.length,nm:o.name||'',mt:null,mf:null,cs:!/eye|cornea|lash/i.test(src&&src.name||'')};
  };
- const c3n=(g,nm)=>{const o=g.nodes.get(nm);if(!o)return null;const L=[];o.traverse(x=>{if(x.isSkinnedMesh){const p=nrm3(x,C3.st);if(p){L.push(p);C3.parts.push(p);}}else if(x.isMesh)C3.st.skip.push(nm+'/'+x.name+' (not skinned)');});C3.st.nodes[g.name+':'+nm]=L.length;return L.length?L:null;}; // 노드 (한 메시 또는 프리미티브 여러 개의 Group) → 부품 목록
- const cv3=(s,fp)=>{ // pmat3.glb 가 없을 때: glTF 재질 → MeshStandardNodeMaterial (지도 · 값 복사)
-  const m=new T3.MeshStandardNodeMaterial();for(const k of['color','map','roughness','metalness','roughnessMap','metalnessMap','normalMap','normalMapType','normalScale','aoMap','aoMapIntensity','emissive','emissiveMap','emissiveIntensity','alphaMap','alphaTest','side']){const v=s[k];if(v===undefined||m[k]===undefined)continue;if(v&&(v.isColor||v.isVector2)&&m[k]&&m[k].copy)m[k].copy(v);else m[k]=v;}
-  if(s.transparent&&!(s.alphaTest>0))m.alphaTest=.5;if(fp){m.vertexNode=fpN();m.side=T3.DoubleSide;}m.name='people:c3-'+(s.name||'mat')+(fp?':fp':'');return m;};
- const c3mat=()=>{ // 부품 재질 (불러온 뒤 · onQuality: pmat3 가 늦게 오거나 바뀌면) + 재질마다 숨은 예열 메시 한 벌 (G.warm)
-  const pg=G.pmat3&&G.pmat3.glb,CF=c3mat.cf||(c3mat.cf=new Map());
-  const mk=(p,fp)=>{let m=pg&&pg(p.src,{fp})||null;if(!m){const k=p.src.uuid+fp;m=CF.get(k);if(!m){m=cv3(p.src,fp);CF.set(k,m);}}if(fp&&!m.vertexNode){m.vertexNode=fpN();m.side=T3.DoubleSide;}return m;};
-  for(const p of C3.parts){p.mt=mk(p,0);if(p.fp)p.mf=mk(p,1);
+ const CI={cloth:0,leather:1,metal:2,rubber:3,skin:4,eye:5,hair:6},KB=32768,HB3={own:1024,cap:64,bun:4},GD3=new Float32Array(MAXP),GS3=new Int16Array(MAXP); // CI 재질 갈래 (정점 속성 c3c) · KB 무릎 보호대 · HB3 머리카락 비트 (자기 머리 · 모자 밑 짧은 머리 · 쪽머리) · GD3/GS3 glb 고르기 (할당 없음)
+ const cls3=n=>G.pmat3&&G.pmat3.cls?G.pmat3.cls(n):/skin|face|head|hand|neck/i.test(n)?'skin':/eye|cornea|iris/i.test(n)?'eye':/hair|brow|lash|beard|scarf/i.test(n)?'hair':/leather|boot|glove|belt|holster|strap/i.test(n)?'leather':/rubber|sole/i.test(n)?'rubber':/metal|buckle|badge|button|star|brass/i.test(n)?'metal':'cloth';
+ const c3n=(g,nm)=>{const o=g.nodes.get(nm);if(!o)return null;const L=[];o.traverse(x=>{if(x.isSkinnedMesh){const p=nrm3(x,C3.st);if(p)L.push(p);}else if(x.isMesh)C3.st.skip.push(nm+'/'+x.name+' (not skinned)');});C3.st.nodes[g.name+':'+nm]=L.length;return L.length?L:null;}; // 노드 (한 메시 또는 프리미티브 여러 개의 Group) → 날 부품 목록
+ const tk3=s=>s?[s.map,s.normalMap,s.roughnessMap].map(t=>t?t.uuid:'-').join():'-'; // 텍스처 묶음 열쇠 (A5: 몸 · 머리마다 지도 한 벌)
+ const mrg3=(E,nm)=>{ // [[날 부품 목록, 비트]…] → 텍스처 묶음마다 기하 하나 (= 그리기 한 번): c3c 재질 갈래 · c3f 거칠기 · 금속 배율 · part 선택 부품 비트 (그릇 마스크로 숨김) · 모프 = HM 순서 합집합 (없는 부품은 0)
+  const GR=new Map();for(const[L,b]of E)if(L)for(const p of L){const k=tk3(p.src);if(!GR.has(k))GR.set(k,[]);GR.get(k).push([p,b]);}
+  const out=[];for(const L of GR.values()){let nv=0,ni=0;for(const[p]of L){const c=p.g.attributes.position.count;nv+=c;ni+=p.g.index?p.g.index.count:c;}
+   const hT=L.every(([p])=>p.g.attributes.tangent),hU=L.every(([p])=>p.g.attributes.uv),Pp=new Float32Array(nv*3),Nn=new Float32Array(nv*3),UV=hU?new Float32Array(nv*2):null,TG=hT?new Float32Array(nv*4):null,SI=new Uint16Array(nv*4),SW=new Float32Array(nv*4),CC=new Float32Array(nv),CF=new Float32Array(nv*2),PB=new Float32Array(nv),IX=new Uint32Array(ni);
+   const mi=new Int8Array(NHM).fill(-1),MP=[],MN=[];for(let k=0;k<NHM;k++)if(L.some(([p])=>p.mi[k]>=0)){mi[k]=MP.length;const x=new T3.BufferAttribute(new Float32Array(nv*3),3),y=new T3.BufferAttribute(new Float32Array(nv*3),3);x.name=y.name=HM[k];MP.push(x);MN.push(y);}
+   let v0=0,i0=0,bits=0,base=0,cs=0,al=0,fp=0;
+   for(const[p,b]of L){const A=p.g.attributes,c=A.position.count,sr=p.src||{},ci=CI[cls3(sr.name||'')]||0,rf=sr.roughness??1,mf=sr.metalness??0,ix=p.g.index,MA=p.g.morphAttributes;bits|=b;if(!b)base=1;if(p.cs)cs=1;if(ci===6)al=1;if(p.fp)fp=1;
+    Pp.set(A.position.array,v0*3);if(A.normal)Nn.set(A.normal.array,v0*3);if(UV)UV.set(A.uv.array,v0*2);if(TG)TG.set(A.tangent.array,v0*4);SI.set(A.skinIndex.array,v0*4);SW.set(A.skinWeight.array,v0*4);CC.fill(ci,v0,v0+c);PB.fill(b,v0,v0+c);for(let v=v0;v<v0+c;v++){CF[v*2]=rf;CF[v*2+1]=mf;}
+    if(ix)for(let i=0;i<ix.count;i++)IX[i0+i]=ix.getX(i)+v0;else for(let i=0;i<c;i++)IX[i0+i]=v0+i;i0+=ix?ix.count:c;
+    for(let k=0;k<NHM;k++){const j=p.mi[k];if(j<0)continue;MP[mi[k]].array.set(MA.position[j].array,v0*3);if(MA.normal&&MA.normal[j])MN[mi[k]].array.set(MA.normal[j].array,v0*3);}v0+=c;}
+   const g=new T3.BufferGeometry(),ba=(k,a,n)=>g.setAttribute(k,new T3.BufferAttribute(a,n));ba('position',Pp,3);ba('normal',Nn,3);if(UV)ba('uv',UV,2);if(TG)ba('tangent',TG,4);ba('skinIndex',SI,4);ba('skinWeight',SW,4);ba('c3c',CC,1);ba('c3f',CF,2);ba('part',PB,1);g.setIndex(new T3.BufferAttribute(IX,1));
+   if(MP.length){g.morphAttributes.position=MP;g.morphAttributes.normal=MN;g.morphTargetsRelative=true;}g.name='char3:'+nm+(out.length?'_'+out.length:'');g.computeBoundingSphere();
+   const q={g,src:L[0][0].src,mi,nmc:MP.length,nm,mt:null,mf:null,cs:!!cs,bits,base,al,fp};out.push(q);C3.parts.push(q);}
+  return out.length?out:null;};
+ const c3mat=()=>{ // 부품 재질 (불러온 뒤 · onQuality: pmat3 가 늦게 오거나 바뀌면) + 재질마다 숨은 예열 메시 한 벌 (G.warm) · 위치 노드 = 사람 posNode (선택 부품 비트 숨김)
+  const pg=G.pmat3&&G.pmat3.glb,CF=c3mat.cf||(c3mat.cf=new Map()),pn=G.people.posNode('rok');
+  const mk=(p,fp)=>{let m=pg&&pg(p.src,{fp,u:1,a:p.al})||null;if(!m){const k=p.src.uuid+fp+p.al;m=CF.get(k);if(!m){m=cv3(p.src,fp);if(p.al)m.alphaTest=.5;CF.set(k,m);}}m.positionNode=pn;if(fp&&!m.vertexNode){m.vertexNode=fpN();m.side=T3.DoubleSide;}return m;};
+  for(const p of C3.parts){p.mt=p.fp?null:mk(p,0);if(p.fp)p.mf=mk(p,1);
    for(const[m,fp]of[[p.mt,0],[p.mf,1]]){if(!m||C3.W.has(m))continue;const w=new T3.SkinnedMesh(p.g,m);w.bindMode='detached';w.bind(WSK,new T3.Matrix4());if(p.nmc)w.morphTargetInfluences[0]=.01;w.frustumCulled=false;w.receiveShadow=true;w.castShadow=!fp&&p.cs;w.userData=ud();w.name='people:c3warm:'+p.nm+(fp?':fp':'');C3.W.set(m,w);if(G.warm)G.warm(w);}}
  };
- const c3build=(ns,R)=>{ // 불러온 glb → C3 (부품 · 재질 · 그릇) — 불러오기가 끝날 때 한 번 (부팅 / 장면 시작, 프레임마다 아님)
-  const st=C3.st,sum=L=>L?L.length:0;
+ const c3build=(ns,R)=>{ // 불러온 glb → C3 (부품 합치기 · 재질 · 그릇) — 불러오기가 끝날 때 한 번 (부팅 / 장면 시작, 프레임마다 아님)
+  const st=C3.st,HR=C3.HR,HD={};
   ns.forEach((n,i)=>{const g=R[i];if(!g)return;st.files.push(n);const kd=n.split('/').pop().replace(/^char_/,'');
-   if(KIND[kd]!=null){const K={b:c3n(g,'body'),b1:c3n(g,'body_lod1'),f:c3n(g,'body_f'),f1:c3n(g,'body_f_lod1'),fp:c3n(g,'arms_fp'),kp:c3n(g,'kneepads'),hol:c3n(g,'holster'),sk:c3n(g,'skirt'),ep:c3n(g,'epaulets'),v:{},fv:{},fo:kd==='nkf'}; // fo: 몸이 여성뿐 (nkf)
-    for(const v of[1,2,3]){const b=c3n(g,'body_v'+v),a=c3n(g,'arms_fp_v'+v);if(b)K.v[v]={l0:b,l1:c3n(g,'body_v'+v+'_lod1')};if(a)K.fv[v]=a;}
-    for(const L of[K.fp,...Object.values(K.fv)])if(L)for(const p of L)p.fp=1;
+   if(KIND[kd]!=null){const ext=[[c3n(g,'kneepads'),KB],[c3n(g,'holster'),8],[c3n(g,'epaulets'),8],[c3n(g,'skirt'),2]],M=nm=>{const L=c3n(g,nm);return L?mrg3([[L,0],...ext],kd+'_'+nm):null;},A=nm=>{const L=c3n(g,nm);if(!L)return null;for(const p of L)p.fp=1;return mrg3([[L,0]],kd+'_'+nm);}; // 선택 부품 (무릎 보호대 · 권총집 · 견장 · 치마) 은 같은 텍스처면 몸 기하에 합침 (비트로 숨김)
+    const K={b:M('body'),b1:M('body_lod1'),f:M('body_f'),f1:M('body_f_lod1'),fp:A('arms_fp'),v:{},fv:{},fo:kd==='nkf'}; // fo: 몸이 여성뿐 (nkf)
+    for(const v of[1,2,3]){const b=M('body_v'+v),a=A('arms_fp_v'+v);if(b)K.v[v]={l0:b,l1:M('body_v'+v+'_lod1')};if(a)K.fv[v]=a;}
     if(K.b||K.f)C3.K[kd]=K;return;}
-   for(const nm of g.nodes.keys()){let m=/^head_([a-z0-9]+)$/.exec(nm);if(m&&!C3.H[m[1]]){const l0=c3n(g,nm);if(l0)C3.H[m[1]]={l0,l1:c3n(g,nm+'_lod1')};continue;}
-    m=/^hair_(short_cap|[a-z]+\d*)$/.exec(nm);if(m&&!C3.HR[m[1]]){const L=c3n(g,nm);if(L)C3.HR[m[1]]=L;}}});
+   for(const nm of g.nodes.keys()){let m=/^head_([a-z0-9]+)$/.exec(nm);if(m&&!HD[m[1]]){const l0=c3n(g,nm);if(l0)HD[m[1]]={l0,l1:c3n(g,nm+'_lod1')};continue;}
+    m=/^hair_(short_cap|[a-z]+\d*)$/.exec(nm);if(m&&!HR[m[1]]){const L=c3n(g,nm);if(L)HR[m[1]]=L;}}});
+  for(const id in HD){const h=HD[id];C3.H[id]={l0:mrg3([[h.l0,0]],'head_'+id),l1:h.l1?mrg3([[h.l1,0]],'head_'+id+'_lod1'):null,hr:id==='maskcol'?null:mrg3([[HR[id],HB3.own],[HR.short_cap,HB3.cap],[HR.bun,HB3.bun]],'hair_'+id)};} // 머리마다: 머리 (피부 · 눈 · 속눈썹 한 번) · 머리카락 (자기 것 · 모자 밑 짧은 것 · 쪽머리 한 번, 비트로 고름)
   C3.GM=Object.keys(C3.H).filter(k=>/^m\d+$/.test(k)).sort();C3.GF=Object.keys(C3.H).filter(k=>/^f\d+$/.test(k)).sort();
-  let nb=0,nh=0,nr=0;const ext=K=>sum(K.kp)+sum(K.hol)+sum(K.sk)+sum(K.ep);
-  for(const k in C3.K){const K=C3.K[k];for(const L of[K.b,K.b1,K.f,K.f1,K.fp,...Object.values(K.v).flatMap(v=>[v.l0,v.l1]),...Object.values(K.fv)])nb=Math.max(nb,sum(L)+ext(K));}
-  for(const h in C3.H)nh=Math.max(nh,sum(C3.H[h].l0),sum(C3.H[h].l1));for(const h in C3.HR)if(h!=='bun')nr=Math.max(nr,sum(C3.HR[h]));nr+=sum(C3.HR.bun);
+  let nb=0,nh=0,nr=0;const sum=L=>L?L.length:0;
+  for(const k in C3.K){const K=C3.K[k];for(const L of[K.b,K.b1,K.f,K.f1,K.fp,...Object.values(K.v).flatMap(v=>[v.l0,v.l1]),...Object.values(K.fv)])nb=Math.max(nb,sum(L));}
+  for(const h in C3.H){const H=C3.H[h];nh=Math.max(nh,sum(H.l0),sum(H.l1));nr=Math.max(nr,sum(H.hr));}
   const NC=nb+nh+nr;if(!NC)return;const MC=[...new Set(C3.parts.map(p=>p.nmc))];C3.MC=MC;
   c3mat();
-  if(NC>C3.NC){const I4=new T3.Matrix4(),p0=C3.parts[0];for(const q of MS){q.c=q.c||[];while(q.c.length<NC){const h=new T3.SkinnedMesh(p0.g,p0.mt);h.bindMode='detached';h.bind(q.m.skeleton,I4);h.frustumCulled=false;h.matrixAutoUpdate=false;h.matrixWorldAutoUpdate=false;h.visible=false;h.receiveShadow=true;
-     h.userData=q.m.userData;const IA={};for(const n of MC)IA[n]=new Array(n).fill(0);h.morphTargetInfluences=IA[p0.nmc]||[];h.c3IA=IA;h.name='people:c3:'+MS.indexOf(q)+':'+q.c.length;rend.group.add(h);q.c.push(h);}}C3.NC=NC;}
+  if(NC>C3.NC){const I4=new T3.Matrix4(),p0=C3.parts.find(p=>p.mt)||C3.parts[0];for(const q of MS){q.c=q.c||[];while(q.c.length<NC){const h=new T3.SkinnedMesh(p0.g,p0.mt||p0.mf);h.bindMode='detached';h.bind(q.m.skeleton,I4);h.frustumCulled=false;h.matrixAutoUpdate=false;h.matrixWorldAutoUpdate=false;h.visible=false;h.receiveShadow=true;
+     h.userData=Object.assign({},q.m.userData,{mask:65535,only:0});const IA={};for(const n of MC)IA[n]=new Array(n).fill(0);h.morphTargetInfluences=IA[p0.nmc]||[];h.c3IA=IA;h.name='people:c3:'+MS.indexOf(q)+':'+q.c.length;rend.group.add(h);q.c.push(h);}}C3.NC=NC;} // 그릇 userData = 자기 mask (선택 부품) + 로프트와 같은 행렬 객체 (X · gx · head …)
   C3.ok=1;
  };
  const c3load=()=>{ // init: 있는 char glb 를 불러옴 (G.pending · 없으면 로프트 그대로) — ?char3=0 이면 불러오지도 않음
@@ -729,29 +744,34 @@
   const ns=[...Object.keys(KIND).map(k=>'common/char_'+k),'common/char_heads','common/char_heads_skw','common/char_heads_tkw'].filter(n=>G.assets.has(n));if(!ns.length)return;
   C3.ld=G.assets.load(ns).then(R=>{try{c3build(ns,R||[]);}catch(e){G.err('people: char3 '+(e.stack||e));}});
  };
- const c3pick=(P,kd,fe,vr,sc)=>{ // 사람 → {id 이름 있는 인물 · hd 머리 id (없으면 null = 로프트 머리) · hr 머리카락 id} · 사람마다 한 번 (seed · 종류 · 성별 · vr · 머릿수건이 바뀌면 다시)
-  let c=C3.PC.get(P);const sd=P.seed;if(c&&c.k===kd&&c.s===sd&&c.f===fe&&c.v===vr&&c.c===sc&&c.n===C3.st.parts)return c;
-  if(!c){c={};C3.PC.set(P,c);}c.k=kd;c.s=sd;c.f=fe;c.v=vr;c.c=sc;c.n=C3.st.parts;
+ const c3pick=(P,kd,fe,vr,sc)=>{ // 사람 → {id 이름 있는 인물 · hd 머리 id (null = 로프트)} · 사람마다 한 번 (seed · 종류 · 성별 · vr · 머릿수건이 바뀌면 다시)
+  let c=C3.PC.get(P);const sd=P.seed;if(c&&c.k===kd&&c.s===sd&&c.f===fe&&c.v===vr&&c.c===sc&&c.n===C3.st.parts&&c.i===P.cid)return c;
+  if(!c){c={on:0};C3.PC.set(P,c);}c.k=kd;c.s=sd;c.f=fe;c.v=vr;c.c=sc;c.n=C3.st.parts;c.i=P.cid;
   const id=P.cid||(vr?NAMED[kd+':'+sd+':'+vr]:null)||(vr?null:NAMED[kd+':'+sd])||null,L=fe?C3.GF:C3.GM,gi=L.length?L[Math.min(L.length-1,Math.floor(cl(P._r||0,0,.9999)*L.length))]:null;c.id=id;
-  c.hd=kd==='mask'?(C3.H.maskcol?'maskcol':null):sc?(C3.HR.scarf?gi:null):id&&C3.H[id]?id:gi;
-  c.hr=c.hd==='maskcol'?null:sc?'scarf':id&&c.hd===id?(C3.HR[id]?id:null):c.hd?(C3.HR[c.hd]?c.hd:null):null;return c;
+  c.hd=kd==='mask'?(C3.H.maskcol?'maskcol':null):sc?null:id?(C3.H[id]?id:null):gi;return c; // 머릿수건 (아직 없음) · 이름 있는데 얼굴이 없음 → 로프트
  };
  const c3h=(q,n)=>{if(!q.c)return;for(let i=n;i<q.cn;i++)q.c[i].visible=false;q.cn=n;}; // 그릇 n.. 숨김
- const c3a=(q,n,L,fp,sh,W)=>{ // 부품 목록 L → 그릇 n.. (기하 · 재질 · 모프 가중 · 그림자) · 돌려줌 = 다음 그릇
-  if(!L)return n;for(let i=0;i<L.length&&n<q.c.length;i++){const p=L[i],h=q.c[n++];h.geometry=p.g;h.material=fp?p.mf||p.mt:p.mt;const ia=h.c3IA[p.nmc];h.morphTargetInfluences=ia;
-   if(p.nmc)for(let k=0;k<NHM;k++){const j=p.mi[k];if(j>=0)ia[j]=W?W[k]:0;}h.castShadow=sh&&p.cs&&!fp;h.visible=true;}return n;};
- const c3p=(r,s,q,o,k0,k,sh,fa)=>{ // 한 사람을 glb 로 (등급 ≥ 3): 몸 · 머리 · 머리카락 그릇 + 로프트는 glb 가 없는 부분과 장비만 · 돌려줌 1 = glb 로 그림
+ const c3a=(q,n,L,fp,sh,W,mk,u)=>{ // 부품 목록 L → 그릇 n.. (기하 · 재질 · 모프 가중 · 선택 부품 마스크 mk · 그림자) · 돌려줌 = 다음 그릇 · 선택 부품뿐인 묶음은 쓸 비트가 없으면 건너뜀 (그리기 없음)
+  if(!L)return n;for(let i=0;i<L.length&&n<q.c.length;i++){const p=L[i];if(!p.base&&!(p.bits&mk))continue;const h=q.c[n++],d=h.userData;h.geometry=p.g;h.material=fp?p.mf||p.mt:p.mt;const ia=h.c3IA[p.nmc];h.morphTargetInfluences=ia;
+   if(p.nmc)for(let k=0;k<NHM;k++){const j=p.mi[k];if(j>=0)ia[j]=W?W[k]:0;}d.mask=65535^(p.bits&~mk);d.kd=u.kd;d.P=u.P;d.slot=u.slot;h.castShadow=sh&&p.cs&&!fp;h.visible=true;}return n;};
+ const c3sel=(n,F,Q)=>{ // 이번 프레임 glb 로 그릴 사람 (r.g3): 화면 안 · R3 m 안 · 가까운 N3 명 (등급별 · 그리기 수 상한) — 이미 glb 인 사람은 거리 ×.8 (경계에서 깜박이지 않게)
+  const t=Q.tier||1,N3=t<4?4:t<5?6:t<6?8:t<7?10:t<8?12:16,R3=t<4?15:t<5?20:t<6?25:t<7?30:t<8?40:50;let m=0;
+  for(let s=0;s<n;s++){const r=RS[s];r.g3=0;if(!r.P||r.fp||r.kind==='prop'||!C3.K[r.kind])continue;const c=C3.PC.get(r.P),h=c&&c.on;if(c)c.on=0;if(r.d>R3*(h?1.1:1))continue;const j=r.P._j;if(!j||!cull(F,j[0],j[1],j[2],1.6))continue;GD3[m]=r.d*(h?.8:1);GS3[m++]=s;}
+  for(let k=0;k<N3&&k<m;k++){let b=-1,bd=1e9;for(let i=0;i<m;i++)if(GS3[i]>=0&&GD3[i]<bd){bd=GD3[i];b=i;}if(b<0)break;RS[GS3[b]].g3=1;GS3[b]=-1;}
+ };
+ const c3p=(r,s,q,o,k0,k,sh,fa)=>{ // 한 사람을 glb 로 (등급 ≥ 3 · c3sel 이 고른 사람 · 1인칭 팔): 몸 · 머리 · 머리카락 그릇 (각 그리기 한 번) + 로프트는 남은 장비만 · 돌려줌 1 = glb 로 그림
   const x=o+288,u=r.mesh.userData,vr=Math.round(PAL[o+315]),kd=r.kind,K=C3.K[kd];
-  if(r.fp){if(PAL[x+8]>1.5||!K)return 0;const L=vr?K.fv[vr]:K.fp;if(!L)return 0;c3h(q,c3a(q,0,L,1,0,null));r.mesh.visible=false;return 1;} // 1인칭: arms_fp (몸통이 보이는 1인칭은 로프트)
-  const fe=r.fe,hg=Math.round(PAL[x+3]),pm=PAL[x+13]|0,sc=PAL[x+14]>.5,lo=fa||r.d>50,c=c3pick(r.P,kd,fe,vr,sc);
+  if(r.fp){if(PAL[x+8]>1.5||!K)return 0;const L=vr?K.fv[vr]:K.fp;if(!L)return 0;c3h(q,c3a(q,0,L,1,0,null,0,u));r.mesh.visible=false;return 1;} // 1인칭: arms_fp (몸통이 보이는 1인칭은 로프트)
+  if(!r.g3)return 0;
+  const fe=r.fe,hg=Math.round(PAL[x+3]),pm=PAL[x+13]|0,sc=PAL[x+14]>.5,lo=fa||r.d>14,c=c3pick(r.P,kd,fe,vr,sc);
   let B=null;if(K){if(vr){const v=K.v[vr];B=v?lo&&v.l1||v.l0:null;}else if(fe)B=K.f?lo&&K.f1||K.f:K.fo?lo&&K.b1||K.b:null;else if(!K.fo)B=lo&&K.b1||K.b;}
-  const HH=c.hd?C3.H[c.hd]:null,Hd=HH?(fa||r.hl===0)&&HH.l1||HH.l0:null;if(!B&&!Hd)return 0;
-  if(B&&Hd){const g=k&GEAR;if(g)u.only=g;else r.mesh.visible=false;}else if(B)u.only=HEADB|GEAR;else u.mask=k&~HEADB; // 로프트: 장비만 · 머리 + 장비 · 몸 + 장비
-  let n=0;
-  if(B){const W=C3.HI;W.fill(0);W[12]=cl(PAL[x+9]/.0072,-1,1);n=c3a(q,n,B,0,sh,W);if(pm&1)n=c3a(q,n,K.kp,0,sh,W);if(pm&8){n=c3a(q,n,K.hol,0,sh,W);n=c3a(q,n,K.ep,0,sh,W);}if(pm&2)n=c3a(q,n,K.sk,0,sh,W);}
-  if(Hd){const W=C3.HI,Y=o+304,gx=PAL[x+5],gy=PAL[x+6];W[0]=cl(PAL[x+7],0,1);W[1]=cl(PAL[x+4],0,1);W[2]=PAL[Y+14];W[3]=PAL[Y+10];W[4]=PAL[Y+12];W[5]=PAL[Y+13];W[6]=PAL[Y+15];W[7]=(PAL[x+10]-.96)/.09;W[8]=gx>0?gx:0;W[9]=gx<0?-gx:0;W[10]=gy>0?gy:0;W[11]=gy<0?-gy:0;W[12]=0; // 머리 모프 ← X · Y 행
-   n=c3a(q,n,Hd,0,sh,W);const hr=c.hd==='maskcol'?null:hg>5&&hg<9?C3.HR.short_cap:k0&1024?(c.hr?C3.HR[c.hr]:null):null;n=c3a(q,n,hr,0,sh,W);if(pm&4)n=c3a(q,n,C3.HR.bun,0,sh,W);}
-  c3h(q,n);return 1;
+  const HH=c.hd?C3.H[c.hd]:null,Hd=HH?(r.d>5&&r.hl<2)&&HH.l1||HH.l0:null;if(!B||!Hd)return 0; // 몸 · 머리 둘 다 glb 일 때만 (반반 섞인 사람 없음: A5 가 아직 안 만든 종류 · 이름 있는 얼굴 · 머릿수건 = 예전 모습 그대로)
+  const g=k&GEAR;if(g)u.only=g;else r.mesh.visible=false; // 로프트: 남은 장비만 (방탄판 · 헬멧 · 모자 — gear3 가 그리면 비트가 빠짐) 또는 숨김
+  const W=C3.HI;W.fill(0);let n=c3a(q,0,B,0,sh,W,(pm&1?KB:0)|(pm&8?8:0)|(pm&2?2:0),u);
+  {const Y=o+304,gx=PAL[x+5],gy=PAL[x+6];W[0]=cl(PAL[x+7],0,1);W[1]=cl(PAL[x+4],0,1);W[2]=PAL[Y+14];W[3]=PAL[Y+10];W[4]=PAL[Y+12];W[5]=PAL[Y+13];W[6]=PAL[Y+15];W[7]=(PAL[x+10]-.96)/.09;W[8]=gx>0?gx:0;W[9]=gx<0?-gx:0;W[10]=gy>0?gy:0;W[11]=gy<0?-gy:0;W[12]=0;} // 머리 모프 ← X · Y 행
+  n=c3a(q,n,Hd,0,sh,W,0,u);
+  const hm=(hg>5&&hg<9?HB3.cap:k0&1024?HB3.own:0)|(pm&4?HB3.bun:0);if(hm)n=c3a(q,n,HH.hr,0,sh,null,hm,u); // 머리카락: 헬멧 · 모자 밑 = 짧은 머리 · 맨머리 = 자기 머리 · pm 4 = 쪽머리
+  c.on=1;c3h(q,n);return 1;
  };
  G.people.posNode=k=>{tsl();return k==='prop'?PNW:PNH;}; // material.positionNode (mod_pmat3 · mod_gear3 가 씀): 'prop' = 무기 (gx 포함) · 그 밖 = 사람
  Object.defineProperty(G.people,'fpNode',{get:fpN,configurable:true}); // 1인칭 재질의 vertexNode (깊이 압축)

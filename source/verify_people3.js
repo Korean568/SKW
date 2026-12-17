@@ -59,7 +59,7 @@ function c3glbs(E, o = {}) { // loft → contract glbs (char_<kind> · char_head
   if (o.raw) return body(o.raw[0], o.raw[1], () => true);
   for (let kd = 0; kd < 8; kd++) { const nm = KN[kd], N = [], all = () => true, add = (name, parts) => { parts = parts.filter(Boolean); if (parts.length) N.push({ name, parts }); };
     if (kd !== 5) add('body', body(kd, 0, all)); if (kd === 5 || kd === 3 || kd === 6) add(kd === 5 ? 'body' : 'body_f', body(kd, 1, all));
-    if (kd !== 5) add('body_lod1', body(kd, 0, all)); add('arms_fp', body(kd, kd === 5 ? 1 : 0, i => mx(i) > 4.5 && mx(i) < 10.5));
+    if (kd !== 5) add('body_lod1', body(kd, 0, all)); if (kd === 0) add('body_v1', body(kd, 0, all)); add('arms_fp', body(kd, kd === 5 ? 1 : 0, i => mx(i) > 4.5 && mx(i) < 10.5));
     add('kneepads', [sub(0, i => M(i) === 5 && Y(i) < .7, { k: kd }, { name: 'cloth_pad', rgb: [.12, .13, .09] })]); add('holster', [sub(0, i => M(i) === 16 && X(i) < -.1 && Y(i) < 1.1, { k: kd }, { name: 'leather_holster', rgb: [.04, .035, .03] })]);
     add('epaulets', [sub(0, i => M(i) === 16 && Y(i) > 1.3, { k: kd }, { name: 'metal_epaulet', rgb: [.4, .29, .07] })]); if (kd === 5) add('skirt', [sub(0, i => M(i) === 15, { k: kd, f: 1 }, { name: 'cloth_skirt', rgb: CL[kd] })]);
     if (o.only && !o.only.includes(nm)) continue; out['char_' + nm] = glbW(E.J, N, o); }
@@ -82,7 +82,7 @@ const ctx = vm.createContext({ console, URLSearchParams, performance, TextDecode
 const core = rd('core.js'), a = core.indexOf('const V3 = {'), b = core.indexOf('G.err ='); // core.js 의 V3 · M4 · G.clamp · G.lerp · G.rng (읽기만)
 vm.runInContext(`const G={mods:{},order:[],errors:[],params:new URLSearchParams(''),time:0,dt:1/60,frame:0,fps:60,keys:{},lights:[],modelData:{},targets:{w:1280,h:720,cw:1280,ch:720},cam:{pos:[0,1.6,-3.2],target:[0,1.2,0],up:[0,1,0],fov:.87},Q:{level:1,tier:4,peopleShadowM:25}};
 globalThis.G=G;G.register=(n,h)=>{G.mods[n]=h;G.order.push(h);};G.err=m=>{G.errors.push(String(m));};` + core.slice(a, b) + ';globalThis.V3=V3;globalThis.M4=M4;', ctx);
-const t3 = arg('--three') || path.join(D, 'vendor/three3.js'), has3 = fs.existsSync(t3);
+const t3 = arg('--three') || path.join(D, 'vendor/three3.js'), has3 = fs.existsSync(t3), REAL = process.argv.includes('--real'); // --real: only the A5 glb checks (section 7, run by the default run in a fresh process)
 if (has3) vm.runInContext(fs.readFileSync(t3, 'utf8') + ';globalThis.THREE3=THREE3;', ctx, { filename: 'three3.js' });
 console.log(has3 ? 'three ' + ctx.THREE3.REVISION + ' (' + t3 + ')' : 'three3.js 없음 → BufferGeometry · 메시 동기화 시험은 건너뜀 (순수 JS 시험만)');
 for (const f of ['mod_people.js', 'mod_guns.js']) vm.runInContext(rd(f), ctx, { filename: f });
@@ -286,7 +286,7 @@ if (has3) { // ── 5. 칸 → three 메시 (렌더러 없이: init · prepare
   ok(c2 === nObj && G.errors.length === 0, `no Object3D created per frame (${nObj} objects before and after 20 frames)`);
 }
 
-if (has3) { // ── 6. P10c: 사실적인 사람 (A5 계약 glb) — 로프트로 만든 계약 glb (양자화 int16 + IBM·Dq · 뼈 순서 섞음) → GLTFLoader → 엔진 바인드 공간 · PAL 뼈 · 모프 · 이름 있는 얼굴 · 머리카락 · 로프트 나머지 ──
+if (has3 && !REAL) { // ── 6. P10c: 사실적인 사람 (A5 계약 glb) — 로프트로 만든 계약 glb (양자화 int16 + IBM·Dq · 뼈 순서 섞음) → GLTFLoader → 엔진 바인드 공간 · PAL 뼈 · 모프 · 이름 있는 얼굴 · 머리카락 · 로프트 나머지 ──
   const T = ctx.THREE3, E7 = P3.data3(), perm = [3, 0, 17, 5, 1, 2, 4, 9, 6, 7, 8, 10, 12, 11, 13, 16, 14, 15], files = c3glbs(E7, { q: 1, perm }), RES = {};
   const parse = b => new Promise((res, rej) => { const u = new (vm.runInContext('Uint8Array', ctx))(b.length); u.set(b); new T.GLTFLoader().parse(u.buffer, '', res, rej); }); // ArrayBuffer of the vm realm (GLTFLoader tests instanceof)
   (async () => {
@@ -300,8 +300,8 @@ if (has3) { // ── 6. P10c: 사실적인 사람 (A5 계약 glb) — 로프트
       `char3 load: ${st.files.length} glbs · ${st.parts} parts · kinds ${Object.keys(c.K).join(',')} · heads ${Object.keys(c.H).join(',')} · ${c.NC} glb holders per mesh set · bad ${JSON.stringify(st.bad.slice(0, 2))} skip ${JSON.stringify(st.skip.slice(0, 2))}`);
     { // 엔진 바인드 공간 (양자화 · IBM 풀기) + 뼈 번호 다시 매김: glb 부품 정점 == 로프트 정점 (같은 매개)
       const body = c.K.rok.b; let dp = 0, di = 0, dw = 0, n = 0;
-      const raw = c3parts(E7, 0, 0); for (let pi = 0; pi < body.length; pi++) { const g = body[pi].g, A = g.attributes, rp = raw[pi]; for (let v = 0; v < A.position.count; v++) { n++; for (let k = 0; k < 3; k++)dp = Math.max(dp, Math.abs(A.position.getComponent(v, k) - rp.P[v * 3 + k])); for (let k = 0; k < 4; k++) { if (A.skinWeight.getComponent(v, k) > 1e-6 && A.skinIndex.getComponent(v, k) !== rp.SI[v * 4 + k]) di++; dw = Math.max(dw, Math.abs(A.skinWeight.getComponent(v, k) - rp.SW[v * 4 + k])); } } }
-      ok(n > 1000 && dp < 1e-4 && di === 0 && dw < 1e-6, `glb → engine bind space: ${n} body vertices == loft bind positions (max ${(dp * 1000).toFixed(3)} mm after int16 dequantisation + IBM·Dq) · skinIndex = bone number from the name bNN_ (shuffled joints: ${di} wrong) · weights Σ 1 (${dw.toExponential(1)})`);
+      const raw0 = c3parts(E7, 0, 0), cat = k => Float32Array.from(raw0.flatMap(q => Array.from(q[k]))), raw = [{ P: cat('P'), SI: cat('SI'), SW: cat('SW') }]; for (let pi = 0; pi < 1; pi++) { const g = body[pi].g, A = g.attributes, rp = raw[pi]; for (let v = 0; v < rp.P.length / 3; v++) { n++; for (let k = 0; k < 3; k++)dp = Math.max(dp, Math.abs(A.position.getComponent(v, k) - rp.P[v * 3 + k])); for (let k = 0; k < 4; k++) { if (A.skinWeight.getComponent(v, k) > 1e-6 && A.skinIndex.getComponent(v, k) !== rp.SI[v * 4 + k]) di++; dw = Math.max(dw, Math.abs(A.skinWeight.getComponent(v, k) - rp.SW[v * 4 + k])); } } }
+      ok(n > 1000 && dp < 1e-4 && di === 0 && dw < 1e-6, `glb → engine bind space (parts merged per texture set: ${body.length} geometry): ${n} body vertices == loft bind positions (max ${(dp * 1000).toFixed(3)} mm after int16 dequantisation + IBM·Dq) · skinIndex = bone number from the name bNN_ (shuffled joints: ${di} wrong) · weights Σ 1 (${dw.toExponential(1)})`);
     }
     const poses = ['stand', 'walk', 'aim', 'kneel', 'salute', 'sit', 'handsup', 'dead'], ppl = [];
     const add = (k, o) => { const P = P3.add(k, Object.assign({ p: [(ppl.length % 4) * 1.4 - 2, 0, 2 + Math.floor(ppl.length / 4) * 1.5], yaw: Math.PI, pose: poses[ppl.length % 8], gun: 0, look: [0, 1.6, -3] }, o)); ppl.push(P); return P; };
@@ -310,23 +310,22 @@ if (has3) { // ── 6. P10c: 사실적인 사람 (A5 계약 glb) — 로프트
     G.camera.position.set(0, 1.6, -3); G.camera.lookAt(0, 1.2, 3); G.camera.updateMatrixWorld(); step(6);
     const RS = R.slots, MS = P3.data3().MS, rec = P => RS.find(r => r.P === P), hol = P => { const q = MS[rec(P).ms]; return q.c.filter(h => h.visible); }, gn = h => h.geometry.name;
     ok(G.errors.length === 0 && ppl.every(P => rec(P) && rec(P).vis && rec(P).c3 === 1), `tier 7: all ${ppl.length} people drawn with glb parts (c3 = 1) · errors ${JSON.stringify(G.errors)}`);
-    { const hs = ppl.flatMap(hol), cm = {}; for (const h of hs) { const m = h.material; cm[m.name.split(':').pop()] = (cm[m.name.split(':').pop()] || 0) + 1; }
-      const sk = hs.find(h => /skin_head/.test(h.material.name)), hr = hs.find(h => /:hair$/.test(h.material.name)), cl = hs.find(h => /:cloth$/.test(h.material.name)), lt = hs.find(h => /:leather$/.test(h.material.name));
-      ok(hs.every(h => /^pmat3:glb:/.test(h.material.name)) && sk && sk.material.constructor.type === 'MeshSSSNodeMaterial' && sk.material.colorNode && sk.material.thicknessColorNode && hr && hr.material.alphaTest >= .5 && hr.material.sheenNode && cl && cl.material.sheenNode && lt && lt.material.clearcoatNode && c.W.size >= Object.keys(cm).length,
-        `materials via G.pmat3.glb by glTF material name: ${JSON.stringify(cm)} · skin = MeshSSSNodeMaterial + tone tint (X[0].z) + thickness · hair alphaTest + sheen · cloth sheen · leather clearcoat · ${c.W.size} warm instances (G.warm)`); }
+    { const hs = ppl.flatMap(hol), ms = [...new Set(hs.map(h => h.material))], cc = h => { const a = h.geometry.attributes.c3c, s2 = new Set(); for (let v = 0; v < a.count; v += 3)s2.add(a.getX(v)); return [...s2].sort().join(''); };
+      ok(ms.every(m => /^pmat3:glbU:/.test(m.name) && m.constructor.type === 'MeshSSSNodeMaterial' && m.colorNode && m.thicknessColorNode && m.sheenNode && m.clearcoatNode && m.positionNode === P3.posNode('rok')) && hs.filter(h => /hair_/.test(gn(h))).every(h => h.material.alphaTest >= .5) && hs.some(h => /4/.test(cc(h))) && c.W.size >= ms.length,
+        `materials: ${ms.length} pmat3.glbU (one per texture set; shading class per vertex c3c: ${[...new Set(hs.map(cc))].join(' ')}) · skin SSS + tone tint (X[0].z) · eye / leather clearcoat · cloth / hair sheen · hair alphaTest · ${c.W.size} warm instances (G.warm)`); }
     { // PAL → 뼈: 그릇의 스키닝 (three 공식, bindMatrix = I) == 같은 정점을 로프트 경로 (PAL 행 · 같은 가중) 로 스키닝
-      const r = rec(pk), h = hol(pk)[0], sk = h.skeleton; sk.update(); let e = 0, n = 0; const raw = c3parts(E7, 0, 0)[0], A = h.geometry.attributes, o = r.slot * 20 * 16, bm = sk.boneMatrices; let bmd = 0; for (let k = 0; k < 288; k++)bmd = Math.max(bmd, Math.abs(bm[k] - PAL[o + k]));
+      const r = rec(pk), h = hol(pk)[0], sk = h.skeleton; sk.update(); let e = 0, n = 0; const raw = c3parts(E7, 0, 0)[0], NV = raw.P.length / 3, A = h.geometry.attributes, o = r.slot * 20 * 16, bm = sk.boneMatrices; let bmd = 0; for (let k = 0; k < 288; k++)bmd = Math.max(bmd, Math.abs(bm[k] - PAL[o + k]));
       const mv = (M, j, p) => [0, 1, 2].map(rr => M[j * 16 + rr] * p[0] + M[j * 16 + 4 + rr] * p[1] + M[j * 16 + 8 + rr] * p[2] + M[j * 16 + 12 + rr]);
-      for (let v = 0; v < A.position.count; v += 7) { n++; const p = [0, 1, 2].map(k => A.position.getComponent(v, k)), q = [0, 0, 0], q2 = [0, 0, 0], p2 = [raw.P[v * 3], raw.P[v * 3 + 1], raw.P[v * 3 + 2]]; for (let k = 0; k < 4; k++) { const w = A.skinWeight.getComponent(v, k), a = mv(bm, A.skinIndex.getComponent(v, k), p), w2 = raw.SW[v * 4 + k], b = mv(PAL.subarray(o), raw.SI[v * 4 + k], p2); for (let c2 = 0; c2 < 3; c2++) { q[c2] += w * a[c2]; q2[c2] += w2 * b[c2]; } } e = Math.max(e, Math.hypot(q[0] - q2[0], q[1] - q2[1], q[2] - q2[2])); }
+      for (let v = 0; v < NV; v += 7) { n++; const p = [0, 1, 2].map(k => A.position.getComponent(v, k)), q = [0, 0, 0], q2 = [0, 0, 0], p2 = [raw.P[v * 3], raw.P[v * 3 + 1], raw.P[v * 3 + 2]]; for (let k = 0; k < 4; k++) { const w = A.skinWeight.getComponent(v, k), a = mv(bm, A.skinIndex.getComponent(v, k), p), w2 = raw.SW[v * 4 + k], b = mv(PAL.subarray(o), raw.SI[v * 4 + k], p2); for (let c2 = 0; c2 < 3; c2++) { q[c2] += w * a[c2]; q2[c2] += w2 * b[c2]; } } e = Math.max(e, Math.hypot(q[0] - q2[0], q[1] - q2[1], q[2] - q2[2])); }
       ok(bmd < 1e-7 && e < 2e-4 && h.bindMatrix.equals(new T.Matrix4()) && h.skeleton === r.mesh.skeleton, `PAL → bones: glb holder skeleton.update copies PAL rows 0..17 of slot ${r.slot} (no retarget math, shared with the loft mesh) · ${n} posed glb vertices == loft PAL skinning of the same bind vertex (max ${(e * 1000).toFixed(3)} mm, pose ${pk.pose})`);
     }
     { // 머리 고르기 · 이름 있는 얼굴 · 머리카락 · 마스크 · 여성 · 로프트 나머지
-      const hn = P => hol(P).map(gn).join(' ');
-      const okN = /head_changwon/.test(hn(pk)) && /hair_short_cap/.test(hn(pk)) && /head_maskcol/.test(hn(pm)) && !/hair_/.test(hn(pm)) && /head_minsu/.test(hn(pc)) && /hair_minsu/.test(hn(pc)) && /head_okseon/.test(hn(po)) && /head_hyeokmyeong/.test(hn(pn)) && /head_m\d/.test(hn(pg)) && /head_m\d/.test(hn(pcv));
+      const hn = P => hol(P).map(gn).join(' '), bits = P => hol(P).reduce((b, h) => { const a = h.geometry.attributes.part, m = h.userData.mask; for (let v = 0; v < a.count; v += 5) if ((a.getX(v) & (65535 - m)) === 0) b |= a.getX(v); return b; }, 0);
+      const okN = /head_changwon/.test(hn(pk)) && (bits(pk) & 1092) === 64 && /head_maskcol/.test(hn(pm)) && !/hair_/.test(hn(pm)) && /head_minsu/.test(hn(pc)) && /hair_minsu/.test(hn(pc)) && /head_okseon/.test(hn(po)) && /head_hyeokmyeong/.test(hn(pn)) && /head_m\d/.test(hn(pg)) && /head_m\d/.test(hn(pcv));
       ok(okN, `heads: 박창원 rok:5 → ${hn(pk).match(/head_\w+/)} + hair_short_cap (helmet hg 6) · mask:3 → head_maskcol, no hair · rok:3 vr1 hg9 → head_minsu + hair_minsu · nkf:71 → head_okseon · nko:23 → head_hyeokmyeong · generic nk/civ → ${hn(pg).match(/head_m\d/)} / ${hn(pcv).match(/head_m\d/)} (seed hash)`);
       const rf = rec(pf), rb = rec(pc), rk = rec(pk), rn = rec(pn);
-      ok(/body_f/.test(hn(pf)) && hol(pf).some(h => /hair_bun/.test(gn(h))) && rb.mesh.visible && (rb.mesh.userData.mask & 7172) === 0 && rb.mesh.userData.only === 0 && rk.mesh.visible && rk.mesh.userData.only === ((rk.mesh.userData.mask & 897) | 32768),
-        `villager woman: body_f + hair_bun (pm 4) · 김민수 vr 1 (no body_v1 in the test glb) → loft body + glb head (loft mask clears head bits: ${rb.mesh.userData.mask & 7168}) · 박창원: loft draws only gear (only = ${rk.mesh.userData.only}: plate + helmet + no loft knee pads)`);
+      ok(/body_f/.test(hn(pf)) && (bits(pf) & 4) && /body_v1/.test(hn(pc)) && rk.mesh.visible && rk.mesh.userData.only === (rk.mesh.userData.mask & 897),
+        `villager woman: body_f + hair_bun (pm 4) · 김민수 vr 1 → body_v1 + head_minsu · 박창원: loft draws only gear (only = ${rk.mesh.userData.only}: plate + helmet + no loft knee pads)`);
       const rpo = rec(po); ok(!rpo.mesh.visible || (rpo.mesh.userData.only & 32767) !== 0, `nkf officer: loft only for gear (cap 512 → ${rpo.mesh.visible ? 'visible, only ' + rpo.mesh.userData.only : 'hidden'})`);
     }
     { // 모프: X · Y 행 → 계약 이름 (§2)
@@ -351,8 +350,53 @@ if (has3) { // ── 6. P10c: 사실적인 사람 (A5 계약 glb) — 로프트
       ok(i1.every((v, k) => v === i0[k] + 1) && G.errors.length === 0, `no Three object created in 30 prepare frames with 8 glb people (Object3D / BufferGeometry / Material id counters advance only by the probe: ${i0} → ${i1})`);
       pk.seed = 9; step(1); const hn = hol(pk).map(gn).join(' '); ok(/head_jayong/.test(hn), 'changed seed → head choice recomputed (rok:9 → head_jayong)'); pk.seed = 5; step(1);
     }
+    const rr = require('child_process').spawnSync(process.execPath, [__filename, '--real', ...(arg('--three') ? ['--three', arg('--three')] : [])], { encoding: 'utf8', maxBuffer: 1 << 26 }), ro = (rr.stdout || '') + (rr.stderr || ''), rl = ro.split('\n'), ri = rl.findIndex(l => /^── 7\./.test(l));
+    for (const l of ri >= 0 ? rl.slice(ri) : rl) if (l && !/verify_people3/.test(l)) { console.log(l); if (/^FAIL/.test(l)) fails++; } if (rr.status !== 0 && !fails) fails++;
     console.log(fails ? `FAIL verify_people3 (${fails})` : 'PASS verify_people3'); process.exit(fails ? 1 : 0);
   })().catch(e => { console.log('FAIL char3 ' + (e.stack || e)); process.exit(1); });
+}
+
+if (has3 && REAL) { // ── 7. P10c: the real A5 glbs (source/assets/glb/common/char_*.glb, meshopt) → GLTFLoader → C3 · who gets glb · materials · no per-frame objects ──
+  console.log('── 7. real A5 glbs ──');
+  const T = ctx.THREE3, GD = path.join(D, 'assets/glb/common'), RES = {}, names = ['rok', 'mask', 'nk', 'civ', 'nko', 'nkf', 'vil', 'suit'].map(k => 'char_' + k).concat(['char_heads', 'char_heads_skw', 'char_heads_tkw']).filter(n => fs.existsSync(path.join(GD, n + '.glb')));
+  (async () => {
+    await T.MeshoptDecoder.ready; const ld = new T.GLTFLoader(); ld.setMeshoptDecoder(T.MeshoptDecoder);
+    const parse = b => new Promise((res, rej) => { const u = new (vm.runInContext('Uint8Array', ctx))(b.length); u.set(b); ld.parse(u.buffer, '', res, rej); });
+    const noTex = b => { const jl = b.readUInt32LE(12), js = JSON.parse(b.slice(20, 20 + jl).toString('utf8')), rm = o => { if (!o || typeof o !== 'object') return; for (const k of Object.keys(o)) { if (/Texture$/.test(k) && o[k] && o[k].index != null) delete o[k]; else rm(o[k]); } }; // Node has no image decoder: drop images / textures (material names and factors stay)
+      (js.materials || []).forEach(m => { const t = [], w = o => { if (!o || typeof o !== 'object') return; for (const k of Object.keys(o)) { if (/Texture$/.test(k) && o[k] && o[k].index != null) t.push(k + ':' + o[k].index); else w(o[k]); } }; w(m); m.extras = Object.assign({}, m.extras, { tex: t }); }); delete js.images; delete js.textures; delete js.samplers; rm(js.materials); let J8 = Buffer.from(JSON.stringify(js)); J8 = Buffer.concat([J8, Buffer.alloc((4 - J8.length % 4) % 4, 32)]); const rest = b.slice(20 + jl), h = Buffer.alloc(20); h.write('glTF', 0); h.writeUInt32LE(2, 4); h.writeUInt32LE(20 + J8.length + rest.length, 8); h.writeUInt32LE(J8.length, 12); h.write('JSON', 16); return Buffer.concat([h, J8, rest]); };
+    for (const n of names) { const g = await parse(noTex(fs.readFileSync(path.join(GD, n + '.glb')))), sc = g.scene; sc.updateMatrixWorld(true); const nodes = new Map(), FT = {}; sc.traverse(o => { for (const k of [o.name, o.userData && o.userData.name]) if (k && !nodes.has(k)) nodes.set(k, o); for (const m of o.material ? [].concat(o.material) : []) for (const e of (m.userData.tex || [])) { const [k, i] = e.split(':'), f = FT[i] || (FT[i] = new T.Texture()), mk = { baseColorTexture: 'map', normalTexture: 'normalMap', metallicRoughnessTexture: 'roughnessMap' }[k]; if (mk) m[mk] = f; } }); RES['common/' + n] = { name: 'common/' + n, scene: sc, nodes }; } // fake shared textures by glTF index (texture-set grouping as in the browser)
+    G.assets = { has: n => !!RES[n], load: ns => Promise.resolve(ns.map(n => RES[n] || null)) };
+    vm.runInContext(rd('mod_pmat3.js'), ctx, { filename: 'mod_pmat3.js' }); G.mods.pmat3.init();
+    P3.clear(); P3.props.length = 0; P3.fp.on = 0; const R = P3.rend; G.Q = { level: 2, tier: 7, peopleShadowM: 60 }; G.mods.people.init(); await P3.data3().C3.ld; await new Promise(r => setTimeout(r, 0));
+    if (process.env.P10C_DUMP) { const C = P3.data3().C3, vc = L => L ? L.map(p => p.g.attributes.position.count + '/' + p.nmc + '/' + (p.src && p.src.name)).join(',') : '-'; for (const k in C.K) console.log('K', k, 'b', vc(C.K[k].b), 'b1', vc(C.K[k].b1), 'kp', vc(C.K[k].kp), 'hol', vc(C.K[k].hol), 'ep', vc(C.K[k].ep), 'fp', vc(C.K[k].fp)); for (const h in C.H) console.log('H', h, vc(C.H[h].l0), '|', vc(C.H[h].l1)); for (const h in C.HR) console.log('HR', h, vc(C.HR[h])); }
+    const c = P3.data3().C3, st = c.st, kinds = Object.keys(c.K).sort().join(','), heads = Object.keys(c.H).sort().join(',');
+    ok(c.ok && st.bad.length === 0 && st.skip.length === 0 && ['nk', 'nkf', 'nko', 'rok', 'suit'].every(k => c.K[k]) && c.GM.length >= 4 && c.GF.length >= 3 && c.H.minsu && c.H.seonok && c.HR.short_cap && c.HR.bun && c.K.rok.v[1] && c.K.rok.v[3] && c.K.nkf.v[2] && c.K.rok.fp && c.K.rok.fv[1] && G.errors.length === 0,
+      `A5 load: ${names.join(' ')} → ${st.parts} parts · kinds ${kinds} · heads ${heads} · hair ${Object.keys(c.HR).sort().join(',')} · variants rok v${Object.keys(c.K.rok.v)} nkf v${Object.keys(c.K.nkf.v)} · arms_fp rok (+v${Object.keys(c.K.rok.fv)}) · bad ${JSON.stringify(st.bad.slice(0, 3))} skip ${JSON.stringify(st.skip.slice(0, 3))} errors ${JSON.stringify(G.errors.slice(0, 2))}`);
+    let bb = 0, bw = 0, nv = 0; for (const p of c.parts) { const A = p.g.attributes, bs = p.g.boundingSphere; nv += A.position.count; if (!(bs.center.y > -.1 && bs.center.y < 1.9 && bs.radius < 1.3)) bb++; for (let v = 0; v < A.position.count; v++) { let w = 0; for (let k = 0; k < 4; k++) { w += A.skinWeight.getComponent(v, k); if (A.skinIndex.getComponent(v, k) > 16) bw++; } if (Math.abs(w - 1) > 1e-4) bw++; } }
+    ok(!bb && !bw, `A5 parts in engine bind space: ${c.parts.length} parts · ${nv} vertices · bounding spheres inside the body (${bb} off) · skinIndex ≤ 16, Σw = 1 (${bw} bad)`);
+    const add = (k, o) => P3.add(k, Object.assign({ p: [0, 0, 3], yaw: Math.PI, pose: 'stand', gun: 0, look: [0, 1.6, -3] }, o)), ppl = {};
+    Object.assign(ppl, { rok: add('rok', { seed: 41, gun: 'k2c1', p: [-2, 0, 3] }), minsu: add('rok', { seed: 3, hg: 9, pm: 8, vr: 1, gun: 'pistol', p: [-1, 0, 3] }), seonok: add('nkf', { seed: 73, vr: 2, p: [0, 0, 3] }), nk: add('nk', { seed: 44, gun: 'ak', p: [1, 0, 3] }), nko: add('nko', { seed: 31, p: [2, 0, 3] }), nkf: add('nkf', { seed: 75, p: [-2, 0, 4.5] }), suit: add('suit', { seed: 21, p: [-1, 0, 4.5] }), sdt: add('rok', { seed: 43, vr: 3, p: [0, 0, 4.5] }),
+      changwon: add('rok', { seed: 5, p: [1, 0, 4.5] }), mask: add('mask', { seed: 3, p: [2, 0, 4.5] }), civ: add('civ', { seed: 12, p: [-2, 0, 6] }), vil: add('vil', { seed: 207, fem: true, p: [-1, 0, 6] }), rokf: add('rok', { seed: 45, fem: true, p: [0, 0, 6] }) });
+    const step = (k = 1) => { for (let f = 0; f < k; f++) { G.time += 1 / 30; G.dt = 1 / 30; G.frame++; G.mods.people.prepare(); } };
+    G.camera.position.set(0, 1.6, -3); G.camera.lookAt(0, 1.2, 3); G.camera.updateMatrixWorld(); step(6);
+    const RS = R.slots, MS = P3.data3().MS, rec = P => RS.find(r => r.P === P), hn = P => { const r = rec(P); return r && r.ms >= 0 ? MS[r.ms].c.filter(h => h.visible).map(h => h.geometry.name.replace('char3:', '')).join(' ') : ''; };
+    if (process.env.P10C_DUMP) { const C = P3.data3().C3; console.log('NC', C.NC, Object.entries(C.H).map(([k, h]) => k + ':' + (h.hr ? h.hr.map(p => p.g.name + '/' + p.bits + '/' + p.base).join('+') : '-')).join(' ')); }
+    const gl = ['rok', 'minsu', 'seonok', 'nk', 'nko', 'nkf', 'suit', 'sdt'], lf = ['changwon', 'mask', 'civ', 'vil', 'rokf'];
+    ok(gl.every(k => rec(ppl[k]).c3 === 1) && lf.every(k => rec(ppl[k]).c3 === 0 && rec(ppl[k]).mesh.visible && rec(ppl[k]).mesh.userData.only === 0 && !hn(ppl[k])) && G.errors.length === 0,
+      `tier 7 glb people: ${gl.map(k => k + ' [' + hn(ppl[k]) + ']').join(' · ')} — loft (A5 has no body / named head yet): ${lf.map(k => k + ' ' + (rec(ppl[k]).c3 ? 'GLB' : 'loft')).join(' · ')}`);
+    const bits = P => MS[rec(P).ms].c.filter(h => h.visible).reduce((b, h) => { const a = h.geometry.attributes.part, m = h.userData.mask; for (let v = 0; v < a.count; v += 7) if ((a.getX(v) & (65535 - m)) === 0) b |= a.getX(v); return b; }, 0), dr = P => MS[rec(P).ms].c.filter(h => h.visible).length;
+    ok(/body_v1/.test(hn(ppl.minsu)) && /head_minsu/.test(hn(ppl.minsu)) && (bits(ppl.minsu) & 8) && !(bits(ppl.rok) & 8) && /body_v2/.test(hn(ppl.seonok)) && (bits(ppl.seonok) & 68) === 68 && gl.every(k => dr(ppl[k]) <= 4) && /head_seonok/.test(hn(ppl.seonok)) && /body_v3/.test(hn(ppl.sdt)) && /head_[mf]\d/.test(hn(ppl.nk)),
+      `named: 김민수 [${hn(ppl.minsu)}] (holster bit 8 drawn) · 고선옥 [${hn(ppl.seonok)}] (hair under the officer cap = short cap 64 + bun 4: bits ${bits(ppl.seonok) & 1092}) · SDT vr 3 [${hn(ppl.sdt)}] · holders per person ${gl.map(k => dr(ppl[k])).join(',')} (body · head · hair, + a separate holster group when its texture differs)`);
+    const mats = new Map(); for (const k of gl) for (const h of MS[rec(ppl[k]).ms].c) if (h.visible) mats.set(h.material.name, h.material); const hs = gl.flatMap(k => MS[rec(ppl[k]).ms].c.filter(h => h.visible && /head_|hair_/.test(h.geometry.name)));
+    ok(mats.size >= 8 && [...mats.values()].every(m => /^pmat3:glbU:/.test(m.name) && m.positionNode === P3.posNode('rok') && m.constructor.type === 'MeshSSSNodeMaterial' && m.sheenNode && m.clearcoatNode && m.thicknessColorNode) && hs.filter(h => /hair_/.test(h.geometry.name)).every(h => h.material.alphaTest >= .5 && h.material.side === T.DoubleSide) && hs.length >= 16,
+      `materials: one pmat3.glbU per texture set (class per vertex c3c: cloth sheen · leather / eye clearcoat · skin SSS + tone) · ${mats.size} materials for ${gl.length} people: ${[...mats.keys()].map(n => n.slice(11)).join(' ')}`);
+    P3.fp.on = 1; P3.fp.gun = 'k2c1'; Object.assign(P3.fp, { kind: 'rok', hg: 9, pm: 8, vr: 1 }); step(2); const rf = RS.find(q => q.fp && q.mesh), fpn = rf && rf.ms >= 0 ? MS[rf.ms].c.filter(h => h.visible).map(h => h.geometry.name).join(' ') : '', rfc = rf ? rf.c3 : -1, rfv = !!(rf && rf.mesh && rf.mesh.visible); P3.fp.on = 0; step(1);
+    ok(rfc === 1 && /arms_fp_v1/.test(fpn) && !rfv, `first person (김민수 vr 1): ${rfc === 1 ? fpn : 'loft arms'} (loft arms hidden: ${!rfv})`);
+    G.Q = { level: 2, tier: 2, peopleShadowM: 25 }; step(2); const t2 = Object.values(ppl).every(P => !rec(P).c3); G.Q = { level: 2, tier: 7, peopleShadowM: 60 }; step(2);
+    const ids = () => [new T.Object3D().id, new T.BufferGeometry().id, new T.Material().id]; const i0 = ids(); step(30); const i1 = ids();
+    ok(t2 && i1.every((v, k) => v === i0[k] + 1) && G.errors.length === 0, `tier 2 → all loft · no Three object created in 30 prepare frames with ${Object.keys(ppl).length} people (${i0} → ${i1})`);
+    console.log(fails ? `FAIL verify_people3 (${fails})` : 'PASS verify_people3'); process.exit(fails ? 1 : 0);
+  })().catch(e => { console.log('FAIL A5 ' + (e.stack || e)); process.exit(1); });
 }
 
 if (!has3) { console.log(fails ? `FAIL verify_people3 (${fails})` : 'PASS verify_people3'); process.exit(fails ? 1 : 0); }
