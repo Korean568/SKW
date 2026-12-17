@@ -25,7 +25,7 @@
     '▸ 회의실을 수색하라':'▸ Search the conference room','▸ 집무실 복도를 돌파하라':'▸ Break through to the office corridor',
     '증원군':'Reinforcements','웨이브':'Wave','북한군':'KPA',
     '마우스 조준 · 왼쪽 클릭 사격 · 누르고 있으면 회전 · 오른쪽 클릭 회전 유지 · F 방탄판 교체 · 과열되면 잠깐 쉬기':'Mouse aim · Left click fire · hold to spin · Right click keep spinning · F swap plate · Ease off when it overheats',
-    'WASD 이동 · Shift 달리기 · Space 점프 · C 앉기 · 왼쪽 클릭 사격 · 오른쪽 클릭 조준 · R 재장전 · E 줍기 · F 방탄판 교체 · 1–4 무기 · T 스코프 · B 사격 모드':'WASD move · Shift run · Space jump · C crouch · Left click fire · Right click aim · R reload · E pick up · F swap plate · 1–4 weapons · T scope · B fire mode',
+    'WASD 이동 · Shift 달리기 · Space 점프 · C 앉기 · 달리면서 C 슬라이딩 · 왼쪽 클릭 사격 · 오른쪽 클릭 조준 · R 재장전 · E 줍기 · F 방탄판 교체 · 1–4 무기 · T 스코프 · B 사격 모드':'WASD move · Shift run · Space jump · C crouch · C while sprinting: slide · Left click fire · Right click aim · R reload · E pick up · F swap plate · 1–4 weapons · T scope · B fire mode',
     // 방탄판 HUD · 교체 안내('방탄판' · '방탄판 교체 [F]' · '무방비 · 피격 n/2' …)는 스토리 1 과 같은 글자 → mod_en1.js
     '쏴라!':'Shoot!','[클릭]':'[Click]',
     // 결말 (K7 안내 · 배드엔딩 끝 카드 — '김민철 하사가 쓰러졌다' · '처음 화면' 은 mod_en1 · mod_i18n)

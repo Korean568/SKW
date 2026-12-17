@@ -31,9 +31,9 @@ async function fixSkin(doc) { // joints: rest TRS = translation to J (identity r
 }
 
 function truncPositions(doc, bits) { // float positions / morph deltas: keep `bits` mantissa bits (13 → ≤ 0.12 mm at 1–2 m) so meshopt sees zero low bytes — stays FLOAT, IBMs stay T(−J)
-  const keep = 0xffffffff << (23 - bits), u = new Uint32Array(1), f = new Float32Array(u.buffer), seen = new Set();
-  const tr = ac => { if (!ac || seen.has(ac) || ac.getComponentType() !== 5126) return; seen.add(ac); const a = ac.getArray(); for (let i = 0; i < a.length; i++) { f[0] = a[i]; u[0] = (u[0] + (1 << (22 - bits))) & keep; a[i] = f[0]; } ac.setArray(a); };
-  for (const m of doc.getRoot().listMeshes()) for (const p of m.listPrimitives()) { tr(p.getAttribute('POSITION')); for (const t of p.listTargets()) tr(t.getAttribute('POSITION')); }
+  const u = new Uint32Array(1), f = new Float32Array(u.buffer), seen = new Set();
+  const tr = (ac, b) => { if (!ac || seen.has(ac) || ac.getComponentType() !== 5126) return; seen.add(ac); const keep = 0xffffffff << (23 - b), a = ac.getArray(); for (let i = 0; i < a.length; i++) { f[0] = a[i]; u[0] = (u[0] + (1 << (22 - b))) & keep; a[i] = f[0]; } ac.setArray(a); };
+  for (const m of doc.getRoot().listMeshes()) for (const p of m.listPrimitives()) { tr(p.getAttribute('POSITION'), bits); for (const t of p.listTargets()) tr(t.getAttribute('POSITION'), Math.min(bits, 7)); } // morph deltas (≤ 2 cm): 7 bits = ≤ 0.1 mm error
 }
 
 async function optimizeChar(raw, out, maps) { // like make.js optimize, but positions and morph targets stay float (quantising them would put a dequantisation transform into the IBMs = no longer T(−J))
@@ -45,14 +45,24 @@ async function optimizeChar(raw, out, maps) { // like make.js optimize, but posi
   await fixSkin(doc);
   await doc.transform(F.reorder({ encoder: MeshoptEncoder, target: 'size' }), F.quantize({ pattern: /^(NORMAL|TEXCOORD|JOINTS|WEIGHTS)(_\d+)?$/, patternTargets: /^NORMAL$/, quantizeNormal: 8, quantizeTexcoord: 12, quantizeWeight: 8, normalizeWeights: true }));
   for (const a of doc.getRoot().listAccessors()) if (a.getSparse()) a.setSparse(false); // dense morphs compress far better under meshopt than raw sparse
-  shareArms(doc); shareMorphs(doc);
+  shareArms(doc); shareMorphs(doc); shareIndices(doc);
   doc.createExtension(E.EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: E.EXTMeshoptCompression.EncoderMethod.FILTER });
   await doc.transform(F.unpartition());
   await io.write(out, doc); fs.rmSync(mid, { force: true });
-  await expPositions(out, 13);
+  await expPositions(out, 12); // 12 bits ≈ 0.25 mm at 1–2 m
 }
 
 function tagMaterials(file) { const b = fs.readFileSync(file), jl = b.readUInt32LE(12), j = JSON.parse(b.slice(20, 20 + jl).toString()); for (const m of j.materials || []) m.extras = Object.assign({}, m.extras, { cls: m.name }); let js = Buffer.from(JSON.stringify(j)); js = Buffer.concat([js, Buffer.alloc((4 - js.length % 4) % 4, 32)]); const rest = b.slice(20 + jl), hdr = Buffer.alloc(20); hdr.writeUInt32LE(0x46546c67, 0); hdr.writeUInt32LE(2, 4); hdr.writeUInt32LE(20 + js.length + rest.length, 8); hdr.writeUInt32LE(js.length, 12); hdr.writeUInt32LE(0x4e4f534a, 16); fs.writeFileSync(file, Buffer.concat([hdr, js, rest])); }
+
+function shareIndices(doc) { // look variants (arms_fp_v1 / _v3 …) end up with byte-identical index buffers: keep one
+  const seen = new Map(); let n = 0;
+  for (const m of doc.getRoot().listMeshes()) for (const p of m.listPrimitives()) {
+    const a = p.getIndices(); if (!a) continue; const arr = a.getArray(), k = a.getComponentType() + ':' + crypto.createHash('sha1').update(Buffer.from(arr.buffer, arr.byteOffset, arr.byteLength)).digest('hex');
+    const s = seen.get(k); if (!s) { seen.set(k, a); continue; } if (s === a) continue;
+    p.setIndices(s); n++; if (!a.listParents().some(x => x.propertyType !== 'Root')) a.dispose();
+  }
+  if (n) console.log('  shareIndices: ' + n + ' index buffers shared');
+}
 
 function shareMorphs(doc) { // heads of one sex carry the same morph deltas (char_lib share_morphs): point them at one accessor each
   const ref = new Map(); let n = 0;
@@ -94,7 +104,7 @@ function shareArms(doc) { // arms_fp = faces of body: point its primitives at th
 async function expPositions(file, bits) { // meshopt EXPONENTIAL filter on float POSITION / morph POSITION views: decodes to FLOAT (IBMs stay T(−J)), ~35 % smaller than plain float
   const { MeshoptEncoder, MeshoptDecoder } = lib('meshoptimizer'); await MeshoptEncoder.ready; await MeshoptDecoder.ready;
   const b = fs.readFileSync(file), jl = b.readUInt32LE(12), j = JSON.parse(b.slice(20, 20 + jl).toString()), bin = b.slice(20 + jl + 8, 20 + jl + 8 + b.readUInt32LE(20 + jl));
-  const pos = new Map(); for (const m of j.meshes || []) for (const p of m.primitives) { pos.set(p.attributes.POSITION, 1); for (const t of p.targets || []) if (t.POSITION !== undefined) pos.set(t.POSITION, 1); }
+  const pos = new Map(); for (const m of j.meshes || []) for (const p of m.primitives) { pos.set(p.attributes.POSITION, bits); for (const t of p.targets || []) if (t.POSITION !== undefined && !pos.has(t.POSITION)) pos.set(t.POSITION, Math.min(bits, 8)); } // morph deltas: 8 bits per shared exponent (≤ 0.4 % of the delta)
   const views = new Map(); for (const ai of pos.keys()) { const ac = j.accessors[ai]; if (ac.componentType === 5126 && !ac.byteOffset) views.set(ac.bufferView, ai); }
   const chunks = []; let off = 0;
   j.bufferViews.forEach((v, i) => {
@@ -103,7 +113,7 @@ async function expPositions(file, bits) { // meshopt EXPONENTIAL filter on float
       data = bin.slice(e.byteOffset || 0, (e.byteOffset || 0) + e.byteLength);
       if (views.has(i) && !e.filter && e.byteStride === 12) {
         const raw = new Uint8Array(e.count * 12); MeshoptDecoder.decodeGltfBuffer(raw, e.count, 12, data, e.mode, 'NONE');
-        const enc = MeshoptEncoder.encodeFilterExp(new Float32Array(raw.buffer), e.count, 12, bits, 'Clamped'), c = MeshoptEncoder.encodeGltfBuffer(enc, e.count, 12, 'ATTRIBUTES');
+        const enc = MeshoptEncoder.encodeFilterExp(new Float32Array(raw.buffer), e.count, 12, pos.get(views.get(i)), 'Clamped'), c = MeshoptEncoder.encodeGltfBuffer(enc, e.count, 12, 'ATTRIBUTES');
         const back = new Uint8Array(e.count * 12); MeshoptDecoder.decodeGltfBuffer(back, e.count, 12, c, 'ATTRIBUTES', 'EXPONENTIAL');
         const f = new Float32Array(back.buffer), ac = j.accessors[views.get(i)], mn = [Infinity, Infinity, Infinity], mx = [-Infinity, -Infinity, -Infinity];
         for (let k = 0; k < e.count; k++) for (let c3 = 0; c3 < 3; c3++) { const x = f[k * 3 + c3]; if (x < mn[c3]) mn[c3] = x; if (x > mx[c3]) mx[c3] = x; }

@@ -5,7 +5,7 @@
 // · 스토리 1: 기내 통로 천장(.3 m 까지) · 좌석 사이(없음) · 뒤 객실(떨어진 꼬리 — 꼬리 좌표로 통로 .3 m · 좌석 쪽 없음) · 기내 문으로 뛰어들기(걸을 때처럼 부드럽게) · 바깥(전부) · 앉으면 없음 · 봇이면 없음 · 적이 보는 위치(pl.p)가 올라감
 // · 스토리 2: 집 안은 지붕 아래 낮게 · 스토리 3: 무기를 든 호위(s3f) · 스토리 4: 걸어서 조작 중 Space = 점프 · Tab = 건너뛰기 · 빨리 감기 (#sk 'Tab · 건너뛰기 ▸')
 // · 스토리 5: 앉으면 없음 · 봇이면 없음 · 적이 쓰는 눈높이(me.eh)가 점프만큼 올라감
-// · 터치: 점프 버튼은 걸어서 조작하는 묶음(fps s2 s3 s3f s4 s5)에서만 · 844×390 · 667×375 · 1024×768 에서 화면 안 · 다른 버튼 · HUD 와 겹치지 않음
+// · 터치: 점프 버튼은 걸어서 조작하는 묶음(fps s2 s3 s3f s4 s5 tk)에서만 · 844×390 · 667×375 · 1024×768 에서 화면 안 · 다른 버튼 · HUD 와 겹치지 않음
 //   · 누르면 점프 · 스토리 4 의 #sk 는 걸어서 조작 중이면 Tab (Space 아님)
 // · 영어: 걸어서 조작하는 장면의 안내 줄마다 'Space jump' (한국어 남지 않음) · 스토리 4 #sk 'Tab · Skip ▸' / 컷신 'Space · Skip ▸'
 // 자체 정적 서버(srv.js · 임시 포트) · ?step (G.test.run 대신 STEP — 그리지 않음)
@@ -238,7 +238,7 @@ const CODE = {
       }
     }
     const sd = await p.evaluate(`document.querySelector('#tc .b[data-a=jump]').dataset.s`);
-    say(sd === 'fps s2 s3 s3f s4 s5', `touch jump button sets '${sd}' (not s5g · s5k · cutscenes)`);
+    say(sd === 'fps s2 s3 s3f s4 s5 tk', `touch jump button sets '${sd}' (not s5g · s5k · cutscenes · tk = TKW on foot)`);
     const errs = await p.evaluate('G.errors.slice()');
     say(!errs.length && !logs.length, 'touch: no G.errors / console errors ' + J([...errs, ...logs].slice(0, 3)));
     await p.close();
