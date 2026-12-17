@@ -344,14 +344,14 @@
  const T3=typeof THREE3!=='undefined'?THREE3:null,NPF=30,UB=new Float32Array(100);// ENGINE 3 (P16): the old WGSL village shader ported to TSL (same colours, noise, patterns) on three PBR lighting · build() batches → one InstancedMesh each · doors = one InstancedMesh (CPU swing matrices) · C7: tileable detail (common/*_c), pool scatter of dry grass + paddy stubble, common/pine glb for the hill pines, chimney smoke plumes, low morning mist · THREE3 absent → CPU only · puffs per chimney · uniform block (update() fills it as before)
  const R3={ ready: 0,root: null,batches: [],door: null,mats: null,banner: null,pineB: null,pineM: null,pine: null,grass: null,plume: null,assets: {},veg: -1,scat: 0,mist: 0,mistV: .0045,mistH: 7 };// engine-3 objects (made once in init, never per frame)
  VL.r3=R3;// diagnostics / tests (read only)
- const TMEAN={ plaster: [.534,.514,.456],wood: [.169,.071,.022],dirt: [.136,.077,.035],grass: [.057,.114,.009],rock: [.128,.119,.102],concrete: [.236,.226,.2],bark: [.071,.052,.033] };// linear means of the common tileables (detail = luminance / mean luminance → the old palette stays)
+ const TMEAN={ plaster: [.534,.514,.456],wood: [.169,.071,.022],dirt: [.136,.077,.035] };// linear means of the common tileables (detail = luminance / mean luminance → the old palette stays) · only 3 + noise + banner: the fragment stage has 16 sampled textures in all (CSM · cloud map · PMREM · spot shadows share them)
  const TEXN=Object.keys(TMEAN).map(k=>'common/'+k+'_c'),PINE='common/pine';
  let U3=null,TX=null;
  const kit3=()=>{ // materials: village (all batches + doors), grass (scatter), smoke (chimney plumes)
   const S=T3.TSL,{ Fn,If,float,vec2,vec3,vec4,uniform,uniformArray,attribute,varying,mix,select,max,min,abs,fract,floor,sin,cos,exp,pow,sqrt,length,normalize,dot,cross,step,fwidth,round,texture,output,positionWorld,positionGeometry,positionLocal,normalGeometry,normalViewGeometry,normalWorldGeometry,positionViewDirection,cameraPosition,cameraProjectionMatrix,cameraViewMatrix,inverseSqrt }=S;
   const GU=G.U,TL=G.tsl||null,UT=GU.time,USD=GU.sunDir,USC=GU.sunCol;
   const v4s=n=>uniformArray([...Array(n)].map(()=>new T3.Vector4()),'vec4');
-  const U=U3={ d: v4s(12),f: v4s(12),s: uniform(new T3.Vector4()),ch: v4s(10),cs: uniform(new T3.Vector4(0,9,1,0)),kin: uniform(.55),gf: uniform(new T3.Vector2(55,95)),env: uniform(new T3.Vector4(.75,1.04,1,.94)) };// per house: door · burn / roof fire xyz · strength / fire · time · LOW / chimney tops / smoke: on · rise · drift · - / interior light gain / grass fade (m)
+  const U=U3={ d: v4s(12),f: v4s(12),s: uniform(new T3.Vector4()),ch: v4s(10),cs: uniform(new T3.Vector4(0,9,1,0)),kin: uniform(.55),gf: uniform(new T3.Vector2(55,95)),env: uniform(new T3.Vector4(.75,1.04,1,.94)),kg: uniform(.82),kp: uniform(.4) };// per house: door · burn / roof fire xyz · strength / fire · time · LOW / chimney tops / smoke: on · rise · drift · - / interior light gain / grass fade (m)
   const nzd=new Uint8Array(65536),r7=G.rng(7); for (let i=0; i<262144; i++) { const v=r7()*256; if (!(i&3)) nzd[i>>2]=v; }// the old core.js noiseTex (G.rng(7) R channel, 256², repeat, linear)
   const nt=new T3.DataTexture(nzd,256,256,T3.RedFormat,T3.UnsignedByteType); nt.wrapS=nt.wrapT=T3.RepeatWrapping; nt.magFilter=nt.minFilter=T3.LinearFilter; nt.generateMipmaps=false; nt.colorSpace=T3.NoColorSpace; nt.name='village.noise'; nt.needsUpdate=true;
   const NT=texture(nt),nz=p=>NT.sample(p.mul(.0039)).level(0).x;// old nz(p)
@@ -376,7 +376,7 @@
   const ground=(P,N,px,wt,fq)=>{ // old ground(): plaza dirt, paths, ruts, puddles, straw, gravel, frost, dry grass, paddies, hills
    const r=length(P.xz),a=nz(P.xz.mul(.011)),b=nz(P.xz.mul(.043).add(a.mul(.3))).mul(.6).add(nz(P.xz.mul(.13)).mul(.4)),c=nz(P.xz.mul(.41)).mul(.6).add(nz(P.xz.mul(1.1)).mul(.4)),e=nz(P.xz.mul(2.3)).mul(.5).add(nz(P.xz.mul(5.7)).mul(.5));
    const hf=mix(float(.5),c,fd(1,px)).mul(.6).add(mix(float(.5),e,fd(.12,px)).mul(.4)).toVar('viHf');
-   const dd=det('dirt',P.xz.mul(.37),.55),dg=det('grass',P.xz.mul(.29),.5);
+   const dd=det('dirt',P.xz.mul(.37),.55),dg=det('dirt',P.xz.mul(.21).add(.37),.45);
    const dirt=mix(vec3(.33,.29,.24),vec3(.43,.37,.3),b).mul(hf.mul(.4).add(.8)).mul(dd).toVar('viDirt');
    dirt.assign(mix(dirt,vec3(.25,.21,.17),ss(.62,.8,nz(P.xz.mul(.09).add(4))).mul(.7)));
    dirt.mulAssign(float(1).sub(ss(.7,.9,nz(P.xz.mul(.8).add(2))).mul(.18).mul(fd(.3,px))));
@@ -418,7 +418,7 @@
     al.assign(mix(al,mix(fl,grass.mul(.9),float(1).sub(bd)),fz));
    });
    const hz=ss(150,400,r),rock=ss(.85,.7,N.y);// hills: dry grass · rock · far blue
-   return mix(al,mix(mix(vec3(.27,.22,.13),vec3(.18,.17,.11),a).mul(dg),vec3(.3,.29,.27).mul(c.mul(.4).add(.7)).mul(det('rock',P.xz.mul(.07),.5)),rock),hz);
+   return mix(al,mix(mix(vec3(.27,.22,.13),vec3(.18,.17,.11),a).mul(dg),vec3(.3,.29,.27).mul(c.mul(.4).add(.7)).mul(det('plaster',P.xz.mul(.07),.6)),rock),hz);
   };
   const V={ al: vec3(.5).toVar('viAl'),gl: float(.03).toVar('viGl'),ao: float(1).toVar('viAo'),em: vec3(0).toVar('viEm') };// material outputs (written once at the end of colorNode, read by the other slots)
   const col=Fn(()=>{ // old fs, m 0–17 (model space o, house space for parts 1/2)
@@ -449,13 +449,13 @@
    }).ElseIf(m.equal(2).or(m.equal(6)).or(m.equal(9)),()=>{ // wood · doors · bark
     const gq=select(abs(qn.y).greaterThan(.5),vec2(o.y,o.x.add(o.z)),vec2(o.x.add(o.z),o.y));
     const gr=nz(vec2(gq.x.mul(.6),gq.y.mul(9))).mul(.6).add(nz(vec2(gq.x.mul(2),gq.y.mul(30))).mul(.4).mul(fd(.03,px)));
-    al.mulAssign(gr.mul(.5).add(.7).mul(select(m.equal(9),det('bark',vec2(gq.x.mul(.8),gq.y.mul(.5)),.6),det('wood',vec2(gq.x.mul(1.2),gq.y.mul(.35)),.55))));
+    al.mulAssign(gr.mul(.4).add(.75).mul(det('wood',select(m.equal(9),vec2(gq.x.mul(.8),gq.y.mul(.5)),vec2(gq.x.mul(1.2),gq.y.mul(.35))),.55)));
     If(m.equal(6),()=>{ al.mulAssign(float(1).sub(ln(fract(o.x.div(.15).add(.5)).sub(.5),.03,px.div(.15)).mul(.45))); al.mulAssign(nz(o.xy.mul(vec2(2,.3))).mul(.3).add(.8)); gl.assign(.06); });
     If(m.equal(9),()=>{ al.mulAssign(nz(vec2(S.atan(o.x,o.z).mul(2),o.y.mul(1.5))).mul(.4).add(.75)); });
    }).ElseIf(m.equal(3),()=>{ // roof: cement tiles / rusty tin
     const fr=abs(qn.z).greaterThan(abs(qn.x)),along=select(fr,o.x,o.z),sl=select(fr,o.z,o.x),n=nz(o.xz.mul(.7));
     If(t.y.lessThan(.45),()=>{
-     const rp=sin(along.mul(20.9)); al.assign(vec3(.34,.34,.33).mul(n.mul(.3).add(.8)).mul(rp.mul(.18).mul(fd(.3,px)).add(.82)).mul(det('concrete',vec2(along,sl).mul(.6),.6)));
+     const rp=sin(along.mul(20.9)); al.assign(vec3(.34,.34,.33).mul(n.mul(.3).add(.8)).mul(rp.mul(.18).mul(fd(.3,px)).add(.82)).mul(det('plaster',vec2(along,sl).mul(.6),.6)));
      al.mulAssign(float(1).sub(ln(fract(sl.div(.36)).sub(.08),.05,px.div(.36)).mul(fd(.36,px)).mul(.4)));
      al.assign(mix(al,vec3(.24,.26,.16),ss(.6,.8,nz(o.xz.mul(.5).add(3))).mul(.6)));// moss / lichen
      gl.assign(.05);
@@ -464,8 +464,8 @@
      al.mulAssign(float(1).sub(ln(fract(along.div(.9)).sub(.5),.01,px.div(.9)).mul(.4)));
     });
     const ch=ss(0,.6,burn.mul(nz(o.xz.mul(.9)).mul(.5).add(1.2)).sub(.2)); al.assign(mix(al,vec3(.025,.022,.02),ch));// charred
-    em.addAssign(vec3(1,.32,.06).mul(ss(.5,.8,nz(o.xz.mul(.9).add(UT.mul(.4))))).mul(ch).mul(sin(UT.mul(9).add(o.x.mul(3))).mul(.7).add(1)).mul(2.2).mul(burn));
-   }).ElseIf(m.equal(4),()=>{ al.mulAssign(nz(o.xz.mul(1.7).add(o.y)).mul(nz(o.xy.mul(.9).add(o.z))).mul(.45).add(.7).mul(det('rock',o.xz.add(o.yy).mul(.5),.6))); al.assign(mix(al,vec3(.26,.27,.18),ss(.65,.8,nz(o.xz.mul(2))).mul(.4)));
+    em.addAssign(vec3(1,.3,.05).mul(ss(.58,.85,nz(o.xz.mul(2.1).add(UT.mul(.4))).mul(.6).add(nz(o.xz.mul(7.3).sub(UT.mul(.9))).mul(.4)))).mul(ch).mul(sin(UT.mul(9).add(o.x.mul(3))).mul(.5).add(1)).mul(1.4).mul(burn));// glowing embers in cracks of the charred roof
+   }).ElseIf(m.equal(4),()=>{ al.mulAssign(nz(o.xz.mul(1.7).add(o.y)).mul(nz(o.xy.mul(.9).add(o.z))).mul(.45).add(.7).mul(det('plaster',o.xz.add(o.yy).mul(.5),.6))); al.assign(mix(al,vec3(.26,.27,.18),ss(.65,.8,nz(o.xz.mul(2))).mul(.4)));
    }).ElseIf(m.equal(5),()=>{ // floor: yellow varnished paper + seams, glossy
     const q=o.xz.div(.9),c=fract(q.add(vec2(.5,0)));
     al.mulAssign(nz(o.xz.mul(1.3)).mul(.25).add(.82)); al.mulAssign(float(1).sub(max(ln(c.x.sub(.5),.465,px.div(.9)),ln(c.y.sub(.5),.465,px.div(.9))).mul(fd(.2,px)).mul(.35)));
@@ -495,7 +495,7 @@
    }).ElseIf(m.equal(13),()=>{ al.mulAssign(nz(o.xz.mul(6).add(o.y.mul(3))).mul(.3).add(.8)); al.mulAssign(sin(o.x.mul(40)).mul(fd(.025,px)).mul(.1).add(.9));
    }).ElseIf(m.equal(14),()=>{ // execution wall: concrete / brick, bullet pocks
     const q=o.xy,n=nz(q.mul(.8)).mul(.6).add(nz(q.mul(4)).mul(.4)),bz=ss(.55,.62,nz(q.mul(.4).add(2)));
-    al.assign(mix(vec3(.5,.48,.44).mul(det('concrete',q.mul(.5),.6)),vec3(.43,.27,.2),bz));
+    al.assign(mix(vec3(.5,.48,.44).mul(det('plaster',q.mul(.5),.6)),vec3(.43,.27,.2),bz));
     const br=fract(vec2(q.x.div(.24).add(floor(q.y.div(.08)).mul(.5)),q.y.div(.08))); al.mulAssign(float(1).sub(max(ln(br.x.sub(.5),.46,px.div(.24)),ln(br.y.sub(.5),.4,px.div(.08))).mul(bz).mul(fd(.08,px)).mul(.2)));
     al.mulAssign(n.mul(.35).add(.78));
     const cl=floor(q.div(.11)),hh=h21(cl),f=fract(q.div(.11)).sub(.5),band=ss(.5,1,o.y).mul(ss(2.2,1.6,o.y)),pk=step(float(1).sub(band.mul(.35)),hh),d=length(f.add(h21(cl.add(7)).sub(.5).mul(.4)));
@@ -515,7 +515,9 @@
     const cd=select(abs(qn.z).greaterThan(.5),min(min(float(HW-.13).sub(abs(o.x)),abs(o.x.add(1.4)).sub(.13)),abs(o.x.sub(1.8)).sub(.13)),min(float(HD-.13).sub(abs(o.z)),abs(o.z.add(.6)).sub(.13)));
     ao.mulAssign(mix(float(.7),float(1),ss(0,.55,cd)));
    });
-   If(m.lessThan(.5),()=>{ const fr=fz.clamp(0,1).mul(float(1).sub(wt)); al.assign(mix(al,vec3(.58,.6,.62),fr.mul(.5))); gl.assign(max(gl,max(wt,fr.mul(.25)))); });// frost in the shade · puddle gloss
+   If(m.lessThan(.5),()=>{ const fr=fz.clamp(0,1).mul(float(1).sub(wt)); al.assign(mix(al.mul(U.kg),vec3(.58,.6,.62),fr.mul(.5))); gl.assign(max(gl,max(wt,fr.mul(.25))));// frost in the shade · puddle gloss
+    If(wt.greaterThan(.001),()=>{ const Rf=S.reflect(E.negate(),N),sk=skyBase(vec3(Rf.x,abs(Rf.y),Rf.z)),nv=max(dot(N,E),0); em.addAssign(mix(sk,vec3(dot(sk,vec3(.3,.5,.2))),.8).mul(.62).mul(wt).mul(pow(float(1).sub(nv),3).mul(.45).add(.45)).mul(GU.indoor.mul(-.88).add(1)).mul(U.kp)); });// puddles mirror the grey sky (old shader)
+   });
    If(inn,()=>{ // interior: daylight through the door and windows (house space) — the old main light inside, now an emissive fill; ambient env light is cut by the AO
     const Nl=select(bk,qn.negate(),qn),sb=skyBase(vec3(0,.35,1)),day=mix(sb,vec3(1,.8,.56).mul(dot(sb,vec3(.33))),.7).mul(1.8).add(USC.mul(.15));
     const e=vec3(.03).add(day.mul(.09)).toVar('viE'),dor=Dh.x.mul(.7).add(.3);
@@ -542,7 +544,7 @@
     const sw=vec3(GU.wind.x,0,GU.wind.y).mul(w.add(.4)).mul(hy.mul(hy)).mul(select(gt.greaterThan(1.5),float(.05),float(.45)));
     return pl.add(sw).sub(vec3(0,fade.oneMinus().mul(.8),0)); })();
    grass.colorNode=Fn(()=>{ const k=vG.x,hi=fract(k.mul(7.13)),h=vG.y,st=k.greaterThan(1.5),P=positionWorld,n=nz(P.xz.mul(.8));
-    const dry=mix(vec3(.33,.27,.14),vec3(.5,.42,.24),hi).mul(n.mul(.3).add(.85)),stub=mix(vec3(.5,.42,.25),vec3(.62,.53,.32),hi);
+    const dry=mix(vec3(.42,.35,.19),vec3(.62,.52,.3),hi).mul(n.mul(.3).add(.85)),stub=mix(vec3(.5,.42,.25),vec3(.62,.53,.32),hi);
     const base=select(st,stub,mix(dry,vec3(.24,.24,.12),step(.82,hi).mul(.6)));
     return vec4(base.mul(mix(float(.45),float(1),ss(0,select(st,float(.18),float(.5)),h))),1); })();
    grass.aoNode=ss(0,.35,vG.y).mul(.5).add(.5); grass.normalNode=normalViewGeometry;// up-ish blade normals on both faces (no back-face flip → no dark undersides)
@@ -558,7 +560,7 @@
    const vU=varying(q0,'vViPu'),vW=varying(w,'vViPw'),vB=varying(vec3(al,ph,h.x),'vViPb'),vR=varying(rr,'vViPr'),vUp=varying(up,'vViPup');
    smoke.outputNode=Fn(()=>{ const d=length(vU),n=fbm4(vU.mul(1.5).add(vB.z.mul(17))),a=ss(1,.2,d.add(n.sub(.5).mul(.9))).mul(vB.x).mul(.42).mul(step(d,1));
     const Nn=normalize(vR.mul(vU.x).add(vUp.mul(vU.y)).add(normalize(cameraPosition.sub(vW)).mul(sqrt(max(float(1).sub(d.mul(d)),0)))));
-    const sh=mix(float(.33),float(.42),ss(0,.6,vB.y)).mul(n.mul(.4).add(.8)),c0=vec3(sh).mul(vec3(.92,.94,1)).mul(ambAt(Nn).mul(1.3).add(USC.mul(max(dot(Nn,USD),0).mul(.6).add(.3)).mul(.5)));
+    const sh=mix(float(.55),float(.7),ss(0,.6,vB.y)).mul(n.mul(.4).add(.8)),c0=vec3(sh).mul(vec3(.92,.94,1)).mul(ambAt(Nn).mul(1.3).add(USC.mul(max(dot(Nn,USD),0).mul(.6).add(.3)).mul(.5)));
     return vec4(fogAt(c0,vW).mul(a),a); })(); }
   const envOf=src=>Fn(()=>{ const c=src,g=lum(c),k=U.env.x.mul(ss(.6,1.2,GU.cloud)); return mix(c,vec3(g).mul(U.env.yzw),k); })();// overcast: the sky light turns grey (old shader: ambient mixed to its grey · warm tint); the PMREM context (uv · level) passes through to the scene's pmremTexture
   return { main,grass,smoke,envOf };
