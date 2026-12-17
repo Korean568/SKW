@@ -50,13 +50,13 @@ def build():
     ss = C.smoothstep
     arm = lambda Wv: Wv[:, [5, 6, 7, 8, 9, 10]].sum(1)
     # combat shirt ≈ size L on a 1.75 m / 70 kg man: 2–3 cm ease on the torso, 1.5–2 cm on the sleeves, bloused above the belt
-    sh_off = lambda X, Wv: (.02 + .004 * ss(1.1, 1.35, X[:, 1]) + .012 * C.gauss(X[:, 1], 1.06, .035)) * (1 - arm(Wv)) + (.014 + .004 * C.gauss(X[:, 1], 1.13, .05) - .01 * ss(.99, .93, X[:, 1])) * arm(Wv)
-    sh_min = lambda X, Wv: (.013 + .003 * ss(1.05, 1.3, X[:, 1]) + .008 * C.gauss(X[:, 1], 1.065, .03)) * (1 - arm(Wv)) + (.009 + .003 * C.gauss(X[:, 1], 1.13, .05) - .006 * ss(.99, .93, X[:, 1])) * arm(Wv)  # tension smoothing settles on these
+    sh_off = lambda X, Wv: (.012 + .003 * ss(1.1, 1.35, X[:, 1]) + .01 * C.gauss(X[:, 1], 1.06, .035)) * (1 - arm(Wv)) + (.009 + .003 * C.gauss(X[:, 1], 1.13, .05) - .006 * ss(.99, .93, X[:, 1])) * arm(Wv)
+    sh_min = lambda X, Wv: (.008 + .002 * ss(1.05, 1.3, X[:, 1]) + .006 * C.gauss(X[:, 1], 1.065, .03)) * (1 - arm(Wv)) + (.006 + .002 * C.gauss(X[:, 1], 1.13, .05) - .004 * ss(.99, .93, X[:, 1])) * arm(Wv)  # tension smoothing settles on these
     # cargo trousers: roomy seat and thighs, tapered knee, bloused over the boot tops (y .17–.27)
-    tr_off = lambda X, Wv: .022 + .01 * C.gauss(X[:, 1], .78, .16) + .008 * C.gauss(X[:, 1], .5, .05) + .014 * ss(.32, .15, X[:, 1])
-    tr_min = lambda X, Wv: .013 + .008 * C.gauss(X[:, 1], .76, .14) + .004 * C.gauss(X[:, 1], .5, .05) + .012 * ss(.32, .15, X[:, 1])
+    tr_off = lambda X, Wv: .016 + .008 * C.gauss(X[:, 1], .78, .16) + .008 * C.gauss(X[:, 1], .5, .05) + .014 * ss(.32, .15, X[:, 1])
+    tr_min = lambda X, Wv: .009 + .006 * C.gauss(X[:, 1], .76, .14) + .004 * C.gauss(X[:, 1], .5, .05) + .012 * ss(.32, .15, X[:, 1])
     parts = []
-    p, svid, SX = C.shell(P, N, F, shirt, sh_off, W, smooth=90, min_off=sh_min, mat=M['shirt'], name='shirt', proxy=40); parts += p
+    p, svid, SX = C.shell(P, N, F, shirt, sh_off, W, smooth=45, min_off=sh_min, mat=M['shirt'], name='shirt', proxy=40); parts += p
     sv, sf = C.submesh(F, shirt)
     Ws = W[sv]
     SX = C.drape_garment(SX, sf, Ws, [([0, 1, 2, 3], .95, 1.43, 0, .15), ([5, 6, 7], .88, 1.4, 1, .09), ([8, 9, 10], .88, 1.4, -1, .09)])

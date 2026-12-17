@@ -31,9 +31,9 @@ async function fixSkin(doc) { // joints: rest TRS = translation to J (identity r
 }
 
 function truncPositions(doc, bits) { // float positions / morph deltas: keep `bits` mantissa bits (13 → ≤ 0.12 mm at 1–2 m) so meshopt sees zero low bytes — stays FLOAT, IBMs stay T(−J)
-  const keep = 0xffffffff << (23 - bits), u = new Uint32Array(1), f = new Float32Array(u.buffer), seen = new Set();
-  const tr = ac => { if (!ac || seen.has(ac) || ac.getComponentType() !== 5126) return; seen.add(ac); const a = ac.getArray(); for (let i = 0; i < a.length; i++) { f[0] = a[i]; u[0] = (u[0] + (1 << (22 - bits))) & keep; a[i] = f[0]; } ac.setArray(a); };
-  for (const m of doc.getRoot().listMeshes()) for (const p of m.listPrimitives()) { tr(p.getAttribute('POSITION')); for (const t of p.listTargets()) tr(t.getAttribute('POSITION')); }
+  const u = new Uint32Array(1), f = new Float32Array(u.buffer), seen = new Set();
+  const tr = (ac, b) => { if (!ac || seen.has(ac) || ac.getComponentType() !== 5126) return; seen.add(ac); const keep = 0xffffffff << (23 - b), a = ac.getArray(); for (let i = 0; i < a.length; i++) { f[0] = a[i]; u[0] = (u[0] + (1 << (22 - b))) & keep; a[i] = f[0]; } ac.setArray(a); };
+  for (const m of doc.getRoot().listMeshes()) for (const p of m.listPrimitives()) { tr(p.getAttribute('POSITION'), bits); for (const t of p.listTargets()) tr(t.getAttribute('POSITION'), Math.min(bits, 7)); } // morph deltas (≤ 2 cm): 7 bits = ≤ 0.1 mm error
 }
 
 async function optimizeChar(raw, out, maps) { // like make.js optimize, but positions and morph targets stay float (quantising them would put a dequantisation transform into the IBMs = no longer T(−J))
