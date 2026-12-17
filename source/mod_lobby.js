@@ -16,6 +16,7 @@
 
   /* ── 화면 그리기 ── */
   function foot(){return `<div class=ft>${esc(`v${G.LABEL||'dev'} (${G.VERSION||'dev'}) · 프로토콜 ${N().PROTO}`)}</div>`;}
+  const HS={warn:'신호 연결 하나를 다시 잇는 중입니다',bad:'신호 서버와 연결이 끊겨 다시 잇는 중입니다 · 지금은 친구가 들어올 수 없습니다'};// 2.12.4 방장 신호 길 상태 (G.net.health)
   function draw(){
     const n=N(),c=C(),h=[],k0=dscr===scr?selKey():'';dscr=scr;// 같은 화면을 다시 그릴 때만 고른 버튼 유지
     if(scr==='menu'){
@@ -35,7 +36,7 @@
     }
     else if(scr==='room'){
       const host=n.role==='host';
-      if(host) h.push(`<p>방 코드</p><div class=cd data-i18n-skip>${esc(n.code)}</div><div class=bt><button data-a=copy>코드 복사</button></div><p>코드를 친구에게 알려 주세요</p>`);
+      if(host) h.push(`<p>방 코드</p><div class=cd data-i18n-skip>${esc(n.code)}</div><div class=bt><button data-a=copy>코드 복사</button></div><p>코드를 친구에게 알려 주세요</p><p class=hs style="display:none"></p>`);
       else h.push(`<h2>온라인</h2><p>${esc(waitTxt||'방장이 시작하기를 기다리는 중')}</p>`);
       h.push('<p>참가자</p><ul class=rs></ul>');
       const dl=G.diff?G.diff.L:[],lv=c&&c.lv||'normal';
@@ -51,7 +52,12 @@
     ui.nl.querySelectorAll('button').forEach(b=>{b.tabIndex=-1;b.onclick=()=>act(b.dataset.a,b);});
     const inp=ui.nl.querySelector('input');
     if(inp){inp.oninput=()=>{const v=inp.value.toUpperCase().replace(/[^0-9A-Z]/g,'').slice(0,6);v!==inp.value&&(inp.value=v);};setTimeout(()=>{scr==='join'&&inp.focus();},30);}
-    roster();reSel(k0);
+    roster();hsUp();reSel(k0);
+  }
+  function hsUp(){// 2.12.4: 방장 신호 길이 끊겨 다시 잇는 중이면 방 화면에 한 줄 (진단 조각은 번역 안 함)
+    const p=ui.nl&&ui.nl.querySelector('.hs');if(!p) return;
+    const n=N(),z=n.health?n.health():null,t=z&&HS[z.k]?`${esc(HS[z.k])} <span data-i18n-skip>${esc(z.s)}</span>`:'';
+    if(p._h!==t){p._h=t;p.innerHTML=t;p.style.display=t?'':'none';}
   }
   function roster(){
     const u=ui.nl.querySelector('.rs');if(!u) return;
@@ -92,8 +98,8 @@
     const w=e&&e.why;
     if(w==='leave'||w==='re') return;
     const T={nf:'방을 찾을 수 없습니다',code:'방을 찾을 수 없습니다',full:'방이 가득 찼습니다 (최대 10명)',kicked:'내보내졌습니다',kick:'내보내졌습니다',declined:'방장이 참가를 거절했습니다',nodev:'이 기기에서는 온라인을 쓸 수 없습니다',ver:'버전이 달라 참가할 수 없습니다',closed:'방장이 방을 닫았습니다',
-      sig:'신호 서버에 닿지 않습니다',noans:'방장 게임이 응답하지 않습니다',both:'직접 연결과 우회 연결 모두 실패했습니다',norly:'방장 게임이 우회 연결에 답하지 않습니다',noadmit:'방장이 들여보내 주지 않았습니다'};// sig · noans · both · norly · noadmit: mod_net 이 알려 준 막힌 곳
-    const T2={sig:'학교 · 회사 인터넷이 막았을 수 있습니다 · 다른 인터넷(휴대폰 핫스팟 등)으로 해 보세요',noans:'방장이 게임을 켜 두었는지 확인한 뒤 다시 참가하세요',both:'잠시 뒤 다시 하거나, 한 사람이 다른 인터넷(휴대폰 핫스팟 등)으로 바꿔 보세요',norly:'방장 게임도 최신 버전인지 확인한 뒤 다시 참가하세요',noadmit:'방장에게 들어오게 해 달라고 한 뒤 다시 참가하세요'};
+      sig:'신호 서버에 닿지 않습니다',noans:'방장 게임이 응답하지 않습니다',both:'직접 연결과 우회 연결 모두 실패했습니다',norly:'방장 게임이 우회 연결에 답하지 않습니다',noadmit:'방장이 들여보내 주지 않았습니다',herr:'방장 게임에서 연결을 만들지 못했습니다'};// sig · noans · both · norly · noadmit · herr (2.12.4): mod_net 이 알려 준 막힌 곳
+    const T2={sig:'학교 · 회사 인터넷이 막았을 수 있습니다 · 다른 인터넷(휴대폰 핫스팟 등)으로 해 보세요',noans:'방장이 게임을 켜 두었는지 확인한 뒤 다시 참가하세요',both:'잠시 뒤 다시 하거나, 한 사람이 다른 인터넷(휴대폰 핫스팟 등)으로 바꿔 보세요',norly:'방장 게임도 최신 버전인지 확인한 뒤 다시 참가하세요',noadmit:'방장에게 들어오게 해 달라고 한 뒤 다시 참가하세요',herr:'방장이 게임을 다시 켠 뒤 다시 참가하세요'};
     note=T[w]||'연결하지 못했습니다';
     note2=w==='ver'?`방장 ${e.hv||'?'} · 내 게임 ${e.v||N().ver()} · 둘 다 최신 버전으로 업데이트한 뒤 다시 참가하세요`:T2[w]||(T[w]?'':'네트워크가 막혀 있거나 신호 서버에 닿지 않습니다');
     note3=e&&e.dg&&(T2[w]||w==='nf'||!T[w])?e.dg:'';// 진단 줄 (화면을 찍어 보낼 수 있게 · 영어로 바꾸지 않음)
@@ -192,7 +198,7 @@
     init(){
       G.css(`#nl{position:absolute;inset:0;z-index:12;display:none;align-content:safe center;justify-items:start;padding:max(12px,var(--st,0px)) 7vw max(12px,var(--sb,0px));box-sizing:border-box;overflow-y:auto;background:radial-gradient(min(520px,50vw) min(420px,62vh) at 100% 0,#000a,#0009 35%,#0006 58%,#0003 80%,#0000),linear-gradient(90deg,#000e,#0009 50%,#0003 85%);pointer-events:auto;color:#dfe8f2;font-family:system-ui,'Malgun Gothic',sans-serif}
 #nl.on{display:grid}#nl h2{margin:0 0 .25em;font:800 min(5vw,8.5vh)/1 system-ui;letter-spacing:.05em;color:#fff}
-#nl p{margin:.25em 0;color:#9fb1c4;font-size:clamp(13px,1.3vw,17px);letter-spacing:.04em}#nl p.er{color:#ffb4a0;min-height:1.2em;margin-top:.6em}#nl p.er2{color:#cbd6e2;font-size:clamp(12px,1.1vw,15px)}#nl p.dv b{color:#fff}#nl p.dg{font:12px ui-monospace,Menlo,monospace;color:#8fa3b8;letter-spacing:.04em;margin-top:.5em}
+#nl p{margin:.25em 0;color:#9fb1c4;font-size:clamp(13px,1.3vw,17px);letter-spacing:.04em}#nl p.er{color:#ffb4a0;min-height:1.2em;margin-top:.6em}#nl p.er2{color:#cbd6e2;font-size:clamp(12px,1.1vw,15px)}#nl p.dv b{color:#fff}#nl p.dg{font:12px ui-monospace,Menlo,monospace;color:#8fa3b8;letter-spacing:.04em;margin-top:.5em}#nl p.hs{color:#ffc27a}#nl p.hs span{font:12px ui-monospace,Menlo,monospace;color:#c9a27a;letter-spacing:.04em;margin-left:.3em}
 #nl .bt{display:flex;flex-wrap:wrap;align-items:center;gap:.6em;margin:.8em 0 .3em}#nl .df span{color:#9fb1c4;margin-right:.3em;font-size:clamp(13px,1.3vw,17px)}
 #nl button,#nlc button,#nlh button,#nlt button{min-height:44px;box-sizing:border-box;padding:.45em 1.4em;font:700 clamp(15px,1.5vw,20px) system-ui;letter-spacing:.1em;color:#fff;background:#0b1017b0;border:1px solid #fff7;border-radius:8px;cursor:pointer}
 #nl button.p,#nlc button.p,#nl .df button.on{background:#fff;color:#111;border-color:#fff}#nl button:disabled{opacity:.35;cursor:default}
@@ -217,6 +223,7 @@ html.touch #nlp{left:calc(66px + var(--sl,0px));top:calc(8px + var(--st,0px))}#n
       const n=N();
       n.on('state',s=>{if(s==='room'&&(scr==='busy'||scr==='join')){waitTxt='';show('room');}});
       n.on('room',()=>{scr==='room'&&roster();});
+      n.on('health',()=>{scr==='room'&&hsUp();});// 2.12.4 방장 신호 길 상태
       n.on('wait',()=>{waitTxt='이미 시작한 방입니다 · 방장이 들여보내 주면 들어갑니다';scr==='busy'&&draw();});
       n.on('admit',()=>{waitTxt='연결 중…';scr==='busy'&&draw();});
       n.on('late',q=>{LT.get(q.tok)&&LT.get(q.tok).remove();LT.set(q.tok,toast(q.cs + ' 참가 요청',[{t:'들어오게 하기',f:()=>{LT.delete(q.tok);n.admit(q.tok,true);}},{t:'거절하기',f:()=>{LT.delete(q.tok);n.admit(q.tok,false);}}]));});
