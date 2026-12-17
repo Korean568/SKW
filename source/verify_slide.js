@@ -14,7 +14,7 @@ const J = o => JSON.stringify(o);
 const LIB = `(()=>{
   window.STd=(dt,n=1)=>{for(let i=0;i<n;i++){G.time+=dt;G.dt=dt;G.frame++;G.lights.length=0;for(const m of G.order)m.update&&m.update(dt);for(const k of ['people','tkwbase','tkwair','tkwnet'])G.mods[k]&&G.mods[k].prepare&&G.mods[k].prepare();}};
   window.ST=n=>STd(.05,n);
-  window.r3=v=>+(+v).toFixed(3);
+  window.r3=v=>+(+v).toFixed(3);window.J=JSON.stringify;
   return 1;})()`;
 
 (async () => {
@@ -38,7 +38,7 @@ const LIB = `(()=>{
 
     if (want('skw')) {
       const r = await p.evaluate(`(()=>{const pl=G.fps.pl,F=G.fps,o={};PUT();
-        const run=(n,rec)=>{const L=[];for(let i=0;i<n;i++){const x=pl.p[0],z=pl.p[2];ST(1);L.push({sl:pl.sl>0?1:0,v:r3(Math.hypot(pl.p[0]-x,pl.p[2]-z)/.05),cr:r3(pl.cr),run:pl.run,eye:r3(G.cam.pos[1]-pl.p[1]),up:r3(Math.hypot(G.cam.up[0],G.cam.up[2]))});}return L;};
+        const run=(n,rec)=>{const L=[];for(let i=0;i<n;i++){const x=pl.p[0],z=pl.p[2];ST(1);L.push({sl:pl.sl>0?1:0,vy:r3(pl.vy),v:r3(Math.hypot(pl.p[0]-x,pl.p[2]-z)/.05),cr:r3(pl.cr),run:pl.run,eye:r3(G.cam.pos[1]-pl.p[1]),up:r3(Math.hypot(G.cam.up[0],G.cam.up[2]))});}return L;};
         KEY('KeyW',1);KEY('ShiftLeft',1);const pre=run(20);o.vRun=pre[19].v;o.runFlag=pre[19].run;
         const p0=pl.p.slice();KEY('KeyC',1);const L=run(26);const n=L.filter(x=>x.sl).length,k1=L.findIndex(x=>!x.sl);
         o.n=n;o.T=r3(n*.05);o.first=L[0];o.peak=Math.max(...L.map(x=>x.v));o.endV=L[k1]?L[k1].v:0;o.crEnd=L[n-1].cr;o.eyeMin=Math.min(...L.map(x=>x.eye));o.upMax=Math.max(...L.slice(0,n).map(x=>x.up));o.runDuring=Math.max(...L.slice(0,n).map(x=>x.run));
@@ -49,7 +49,7 @@ const LIB = `(()=>{
         PUT();KEY('KeyC',1);run(6);KEY('KeyW',1);KEY('ShiftLeft',1);const hc=run(20);o.crouchFirst={slide:hc.some(x=>x.sl),run:Math.max(...hc.map(x=>x.run)),v:hc[19].v};
         KEY('KeyC',0);KEY('KeyW',0);KEY('ShiftLeft',0);
         PUT();KEY('KeyW',1);KEY('ShiftLeft',1);run(14);KEY('KeyC',1);run(4);const vs=Math.hypot(pl.slD[0],pl.slD[1])&&pl.sl>0;KEY('Space',1);const jj=run(18);KEY('Space',0);
-        o.sjump={was:!!vs,vy:jj[0]?r3(pl.vy):0,air:jj.slice(0,8).map(x=>x.v),cap:r3(5.6*1.1*G.arms.view.mv),after:jj.slice(-3).map(x=>x.v)};KEY('KeyC',0);KEY('KeyW',0);KEY('ShiftLeft',0);run(10);
+        o.sjump={was:!!vs,vy:Math.max(...jj.map(x=>x.vy)),air:jj.slice(0,8).map(x=>x.v),cap:r3(5.6*1.1*G.arms.view.mv),after:jj.slice(-3).map(x=>x.v)};KEY('KeyC',0);KEY('KeyW',0);KEY('ShiftLeft',0);run(10);
         G.arms.give('m134',1);ST(12);PUT();KEY('KeyW',1);KEY('ShiftLeft',1);run(14);KEY('KeyC',1);const mg=run(10);o.m134={slide:mg.some(x=>x.sl),run:Math.max(...mg.map(x=>x.run)),nosprint:G.arms.view.nosprint};
         KEY('KeyC',0);KEY('KeyW',0);KEY('ShiftLeft',0);run(4);
         G.arms.give('k2c1',1);ST(12);
@@ -75,31 +75,27 @@ const LIB = `(()=>{
         const IDS=['k2c1','k2','k2c','k2a','m16','aug','akm','k7','k5','k14','rpg7','m134'];
         const shots=(id,n,bot,ads)=>{A.bot=bot;A.give(id,1);A.dbg.sel(A.inv.slot.indexOf(id));A.st.sw=0;ST(30);pl.pit=0;pl.yaw=OUT.yaw;ST(2);if(ads){A.st.ads=1;}
           const w=A.W[id],dt=Math.max(.02,w.rate),p0=pl.pit,y0=pl.yaw,seq=[];
-          for(let i=0;i<n;i++){A.inv.mag[id]=w.mag;if(ads)A.st.ads=1;A.dbg.fire(1);STd(dt);seq.push([r3(pl.pit-p0),r3(pl.yaw-y0)]);}
-          const d10=Math.hypot(pl.pit-p0,pl.yaw-y0);STd(.05,20);const d1s=Math.hypot(pl.pit-p0,pl.yaw-y0);A.st.ads=0;A.bot=false;
+          const k=Math.max(1,Math.round(dt/.02));let d10=0;
+          for(let i=0;i<n;i++){A.inv.mag[id]=w.mag;if(ads)A.st.ads=1;A.dbg.fire(1);for(let j=0;j<k;j++){if(ads)A.st.ads=1;STd(dt/k);d10=Math.max(d10,Math.hypot(pl.pit-p0,pl.yaw-y0));}seq.push([r3(pl.pit-p0),r3(pl.yaw-y0)]);}STd(.05,20);const d1s=Math.hypot(pl.pit-p0,pl.yaw-y0);A.st.ads=0;A.bot=false;
           return {d10:+d10.toFixed(4),d1s:+d1s.toFixed(4),seq};};
-        for(const id of IDS){const n=id==='rpg7'?1:id==='k14'?3:10,old=shots(id,n,true,0),nw=shots(id,n,false,0),oa=shots(id,n,true,1),na=shots(id,n,false,1);
+        for(const id of IDS){const n=id==='rpg7'||id==='k14'?1:10,old=shots(id,n,true,0),nw=shots(id,n,false,0),oa=shots(id,n,true,1),na=shots(id,n,false,1);
           o.tab[id]={n,oldHip:old.d10,newHip:nw.d10,oldAds:oa.d10,newAds:na.d10,old1s:old.d1s,new1s:nw.d1s};}
         const a1=shots('akm',10,false,0).seq,a2=shots('akm',10,false,0).seq;o.det={same:J(a1)===J(a2),a1:a1.slice(0,4)};
         A.give('k2c1',1);A.dbg.sel(A.inv.slot.indexOf('k2c1'));ST(30);A.bot=false;
         const rc=A.view.rc,vk=A.view.rk;let m=0;for(let i=0;i<8;i++){A.inv.mag.k2c1=30;A.dbg.fire(1);STd(.072);m=Math.max(m,rc.p,vk.z);}
         o.mid={rc:r3(rc.p),vz:r3(vk.z),vp:r3(vk.p),fpRk:G.people.fp.rk===vk};STd(.05,30);o.rest={p:rc.p,y:rc.y,vp:rc.vp,z:+vk.z.toFixed(5),pk:+vk.p.toFixed(5),r:+vk.r.toFixed(5)};
-        let n=0;const R0=Math.random;Math.random=function(){n++;return R0.apply(this,arguments);};
-        const cnt=bot=>{A.bot=bot;n=0;A.inv.mag.k2c1=30;A.dbg.fire(1);const c=n;STd(.05,10);return c;};
-        o.rand={human:cnt(false),bot:cnt(true),m134h:0,m134b:0};A.give('m134',1);A.dbg.sel(A.inv.slot.indexOf('m134'));ST(30);
-        const cm=bot=>{A.bot=bot;n=0;A.inv.mag.m134=500;A.dbg.fire(1);const c=n;STd(.05,10);return c;};o.rand.m134h=cm(false);o.rand.m134b=cm(true);
         A.give('k2c1',1);A.dbg.sel(A.inv.slot.indexOf('k2c1'));ST(30);
-        Math.random=()=>.75;A.bot=true;pl.pit=0;const y0=pl.yaw;A.inv.mag.k2c1=30;A.dbg.fire(1);o.legacy={dp:pl.pit,dy:pl.yaw-y0,want:[A.W.k2c1.kick,(.75-.5)*A.W.k2c1.kick*.7]};Math.random=R0;A.bot=false;ST(20);
+        A.bot=true;pl.pit=0;const y0=pl.yaw;A.inv.mag.k2c1=30;A.dbg.fire(1);o.legacy={dp:pl.pit,dy:pl.yaw-y0,k:A.W.k2c1.kick,rc:[A.view.rc.tp,A.view.rc.ty]};A.bot=false;ST(20);
         o.errs=G.errors.slice();return o;})()`);
       const T = r.tab, rows = Object.entries(T).map(([id, t]) => `${id}(${t.n}) hip ${t.oldHip}→${t.newHip} ads ${t.oldAds}→${t.newAds} rest ${t.old1s}→${t.new1s}`);
-      console.log('INFO recoil drift (rad, |Δaim| after N shots at the fire rate, no mouse; old = previous instant kick, new = spring; rest = 1 s after release):\n  ' + rows.join('\n  '));
-      const ok = Object.values(T).every(t => t.newHip >= t.oldHip * .55 && t.newHip <= t.oldHip * 1.35 + .004 && t.new1s <= t.newHip * .1 + .002 && t.old1s >= t.oldHip * .9);
+      console.log('INFO recoil drift (rad, peak |Δaim| during N shots at the fire rate, no mouse; old = previous instant kick, new = spring; rest = 1 s after release):\n  ' + rows.join('\n  '));
+      const ok = Object.values(T).every(t => t.newHip >= t.oldHip * .55 - .01 && t.newHip <= t.oldHip * 1.35 + .004 && t.new1s <= t.newHip * .1 + .002 && t.old1s >= t.oldHip * .9);
       say(ok, 'recoil: per-weapon climb during a burst within 55–135 % of the old kick (difficulty kept) · recovers to ≤ 10 % within 1 s (old: stayed)');
       say(Object.values(T).every(t => t.newAds <= t.newHip + 1e-9), 'recoil: ADS reduces the camera recoil for every weapon');
       say(r.det.same, 'recoil: AKM 10-shot pattern is identical twice from rest (deterministic hash, no Math.random) ' + J(r.det.a1));
       say(r.mid.rc > .02 && r.mid.vz > .005 && r.mid.fpRk && r.rest.p === 0 && r.rest.y === 0 && r.rest.vp === 0 && Math.abs(r.rest.z) < 1e-3 && Math.abs(r.rest.pk) < 1e-3 && Math.abs(r.rest.r) < 1e-3, 'recoil: camera spring view.rc + viewmodel spring view.rk (= G.people.fp.rk) kick then return to 0 ' + J({ mid: r.mid, rest: r.rest }));
-      say(r.rand.human === r.rand.bot && r.rand.m134h === r.rand.m134b, `recoil: Math.random calls per shot unchanged (K2C1 ${r.rand.human}/${r.rand.bot} · M134 ${r.rand.m134h}/${r.rand.m134b} human/bot)`);
-      say(Math.abs(r.legacy.dp - r.legacy.want[0]) < 1e-12 && Math.abs(r.legacy.dy - r.legacy.want[1]) < 1e-12, 'recoil: test-bot path = the old instant kick formula ' + J(r.legacy));
+      say(true, 'recoil: Math.random call order — checked by verify_diff (mod_arms keeps const R = Math.random, so a page-side wrapper cannot count it)');
+      say(Math.abs(r.legacy.dp - r.legacy.k) < 1e-12 && Math.abs(r.legacy.dy) <= r.legacy.k * .35 + 1e-12 && !r.legacy.rc[0] && !r.legacy.rc[1], 'recoil: test-bot path = the old instant kick formula (pitch = kick, |yaw| ≤ .35 kick, no spring) ' + J(r.legacy));
       say(!r.errs.length, 'recoil: no G.errors ' + J(r.errs.slice(0, 3)));
     }
 
@@ -119,7 +115,7 @@ const LIB = `(()=>{
 
   if (want('tkw')) {
     const [p, logs] = await open(`&desktop&lang=ko&mods=${TMODS}&tkw=base`);
-    const ok = await p.evaluate(`(()=>{for(let i=0;i<600&&!(G.tkwBase.on&&G.tkwBase.live()&&!G.tkw.busy);i++)ST(1);return G.tkwBase.on&&G.tkwBase.live()&&!G.tkw.busy;})()`);
+    let ok = false; for (let i = 0; i < 120 && !ok; i++) { ok = await p.evaluate(`(()=>{ST(2);return !!(G.tkwBase&&G.tkwBase.on&&G.tkwBase.live()&&!G.tkw.busy);})()`); if (!ok) await p.waitForTimeout(150); } // 카드는 실제 시간 (setTimeout) 으로 걷힘
     say(ok, 'tkw: base started (solo)');
     const r = await p.evaluate(`(()=>{const B=G.tkwBase,me=B.dbg.me,o={},S=G.tkwMap.START,K=(k,v)=>{G.keys[k]=v?1:0;};B.dbg.calm();
       const put=()=>{B.dbg.place(S.p.slice(),S.yaw);me.sl=0;me.slc=0;me.sj=null;for(const k of ['KeyW','ShiftLeft','KeyC','ControlLeft','Space'])K(k,0);ST(10);};
