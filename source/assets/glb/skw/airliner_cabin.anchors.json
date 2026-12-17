@@ -1,0 +1,23 @@
+{
+ "note": "SKW story 1 cabin kit (mod_cabin.js plane space: origin cabin floor centre, +Z nose, +X port); seat_row at (+-.98,0,row z); bin/window_bezel port side, starboard = yaw PI; galley (port) / lav (starboard) fwd at z 13.17, aft = yaw PI",
+ "nodes": [
+  "airliner_cabin",
+  "seat_row",
+  "seat_row_mesh",
+  "seat_row_lod1",
+  "seat_row_lod1_mesh",
+  "bin",
+  "bin_mesh",
+  "oxygen_mask",
+  "oxygen_mask_mesh",
+  "window_bezel",
+  "window_bezel_mesh",
+  "window_shade",
+  "window_shade_mesh",
+  "galley",
+  "galley_mesh",
+  "lav",
+  "lav_mesh"
+ ],
+ "empties": {}
+}
