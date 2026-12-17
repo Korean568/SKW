@@ -19,4 +19,4 @@ This branch = integration branch e3/int (wave 1 merged and review-fixed; gates +
 - 도구: `apt-get install -y blender` (4.0.2) · `npm i --prefix $S esbuild@0.28.2 three@0.187.0 @gltf-transform/cli@4.5.1 sharp` · `pip3 install --target $S/pydeps312 --python-version 3.12 --only-binary=:all: --platform manylinux2014_x86_64 "numpy<2.3"`. plan/ 을 $S 로 복사하고 옛 S 경로를 sed 로 바꿈.
 - 형 (owner) 새 요구: 모던워페어 수준 사실감 (plan/notes/QUALITY.md) · 사람도 블렌더로 (plan/notes/PEOPLE3.md, 이름 있는 인물 얼굴 = 지금 게임 모습 기준) · 총 조작부 (노리쇠 전진기 · 멈치) · 탄피 배출 · 반동 · 슬라이딩 · 마감 토요일 12-19 전부.
 - 새 패키지: P04b (총 다듬기 + 탄피 모델) · A5 (사람 모델) · P10c (사람 붙이기) · G1 (반동 + 슬라이딩) · P11b (P11 뒤: 총 조작부 동작 + 탄피 배출 코드). 워크플로: workflows/e3-assets.js (만들기 → 미술 감독 검사 2번 → 고치기 → 계약 검사), workflows/e3-packages.js.
-- 매일 0시 (한국 시간) 예약 trig_019x9uYwRAXdFv7dX2DT7Hxi 가 새 세션을 열어 이어함 (옛 예약 trig_01WLGbepA8RKUkQ15vdQkGWY 는 권한 없음으로 실패해서 끔). 이 브랜치에 90분 안 커밋이 있으면 새 세션은 상태만 알리고 끝냄 → 일하는 세션은 1시간마다 체크포인트를 올릴 것.
+- 예약은 없음: 이 세션으로 오는 예약은 '권한 없음' (리모트 컨트롤 허락 뒤 믿는 기기 전용 세션) 으로 막히고, 새 세션 예약은 형이 불편하다고 해서 지움. 이 세션은 에이전트 알림으로 계속 일함.
