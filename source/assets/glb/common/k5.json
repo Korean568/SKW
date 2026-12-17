@@ -4,8 +4,8 @@
   "tkw",
   "skw"
  ],
- "sha256": "0f20ba0a49ee60231079595e7a14f682ef38807070be95b8071a906fe3160b49",
- "bytes": 620304,
+ "sha256": "5b9ee5b73d948ab4de9e12ec2e48b0e7654ddb4fc5fd5090eb9cf1bcb1688b7b",
+ "bytes": 595984,
  "tris": 10928,
  "tris_lod1": 872,
  "zero_tris_dropped": 4412,
