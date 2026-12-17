@@ -36,3 +36,4 @@
 12-17 16:17 M3-7 merged e3/P13 round 3 (cna glb, mi8 nkt/cnt, pine LODs) -> 25d5785 (gates PASS; m35 G-VIS tkw home,base,zoo q2/7 both 12 PASS + skw home,zoo PASS on 8a698da)
 M3-8 f51dc7c e3/P11b (gear control nodes: bolt catch hold-open, fwd_assist when node exists, dust cover, mag, selector; pooled casings 16/32/64; verify_gear3b) gates PASS 2026-12-17T16:43:27Z
 M3-9 e3acca9 e3/G1 (recoil spring + slide; verify_slide) + 194d811 verify_slide m134 abs bound; gates PASS, verify_slide ALL PASS, verify_gear3b ALL PASS 2026-12-17T16:52:36Z
+M3-10 02189c1 e3/P18 (story5 grounds engine3, pines, TSL mats) gates PASS 2026-12-17T18:49:56Z
