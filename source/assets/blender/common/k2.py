@@ -19,7 +19,7 @@
 # pushed home by hand) — unlike the M16.
 # Real K2: length 980 mm stock open (here muzzle .66 -> pad -.303 = 963 mm + device), barrel 465 mm, 3.26 kg, 30-rd STANAG.
 # P04b realism pass: layered materials (RZ section below, also imported by k5/akm/syr/radio/muzzle_cards), stamped
-# markings, selector 안/단/점/연, handled-spot polish, carbon at the muzzle / gas port / ejection port, open dust cover,
+# markings, selector 안/단/점/연, handled-spot polish, carbon at the muzzle / gas port / ejection port, hinged dust cover (node), pt_ej,
 # bolt carrier in a real-depth ejection port, handguard vents. Nodes, pivots and empties unchanged (P11 codes against them).
 import os, sys, math
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'lib'))
@@ -420,9 +420,9 @@ def shots_render(kit, prefix, size=512, spp=None, views=None, light=1.0):
 
 def materials(g):
     """K2 finishes: black-grey anodised aluminium receivers (worn to bare alloy), parkerised steel, flat black polymer"""
-    g.define('anodized', 'anodized', c=(.021, .022, .025), r=.46, m=0.0, wc=(.56, .56, .58), wr=.3, wm=1.0, wa=.85, g=.6, mb=.08,
+    g.define('anodized', 'anodized', c=(.021, .022, .025), r=.4, m=0.0, wc=(.56, .56, .58), wr=.3, wm=1.0, wa=.85, g=.6, mb=.08,
              kind='brushed', pc=(.07, .071, .075), pr=.42, dust=.32)
-    g.define('parker', 'parker', c=(.04, .042, .039), r=.64, m=0.0, wc=(.42, .42, .43), wr=.3, wm=1.0, wa=.8, g=.65, mb=.12,
+    g.define('parker', 'parker', c=(.04, .042, .039), r=.56, m=0.0, wc=(.42, .42, .43), wr=.3, wm=1.0, wa=.8, g=.65, mb=.12,
              kind='blast', pc=(.085, .085, .08), pr=.5, oil=.5)
     g.define('polymer', 'polymer', c=(.024, .024, .025), r=.62, m=0.0, wc=(.085, .084, .08), wr=.8, wm=0.0, wa=.55, g=.6, mb=.15,
              kind='stipple_fine', fade=.45, pp=.5, sc=.8, dust=.4)
@@ -434,7 +434,7 @@ def materials(g):
 
 def realism(g):
     """K2: handled spots, fouling, markings, review cameras"""
-    setup(g, fp=dict(eye=(.075, .215, -.26), at=(-.005, .095, .45), fov=64.7),
+    setup(g, fp=dict(eye=(.085, .19, -.14), at=(-.012, .085, .5), fov=64.7), dust=.45,
               closeups=[dict(eye=(.17, .085, .07), at=(.022, .062, .07), fov=28, w=640, h=480),
                         dict(eye=(.13, .16, .76), at=(0, .095, .56), fov=32, w=640, h=480),
                         dict(eye=(-.16, .13, .05), at=(-.02, .09, .07), fov=30, w=640, h=480)])
@@ -448,7 +448,7 @@ def realism(g):
     polish((0, .015, .036), (0, .015, .036), .01, .8)              # trigger face
     polish((0, .1, -.12), (0, .1, -.25), .025, .45)                # cheek weld on the stock comb
     polish((0, -.07, .12), (0, -.1, .14), .02, .5)                 # magazine floor / lower body (handling)
-    carbon((0, .075, .61), (0, .075, .662), .022, 1.0)             # flash hider
+    carbon((0, .075, .6), (0, .075, .664), .03, 1.0)               # flash hider (soot blown out of the slots)
     carbon((0, .103, .535), (0, .103, .545), .013, .7)             # gas regulator
     carbon((-.016, .0935, .045), (-.016, .0935, .075), .014, .8)   # ejection port + bolt face (inside the port)
     carbon((-.0232, .0931, .068), (-.0232, .0931, .08), .01, .45)  # dust cover front edge (brass / gas flash)
