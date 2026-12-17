@@ -17,3 +17,4 @@
 2026-12-16_12:09:44 LEAD: owner asked for recoil + sliding → G1 launched (e3-packages.js). Daily 00:00 KST wake-up scheduled (trig_01WLGbepA8RKUkQ15vdQkGWY).
 2026-12-16_12:11:05 OWNER: '오프닝 넣지마' — do NOT replace clkky-opening.js (new CLKKY opening from Korean568/geulbeot 0a8e49a) in SKW: not in Ship War, not in TKW/SKW 2.00.
 2026-12-16_12:15:19 OWNER: '둘 다 빼' → CLKKY opening removed: template.html + template3.html line, shipwar/index.html rebuilt (only the tag gone), third/index.html tag stripped (e3/int b7b8236). Gate FROZEN base 0d648b0 → b7b8236 (tools/gates.sh + $S/bin/gate). Live sites change at release (main). EVERY package: git merge e3/int; use the new gate base.
+2026-12-17_09:51:07 LEAD: all agents died 12-16 ~12:30 UTC on the 5-hour usage limit; nothing ran until 12-17 09:50. Lead committed each worktree's leftover work as 'WIP <id>: 사용 한도로 멈춘…' (test copies of other packages' glbs kept untracked). Resuming with fewer parallel agents.

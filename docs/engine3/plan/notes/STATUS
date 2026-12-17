@@ -23,3 +23,4 @@
 2026-12-15_15:29:36 P06 FIXED a61f7ff
 2026-12-15_15:30:34 P09 FIXED 1aa4aa7
 2026-12-16_11:24:33 P14 READY c9f729f
+2026-12-16_12:23:29 A3 GEAR-WIP 338ad60 (gear_helmet_hc+nvg, gear_helmet_steel, gear_plate, gear_cap peaked/soft committed, check.js PASS 4 glb 0 warn, 0.68 MiB; nvg deploy = +2.3 rad about local X; SKW guns still baking)
