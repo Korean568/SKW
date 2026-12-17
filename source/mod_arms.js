@@ -48,6 +48,16 @@
   const st={cd:0,rl:0,rc:0,rlT:1,sw:0,swT:.45,bn:0,trig:0,cyc:0,spin:0,spa:0,acc:0,ft:0,spr:0,kick:0,ads:0,so:0,shake:0,lf:'',lfT:-9,br:2,brk:0,lt:0,dryT:0,note:'',noteT:0,msg:'',msgT:0,e0:0,k0:{},sT0:0,pT:-9,uT:-9,uk:'',fL:0};
   const view={fovK:1,zoom:1,ov:'',ovA:0,kick:0,hide:0,sens:1,mv:1,ads:0,lock:0,scope:0,nosprint:0};
   const inp={fire:0,ads:0,rl:0,use:0,mode:0,scope:0,slot:0,wh:0,breath:0};
+  const vk={p:0,y:0,r:0,z:0},vkv={p:0,y:0,r:0,z:0},rc={p:0,y:0,vp:0,vy:0,tp:0,ty:0,n:0,idle:9,pe:null,ye:null,pu:0,puv:0,id:''}; // G1 반동: vk = view.rk 1인칭 모델 스프링 출력 (p 들림 · y 좌우 · r 롤 rad · z 뒤로 m) · rc = view.rc 카메라 반동 (p,y 지금 더한 시점 rad · tp,ty 목표 · n 연사 번호 · idle 쉰 시간 · pu 후폭풍 밀림 m)
+  const RC0={b:0,hw:.35,w:40,z:1,p:1,r:1,y:1},RC={k2:{b:-.08},k2c1:{b:-.05},k2c:{b:.05,hw:.32},k2a:{b:.02},m16:{b:.06,hw:.3},aug:{hw:.3,p:.8},akm:{b:.18,hw:.42,z:1.1,p:1.2},k14:{hw:.25,w:22,z:1.3,p:1.1,r:1.6},k7:{b:.1,hw:.45,z:.8,p:.7},k5:{hw:.3,w:34,z:.8,p:1.6,r:.6},bds:{hw:.3,w:34,z:.8,p:1.6,r:.6},rpg7:{hw:.2,w:16,z:1.4,p:.7,r:.5},m134:{hw:1.2,w:30,z:.5,p:.25,r:.4,y:2}}; // 총마다 성격: b 좌우 치우침 · hw 좌우 흔들림 (×kick) · w 카메라 스프링 ω · z p r y 1인칭 모델 배율
+  const RCM={},rcOf=id=>RCM[id]||(RCM[id]=Object.assign({},RC0,RC[id]));
+  const hs1=(a,b)=>{let h=Math.imul(a^0x9e3779b9,0x85ebca6b)^Math.imul((b|0)+0x632be5ab,0xc2b2ae35);h^=h>>>15;h=Math.imul(h,0x2c1b3c6d);h^=h>>>12;h=Math.imul(h,0x297a2d39);h^=h>>>15;return(h>>>0)/4294967296;}; // 결정적 해시 0..1 (반동 무늬 — Math.random 아님)
+  const wsd=id=>{let h=0x811c9dc5|0;for(let i=0;i<id.length;i++)h=Math.imul(h^id.charCodeAt(i),16777619);return h;};
+  const spr=(o,k,v,t,w,z,dt)=>{const n=Math.max(1,Math.ceil(dt*240-1e-9)),h=dt/n;for(let i=0;i<n;i++){o[v]+=(-w*w*(o[k]-t)-2*z*w*o[v])*h;o[k]+=o[v]*h;}}; // 감쇠 스프링 (반암시 오일러 · 1/240 초 나눠서 — 프레임률 무관)
+  const sprV=(k,t,w,z,dt)=>{const n=Math.max(1,Math.ceil(dt*240-1e-9)),h=dt/n;let x=vk[k],v=vkv[k];for(let i=0;i<n;i++){v+=(-w*w*(x-t)-2*z*w*v)*h;x+=v*h;}vk[k]=x;vkv[k]=v;}; // 1인칭 모델 스프링 한 축
+  const rcRest=id=>{const w=id&&W[id];return w?min(.25,max(.09,w.rate*1.3)):.12;}; // 이만큼 쏘지 않으면 (방아쇠를 뗌) 카메라 반동이 돌아옴
+  function rcZero(){Object.assign(rc,{p:0,y:0,vp:0,vy:0,tp:0,ty:0,n:0,idle:9,pe:null,ye:null,pu:0,puv:0,id:''});for(const k in vk)vk[k]=vkv[k]=0;view.roll=view.push=0;}
+  view.rk=vk;view.rc=rc;view.roll=0;view.push=0;
   const D={shots:0,hits:0,blasts:0,selfHits:0,blocked:0,bb:0,unarmed:0,dry:0,spinUp:0,maxRays:0,autoRl:0,kw:{},rounds:{},drops:0,mg:0,
     punch:0,ph:0,thrown:{},hooks:0,pulls:0,cuffs:0,burn:0,fires:0,ticks:0,udrops:0,upick:0,fx:0,fxIn:0}; // 1.12: 주먹 · 맞힘 · 던진 수 · 훅 · 끌려감(도착) · 수갑 · 불에 데임 · 불 · 불 피해 틱 · 바닥 유틸리티 · 주움 · 보낸/받은 원격 모습
   const rk={on:0,p:[0,0,0],v:[0,0,0],t:0,d:0,prop:null};
@@ -81,7 +91,7 @@
   function reset(){
     inv.slot=[null,null,null,null];inv.cur=0;inv.mag={};inv.pool={};inv.mode={};inv.scope={};inv.last={P:0,S:1,H:2};inv.ut={nade:0,molo:0,hook:0,cuff:0};inv.uc='nade';inv.pv=0;
     Object.assign(st,{cd:0,rl:0,rh:0,sw:0,bn:0,trig:0,cyc:0,spin:0,acc:0,ft:0,spr:0,kick:0,ads:0,so:0,shake:0,lf:'',lfT:-9,br:2,brk:0,note:'',noteT:0,msg:'',msgT:0,pT:-9,uT:-9,uk:''});
-    rocketOff();sndOff();rlCut();utilOff();
+    rocketOff();sndOff();rlCut();utilOff();rcZero();
   }
   function canTake(id){ // 'own' 탄약만 · 'free' 빈 칸 · 'swap' 교체 · '' 총이 아님
     if(!GUN(id))return'';
@@ -201,8 +211,36 @@
     const m=PP().muzzle(PP().fp);return[m[0],m[1],m[2]];
   }
   function recoil(w,id){
-    const me=A.me(),bip=id==='k14'&&(me.cr||0)>.5&&(me.mv||0)<.3?.5:1,k=w.kick*(st.ads>.5?(scoped(id)||w.zm>1?.4:.6):1)*bip*(id==='m134'?R()-.4:1),dy=(R()-.5)*w.kick*.7;
-    if(A.recoil)A.recoil(k,dy);else{me.pit=min(1.2,(me.pit||0)+k);me.yaw=(me.yaw||0)+dy;}
+    const me=A.me(),bip=id==='k14'&&(me.cr||0)>.5&&(me.mv||0)<.3?.5:1,ak=st.ads>.5?(scoped(id)||w.zm>1?.4:.6):1,k=w.kick*ak*bip*(id==='m134'?R()-.4:1),dy=(R()-.5)*w.kick*.7; // Math.random 두 번 (M134 세 번) — 부르는 수 · 순서 그대로 (verify_diff)
+    const c=rcOf(id),sd=wsd(id),n=rc.n++,h1=hs1(sd,n),h2=hs1(sd+1,n),h3=hs1(sd+2,n),h4=hs1(sd+3,n),vs=sqrt(w.kick/.02)*(st.ads>.5?(view.scope||w.zm>1?.35:.6):1)*(1-.25*(me.cr||0))*bip;
+    vkv.z+=1.25*vs*c.z;vkv.p+=1.8*vs*c.p;vkv.y+=(h3-.5)*1.1*vs*c.y;vkv.r+=(h4-.5)*2.4*vs*c.r;rc.idle=0; // 1인칭 모델: 뒤로 · 위로 · 좌우 · 롤 (스프링 속도에 충격)
+    if(id==='rpg7'){api.bot||(rc.puv+=1.7);vkv.r+=.6;} // RPG 후폭풍: 카메라를 뒤로 밀침 (view.push)
+    if(api.bot){if(A.recoil)A.recoil(k,dy);else{me.pit=min(1.2,(me.pit||0)+k);me.yaw=(me.yaw||0)+dy;}return;} // 시험 봇: 예전 그대로 바로 (봇 승리 · 난수 지문이 비트 단위로 같게)
+    const cr=1-.2*(me.cr||0);
+    rc.tp+=w.kick*ak*bip*cr*(id==='m134'?h1-.4:.85+.3*h2);rc.ty+=w.kick*(st.ads>.5?.75:1)*cr*((h1-.5)*2*c.hw+c.b); // 카메라: 위로 (평균은 예전 kick 그대로) · 좌우는 총마다 정해진 무늬 (연사 번호의 해시 + 치우침)
+  }
+  function rcStep(dt,id){ // 카메라 반동 스프링: 쏘는 동안 목표(누적)를 빠르게 따라감 · 쉬면 목표 0 으로 임계 감쇠 복귀 · 플레이어가 마우스로 이미 누른 만큼은 돌려주지 않음
+    const me=A.me(),c=rcOf(id||rc.id||'');rc.idle+=dt;
+    if(api.bot){if(rc.p||rc.y||rc.tp||rc.ty){rc.p=rc.y=rc.vp=rc.vy=rc.tp=rc.ty=0;}rc.pe=null;}
+    else{
+      if(rc.pe!=null&&me.pit!=null){
+        const ep=me.pit-rc.pe,ey=(me.yaw||0)-rc.ye;
+        if(ep<0&&rc.p>0){const k=min(rc.p,-ep);rc.p-=k;rc.tp=max(0,rc.tp-k);}
+        if(ey*rc.y<0){const k=min(abs(rc.y),abs(ey))*Math.sign(rc.y);rc.y-=k;rc.ty-=k;}
+      }
+      const back=rc.idle>rcRest(id);if(back){rc.tp=rc.ty=0;if(rc.idle>.35)rc.n=0;}
+      const w=back?9:c.w,p0=rc.p,y0=rc.y;spr(rc,'p','vp',rc.tp,w,1,dt);spr(rc,'y','vy',rc.ty,w,1,dt);
+      if(back&&abs(rc.p)<1e-5&&abs(rc.vp)<1e-4&&abs(rc.y)<1e-5&&abs(rc.vy)<1e-4)rc.p=rc.y=rc.vp=rc.vy=0;
+      const dp=rc.p-p0,dw=rc.y-y0;
+      if(dp||dw){if(A.recoil)A.recoil(dp,dw);else{me.pit=min(1.2,(me.pit||0)+dp);me.yaw=(me.yaw||0)+dw;}}
+      const m2=A.me();rc.pe=m2.pit;rc.ye=m2.yaw||0;
+    }
+    rc.id=id||rc.id;
+    const cy=id==='k14'?st.cyc:0,bu=cy>0?sin(PI*min(1,max(0,(cy-.12)/.65))):0; // K14 노리쇠 (다시 장전): 총을 비틀어 내렸다 올림
+    sprV('z',.012*bu,24,.5,dt);sprV('p',-.06*bu,20,.55,dt);sprV('y',.03*bu,16,.6,dt);sprV('r',.2*bu,16,.6,dt);
+    vk.z=cl(vk.z,-.03,.1);vk.p=cl(vk.p,-.2,.4);vk.y=cl(vk.y,-.15,.15);vk.r=cl(vk.r,-.4,.4);
+    spr(rc,'pu','puv',0,14,.7,dt);view.push=rc.pu;
+    view.roll=api.bot?0:vk.r*.12+(st.shake>0?(hs1(G.frame|0,77)-.5)*st.shake*.016:0); // 화면 롤: 총 롤의 일부 + 중화기 흔들림 (해시 — Math.random 아님)
   }
   function shoot(id,rays=1){ // 한 발 (M134 는 프레임당 광선 4개까지)
     const w=W[id];inv.mag[id]--;st.kick=1;D.shots++;D.rounds[id]=(D.rounds[id]||0)+1;st.lf=id;st.lfT=T;
@@ -496,6 +534,7 @@
     try{
       T+=dt;readInput();
       const al=A.allow()||ON,me=A.me(),id=cur(),w=id&&W[id],dead=!al.free;
+      rcStep(dt,w?id:''); // G1 반동 스프링 (카메라 · 1인칭 모델)
       st.cd-=dt;st.sw=max(0,st.sw-dt);st.spr=max(0,st.spr-dt*.09);st.kick=max(0,st.kick-dt*7);st.shake=max(0,st.shake-dt*2.2);
       if(st.cyc>0){const c0=st.cyc;st.cyc=min(1,st.cyc+dt/.95);c0<.155&&st.cyc>=.155&&snd('bolt');st.cyc>=1&&(st.cyc=0);} // K14 노리쇠 소리: 사격 .15초 뒤 (같은 프레임 아님)
       uTick(dt); // 1.12 날아가는 수류탄 · 화염병 · 불 · 훅 당김 · 원격 줄
@@ -596,7 +635,7 @@
     view.sens=z>1.01?1/z:1-st.ads*.4;view.mv=id?W[id].mv:1.06;view.nosprint=id==='m134'?1:0; // 맨손 · 유틸리티: 권총처럼 조금 빠름
     view.kick=st.kick*.012+(st.shake>0?(R()-.5)*st.shake*.02:0);view.lock=A&&(A.hits!=='enemy'||!al.fire)?1:0;view.scope=id&&scoped(id)?1:0;
     if(!fp||!shown)return;
-    fp.gun=mkey(shown);fp.aim=pres?0:id?st.ads:haim();fp.kick=id||pres?st.kick:0;fp.hide=view.hide;fp.scope=!pres&&view.scope?1:0;
+    fp.gun=mkey(shown);fp.aim=pres?0:id?st.ads:haim();fp.kick=id||pres?st.kick:0;fp.rk=id&&!pres&&!api.bot?vk:null;fp.hide=view.hide;fp.scope=!pres&&view.scope?1:0;
     fp.reload=pres?0:st.rl>0?1-st.rl/st.rlT:st.sw>0?1-st.sw/st.swT:0;
     fp.cyc=id==='k14'&&!pres?st.cyc:0;fp.spin=id==='m134'&&!pres?st.spa:0;fp.loaded=shown==='rpg7'?(inv.mag.rpg7|0)>0&&!rk.on||pres?1:0:1;
     fp.bip=id==='k14'&&(me.cr||0)>.5&&(me.mv||0)<.3?1:0;fp.dot=shown==='k2c'&&!view.scope?1:0;fp.fire=firing?1:0;fp.lower=0;
@@ -771,9 +810,9 @@
   /* ── 바인딩 (스토리 어댑터 §3.2) ── */
   const DEF={story:0,eye:()=>G.cam.pos,fwd:()=>nrm(V3.sub(G.cam.target,G.cam.pos)),solid:(o,d,m)=>m,ground:()=>0,collide:p=>p,
     me:()=>({p:G.cam.pos,yaw:0,pit:0,mv:0,cr:0,run:0,air:0}),hits:'safe',onHit:null,onBlast:null,hurtSelf:null,allow:()=>ON,busyE:()=>false,people:()=>[],hud:'lite',ray:null,frame:null,targets:null};
-  function bind(o){utilOff();clear();rocketOff();A=Object.assign({},DEF,o);pres=null; // 새 시작 = 새 바닥 배치
+  function bind(o){utilOff();clear();rocketOff();A=Object.assign({},DEF,o);pres=null;rcZero(); // 새 시작 = 새 바닥 배치
    st.k0={};for(const k in D)D[k]=typeof D[k]==='object'?{}:0;ui.wa&&(ui.wa.style.display='block');}
-  function unbind(){utilOff();clear();rocketOff();sndOff();rlCut();A=null;pres=null;st.ads=st.so=0;Object.assign(view,{fovK:1,zoom:1,ov:'',ovA:0,kick:0,hide:0,sens:1,mv:1,ads:0,lock:0,scope:0});
+  function unbind(){utilOff();clear();rocketOff();sndOff();rlCut();rcZero();A=null;pres=null;st.ads=st.so=0;Object.assign(view,{fovK:1,zoom:1,ov:'',ovA:0,kick:0,hide:0,sens:1,mv:1,ads:0,lock:0,scope:0});
     const fp=PP().fp;if(fp){fp.hide=fp.scope=0;fp.cyc=fp.spin=fp.bip=fp.dot=fp.fire=0;fp.loaded=1;}ui.wa&&(ui.wa.style.display='none');}
 
   const api=G.arms={blastF,W,inv,inp,view,D,drops,CAP,MODE,ID,KIT,kit,snap,restore,topUp,get kitN(){return kitN;},bind,unbind,step,take,canTake,addPool,give,spread,pts,cancel(){st.rl>0&&rlCut();st.rl=0;st.bn=0;},

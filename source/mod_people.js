@@ -333,6 +333,11 @@
     S3(a,12,L(.05,.3,ka),y,(fw>0?.3:.1)*ka);S3(a,15,-L(.05,.26,ka),y,(fw>0?.2:-.08)*ka);
     S3(a,18,.16,0,-fw*.42*k);S3(a,21,-.13,0,-fw*.4*k);S3(a,24,.6,-.05,.7);
    }
+  }else if(ps==='slide'){ // G1 슬라이딩: 골반을 낮춰 뒤로 젖히고 왼발은 앞으로 뻗고 오른발은 접어 밑에 · 왼손은 바닥 짚음 · 오른손 총은 앞으로 (낮게)
+   const j=.01*sin(t*31+sd*9);
+   S3(a,0,0,.32+j*.3,-.08);a[3]=-.5;a[5]=.06;a[6]=.3;a[9]=.22;a[27]=0;a[28]=.45;
+   S3(a,18,.12,.03,.72);S3(a,21,-.15,0,.18);S3(a,12,.3,-.52,-.12);
+   if(g&&!rd&&!kn){S3(a,15,-.06,-.2,.32);S3(a,24,.05,.12,1);}else S3(a,15,-.12,-.4,.15);
   }
   const am=ps==='aim'||ps==='fire'||ps==='crouch';
   if(am){
@@ -404,8 +409,9 @@
   let A=f.ads;if(F.scope&&M&&M.pt.mount)A=[A[0],.147-(M.pt.mount[1]-.02),A[2]]; // T 조준경: 조준경 중심 = mount.y − .02 (가운데 정렬은 mod_guns fp.ads 주석)
   a.fill(0);a[1]=-.63;a[2]=.12;
   const jx=hp&&F.fire?(Math.random()-.5)*.008:0,jy=hp&&F.fire?(Math.random()-.5)*.008:0;
-  S3(a,15,L(f.hip[0],A[0],ad)+(cos(bb*.5)-1)*.004+.03*rl,L(f.hip[1],A[1],ad)+sin(bb)*.006-.07*rl+.01*kk-(sh?.08*rl:0),L(f.hip[2],A[2],ad)-.045*kk);
-  S3(a,24,sw[0]*.4+.22*rl*!sh+d[0]*(1-ad)+jx,sw[1]*.4+.05*kk+.3*rl*!sh+d[1]*(1-ad)-.35*lw-(sh?.25*rl:0)+jy,1);a[27]=1-rl*!sh;S3(a,12,-.2,-.2,.3);
+  const rk=F.rk,ky=rk?rk.z*.3+rk.p*.06:.01*kk,kz=rk?rk.z:.045*kk,kp=rk?rk.p:.05*kk,kx=rk?rk.y*.04:0; // G1 반동 스프링 (mod_arms view.rk: 뒤로 z · 들림 p · 좌우 y · 롤 r) — 없으면 예전 kick
+  S3(a,15,L(f.hip[0],A[0],ad)+(cos(bb*.5)-1)*.004+.03*rl+kx,L(f.hip[1],A[1],ad)+sin(bb)*.006-.07*rl+ky-(sh?.08*rl:0),L(f.hip[2],A[2],ad)-kz);
+  S3(a,24,sw[0]*.4+.22*rl*!sh+d[0]*(1-ad)+jx+(rk?rk.y:0),sw[1]*.4+kp+.3*rl*!sh+d[1]*(1-ad)-.35*lw-(sh?.25*rl:0)+jy,1);a[27]=1-rl*!sh;S3(a,12,-.2,-.2,.3);if(rk)a[43]=rk.r;
   if(F.gun==='akm'||F.gun==='ak')a[28]=.15;
   if(sh&&rl>0){a[27]=1-rl;S3(a,12,.05,-.05,.45);} // RPG 재장전: 관을 숙이고 왼손을 총구 쪽으로
   const cy=F.cyc||0;if(cy>0&&F.gun==='k14'){const w=sin(PI*ss(0,.9,cy));a[49]=w;S3(a,46,-.055,.06,.03);a[29]=.4*w;} // K14 노리쇠: 오른손이 손잡이로
