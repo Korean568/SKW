@@ -600,6 +600,7 @@
  const TH=typeof THREE3!=='undefined'?THREE3:null,NP=64,PINE='common/pine';// 엔진 3 (THREE3 없으면 CPU 만) · 연기 기둥 하나당 퍼프 칸 (옛 64) · 소나무 glb (A2)
  const R3={ ready: 0,root: null,kitG: null,stat: [],dyn: [],kit: [],plume: null,mats: null,noise: null,trees: null,pine: null,pineWant: 0 };// 엔진 3 객체 (init 에서 한 번 · 매 프레임 새로 만들지 않음)
  let U3=null;// TSL 유니폼
+ const TXN={ grass: 'common/grass_c',conc: 'common/concrete_c',plas: 'common/plaster_c',asph: 'common/asphalt_c' },TXS={},KFILL=.9;// 타일 텍스처 (P04 공용) · 옛 하늘빛 채움 세기
  const kit3=()=>{ // 재질 3 종: 바깥 (InstancedMesh · 칸 iext) · 소품 (Mesh · 물체별 ext, 낙하산 펼침 · 깃발 물결) · 연기 기둥
   const S3=TH.TSL,{ Fn,If,float,vec2,vec3,vec4,uniform,uniformArray,attribute,varying,mix,select,max,min,abs,fract,floor,sin,cos,exp,pow,sqrt,length,normalize,dot,cross,step,fwidth,atan,round,sign,texture,positionWorld,positionGeometry,normalViewGeometry,normalWorldGeometry,positionViewDirection,cameraPosition,cameraProjectionMatrix,cameraViewMatrix,transformNormalToView }=S3;
   const GU=G.U||{},TL=G.tsl||null,UT=GU.time||uniform(0),ULV=GU.level||uniform(1),USD=GU.sunDir||uniform(new TH.Vector3(0,1,0)),USC=GU.sunCol||uniform(new TH.Vector3(1,1,1));
@@ -609,6 +610,10 @@
   const nt=R3.noise=new TH.DataTexture(nzd,256,256,TH.RedFormat,TH.UnsignedByteType); nt.wrapS=nt.wrapT=TH.RepeatWrapping; nt.magFilter=nt.minFilter=TH.LinearFilter; nt.generateMipmaps=false; nt.colorSpace=TH.NoColorSpace; nt.name='grounds.noise'; nt.needsUpdate=true;
   const NT=texture(nt),nz=p=>NT.sample(p.mul(.0039)).level(0).x;// 옛 nz(p)
   const C=v=>typeof v==='number'?float(v):v,M=(a,b,t)=>mix(C(a),C(b),C(t));
+  const ph=new TH.DataTexture(new Uint8Array([188,188,188,255]),1,1); ph.colorSpace=TH.SRGBColorSpace; ph.name='grounds.tex0'; ph.needsUpdate=true;// 타일 텍스처 자리 (회색 · 평균 .5) → 자산이 오면 .value 만 바꿈 (다시 컴파일 없음)
+  for (const k in TXN) { TXS[k]={ n: texture(ph),m: uniform(new TH.Vector3(.5,.5,.5)) }; }
+  const fade=P=>ss(220,40,length(P.sub(cameraPosition)));// 타일 무늬는 가까이만 (멀면 반복이 보임)
+  const det=(k,uv,w,P)=>mix(vec3(1),TXS[k].n.sample(uv).rgb.div(TXS[k].m),fade(P).mul(w));// 세부 무늬 = 텍스처 / 평균 (옛 색은 그대로)
   const ss=(a,b,x)=>{ const t=(typeof a==='number'&&typeof b==='number'?C(x).sub(a).mul(1/(b-a)):C(x).sub(a).div(C(b).sub(a))).clamp(0,1); return t.mul(t).mul(t.mul(-2).add(3)); };// smoothstep (e0 > e1 도 옛 WGSL 처럼)
   const fd=(s,px)=>float(s*.35).div(px).sub(.5).clamp(0,1),ln=(x,w,px)=>{ const t=abs(x).sub(w).div(px).clamp(0,1); return float(1).sub(t.mul(t).mul(t.mul(-2).add(3))); };
   const jt=(q,w,px)=>{ const f=float(.5).sub(abs(fract(q).sub(.5))); return ln(min(f.x,f.y),w,px); };
@@ -625,7 +630,7 @@
    const x=P.x,z=P.z,a=nz(P.xz.mul(.05)),b=nz(P.xz.mul(.37)).mul(.6).add(nz(P.xz.mul(1.7)).mul(.4));
    If(x.greaterThan(-89.4).and(x.lessThan(111.4)).and(z.greaterThan(-149.4)).and(z.lessThan(99.4)),()=>{
     const q=P.xz.div(3),id=floor(q);
-    c.assign(vec3(.33,.325,.31).mul(h21(id).mul(.24).add(.84)).mul(b.mul(.2).add(.86).add(a.mul(.08)))); c.mulAssign(float(1).sub(jt(q,.006,px.div(3)).mul(fd(.05,px)).mul(.5))); gl.assign(.12);
+    c.assign(vec3(.33,.325,.31).mul(h21(id).mul(.24).add(.84)).mul(b.mul(.2).add(.86).add(a.mul(.08)))); c.mulAssign(float(1).sub(jt(q,.006,px.div(3)).mul(fd(.05,px)).mul(.5))); c.mulAssign(det('conc',P.xz.div(2.6),.6,P)); gl.assign(.12);
     If(x.greaterThan(1).and(x.lessThan(21)).and(z.lessThan(-22)),()=>{ // 대로: 붉은 화강암 (어긋난 판)
      const r=floor(z.div(1.25)),q2=vec2(x.sub(1).div(2.5).add(fract(r.mul(.5))),z.div(1.25));
      c.assign(vec3(.2,.125,.095).mul(h21(floor(q2).add(7)).mul(.3).add(.8)).mul(b.mul(.25).add(.85))); c.mulAssign(float(1).sub(jt(q2,.008,px.div(1.25)).mul(fd(.04,px)).mul(.5))); gl.assign(.16);
@@ -635,7 +640,7 @@
     for (const [x0,x1,z0,z1] of LAWN) If(x.greaterThan(x0).and(x.lessThan(x1)).and(z.greaterThan(z0)).and(z.lessThan(z1)),()=>{ // 잔디밭
      const e=min(min(x.sub(x0),float(x1).sub(x)),min(z.sub(z0),float(z1).sub(z)));
      const gg=mix(vec3(.07,.095,.035),vec3(.12,.135,.055),b).mul(a.mul(.5).add(.75)).mul(step(.5,fract(x.sub(x0).div(8))).mul(.14).add(.88)).toVar();
-     gg.assign(mix(gg,vec3(.07,.06,.045),ss(.6,.8,nz(P.xz.mul(.6))).mul(.35)));
+     gg.assign(mix(gg,vec3(.07,.06,.045),ss(.6,.8,nz(P.xz.mul(.6))).mul(.35))); gg.mulAssign(det('grass',P.xz.div(2.2),.85,P));
      c.assign(select(e.lessThan(.45),vec3(.4,.39,.37).mul(b.mul(.2).add(.85)),gg)); gl.assign(select(e.lessThan(.45),float(.12),float(.03))); c.mulAssign(M(.55,1,ss(.45,1.6,e)));
     });
     const dw=min(min(x.add(89.4),float(111.4).sub(x)),min(z.add(149.4),float(99.4).sub(z))); c.mulAssign(M(.55,1,ss(0,2.5,dw)));
@@ -645,7 +650,7 @@
     const dx=max(max(float(-89.4).sub(x),x.sub(111.4)),0),dz=max(max(float(-149.4).sub(z),z.sub(99.4)),0),dd=max(dx,dz);
     c.assign(mix(vec3(.07,.072,.05),vec3(.11,.1,.08),b).mul(a.mul(.5).add(.7)));
     const road=min(step(dd,14).add(step(abs(x.sub(11)),10).mul(step(z,-149))),1);
-    c.assign(mix(c,vec3(.075,.075,.075).mul(b.mul(.3).add(.8)),road)); gl.assign(M(.03,.12,road));
+    c.assign(mix(c,vec3(.075,.075,.075).mul(b.mul(.3).add(.8)).mul(det('asph',P.xz.div(4),.8,P)),road)); gl.assign(M(.03,.12,road));
     c.assign(mix(c,vec3(.4,.38,.3),ln(dd.sub(7),.08,px).mul(step(fract(x.add(z).div(9)),.5)).mul(step(dd,14)).mul(.7)));
     c.assign(mix(c,c.mul(.6),ss(1,0,dd)));
    });
@@ -664,7 +669,7 @@
     const r=floor(P.y.div(.6)),q=vec2(hz.div(1.2).add(fract(r.mul(.5))),P.y.div(.6));
     al.assign(vec3(.6,.56,.48).mul(nz(q.mul(1.7)).mul(.1).add(.88).add(h21(floor(q)).mul(.07))).mul(nz(P.xz.mul(.9).add(P.yy.mul(.3))).mul(.12).add(.92)));
     If(abs(N.y).lessThan(.7).and(m.notEqual(33)),()=>{ al.mulAssign(float(1).sub(jt(q,.012,px.div(.6)).mul(fd(.05,px)).mul(.3))); });
-    al.mulAssign(float(1).sub(ss(.5,.85,nz(vec2(hz.mul(1.7),P.y.mul(.07)))).mul(ss(13,4,P.y)).mul(.16))); al.mulAssign(M(.72,1,ss(0,1.6,P.y))); gl.assign(.1);
+    al.mulAssign(float(1).sub(ss(.5,.85,nz(vec2(hz.mul(1.7),P.y.mul(.07)))).mul(ss(13,4,P.y)).mul(.16))); al.mulAssign(M(.72,1,ss(0,1.6,P.y))); al.mulAssign(det('plas',vec2(hz,P.y).div(1.7),.5,P)); gl.assign(.1);
     If(m.equal(33),()=>{ const a=atan(o.z,o.x),f=sin(a.mul(16)); al.mulAssign(f.mul(.07).add(.93)); al.mulAssign(float(1).sub(ln(fract(P.y.div(1.7)).sub(.5),.004,px.div(1.7)).mul(fd(.05,px)).mul(.3))); });
     If(m.equal(37).and(P.y.lessThan(12.08)).and(P.y.greaterThan(11.86)).and(N.y.lessThan(.5)),()=>{ al.mulAssign(float(1).sub(step(.55,fract(hz.div(.42))).mul(fd(.04,px)).mul(.5))); });// 처마 이빨
     If(m.equal(39).and(abs(N.y).lessThan(.5)).and(P.y.greaterThan(12.62)).and(P.y.lessThan(13.12)),()=>{ const f=abs(fract(hz.div(1.5)).sub(.5)),k2=step(f,.4); al.mulAssign(float(1).sub(k2.mul(.22))); ao.mulAssign(float(1).sub(k2.mul(step(abs(P.y.sub(12.87)),.2)).mul(.25))); });// 난간 판
@@ -684,7 +689,7 @@
    }).ElseIf(m.equal(5),()=>{ // 지붕 방수층: 이음 · 먼지 · 물웅덩이 · 폭파 구멍 테두리
     const q=P.xz; al.assign(vec3(.15,.142,.13).mul(nz(q.mul(.9)).mul(.24).add(.82).add(nz(q.mul(4)).mul(.12))));
     al.mulAssign(float(1).sub(ln(fract(q.x.add(.5)).sub(.5),.012,px).mul(fd(.05,px)).mul(.3)));
-    al.assign(mix(al,vec3(.21,.2,.18),ss(.55,.8,nz(q.mul(.27))).mul(.35)));
+    al.assign(mix(al,vec3(.21,.2,.18),ss(.55,.8,nz(q.mul(.27))).mul(.35))); al.mulAssign(det('asph',q.div(2.2),.6,P));
     const pd=ss(.62,.72,nz(q.mul(.31).add(7)).mul(.6).add(nz(q.mul(.83).add(2)).mul(.4))).mul(ss(.45,.6,nz(q.mul(.09).add(3)))); al.mulAssign(float(1).sub(pd.mul(.18))); gl.assign(M(.08,.85,pd));
     If(U.h.w.greaterThan(.5),()=>{ const d=length(q.sub(U.h.xy)),rr=U.h.z.mul(nz(q.mul(5)).mul(2).sub(1).mul(.18).add(1)),rim=float(1).sub(ss(0,.35,d.sub(rr)));
      al.assign(mix(al,vec3(.018,.016,.014),max(rim,ss(3.6,rr,d).mul(nz(vec2(atan(q.y.sub(U.h.y),q.x.sub(U.h.x)).mul(6),d)).mul(.5).add(.5)))));
@@ -692,8 +697,8 @@
     ST.forEach((s,i)=>{ if (!inFoot(s.p[0],s.p[2])) return; const S4=U.st.element(i),d=length(P.xz.sub(S4.xy)),on=step(.001,S4.z),dead=step(1e-6,S4.w).mul(on);
      al.mulAssign(float(1).sub(ss(S4.z.mul(1.4),S4.z.mul(.3),d.add(nz(P.xz.mul(1.3)).sub(.5).mul(1.5))).mul(S4.w).mul(.85).mul(dead))); ao.mulAssign(float(1).sub(ss(S4.z.mul(1.1),S4.z.mul(.35),d).mul(.35).mul(on.sub(dead)))); });
    }).ElseIf(m.equal(6),()=>{ al.assign(vec3(.33,.31,.23).mul(h21(floor(vec2(cA.x.div(.55).add(floor(cA.y.div(.25)).mul(.5)),cA.y.div(.25)))).mul(.3).add(.75)).mul(nz(o.xz.mul(5).add(o.yy.mul(7))).mul(.3).add(.82))); al.mulAssign(float(1).sub(bagPat(cA,px).mul(.45))); gl.assign(.04);
-   }).ElseIf(m.equal(7),()=>{ al.mulAssign(nz(P.xz.mul(2).add(P.yy.mul(1.3))).mul(.3).add(.78).add(nz(P.xz.mul(9).add(P.yy.mul(7))).mul(.08))); al.mulAssign(float(1).sub(ss(.55,.85,nz(vec2(P.x.add(P.z),P.y.mul(.2)).mul(.8))).mul(.25))); gl.assign(.08);
-   }).ElseIf(m.equal(8),()=>{ const q=vec2(hz,P.y); al.assign(vec3(.5,.46,.42).mul(nz(q.mul(1.3)).mul(.2).add(.84).add(nz(q.mul(7)).mul(.06)))); al.mulAssign(M(.65,1,ss(0,1.4,P.y.sub(select(P.y.greaterThan(12.4),float(12.5),float(0)))))); al.mulAssign(float(1).sub(ss(.55,.85,nz(vec2(hz.mul(1.3),P.y.mul(.1)))).mul(.2))); gl.assign(.06);
+   }).ElseIf(m.equal(7),()=>{ al.mulAssign(nz(P.xz.mul(2).add(P.yy.mul(1.3))).mul(.3).add(.78).add(nz(P.xz.mul(9).add(P.yy.mul(7))).mul(.08))); al.mulAssign(float(1).sub(ss(.55,.85,nz(vec2(P.x.add(P.z),P.y.mul(.2)).mul(.8))).mul(.25))); al.mulAssign(det('conc',vec2(P.x.add(P.z),P.y).div(1.4),.6,P)); gl.assign(.08);
+   }).ElseIf(m.equal(8),()=>{ const q=vec2(hz,P.y); al.assign(vec3(.5,.46,.42).mul(nz(q.mul(1.3)).mul(.2).add(.84).add(nz(q.mul(7)).mul(.06)))); al.mulAssign(M(.65,1,ss(0,1.4,P.y.sub(select(P.y.greaterThan(12.4),float(12.5),float(0)))))); al.mulAssign(float(1).sub(ss(.55,.85,nz(vec2(hz.mul(1.3),P.y.mul(.1)))).mul(.2))); al.mulAssign(det('plas',vec2(hz,P.y).div(2),.6,P)); gl.assign(.06);
    }).ElseIf(m.equal(9),()=>{ al.assign(cA.mul(nz(o.xz.mul(9).add(o.yy.mul(7))).mul(.6).add(.65)).mul(nz(o.xz.mul(31).add(o.yy.mul(23))).mul(.3).add(.8))); gl.assign(.03); ao.assign(cA.y.div(.055).mul(.45).add(.55));
    }).ElseIf(m.equal(10),()=>{ // 먼 아파트: 창 격자 · 드문 불빛
     const q=vec2(P.x.add(P.z),P.y),w=fract(vec2(q.x.div(3),q.y.div(2.8))),wi=step(.2,w.x).mul(step(w.x,.8)).mul(step(.3,w.y)).mul(step(w.y,.85)),c2=floor(vec2(q.x.div(3),q.y.div(2.8))),up=step(.5,N.y);
@@ -736,7 +741,7 @@
     em.addAssign(vec3(1,.32,.06).mul(t.x).mul(ss(.62,.85,n)).mul(sin(UT.mul(7).add(n.mul(30))).mul(.6).add(1)).mul(2.5)); });
    If(m.equal(1).or(m.equal(2)).or(m.equal(7)).or(m.equal(8)).or(m.equal(13)).or(m.equal(14)).or(m.equal(16)).or(m.equal(17)).or(m.equal(6)),()=>{ // 지면 접지 AO
     const roof=P.y.greaterThan(12.45).and(P.x.greaterThan(-16)).and(P.x.lessThan(38)).and(P.z.greaterThan(-15)).and(P.z.lessThan(76)); ao.mulAssign(M(.6,1,ss(0,.9,P.y.sub(select(roof,float(12.5),float(0)))))); });
-   If(kin.greaterThan(.5),()=>{ ao.mulAssign(.6); });// 객실 안: 하늘빛 줄임 (해는 동체 그림자가 막음)
+   If(kin.greaterThan(.5),()=>{ ao.mulAssign(.6); }).Else(()=>{ const am=ambAt(N); em.addAssign(al.mul(mix(am,vec3(dot(am,vec3(.3,.4,.3))),.55)).mul(ao).mul(KFILL)); });// 옛 저녁 하늘빛 채움 (긴 그림자 속도 읽히게 · PMREM 위에 더함)// 객실 안: 하늘빛 줄임 (해는 동체 그림자가 막음)
    V.al.assign(al); V.gl.assign(gl); V.ao.assign(ao); V.em.assign(em); V.met.assign(met);
    return vec4(al,1);
   })();
@@ -806,6 +811,8 @@
    if (b.fl&2) { m.frustumCulled=false; m.instanceMatrix.setUsage(TH.DynamicDrawUsage); ea.setUsage(TH.DynamicDrawUsage); R3.dyn.push(b); } else { m.computeBoundingSphere(); R3.stat.push(b); if (has(b,9)) R3.trees=b; }
    root.add(m);
   }
+  for (const ty in SPART) { const ps=ST.filter(s=>s.type===ty),c=new TH.Vector3(); for (const s of ps) c.add(v3.set(s.p[0],s.p[1],s.p[2])); c.multiplyScalar(1/max(1,ps.length)); let r=0; for (const s of ps) r=max(r,c.distanceTo(v3.set(s.p[0],s.p[1],s.p[2])));
+   for (const b of SPART[ty]) if (b.m3&&b.m3.isInstancedMesh) { b.m3.boundingSphere=new TH.Sphere(c.clone(),r+(ty==='tower'?16:9)); b.m3.frustumCulled=true; } }// 구조물 부품: 종류의 자리를 다 덮는 구 (무너져도 안) → 그림자 단계마다 잘라냄
   const pg=new TH.InstancedBufferGeometry(),n8=8,pk=new Float32Array(n8*NP*2); pg.setAttribute('position',new TH.BufferAttribute(new Float32Array([-1,-1,0,1,-1,0,-1,1,0,1,1,0]),3)); pg.setIndex([0,1,2,2,1,3]);
   for (let k=0; k<n8; k++) for (let j=0; j<NP; j++) { pk[(k*NP+j)*2]=k; pk[(k*NP+j)*2+1]=j; }
   pg.setAttribute('pk',new TH.InstancedBufferAttribute(pk,2)); pg.instanceCount=n8*NP;
@@ -827,6 +834,12 @@
   const grp=new TH.Group(); grp.name='grounds.pine'; grp.matrixAutoUpdate=false; for (const im of [...lods[0],...lods[1]]) grp.add(im); R3.root.add(grp);
   R3.pine={ grp,lods }; G.warm(grp); setLod();
  };
+ const useTex=(k,t)=>{ // 타일 텍스처: 반복 · 평균 색 (선형, 8×8 축소) → 세부 무늬 = 텍스처 / 평균
+  if (t.wrapS!==TH.RepeatWrapping||t.wrapT!==TH.RepeatWrapping) { t.wrapS=t.wrapT=TH.RepeatWrapping; t.needsUpdate=true; }
+  const m=[.5,.5,.5]; try { const c=document.createElement('canvas'); c.width=c.height=8; const x=c.getContext('2d'); x.drawImage(t.image,0,0,8,8); const d=x.getImageData(0,0,8,8).data,lin=v=>((v/255+.055)/1.055)**2.4; for (let j=0; j<3; j++) { let a=0; for (let i=0; i<256; i+=4) a+=lin(d[i+j]); m[j]=max(.02,a/64); } } catch (e) {}
+  TXS[k].m.value.set(m[0],m[1],m[2]); TXS[k].n.value=t;
+ };
+ const FXG=(x,z)=>inFoot(x,z)?PH:0;// fx3 잔해가 떨어질 높이 (지붕 위 대공포 → 지붕)
  let IN0=null;// 정적 인스턴스 사본 (소나무 glb 가 늦게 와도 자리를 앎)
  const setLod=()=>{ // 품질: LOW 절반 · fl 4/32 · 소나무 lod0 은 t ≥ 4 (없으면 lod1)
   if (!R3.ready) return; const Q=G.Q||{},lo=!Q.level,t=Q.tier|0;
@@ -919,6 +932,7 @@
    } catch (e) { G.err('grounds build '+(e.stack||e)); }
    if (built&&TH&&G.scene) {
     try { writeDyn(); mk3(); IN0=Float32Array.from(IN); setLod(); } catch (e) { G.err('[3D] grounds '+(e.stack||e)); }
+    if (R3.ready&&G.assets&&G.assets.has) { const tn=Object.keys(TXN).filter(k=>G.assets.has(TXN[k])); if (tn.length) try { G.assets.load(tn.map(k=>TXN[k])).then(r=>{ try { (r||[]).forEach((t,i)=>{ if (t&&t.isTexture) useTex(tn[i],t); }); } catch (e) { G.err('[3D] grounds tex '+(e.stack||e)); } }); } catch (e) { G.err('[3D] grounds tex '+e); } }// 없으면 옛 절차 무늬만
     if (R3.ready&&R3.trees&&G.assets&&G.assets.has&&G.assets.has(PINE)) { R3.pineWant=1; try { G.assets.load([PINE]).then(r=>{ try { mkPine(r&&r[0]); } catch (e) { G.err('[3D] grounds pine '+(e.stack||e)); } }); } catch (e) { G.err('[3D] grounds pine '+e); } }// 없으면 절차 나무 그대로
    }
    V=X=IN=0;
@@ -960,6 +974,7 @@
   },
   prepare() {
    if (!built) return;
+   if (G.fx) { if (GR().on) { if (G.fx.ground==null) G.fx.ground=FXG; } else if (G.fx.ground===FXG) G.fx.ground=null; }// 그리기 쪽 힌트만 (fx3 잔해 · 게임 값 아님)
    const on=GR().on; if (!on&&!kitOn()) { for (const b of B) if (b.fl&16) b.vis=0; try { sync3(); } catch (e) { G.err('[3D] grounds '+(e.stack||e)); } return; }
    try {
     UB[0]=G.time; UB[1]=G.Q.level; const h=K.roof.hole; UB[4]=h[0]; UB[5]=h[1]; UB[6]=h[2]; UB[7]=S.hole?1:0;
