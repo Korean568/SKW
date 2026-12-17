@@ -177,8 +177,8 @@ def interior(g, node='interior'):
 
 def build():
     g = K.Kit('base_barracks')
-    g.define('plaster', 'concrete', c=(.47, .44, .36), r=.9, wc=(.3, .29, .27), wa=.25, g=.7, mb=.45, st=.75, stc=(.12, .11, .095),
-             hv=.12, patch=.5, patch_f=.35, mud=.6, mh=.9, dust=.15, sun=.12, rv=.1)
+    g.define('plaster', 'concrete', c=(.47, .44, .36), r=.9, wc=(.3, .29, .27), wa=.25, g=.8, mb=.45, st=1.0, stc=(.085, .08, .065),
+             hv=.18, patch=.7, patch_f=.35, mud=.7, mh=.9, dust=.15, sun=.12, rv=.12)
     g.define('plinth', 'concrete', c=(.2, .2, .19), r=.92, wa=.3, g=.85, mb=.6, st=.5, mud=.9, mh=.5, form=.15)
     g.define('concrete', 'concrete', c=(.3, .29, .27), r=.9, wa=.35, g=.8, mb=.6, st=.6, stc=(.08, .075, .065), dust=.3, form=.3)
     g.define('roof_felt', 'rubber', c=(.035, .034, .032), r=.82, wa=0, g=.6, mb=.4, kind='blast', dust=.6, dc=(.11, .1, .085), st=0, hv=.2)

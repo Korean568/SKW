@@ -1,0 +1,54 @@
+{
+ "name": "tkw/base_barracks",
+ "games": [
+  "tkw"
+ ],
+ "sha256": "c251296ccee926f3dbeee88593fb38146b0e41ac66208ad63501369f87e1b003",
+ "bytes": 646088,
+ "tris": 24660,
+ "zero_tris_dropped": 32,
+ "maps": 1024,
+ "res": 1024,
+ "budget": {
+  "tris": 30000,
+  "mb": 0.7
+ },
+ "empties": {
+  "pt_door": [0, 0, -4.5],
+  "pt_lamp1": [-7, 3.23, 0],
+  "pt_lamp2": [7, 3.23, 0]
+ },
+ "pivots": {
+  "door2": [0, 0, 0],
+  "glass1": [0, 0, 0],
+  "glass2": [0, 0, 0],
+  "interior": [0, 0, 0],
+  "shell": [0, 0, 0]
+ },
+ "nodes": [
+  "base_barracks",
+  "door2",
+  "door2_mesh",
+  "glass1",
+  "glass1_mesh",
+  "glass2",
+  "glass2_mesh",
+  "interior",
+  "interior_mesh",
+  "pt_door",
+  "pt_lamp1",
+  "pt_lamp2",
+  "shell",
+  "shell_mesh"
+ ],
+ "bbox": {
+  "min": [-14.37, -0.00033, -5.40033],
+  "max": [14.37, 4.85957, 5.15033]
+ },
+ "src": "source/assets/blender/tkw/base_barracks.py",
+ "tools": {
+  "blender": "4.0.2",
+  "gltf-transform": "4.5.1",
+  "skw3": 1
+ }
+}

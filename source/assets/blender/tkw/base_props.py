@@ -625,6 +625,7 @@ def layered_recipe(mat, R, mask_img, uvname='UVMap', scale=1.0):
     metal = nb.mixf(wear, R['m'], R['wm'])
     metal = nb.mixf(nb.mul(nb.add(gm, dust), .7), metal, 0.0)
     height = nb.sub(height, nb.mul(wear, .15))
+    if R.get('bd'): height = nb.mul(height, R['bd'] / (.0004 / max(S, 1e-3)))   # bd = bump depth m per height unit (skw3.bake's Bump distance is .0004 / scale)
     hs = R.get('hs', .6 if kind == 'stipple' else .5)
     return nb, dict(col=col, rough=rough, metal=metal, height=height, ao=ao, hs=hs)
 

@@ -42,7 +42,7 @@ def needle_tex(sp, n=512, seed=3):
         cc = np.array(c)[None, None, :] * sh[..., None]
         col[y0:y1, x0:x1][m] = cc[m]
     if sp == 'a':
-        base, tip = np.array([.09, .13, .035]), np.array([.2, .25, .07])
+        base, tip = np.array([.05, .085, .03]), np.array([.12, .17, .05])   # darker, less yellow (P. densiflora reads dark green at distance)
         nlen, nw, step, spread = .24 * n, 1.3, 1.5, .6                   # P. densiflora: 8-12 cm paired needles, thin
     else:
         base, tip = np.array([.03, .06, .04]), np.array([.06, .1, .065])
@@ -180,11 +180,12 @@ def species_a(g, node, lod, rng):
                 q = p0.lerp(mid, min(1, u * 2)) if u < .5 else mid.lerp(p1, (u - .5) * 2)
                 az2 = az + (1 if k % 2 else -1) * rng.uniform(.6, 1.2)
                 d2 = Vector((math.cos(az2), rng.uniform(.15, .45), math.sin(az2))).normalized()
-                for m in range(3):
-                    cluster(g, node, 'needles_a', tuple(q + d2 * (.18 * m)), tuple((d2 + Vector((0, .5, 0))).normalized()),
-                            rng.uniform(.75, 1.05), rng, nq=2, droop=.08)
-            for m in range(3):
-                cluster(g, node, 'needles_a', tuple(p1 - d * .1 * m), tuple((d + Vector((0, .9, 0))).normalized()), rng.uniform(.95, 1.25), rng, nq=3)
+                for m in range(5):                                      # tufts ~.5 m (real red-pine needle brushes 25-40 cm) along the twig
+                    dm = (d2 + Vector((rng.uniform(-.35, .35), .55 + rng.uniform(-.2, .3), rng.uniform(-.35, .35)))).normalized()
+                    cluster(g, node, 'needles_a', tuple(q + d2 * (.13 * m) + Vector((0, rng.uniform(-.05, .08), 0))), tuple(dm),
+                            rng.uniform(.42, .62), rng, nq=2, droop=.05)
+            for m in range(4):
+                cluster(g, node, 'needles_a', tuple(p1 - d * .12 * m), tuple((d + Vector((rng.uniform(-.3, .3), .9, rng.uniform(-.3, .3)))).normalized()), rng.uniform(.6, .8), rng, nq=3)
         else:
             trunk(g, node, 'bark_a', [tuple(p0), tuple(p1)], .06, .02, segs=3)
             for m in range(4):
@@ -260,9 +261,9 @@ def foliage_normals(ob, mats, centre_y=5.0):
 
 def build():
     g = K.Kit('pine')
-    g.define('bark_a', 'wood', c=(.075, .06, .05), r=.88, m=0.0, wc=(.12, .1, .08), wa=.0, g=.85, mb=.6, kind='bark', bf=7.0,
+    g.define('bark_a', 'wood', c=(.075, .06, .05), r=.88, m=0.0, wc=(.12, .1, .08), wa=.0, g=.85, mb=.6, kind='bark', bf=7.0, bd=.01,
              vgrad=(3.5, 6.0, (.36, .14, .06)), st=.3, dust=0, sun=.1, hv=.18, rv=.08, hs=.9)
-    g.define('bark_b', 'wood', c=(.06, .058, .055), r=.86, m=0.0, wc=(.1, .1, .09), wa=.0, g=.85, mb=.5, kind='bark', bf=12.0,
+    g.define('bark_b', 'wood', c=(.06, .058, .055), r=.86, m=0.0, wc=(.1, .1, .09), wa=.0, g=.85, mb=.5, kind='bark', bf=12.0, bd=.008,
              st=.25, dust=0, sun=.1, hv=.15, rv=.08, hs=.8)
     for m_ in ('needles_a', 'needles_b', 'pine_card'): g.define(m_, 'emissive')
     for sp in ('a', 'b'):

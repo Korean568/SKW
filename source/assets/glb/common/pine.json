@@ -1,0 +1,49 @@
+{
+ "name": "common/pine",
+ "games": [
+  "tkw",
+  "skw"
+ ],
+ "sha256": "cc8812a78264e6526a6cd8218087077017bbb2b4f065b1c08024fe86e3057e36",
+ "bytes": 495500,
+ "tris": 7054,
+ "tris_lod1": 728,
+ "maps": 512,
+ "res": 512,
+ "budget": {
+  "tris": 11000,
+  "mb": 0.5
+ },
+ "empties": {},
+ "pivots": {
+  "pine_a_card": [0, 0, 0],
+  "pine_a_lod1": [0, 0, 0],
+  "pine_b_card": [0, 0, 0],
+  "pine_b_lod1": [0, 0, 0]
+ },
+ "nodes": [
+  "pine",
+  "pine_a_card",
+  "pine_a_card_mesh",
+  "pine_a_lod0",
+  "pine_a_lod0_mesh",
+  "pine_a_lod1",
+  "pine_a_lod1_mesh",
+  "pine_b_card",
+  "pine_b_card_mesh",
+  "pine_b_lod0",
+  "pine_b_lod0_mesh",
+  "pine_b_lod1",
+  "pine_b_lod1_mesh"
+ ],
+ "bbox": {
+  "min": [-4.284, -0.14471, -3.86313],
+  "max": [4.284, 9.37288, 3.71031]
+ },
+ "src": "source/assets/blender/common/pine.py",
+ "tools": {
+  "blender": "4.0.2",
+  "gltf-transform": "4.5.1",
+  "skw3": 1
+ }
+}

@@ -150,12 +150,18 @@ def airfoil(chord, th, n=16, zc=0.0, yc=0.0, tw=0.0, axis='z'):
     return pts
 
 
+def RG(sx, z):
+    return 'mi8_paint_' + ('t' if z < -6.0 else '') + ('s' if sx < 0 else ('' if z < -6.0 else 'p'))   # hull paint region: p / s cabin, t / ts tail
+
+
 def build():
     g = K.Kit('mi8')
     camo = [((.045, .055, .032), .55, .5, .53, 0.0), ((.15, .12, .075), .45, .58, .61, 1.0)]  # Soviet-pattern olive / sand-brown
     g.define('mi8_paint', 'painted_steel', c=(.085, .095, .055), r=.56, m=0.0, wc=(.42, .43, .42), wr=.32, wm=1.0, wa=.6, g=.75,
              mb=.12, kind='blast', pc=(.19, .2, .17), hv=.16, sun=.28, st=.35, stc=(.035, .03, .025), dust=.3, patch=.6, patch_f=.45,
              camo=camo, belly=(.2, .23, .23), panels=(.5, .42), rivet=.06, mud=.3, mh=.75, oil=.25, rv=.16, bd=.003)
+    for rg in ('p', 's', 't', 'ts', 'k'):                             # same paint, one material per hull region: each Cycles shader carries <= ~8 stencils
+        g.define('mi8_paint_' + rg, *g.matdef['mi8_paint'][:1], **g.matdef['mi8_paint'][1])   # (one shader with 28 decals overflows the SVM stack -> black bake)
     g.define('mi8_cowl', 'painted_steel', c=(.085, .095, .055), r=.5, wc=(.45, .45, .44), wr=.3, wm=1.0, wa=.7, g=.8, mb=.12,
              kind='blast', pc=(.19, .2, .17), hv=.16, sun=.3, st=.6, stc=(.025, .022, .02), dust=.25, camo=camo, panels=(.62, .55),
              rivet=.05, oil=.45, rv=.18)
@@ -210,6 +216,14 @@ def build():
     wc.append(door_cut)
     boolean(g, hull, join(g, wc))
     g.objs = [o if o[0] is not hull else [hull, 'body', .006, 1] for o in g.objs]
+    me = hull.data                                       # region split (Blender frame: x = engine x, y = -engine z)
+    for nm in ('mi8_paint_p', 'mi8_paint_s', 'mi8_paint_t', 'mi8_paint_ts'): me.materials.append(g.mat(nm))
+    base_i = {m.name: i for i, m in enumerate(me.materials)}
+    for p in me.polygons:
+        if me.materials[p.material_index].name != 'mi8_paint': continue
+        c = p.center
+        tail = -c.y < -6.0
+        p.material_index = base_i[RG(1 if c.x >= 0 else -1, -c.y)]
 
     zg = [z for z in zn if z < 8.62]                    # glazing panes: thin shell (outer - 14 mm .. - 22 mm) inside the cutters
     s1 = g.loft('gs1', [(z, section(z, .014)) for z in [5.95] + zg[1:]], 'heli_glass', bevel=0)
@@ -371,7 +385,7 @@ def build():
     for sx in (1, -1):
         for (z0, z1) in ((7.7, 8.85),):
             g.cyl('pitot', (sx * .55, 1.76, 7.5), (sx * .55, 1.76, 8.95), .016, 'mi8_metal', segs=8, bevel=0)
-        g.lathe('tank', [(-.15, .0), (-.1, .2), (.1, .4), (.4, .465), (2.6, .465), (2.85, .38), (3.0, .18), (3.05, 0)], 'mi8_paint',
+        g.lathe('tank', [(-.15, .0), (-.1, .2), (.1, .4), (.4, .465), (2.6, .465), (2.85, .38), (3.0, .18), (3.05, 0)], 'mi8_paint_k',
                 segs=28, c=(sx * 1.74, 1.18), bevel=0)
         for z in (.35, 2.45):
             g.lathe('tstrap', [(z - .03, .475), (z + .03, .475)], 'mi8_metal', segs=28, c=(sx * 1.74, 1.18), bevel=0, cap=False)
@@ -466,32 +480,30 @@ def build():
     ring_img = A.poly_img('disc', [[(.5 + .5 * math.cos(2 * PI * i / 48), .5 + .5 * math.sin(2 * PI * i / 48)) for i in range(48)]], 256, 256)
     for sx in (1, -1):
         zc_, yc_ = -9.2, 2.62
+        PC, PT = RG(sx, 0.0), RG(sx, -9.0)                           # hull paint region of this side: cabin / tail
         x = fus(zc_)[0]
         u = (0, 0, -sx)
-        A.decal(g, 'mi8_paint', ring_img, (sx * x, yc_, zc_), u, (0, 1, 0), .82, .82, col=(.6, .6, .56), depth=.25, wear=.4)
-        A.decal(g, 'mi8_paint', st_img, (sx * x, yc_, zc_), u, (0, 1, 0), .74, .74, col=(.4, .02, .015), depth=.25, wear=.4)
+        A.decal(g, PT, ring_img, (sx * x, yc_, zc_), u, (0, 1, 0), .82, .82, col=(.6, .6, .56), depth=.25, wear=.4)
+        A.decal(g, PT, st_img, (sx * x, yc_, zc_), u, (0, 1, 0), .74, .74, col=(.4, .02, .015), depth=.25, wear=.4)
         num, a_ = A.text_img('num%d' % sx, ['07'], px=64, stencil=False)
-        A.decal(g, 'mi8_paint', num, (sx * side_x(6.45, 1.4), 1.4, 6.45), (0, 0, -sx), (0, 1, 0), .66 * a_, .66, col=(.78, .64, .2), depth=.25, wear=.25)
+        A.decal(g, PC, num, (sx * side_x(6.45, 1.4), 1.4, 6.45), (0, 0, -sx), (0, 1, 0), .66 * a_, .66, col=(.78, .64, .2), depth=.25, wear=.25)
         for zs in (-4.62, -5.55):                                 # clamshell door seams (dark gap + lit lip) and hinge-line
-            A.decal(g, 'mi8_paint', plate, (sx * side_x(zs, 1.4), 1.45, zs), (0, 0, -sx), (0, 1, 0), .022, 1.7, col=(.03, .03, .025), depth=.35, wear=.0)
-            A.decal(g, 'mi8_paint', plate, (sx * side_x(zs, 1.4), 1.45, zs - .03 * sx * sx), (0, 0, -sx), (0, 1, 0), .012, 1.7, col=(.34, .36, .27), depth=.35, wear=.3)
+            A.decal(g, PC, plate, (sx * side_x(zs, 1.4), 1.45, zs), (0, 0, -sx), (0, 1, 0), .022, 1.7, col=(.03, .03, .025), depth=.35, wear=.0)
 
         nst, a2 = A.text_img('nst%d' % sx, ['발판금지', 'NO STEP'], px=40)
         A.decal(g, 'mi8_paint', nst, (sx * 1.2, 2.6, -12.4), (1, 0, 0), (0, 0, -1), .42, .42 / a2, col=(.62, .6, .52), depth=.1)
-        A.decal(g, 'mi8_paint', nst, (sx * 1.74, 1.65, 1.2), (1, 0, 0), (0, 0, -1), .4, .4 / a2, col=(.62, .6, .52), depth=.1)
+        A.decal(g, 'mi8_paint_k', nst, (sx * 1.74, 1.65, 1.2), (1, 0, 0), (0, 0, -1), .4, .4 / a2, col=(.62, .6, .52), depth=.1)
         fuel, a3 = A.text_img('fuel%d' % sx, ['연료 TS-1', '1150 L'], px=40)
-        A.decal(g, 'mi8_paint', fuel, (sx * 2.2, 1.2, 1.9), (0, 0, -sx), (0, 1, 0), .5, .5 / a3, col=(.6, .58, .5), depth=.3)
+        A.decal(g, 'mi8_paint_k', fuel, (sx * 2.2, 1.2, 1.9), (0, 0, -sx), (0, 1, 0), .5, .5 / a3, col=(.6, .58, .5), depth=.3)
         esc, a4 = A.text_img('esc%d' % sx, ['비상탈출', 'EXIT'], px=40)
-        A.decal(g, 'mi8_paint', esc, (sx * side_x(6.48, 1.7), 1.68, 6.48), (0, 0, -sx), (0, 1, 0), .42, .42 / a4, col=(.75, .58, .08), depth=.2)
-        A.decal(g, 'mi8_paint', None, (sx * fus(-13.05)[0], 2.78, -13.05), (0, 0, -sx), (0, 1, 0), .5, .7, col=(.45, .03, .02), col2=(.65, .64, .6),
+        A.decal(g, PC, esc, (sx * side_x(6.48, 1.7), 1.68, 6.48), (0, 0, -sx), (0, 1, 0), .42, .42 / a4, col=(.75, .58, .08), depth=.2)
+        A.decal(g, PT, None, (sx * fus(-13.05)[0], 2.78, -13.05), (0, 0, -sx), (0, 1, 0), .5, .7, col=(.45, .03, .02), col2=(.65, .64, .6),
                 kind='stripes', n=4, depth=.4, wear=.3)
-        tow, a5 = A.text_img('tow%d' % sx, ['견인'], px=36)
-        A.decal(g, 'mi8_paint', tow, (sx * 1.27, .95, -.9), (0, 0, -sx), (0, 1, 0), .18, .18 / a5, col=(.6, .58, .5), depth=.08)
     dng, a6 = A.text_img('dng', ['위험', 'DANGER'], px=40)
     A.decal(g, 'mi8_paint', dng, (.12, 3.4, -13.8), (0, 0, -1), (0, 1, 0), .5, .5 / a6, col=(.6, .05, .03), depth=.15)
     door_t, a7 = A.text_img('doort', ['출입문'], px=40)
     A.decal(g, 'mi8_paint', door_t, (side_x(4.25, 2.35) + .065, 2.35, 4.25), (0, 0, -1), (0, 1, 0), .32, .32 / a7, col=(.62, .6, .52), depth=.05, node='door')
-    A.decal(g, 'mi8_paint', plate, (side_x(5.2, 1.2), 1.2, 5.2), (0, 0, -1), (0, 1, 0), .16, .1, col=(.45, .44, .4), depth=.05, rough=.35)
+    A.decal(g, 'mi8_paint_p', plate, (side_x(5.2, 1.2), 1.2, 5.2), (0, 0, -1), (0, 1, 0), .16, .1, col=(.45, .44, .4), depth=.05, rough=.35)
 
     # ───────── sockets
     for nm, p in (('nav_port', (1.76, 2.55, -12.45)), ('nav_stbd', (-1.76, 2.55, -12.45)), ('nav_tail', (0, 2.82, -14.12)),
