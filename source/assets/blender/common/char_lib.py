@@ -1733,20 +1733,22 @@ def head_build(spec, female=False, ptris=6000, lod=0):
         tq = np.clip((NECK_CUT + .045 - kq) / .05, 0, 1) ** 1.5 * .28
         Vs = Vs.copy(); Vs[:, 0] *= 1 - tq; Vs[:, 2] = zc + (Vs[:, 2] - zc) * (1 - tq)
         # no skin shelf where the neck meets the trapezius: below the collar top the neck stays the neck's own cylinder
-        dz = Vs[:, 2] - zc; rr_ = np.hypot(Vs[:, 0], dz); th_ = np.arctan2(dz, Vs[:, 0])
-        band = (kq > NECK_CUT + .065) & (kq < NECK_CUT + .095) & (rr_ < .08)
+        zn = .019  # neck axis (as collar_on / head_region)
+        dz = Vs[:, 2] - zn; rr_ = np.hypot(Vs[:, 0], dz); th_ = np.arctan2(dz, Vs[:, 0])
+        band = (kq > NECK_CUT + .085) & (kq < NECK_CUT + .1) & (rr_ < .08)
         A_ = np.linspace(-np.pi, np.pi, 24, endpoint=False); Rr = np.full(24, np.nan)
         for j, a in enumerate(A_):
-            mm = band & (np.abs((th_ - a + np.pi) % (2 * np.pi) - np.pi) < .3)
+            mm = band & (np.abs((th_ - a + np.pi) % (2 * np.pi) - np.pi) < .15)
             if mm.any():
-                Rr[j] = np.percentile(rr_[mm], 90)
+                Rr[j] = np.median(rr_[mm])
         ok = ~np.isnan(Rr)
         if ok.sum() > 6:
             Rr = np.interp(np.arange(24), np.nonzero(ok)[0], Rr[ok], period=24)
-            Rt = np.interp(th_, A_, Rr, period=2 * np.pi) * 1.02
-            w = smoothstep(NECK_CUT + .075, NECK_CUT + .04, kq) * (rr_ > Rt) * (rr_ < .1)
+            Rt = np.interp(th_, A_, Rr, period=2 * np.pi)
+            w = smoothstep(NECK_CUT + .095, NECK_CUT + .08, kq) * (rr_ > Rt) * (rr_ < .1)
             rn_ = rr_ + (Rt - rr_) * w
-            Vs[:, 0] = rn_ * np.cos(th_); Vs[:, 2] = zc + rn_ * np.sin(th_)
+            if os.environ.get("A5DBG"): print("neckclamp", round(zn, 3), np.round(Rr, 3).tolist(), int((w > 0).sum()))
+            Vs[:, 0] = rn_ * np.cos(th_); Vs[:, 2] = zn + rn_ * np.sin(th_)
     Fs = pr['F']
     lps = [np.array(l) for l in boundary(Fs)]  # the neck's open bottom edge → one clean, level ring under the collar
     if lps:
