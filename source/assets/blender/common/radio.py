@@ -101,9 +101,9 @@ RZ.decal('무전기 KRT-77  VHF 30-88MHz\n제조번호 0091734  1999. 4.\n국방
 RZ.decal('채널', (.009, .1242, .022), (0, 1, 0), (0, 0, 1), .0022, 'paint', (.55, .55, .48), mats=['olive'], font='ko', band=.0015)
 RZ.decal('음량', (.009, .1242, .0005), (0, 1, 0), (0, 0, 1), .0022, 'paint', (.55, .55, .48), mats=['olive'], font='ko', band=.0015)
 RZ.decal('송신 PTT', (0, .05, -(HZ + .0002)), (0, 0, -1), (0, 1, 0), .0028, 'raised', mats=['olive'], font='ko', band=.002)
-for r in range(4):
+for r in range(4):                   # seen from +X the viewer's right is -Z: 1 2 3 left to right
     for c in range(3):
-        RZ.decal('123456789*0#'[r * 3 + c] if r < 3 else '*0#'[c], (HX + .001, .0365 + (3 - r) * .0095, -.017 + c * .017), (1, 0, 0), (0, 1, 0), .0034, 'paint',
+        RZ.decal('123456789*0#'[r * 3 + c] if r < 3 else '*0#'[c], (HX + .001, .0365 + (3 - r) * .0095, .017 - c * .017), (1, 0, 0), (0, 1, 0), .0034, 'paint',
                  (.6, .6, .55), mats=['rubber'], font='sans', band=.0015)
 g.anchor('speaker', (HX, .0, -.002))
 g.finish()

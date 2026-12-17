@@ -689,7 +689,7 @@ def build():
 
     realism(g)
     g.finish()
-    K.run(g, lod=dict(target=1800))      # k2_lod1: one static mesh in the rest pose for NPCs / props beyond the detail range (arms.md §8.1)
+    K.run(g, bake_kw=dict(orm_soften=2), lod=dict(target=1800))      # orm_soften 2: P04 3 MiB cap · k2_lod1: one static mesh in the rest pose for NPCs / props beyond the detail range (arms.md §8.1)
 
 
 if __name__ == '__main__':

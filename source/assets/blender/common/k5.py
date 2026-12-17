@@ -1,7 +1,7 @@
 # k5.py — Daewoo K5 (DP51) 9 mm pistol (G.gunModels.k5; NPC alias 'pistol'): TKW viewmodel grade, 2k maps.
 # games: tkw skw
 # budget: 22000 0.6
-# maps: 2k
+# maps: 1k
 # Frame (bone 17, arms.md §8.4): origin = right-fist grip centre, +Z muzzle, +Y up, +X = the gun's left. Metres.
 # Empties pt_* = G.gunModels.k5.pt (source/mod_guns.js "R.k5 = D(", checked by check.js through k5.anchors.json).
 # Grip + magazine below the fist are scaled 0.9 so the overall height stays at the reference .151 (sights on y .07).
@@ -15,6 +15,7 @@
 # Real K5 controls (QUALITY §7): slide, slide_stop, hammer (exposed), frame safety (ambi), mag release button, trigger. No bolt catch / fwd assist.
 # Ported from the scratch asset pass ($S/assets/guns/src/pistol.py) onto lib/skw3.py.
 # Real K5 (DP51): 190 mm long, 128 mm high, 105 mm barrel, 800 g, 13-rd double-stack 9 mm magazine.
+# maps 1k (P04 3 MiB cap): the pistol's surface is ~1/4 of the K2's, so 1k keeps a texel density >= the K2's at 2k.
 # P04b realism pass (RZ layer from k2.py): black-oxide slide with holster wear on the edges and muzzle, anodised alloy frame,
 # checkered polymer panels, stamped slide / frame markings, carbon at the muzzle and port. Nodes, pivots and empties unchanged.
 import os, sys, math
