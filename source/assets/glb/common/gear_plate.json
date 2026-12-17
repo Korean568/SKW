@@ -1,0 +1,36 @@
+{
+ "name": "common/gear_plate",
+ "games": [
+  "tkw",
+  "skw"
+ ],
+ "sha256": "339acd3db8243a66b9d64126899e508afd4f2a70f5536ecc59dd9c6a6b7f8eff",
+ "bytes": 191484,
+ "tris": 10552,
+ "tris_lod1": 864,
+ "zero_tris_dropped": 24,
+ "maps": 512,
+ "res": 512,
+ "budget": {
+  "tris": 10000,
+  "mb": 0.22
+ },
+ "empties": {},
+ "pivots": {},
+ "nodes": [
+  "body",
+  "gear_plate",
+  "gear_plate_lod0",
+  "gear_plate_lod1"
+ ],
+ "bbox": {
+  "min": [-0.18162, -0.18, -0.16988],
+  "max": [0.18162, 0.26558, 0.18759]
+ },
+ "src": "source/assets/blender/common/gear_plate.py",
+ "tools": {
+  "blender": "4.0.2",
+  "gltf-transform": "4.5.1",
+  "skw3": 1
+ }
+}
