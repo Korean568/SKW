@@ -4,19 +4,20 @@
   "tkw",
   "skw"
  ],
- "sha256": "1cca99c6efc5e57f260f08cba446f1dff503ddb496384e74e73379006f222058",
- "bytes": 417608,
- "tris": 7030,
+ "sha256": "0f20ba0a49ee60231079595e7a14f682ef38807070be95b8071a906fe3160b49",
+ "bytes": 620304,
+ "tris": 10928,
  "tris_lod1": 872,
- "zero_tris_dropped": 1216,
+ "zero_tris_dropped": 4412,
  "maps": 2048,
  "res": 2048,
  "budget": {
-  "tris": 13000,
+  "tris": 22000,
   "mb": 0.6
  },
  "empties": {
   "pt_butt": [0, 0.045, -0.05],
+  "pt_ej": [-0.006, 0.0622, 0.036],
   "pt_eye_front": [0, 0.07, 0.14],
   "pt_eye_rear": [0, 0.07, -0.04],
   "pt_gl": [0, 0.06, 0.05],
@@ -26,7 +27,10 @@
  "pivots": {
   "hammer": [0, 0.0332, -0.0442],
   "mag": [0, 0.02, -0.0028],
+  "mag_release": [0.0115, 0.0105, -0.001],
+  "safety": [0, 0.0318, -0.0395],
   "slide": [0, 0.045, 0],
+  "slide_stop": [0.0114, 0.0285, 0.054],
   "trigger": [0, 0.0222, 0.0302]
  },
  "nodes": [
@@ -38,14 +42,21 @@
   "k5_lod1",
   "mag",
   "mag_mesh",
+  "mag_release",
+  "mag_release_mesh",
   "pt_butt",
+  "pt_ej",
   "pt_eye_front",
   "pt_eye_rear",
   "pt_gl",
   "pt_h2",
   "pt_mz",
+  "safety",
+  "safety_mesh",
   "slide",
   "slide_mesh",
+  "slide_stop",
+  "slide_stop_mesh",
   "trigger",
   "trigger_mesh"
  ],
