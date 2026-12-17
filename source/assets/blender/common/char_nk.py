@@ -48,12 +48,12 @@ def build(recipes=None, female=False, boot_top=.3, pouches=True, skirt=False, ep
     trous = ~R['head'] & ~foot & (y < (.56 if skirt else 1.0)) & R['leg']  # with a skirt: stockings below it
     arm = lambda Wv: Wv[:, [5, 6, 7, 8, 9, 10]].sum(1)
     # tunic: cotton drill, roomy (KPA cut), hem over the hips, gathered under the belt (y 1.045)
-    tu_off = lambda X, Wv: (.024 - tight + .005 * ss(1.1, 1.35, X[:, 1]) + .008 * C.gauss(X[:, 1], 1.0, .04) + .01 * ss(.98, .88, X[:, 1])) * (1 - arm(Wv)) + (.02 - .6 * tight + .004 * C.gauss(X[:, 1], 1.13, .05) - .008 * ss(.99, .93, X[:, 1])) * arm(Wv)
-    tu_min = lambda X, Wv: (.016 - tight + .004 * ss(1.05, 1.3, X[:, 1]) - .008 * C.gauss(X[:, 1], 1.045, .022) + .012 * ss(.98, .88, X[:, 1])) * (1 - arm(Wv)) + (.014 - .6 * tight + .003 * C.gauss(X[:, 1], 1.13, .05) - .006 * ss(.99, .93, X[:, 1])) * arm(Wv)
-    tr_off = lambda X, Wv: .026 + .012 * C.gauss(X[:, 1], .78, .16) + .006 * C.gauss(X[:, 1], .5, .05)
-    tr_min = lambda X, Wv: .016 + .01 * C.gauss(X[:, 1], .76, .14) - (.01 * ss(.36, .29, X[:, 1]) if tuck else -.006 * ss(.3, .12, X[:, 1]))  # tucked into the boots below the shaft top
+    tu_off = lambda X, Wv: (.015 - .4 * tight + .004 * ss(1.1, 1.35, X[:, 1]) + .008 * C.gauss(X[:, 1], 1.0, .04) + .01 * ss(.98, .88, X[:, 1])) * (1 - arm(Wv)) + (.012 - .25 * tight + .003 * C.gauss(X[:, 1], 1.13, .05) - .008 * ss(.99, .93, X[:, 1])) * arm(Wv)
+    tu_min = lambda X, Wv: (.009 - .4 * tight + .003 * ss(1.05, 1.3, X[:, 1]) - .008 * C.gauss(X[:, 1], 1.045, .022) + .012 * ss(.98, .88, X[:, 1])) * (1 - arm(Wv)) + (.008 - .25 * tight + .002 * C.gauss(X[:, 1], 1.13, .05) - .006 * ss(.99, .93, X[:, 1])) * arm(Wv)
+    tr_off = lambda X, Wv: .018 + .009 * C.gauss(X[:, 1], .78, .16) + .006 * C.gauss(X[:, 1], .5, .05)
+    tr_min = lambda X, Wv: .011 + .007 * C.gauss(X[:, 1], .76, .14) - (.01 * ss(.36, .29, X[:, 1]) if tuck else -.006 * ss(.3, .12, X[:, 1]))  # tucked into the boots below the shaft top
     parts = []
-    p, svid, SX = C.shell(P, N, F, tunic, tu_off, W, smooth=90, min_off=tu_min, mat=M['tunic'], name='tunic', proxy=40); parts += p
+    p, svid, SX = C.shell(P, N, F, tunic, tu_off, W, smooth=45, min_off=tu_min, mat=M['tunic'], name='tunic', proxy=40); parts += p
     sv, sf = C.submesh(F, tunic)
     Ws = W[sv]
     SX = C.drape_garment(SX, sf, Ws, [([0, 1, 2, 3], .86, 1.43, 0, .18), ([5, 6, 7], .88, 1.4, 1, .09), ([8, 9, 10], .88, 1.4, -1, .09)])
@@ -89,7 +89,7 @@ def build(recipes=None, female=False, boot_top=.3, pouches=True, skirt=False, ep
     p, _, _ = C.boot_part(b, R, M['boots'], top=boot_top, ease=.012 if not skirt else .007); parts += p
     p, _, _ = C.shell(P, N, F, R['hand'], .0012, W, smooth=2, min_off=.0008, mat=M['skin'], name='hands', proxy=0, hem=0); parts += p
     cp, SX = C.collar_on(b, SX, M['collar'], h=.036); parts += cp
-    parts[0] = C.Part(SX, parts[0].F, parts[0].W, M['tunic'], 'tunic')
+    parts[0] = C.Part(SX, parts[0].F, C.torso_weights(SX, parts[0].W), M['tunic'], 'tunic')
     sel = (np.abs(SX[:, 1] - 1.045) < .05) & (arm(Ws) < .2)  # the torso only (the hanging sleeves pass the belt line)
     zc = C.axis_of(SX, sel & (np.abs(SX[:, 1] - 1.045) < .04))(1.045)[1]
     if belt:
@@ -109,7 +109,7 @@ def build(recipes=None, female=False, boot_top=.3, pouches=True, skirt=False, ep
         ep = []
         for sx in (1, -1):
             q = P[(np.abs(P[:, 0] - sx * .14) < .015) & (np.abs(P[:, 2]) < .025) & (P[:, 1] > 1.3) & (P[:, 1] < 1.5)]
-            top = (q[:, 1].max() if len(q) else 1.41) + .018  # body shoulder + the tunic's ease
+            top = (q[:, 1].max() if len(q) else 1.41) + .012  # body shoulder + the tunic's ease
             ep.append(C.rbox((sx * .14, top + .004, -.002), (.042, .004, .024), M.get('epaulet', M['brass']), P, W, 'epaulet', n=4.0))
         out['epaulets'] = C.finish_parts(ep)
     return out

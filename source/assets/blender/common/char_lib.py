@@ -556,15 +556,12 @@ def base_body(female=False):
     B = base()
     F = B['f'][B['g'] == 'body']
     used = np.isin(np.arange(len(P)), F.ravel())
-    bad = used & (np.abs(P[:, 0]) > .115) & (P[:, 1] > 1.455)  # shoulder-top vertices the arm repose left up in the air → onto the shoulder
-    if bad.any():
+    ax = np.abs(P[:, 0])
+    yt = 1.5 - .3 * (ax - .07) - .4 * np.maximum(np.abs(P[:, 2] + .01) - .05, 0)  # trapezius line: neck base → acromion
+    over = used & (ax > .07) & (P[:, 1] < 1.565) & (P[:, 1] > 1.38) & (P[:, 1] > yt) & (np.abs(P[:, 2]) < .12)
+    if over.any():  # the arm repose leaves the shoulder tops up in the air (hump under every garment) → onto the trapezius line
         P = P.copy()
-        good = used & ~bad & (np.abs(P[:, 0]) > .09) & (P[:, 1] > 1.3)
-        G = P[good]
-        for i in np.nonzero(bad)[0]:
-            d = np.hypot(G[:, 0] - P[i, 0], G[:, 2] - P[i, 2])
-            nn = d < .02
-            P[i, 1] = G[nn, 1].max() if nn.any() else G[np.argmin(d), 1]
+        P[over, 1] = yt[over] + (P[over, 1] - yt[over]) * .12
     N = vnormals(P, F)
     W18 = limit4(smooth_weights(W18, F, 2, .4))
     _BODY[k] = dict(P=P, F=F, N=N, W=W18, v=v)
@@ -1331,7 +1328,7 @@ def collar_on(b, X, mat, h=.036, below=.012, ease=.013, name='collar'):
     nk_ = (k > NECK_CUT + .02) & (k < NECK_CUT + .045) & (np.abs(P[:, 0]) < .08)
     zc = (P[nk_][:, 2].max() + P[nk_][:, 2].min()) / 2
     lv = np.linspace(NECK_CUT - below, NECK_CUT + h, 5)
-    nn = (k > NECK_CUT + .015) & (k < NECK_CUT + .04) & (np.hypot(P[:, 0], P[:, 2] - zc) < .085) & (np.hypot(P[:, 0], P[:, 2] - zc) > .035)  # the neck's own cross-section
+    nn = (k > NECK_CUT + .015) & (k < NECK_CUT + .04) & (np.hypot(P[:, 0], P[:, 2] - zc) < .074) & (np.hypot(P[:, 0], P[:, 2] - zc) > .035)  # the neck's own cross-section
     Qn = P[nn]; kn = k[nn]
     Q = np.vstack([Qn + np.outer(l - kn, [0, 1, 0]) for l in lv])  # the same cross-section at every collar level
     ring = ring_band(Q, lv, ease, (0, zc), mat, P, W, name, tilt=-.25, thick=.005, dk=.03, flare=np.linspace(.012, 0, 5))
@@ -1574,6 +1571,18 @@ def finish_parts(parts):
     return compact(join(sync_hems(parts)))
 
 
+def torso_weights(X, Wp):
+    """garment torso below the armpit follows the chest / waist only: arm-bone weight there drags a long thin fold up the
+    side seam when the arm is raised (hands up, salute) → fade it out from the armpit (y 1.3) to 1.2"""
+    W = np.array(Wp, dtype=float, copy=True)
+    a = W[:, 5:11].sum(1)
+    k = np.where(a < .5, smoothstep(1.2, 1.31, X[:, 1]), 1.0)
+    cut = W[:, 5:11] * (1 - k)[:, None]
+    W[:, 5:11] -= cut
+    W[:, 2] += cut.sum(1)
+    return W
+
+
 def sync_hems(parts):
     """a shell's '<name>_hem' strips were made from the shell as it left shell(): re-seat them on the garment's final shape
     (drape · folds · collar gather moved the openings since) → no stray hem lines floating where the opening used to be"""
@@ -1588,7 +1597,8 @@ def sync_hems(parts):
             V[:n0] = m.V
             Xn = vnormals(m.V, m.F)
             V[q.F[:, 2]] = m.V[q.F[:, 1]] - Xn[q.F[:, 1]] * hem
-            q = Part(V, q.F, q.W, q.mat, q.name)
+            Wq = np.array(q.W, copy=True); Wq[:n0] = m.W; Wq[q.F[:, 2]] = m.W[q.F[:, 1]]
+            q = Part(V, q.F, Wq, q.mat, q.name)
         out.append(q)
     return out
 
@@ -1646,6 +1656,9 @@ def run_body(name, build, recipes, lod0=16000, res=None, nodes_extra=(), variant
         for vr, ov in (variants or {}).items():  # look variants (P.vr): same geometry and ORM / normal, own base colour
             RV = {k: dict(r, **ov.get(k, {})) for k, r in RD.items()}
             vimgs[vr] = bake_set([objs[n] for n in bodies], RV, res, '%s_v%d' % (name, vr), passes=('base',), ao=imgs['ao'], spp=1 if A['fast'] else 4)
+        if res >= 1024:  # AO / roughness / normal detail of cloth reads the same from half-res maps at game distance (base colour stays full) → ~200 KB less
+            imgs['normal'].scale(res // 2, res // 2); imgs['normal'].name = name + '_nrm_half'
+            imgs['orm'].scale(res // 2, res // 2); imgs['orm'].name = name + '_orm_half'
         assign_finals(list(objs.values()), RD, imgs)
     for n in bodies:
         l1 = dup(objs[n], n + '_lod1')
@@ -1735,6 +1748,23 @@ def head_build(spec, female=False, ptris=6000, lod=0):
         zc = (Vs[rim, 2].max() + Vs[rim, 2].min()) / 2
         tq = np.clip((NECK_CUT + .045 - kq) / .05, 0, 1) ** 1.5 * .28
         Vs = Vs.copy(); Vs[:, 0] *= 1 - tq; Vs[:, 2] = zc + (Vs[:, 2] - zc) * (1 - tq)
+        # no skin shelf where the neck meets the trapezius: below the collar top the neck stays the neck's own cylinder
+        zn = .019  # neck axis (as collar_on / head_region)
+        dz = Vs[:, 2] - zn; rr_ = np.hypot(Vs[:, 0], dz); th_ = np.arctan2(dz, Vs[:, 0])
+        band = (kq > NECK_CUT + .085) & (kq < NECK_CUT + .1) & (rr_ < .08)
+        A_ = np.linspace(-np.pi, np.pi, 24, endpoint=False); Rr = np.full(24, np.nan)
+        for j, a in enumerate(A_):
+            mm = band & (np.abs((th_ - a + np.pi) % (2 * np.pi) - np.pi) < .15)
+            if mm.any():
+                Rr[j] = np.median(rr_[mm])
+        ok = ~np.isnan(Rr)
+        if ok.sum() > 6:
+            Rr = np.interp(np.arange(24), np.nonzero(ok)[0], Rr[ok], period=24)
+            Rt = np.interp(th_, A_, Rr, period=2 * np.pi)
+            w = smoothstep(NECK_CUT + .095, NECK_CUT + .08, kq) * (rr_ > Rt) * (rr_ < .1)
+            rn_ = rr_ + (Rt - rr_) * w
+            if os.environ.get("A5DBG"): print("neckclamp", round(zn, 3), np.round(Rr, 3).tolist(), int((w > 0).sum()))
+            Vs[:, 0] = rn_ * np.cos(th_); Vs[:, 2] = zn + rn_ * np.sin(th_)
     Fs = pr['F']
     lps = [np.array(l) for l in boundary(Fs)]  # the neck's open bottom edge → one clean, level ring under the collar
     if lps:
@@ -2093,7 +2123,12 @@ def hair_build(V, Fs, nskin, lm, style, name='hair'):
     if S.get('flare'):
         th += S['flare'] * np.clip((ey - .02 - X[:, 1]), 0, None)
     # hairline distance (graph-free: height above the line, scaled) → edge factor; thickness fades to ~1 mm at the edge
-    e = np.clip((dv[vids] + .002) / .014, 0, 1)
+    rng = np.random.default_rng(int(abs(X[:, 0].sum()) * 1e4) % 9973)
+    def field(Q, f, k=4):  # smooth random field ≈ ±1 (sum of random plane waves)
+        d = rng.normal(size=(k, 3)); d /= np.linalg.norm(d, axis=1)[:, None]; ph = rng.uniform(0, 6.28, k)
+        return np.sin(Q @ d.T * f + ph).sum(1) / np.sqrt(k / 2)
+    e = np.clip((dv[vids] + .002 + .006 * field(X, 230)) / .014, 0, 1)  # broken hairline (tufts and gaps, not a drawn line)
+    th = th * (1 + .35 * np.clip(field(X, 75), -1.5, 1.5) * np.clip(th / .006, 0, 1))  # clumps: lumpy, not a moulded cap
     th = .0012 + (th - .0012) * (e ** .6)
     H = X + N * th[:, None]
     if S.get('curl'):
@@ -2103,6 +2138,13 @@ def hair_build(V, Fs, nskin, lm, style, name='hair'):
     bl = np.unique(np.concatenate([np.array(l) for l in lps])) if lps else np.zeros(0, int)
     mv = np.ones(len(H), bool); mv[bl] = False
     H = laplace(H, F, movable=mv, it=6, lam=.5, mu=-.53)
+    if S['top'] >= .007:  # loose outer strand shell: alpha-tested strands over the body of the hair → broken, see-through silhouette
+        n = len(H)
+        Nh = vnormals(H, F)
+        fz = (.003 + .004 * top) * (1 + .5 * np.abs(field(X, 140))) * np.clip(e * 1.5, 0, 1)
+        H = np.concatenate([H, H + Nh * fz[:, None]])
+        F = np.concatenate([F, F + n])
+        e = np.concatenate([e, e * .7])
     W = np.zeros((len(H), 18)); W[:, 4] = 1
     p = Part(H, F, W, 0, name)
     p.extra = dict(e=e)
@@ -2504,6 +2546,7 @@ def run_heads(fname, heads, extras=(), hair_res=1024):
         im['normal'].scale(512, 512)
         im['orm'].scale(256, 256)
     # LOD1: own (coarser) proxy topology, UVs transferred from LOD0, same materials
+    l1uv = {}
     for sp, ob, part, lm in built:
         hid = sp['id']
         p1, M1, lm1, _, _ = head_full(sp, lod=1)
@@ -2513,7 +2556,14 @@ def run_heads(fname, heads, extras=(), hair_res=1024):
             cls = HEAD_OUT[n].split('_')[0]
             mats.append(next((m for m in ob.data.materials if m.name.startswith(HEAD_OUT[n])), ob.data.materials[0]))
         o1 = make_obj('head_' + hid + '_lod1', p1, mats)
-        transfer_uv(o1, ob)
+        nl = len(o1.data.loops)
+        if nl in l1uv:  # one UV layout for every LOD1 head (same proxy topology) → identical vertex splits → shared morphs
+            if not o1.data.uv_layers:
+                o1.data.uv_layers.new(name='UVMap')
+            o1.data.uv_layers[0].data.foreach_set('uv', l1uv[nl])
+        else:
+            transfer_uv(o1, ob)
+            l1uv[nl] = np.zeros(nl * 2, np.float32); o1.data.uv_layers[0].data.foreach_get('uv', l1uv[nl])
         bind(o1, ar)
         M1 = share_morphs(sp, p1, M1, 1)
         add_keys(o1, p1, M1)
