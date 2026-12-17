@@ -239,14 +239,14 @@ def paint(T):
     LEv = 10 - .66 * ax; TEv = np.array([te(v) for v in np.linspace(0, 26, 261)], np.float32)[np.clip((ax * 10).astype(int), 0, 260)]
     u = (LEv - z) / np.maximum(LEv - TEv, .1)
     # base: dark blue-grey RAM coat with large tonal patches (re-coated panels), slightly lighter top, worn LE
-    col = hexc('3c4044'); col2 = hexc('34383c'); col3 = hexc('44494d')
+    col = hexc('33373b'); col2 = hexc('2c3034'); col3 = hexc('3b4044')                 # B-2-like RAM grey (dark, low sheen)
     c = np.tile(col, (n, 1))
     pat = cellhash(P * np.array([1, 0, 1], np.float32) + np.stack([u * 7, 0 * u, ax * .3], 1).astype(np.float32), 1.6, 3)
     c = mix(c, np.tile(col2, (n, 1)), sstep(.6, .62, pat) * .9)
     c = mix(c, np.tile(col3, (n, 1)), sstep(.85, .87, pat) * .8)
     c = c * (1 + (fbm(P, .25, 3, seed=2) - .5)[:, None] * .12 + (nz - .5)[:, None] * .05)
     c = mix(c, c * .8, (y < 0) * .3)
-    base[sk] = c[sk]; rough[sk] = (.5 + .12 * fbm(P, .8, 3, seed=6))[sk]
+    base[sk] = c[sk]; rough[sk] = (.66 + .1 * fbm(P, .8, 3, seed=6))[sk]
     # seams: lines parallel to LE and TE segments, sawtooth access panels, tape strips around edges
     q1 = z + .66 * ax                                                        # const along LE-parallel lines
     sl = np.zeros(n, np.float32)
