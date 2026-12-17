@@ -1,0 +1,80 @@
+{
+ "note": "ED.nka (mod_tkwair.js:631): hub / th / gun / rk + damage smoke [0,1.8,-2]. 'hub' spins about +Y (children blade0..4), 'tailrotor' about +X, 'turret' (chin gun) may yaw about +Y. CN livery: tex/tkw/livery_cn.webp (same UVs).",
+ "nodes": [
+  "nka",
+  "body",
+  "hub",
+  "hub_mesh",
+  "blade0",
+  "blade0_mesh",
+  "blade1",
+  "blade1_mesh",
+  "blade2",
+  "blade2_mesh",
+  "blade3",
+  "blade3_mesh",
+  "blade4",
+  "blade4_mesh",
+  "tailrotor",
+  "tailrotor_mesh",
+  "turret",
+  "turret_mesh"
+ ],
+ "empties": {
+  "pt_hub": {
+   "v": [
+    0,
+    2.78,
+    0.5
+   ],
+   "src": "source/mod_tkwair.js:631 ED.nka.hub"
+  },
+  "pt_th": {
+   "v": [
+    -0.22,
+    2.7,
+    -10.1
+   ],
+   "src": "source/mod_tkwair.js:631 ED.nka.th"
+  },
+  "pt_gun": {
+   "v": [
+    0,
+    -0.08,
+    8
+   ],
+   "src": "source/mod_tkwair.js:631 ED.nka.gun"
+  },
+  "pt_rk_l": {
+   "v": [
+    2.2,
+    -0.02,
+    1.6
+   ],
+   "src": "source/mod_tkwair.js:631 ED.nka.rk[0]"
+  },
+  "pt_rk_r": {
+   "v": [
+    -2.2,
+    -0.02,
+    1.6
+   ],
+   "src": "source/mod_tkwair.js:631 ED.nka.rk[1]"
+  },
+  "pt_smoke": {
+   "v": [
+    0,
+    1.8,
+    -2
+   ],
+   "src": "source/mod_tkwair.js damage smoke [0,1.8,-2]"
+  }
+ },
+ "extra": [
+  "pt_exh_l",
+  "pt_exh_r",
+  "pt_nav_l",
+  "pt_nav_r",
+  "pt_nav_tail"
+ ]
+}

@@ -1,0 +1,19 @@
+{
+ "note": "TKW perimeter kit: one node per placeable piece (P12 mod_tkwmap.js KIT: post panel torn gate barrier); barrier_arm pivot = hinge [-3.75, 1.015, 0]",
+ "nodes": [
+  "base_fence",
+  "panel",
+  "panel_mesh",
+  "post",
+  "post_mesh",
+  "torn",
+  "torn_mesh",
+  "gate",
+  "gate_mesh",
+  "barrier",
+  "barrier_mesh",
+  "barrier_arm",
+  "barrier_arm_mesh"
+ ],
+ "empties": {}
+}

@@ -1,0 +1,12 @@
+{
+ "note": "gear on bone 4 (head): origin = J[4] (0,1.57,.005) bind pose; no gameplay sockets. nvg = flip-down EMPTY (+2.3 rad about local +X deploys)",
+ "nodes": [
+  "gear_helmet_hc",
+  "body",
+  "nvg",
+  "nvg_mesh",
+  "gear_helmet_hc_lod0",
+  "gear_helmet_hc_lod1"
+ ],
+ "empties": {}
+}

@@ -1,5 +1,5 @@
 // 온라인 (1.07 · 1단계 = 로비 + 스토리 1 같이 · 1.08 · 2단계 = 스토리 2) 검증 — 방장 H + 손님 G1 · G2 (각자 다른 브라우저 문맥) · 로컬 PeerJS 신호 서버
-//   SKW_SIG=<peer 를 설치한 폴더 (저장소 밖)> NODE_PATH=<playwright> [NET_RELAY=1] node verify_online.js [solo | p3 | s2 | s3 | s4 | s5 | relay] (인자 없으면 전부 · NET_RELAY=1 = 모든 손님이 신호 서버 우회로)
+//   SKW_SIG=<peer 를 설치한 폴더 (저장소 밖)> NODE_PATH=<playwright> [NET_RELAY=1] node verify_online.js [solo | p3 | s2 | s3 | s4 | s5 | relay | mq] (mq: SKW_MQ=<aedes · ws 폴더> — source/mqsrv.js) (인자 없으면 전부 · NET_RELAY=1 = 모든 손님이 신호 서버 우회로)
 //   신호 서버 준비 (한 번): mkdir -p /tmp/skw-sig && cd /tmp/skw-sig && npm init -y && npm i peer@1.0.2 express
 // solo: 혼자 하는 캠페인은 연결을 하나도 만들지 않음 (WebSocket · RTCPeerConnection 0 · G.net 'off' · #nl 숨김 · G.coop.on false)
 // p3:   방 만들기 · 참가 · 버전 다른 손님 거절 · 시작(보통 · 같은 그래픽 등급) · 대사 줄 막기(손님 ≤ 방장) · 건너뛰기는 방장만 ·
@@ -19,6 +19,8 @@ const { ExpressPeerServer } = require(SIG + '/node_modules/peer'), express = req
 const FLAGS = require('./flags3').NET_FLAGS; // 엔진 3 SwiftShader 플래그 + 같은 기계 WebRTC (SKW_BACKEND=gl → WebGL2)
 const STEP = `{const dt=.05;G.time+=dt;G.dt=dt;G.frame++;G.lights.length=0;for(const m of G.order)m.update&&m.update(dt);G.mods.people&&G.mods.people.prepare&&G.mods.people.prepare();G.mods.coop&&G.mods.coop.prepare&&G.mods.coop.prepare();G.mods.lobby&&G.mods.lobby.prepare&&G.mods.lobby.prepare();}`;
 const only = process.argv.slice(2).filter(a => !a.startsWith('--')), want = k => !only.length || only.includes(k);
+const OLDNET = f => require('child_process').execSync('git show 0d648b0:source/' + f, { cwd: __dirname, maxBuffer: 1 << 24 }).toString();// 2.12.4 mq: 옛 게임 (SKW 2.12.3 · TKW 1.01 = 1.0.3 으로 나간 커밋) 의 그 파일 — 옛 게임과 함께 되는지
+const ADLY = n => `(()=>{const W=window.WebSocket;let q=Promise.resolve();window.__dlyA=${n};window.WebSocket=class extends W{set onmessage(f){super.onmessage=f&&(e=>{if(window.__dlyA>0&&typeof e.data==='string'&&e.data.indexOf('"type":"ANSWER"')>=0){__dlyA--;q=q.then(()=>new Promise(r=>setTimeout(r,5000))).then(()=>f.call(this,e));}else q=q.then(()=>f.call(this,e));});}get onmessage(){return super.onmessage;}};})()`;// 2.12.4 mq: 신호 소켓으로 온 ANSWER 처음 n 통을 5초 늦춤 (받은 차례는 그대로 — 느린 인터넷)
 const RLY = process.env.NET_RELAY === '1';// 2.12.3: NET_RELAY=1 → 모든 페이지에 ?netp2p=0 (직접 연결이 안 열림 → 모두 신호 서버 우회 · 같은 검사를 그대로)
 const SPY = seed => `(()=>{let s=${seed};const nx=()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};Math.random=nx;
   window.__n={ws:0,pc:0,dc:0,big:0,tx:0,wm:0,rf:0};const W=window.WebSocket;window.WebSocket=class extends W{constructor(...a){super(...a);__n.ws++;}};
@@ -82,11 +84,12 @@ const SLOTS_T = () => {// 칸 규칙: 진짜 바닥 줍기 (drops.add → grab) 
   const PORT = await require('./srv.js')();
   const b = await chromium.launch({ args: FLAGS });
   const pages = [];
-  const open = async (q = '', seed = 1, sig = true) => {
+  const open = async (q = '', seed = 1, sig = true, x = {}) => {// x: {old: 옛 2.12.3 mod_net 으로 (OLDNET) · init: 페이지 앞에 넣을 글}
     const c = await b.newContext({ viewport: { width: 1280, height: 720 } }), p = await c.newPage(); p.logs = [];
     p.on('console', m => m.type() === 'error' && p.logs.push(m.text())); p.on('pageerror', e => p.logs.push('PE ' + e.message));
-    await p.addInitScript(SPY(seed));
-    await p.goto(`http://localhost:${PORT}/source/dev.html?step&desktop&q=LOW&mods=all${/lang=/.test(q) ? '' : '&lang=ko'}${sig ? `&netsig=ws://127.0.0.1:${SP}/peerjs&netice=none` : ''}${q}${RLY && sig && !/netp2p=/.test(q) ? '&netp2p=0' : ''}${pages.length ? '&noassets=1' : ''}`); // 엔진 3: 구간의 첫 페이지 (열린 페이지 없음) 만 Blender 모델 · 나머지는 ?noassets=1
+    if (x.old) await p.route('**/source/mod_net.js', r => r.fulfill({ status: 200, contentType: 'text/javascript; charset=utf-8', body: OLDNET('mod_net.js') }));
+    await p.addInitScript(SPY(seed)); x.init && await p.addInitScript(x.init);
+    await p.goto(`http://localhost:${PORT}/source/dev.html?step&desktop&q=LOW&mods=all${/lang=/.test(q) ? '' : '&lang=ko'}${sig ? `&netsig=ws://127.0.0.1:${SP}/peerjs&netice=none` : ''}${q}${RLY && sig && !/netp2p=/.test(q) ? '&netp2p=0' : ''}${pages.length ? '&noassets=1' : ''}`); // 엔진 3: 구간의 첫 페이지만 Blender 모델 · 나머지는 ?noassets=1
     await p.waitForFunction(() => window.G && (G.ready || G.dead), null, { timeout: 180000 });
     await p.evaluate('window.__st=()=>' + STEP);
     process.env.SKW_DBG && await p.evaluate(() => { const bad = v => typeof v === 'number' ? !Number.isFinite(v) : v && typeof v === 'object' ? Object.values(v).some(bad) : false;
@@ -1437,9 +1440,9 @@ const SLOTS_T = () => {// 칸 규칙: 진짜 바닥 줍기 (drops.add → grab) 
     // 실패 까닭 ① 신호 서버에 닿지 않음 (E 한국어 · E2 영어)
     await joinUI(E, 'ABCDEF'); await joinUI(E2, 'ABCDEF');
     const et = await until(async () => { const t = await nl(E); return /신호 서버에 닿지 않습니다/.test(t) && t; }, 15000);
-    say(!!et && /다른 인터넷\(휴대폰 핫스팟 등\)/.test(et) && /SIG✗ ANS– P2P– RLY– · host 0 · srflx 0 · relay 0/.test(et) && (await ev(E, () => G.net.state)) === 'off', 'relay 실패 ① 신호 서버 없음 → 알림 · 진단 줄 SIG✗ ' + (et || await nl(E)).slice(0, 220));
+    say(!!et && /다른 인터넷\(휴대폰 핫스팟 등\)/.test(et) && /SIG pj✗ mq– ANS– P2P– RLY– · host 0 · srflx 0 · relay 0/.test(et) && (await ev(E, () => G.net.state)) === 'off', 'relay 실패 ① 신호 서버 없음 → 알림 · 진단 줄 SIG✗ ' + (et || await nl(E)).slice(0, 220));
     const et2 = await until(async () => { const t = await nl(E2); return /signaling server/.test(t) && t; }, 15000);
-    say(!!et2 && /Can't reach the signaling server/.test(et2) && /school or office network/.test(et2) && /SIG✗ ANS– P2P– RLY– · host 0 · srflx 0 · relay 0/.test(et2) && !/[가-힣]/.test(et2), 'relay 실패 ① 영어 · 한글 없음 ' + (et2 || await nl(E2)).slice(0, 220));
+    say(!!et2 && /Can't reach the signaling server/.test(et2) && /school or office network/.test(et2) && /SIG pj✗ mq– ANS– P2P– RLY– · host 0 · srflx 0 · relay 0/.test(et2) && !/[가-힣]/.test(et2), 'relay 실패 ① 영어 · 한글 없음 ' + (et2 || await nl(E2)).slice(0, 220));
     const ee = [...await errs(E), ...await errs(E2)].filter(s => !/WebSocket connection to|ERR_CONNECTION_REFUSED/.test(s));
     say(!ee.length, 'relay 실패 ① 페이지 오류 없음 ' + ee.slice(0, 3).join(' | '));
     await shut(E, E2);
@@ -1449,9 +1452,9 @@ const SLOTS_T = () => {// 칸 규칙: 진짜 바닥 줍기 (drops.add → grab) 
     const tf = Date.now(); await joinUI(F, code); await joinUI(F2, code); await joinUI(N, 'ABCDEF');
     const ft = await until(async () => { const t = await Promise.all([F, F2, N].map(nl)); return /모두 실패했습니다/.test(t[0]) && /relay connection failed/.test(t[1]) && /not answering/.test(t[2]) && t; }, 50000), fs = (Date.now() - tf) / 1000;
     const [f1, f2, f3] = ft || await Promise.all([F, F2, N].map(nl));
-    say(!!ft && /직접 연결과 우회 연결 모두 실패했습니다/.test(f1) && /휴대폰 핫스팟/.test(f1) && /SIG✓ ANS✓ P2P✗ RLY– · host 0 · srflx 0 · relay 0/.test(f1) && fs > 28 && fs < 45, `relay 실패 ② 직접 · 우회 모두 막힘 → 알림 · 진단 줄 (${fs.toFixed(1)}초) ` + f1.slice(0, 240));
-    say(/Both the direct and the relay connection failed/.test(f2) && /phone hotspot/.test(f2) && /SIG✓ ANS✓ P2P✗ RLY– · host 0 · srflx 0 · relay 0/.test(f2) && !/[가-힣]/.test(f2), 'relay 실패 ② 영어 · 한글 없음 ' + f2.slice(0, 240));
-    say(/The host's game is not answering/.test(f3) && /still has the game open/.test(f3) && /SIG✓ ANS✗ P2P– RLY– · host 0 · srflx 0 · relay 0/.test(f3) && !/[가-힣]/.test(f3), 'relay 실패 ③ 대답 없는 신호 서버 → 방장 게임이 응답하지 않음 · 영어 · ANS✗ ' + f3.slice(0, 240));
+    say(!!ft && /직접 연결과 우회 연결 모두 실패했습니다/.test(f1) && /휴대폰 핫스팟/.test(f1) && /SIG pj✓ mq– ANS✓\(pj\) P2P✗ RLY– · host 0 · srflx 0 · relay 0/.test(f1) && fs > 28 && fs < 45, `relay 실패 ② 직접 · 우회 모두 막힘 → 알림 · 진단 줄 (${fs.toFixed(1)}초) ` + f1.slice(0, 240));
+    say(/Both the direct and the relay connection failed/.test(f2) && /phone hotspot/.test(f2) && /SIG pj✓ mq– ANS✓\(pj\) P2P✗ RLY– · host 0 · srflx 0 · relay 0/.test(f2) && !/[가-힣]/.test(f2), 'relay 실패 ② 영어 · 한글 없음 ' + f2.slice(0, 240));
+    say(/The host's game is not answering/.test(f3) && /still has the game open/.test(f3) && /SIG pj✓ mq– ANS✗ P2P– RLY– · host 0 · srflx 0 · relay 0/.test(f3) && !/[가-힣]/.test(f3), 'relay 실패 ③ 대답 없는 신호 서버 → 방장 게임이 응답하지 않음 · 영어 · ANS✗ ' + f3.slice(0, 240));
     const r1 = await until(async () => { const r = await rost(); return r === '알파:ok' && r; }, 5000);
     say(!!r1 && (await ev(H, () => G.net.peers().length)) === 0, 'relay 실패한 손님은 방장 참가자에서 빠짐 ' + (r1 || await rost()));
     const fe = [...await errs(F), ...await errs(F2), ...await errs(N)];
@@ -1465,7 +1468,7 @@ const SLOTS_T = () => {// 칸 규칙: 진짜 바닥 줍기 (drops.add → grab) 
     const rb = await until(async () => { const r = await all(RO); return r.every(x => x === '알파:ok,브라보:ok,찰리:ok:rl') && r; }, 30000), bs = (Date.now() - tb) / 1000;
     say(!!ra && !!rb && bs > 6 && bs < 16, `relay 참가: A 직접 · B 우회 (B ${bs.toFixed(1)}초 = 직접 연결을 7초 기다린 뒤) ` + JSON.stringify(rb || await all(RO)));
     const dg = await all(() => [G.net.mode, G.net.dline()]), hp = await ev(H, () => G.net.peers().map(p => p.pid + ':' + (p.rl ? 'rl' : 'p2p') + ':' + p.open).join());
-    say(dg[0][0] === '' && dg[1][0] === 'p2p' && /^SIG✓ ANS✓ P2P✓ RLY– · host [1-9]/.test(dg[1][1]) && dg[2][0] === 'relay' && dg[2][1] === 'SIG✓ ANS✓ P2P✗ RLY✓ · host 0 · srflx 0 · relay 0' && hp === '1:p2p:1,2:rl:1', 'relay 진단: A 직접 · B 우회 · 방장 peers ' + JSON.stringify([dg, hp]));
+    say(dg[0][0] === '' && dg[1][0] === 'p2p' && /^SIG pj✓ mq– ANS✓\(pj\) P2P✓ RLY– · host [1-9]/.test(dg[1][1]) && dg[2][0] === 'relay' && dg[2][1] === 'SIG pj✓ mq– ANS✓(pj) P2P✗ RLY✓ · host 0 · srflx 0 · relay 0' && hp === '1:p2p:1,2:rl:1', 'relay 진단: A 직접 · B 우회 · 방장 peers ' + JSON.stringify([dg, hp]));
     await until(async () => (await all(() => G.lobby.scr === 'room' && document.querySelectorAll('#nl li').length === 3)).every(Boolean), 5000);
     const tg = await all(() => [...document.querySelectorAll('#nl li')].map(l => l.innerText.replace(/\s+/g, ' ').trim()));
     const one = (L, re, who) => { const m = L.filter(s => re.test(s)); return m.length === 1 && who.test(m[0]); };
@@ -1518,7 +1521,7 @@ const SLOTS_T = () => {// 칸 규칙: 진짜 바닥 줍기 (drops.add → grab) 
     const lj = await until(() => ev(D, () => G.fps.on && G.coop.play && G.net.mode === 'relay' && G.net.dline()), 40000, 4);
     let di = []; for (let i = 0; i < 60; i++) { di = await ids([H, D]); if (di[0] && di[0] === di[1]) break; await round(2); await sleep(30); }
     const hp2 = await ev(H, () => G.net.peers().map(p => p.pid + ':' + (p.rl ? 'rl' : 'p2p')).join());
-    say(!!lb && !!lj && /^SIG✓ ANS✓ P2P✗ RLY✓/.test(lj) && !!di[0] && di[0] === di[1] && hp2 === '1:p2p,2:rl,3:rl', 'relay 늦게 참가 (우회): 참가 요청 → 들어오게 하기 → 지금 전투 · 같은 적 ' + JSON.stringify([lj, di, hp2]));
+    say(!!lb && !!lj && /^SIG pj✓ mq– ANS✓\(pj\) P2P✗ RLY✓/.test(lj) && !!di[0] && di[0] === di[1] && hp2 === '1:p2p,2:rl,3:rl', 'relay 늦게 참가 (우회): 참가 요청 → 들어오게 하기 → 지금 전투 · 같은 적 ' + JSON.stringify([lj, di, hp2]));
     const nn = await all(() => [__n.big, __n.wm, __n.rf, __n.dc, G.net.D.wsMax]);
     say(nn.every(x => x[0] === 0 && x[1] <= 4096 && x[4] <= 4096) && nn[0][2] > 0 && nn[2][2] > 0 && nn[3][2] > 0 && nn[1][2] === 0, 'relay 신호 소켓 한 통 ≤ 4 KB · 속 메시지 ≤ 1100 B · 직접 손님 A 는 우회 0 [big · 소켓 최대 · 우회 통 · 메시지 최대 · D.wsMax] ' + JSON.stringify(nn));
     // 우회 손님 D 가 말없이 사라짐 (앱이 죽음 · pagehide 없음): 4초 뒤 '연결 끊김' → D 에게는 사진을 보내지 않음 (공개 신호 서버를 아낌) · B 는 그대로
@@ -1537,10 +1540,82 @@ const SLOTS_T = () => {// 칸 규칙: 진짜 바닥 줍기 (drops.add → grab) 
     say(!!hc, 'relay 방장이 닫음 → A (직접) · B (우회) 모두 알림 ' + JSON.stringify(hc && hc.map(t => t.split('\n').slice(0, 2).join(' / '))));
     LL = [C]; while (Date.now() - tc < 5000) await round(2); await joinUI(C, code, true);// 방장 소켓이 서버에서 사라진 뒤
     const cn = await until(async () => { const t = await nl(C); return /방을 찾을 수 없습니다/.test(t) && t; }, 15000);
-    say(!!cn && /SIG✓ ANS– P2P– RLY– · host 0/.test(cn), 'relay 사라진 방 → 방을 찾을 수 없습니다 · 진단 줄 ' + (cn || await nl(C)).slice(0, 160));
+    say(!!cn && /SIG pj✓ mq– ANS– P2P– RLY– · host 0/.test(cn), 'relay 사라진 방 → 방을 찾을 수 없습니다 · 진단 줄 ' + (cn || await nl(C)).slice(0, 160));
     const be2 = await nl(B); say(!/[가-힣]/.test(be2), 'relay 영어 알림: 한글 없음 ' + be2.slice(0, 120));
     for (const p of [H, A, B, C]) { const e = await errs(p); say(!e.length, 'relay 오류 없음 ' + e.slice(0, 3).join(' | ')); }
     for (const p of pages) await p.context().close(); pages.length = 0;
+  }
+  if (want('mq')) {// 2.12.4 신호 길 여럿 ('방장 게임이 응답하지 않아요' 고침): 로컬 MQTT 중개 서버 (SKW_MQ) · PeerJS 가 방장에게 아무것도 전하지 않음 → MQTT 로 참가 · MQTT 없음 → PeerJS 그대로 · 좀비 방장 소켓 → 자기 확인 · 같은 제안 → 손님 하나 · 옛 게임 (2.12.3) 과 함께 · MQTT 우회 · 방장 신호 길 한 줄 (한국어 · 영어)
+    let MQ = null, MQ2 = null;
+    try { MQ = await require('./mqsrv.js')(process.env.SKW_MQ); MQ2 = await require('./mqsrv.js')(process.env.SKW_MQ); } catch (e) { say(false, 'mq 로컬 MQTT 중개 서버 (SKW_MQ=<aedes · ws 폴더>) ' + e.message); }
+    if (MQ && MQ2) {
+      const M = `&netmq=${MQ.url}&netp2p=1`, dp = await new Promise(r => { const s = http.createServer().listen(0, '127.0.0.1', () => { const q = s.address().port; s.close(() => r(q)); }); });// dp: 닫힌 포트 = MQTT 중개 서버에 닿지 않음
+      const MD = `&netmq=ws://127.0.0.1:${dp}/mqtt&netp2p=1`;
+      let LL = [];
+      const round = async (n = 1) => { for (const p of LL) await step(p, n); await sleep(30); };
+      const until = async (f, ms) => { const e = Date.now() + ms; for (;;) { const v = await f(); if (v) return v; if (Date.now() > e) return null; await round(); } };
+      const nl = p => ev(p, () => document.getElementById('nl').innerText.replace(/\n+/g, ' / '));
+      const joinUI = async (p, c) => { await p.click('#ov .mt'); await p.click('#nl [data-a=join]'); await p.fill('#nl input', c); await p.click('#nl [data-a=go]'); };
+      const mkUI = async p => { await p.click('#ov .mt'); await p.click('#nl [data-a=create]'); return until(() => ev(p, () => G.net.state === 'room' && G.lobby.scr === 'room' && G.net.code), 10000); };
+      const RO = () => (G.net.room.roster || []).map(x => x.cs + ':' + x.st + (x.rl ? ':rl' : '')).join(',');
+      const inRoom = (p, n) => until(() => ev(p, n => G.net.state === 'room' && (G.net.room.roster || []).length === n && G.net.dline(), n), 35000);
+      const shut = async (...L) => { for (const p of L) { LL = LL.filter(q => q !== p); const i = pages.indexOf(p); i >= 0 && pages.splice(i, 1); try { await p.context().close(); } catch (e) { } } };
+      const dg = p => ev(p, () => G.net.diag());
+      const ok = async (L, tag) => { for (const p of L) { const e = (await errs(p)).filter(s => !/WebSocket connection to|ERR_CONNECTION_REFUSED|net::ERR/.test(s)); say(!e.length, tag + ' 오류 없음 ' + e.slice(0, 3).join(' | ')); } };
+      // (a) PeerJS 서버는 방장 소켓에 OFFER 를 넘기지만 방장 게임에 닿지 않음 (?netbh=pj — 소켓은 열린 채 · EXPIRE 없음 = 실제 신고 'SIG✓ ANS✗') → 손님은 MQTT 로 참가 (한국어 A · 영어 A2)
+      const H = await open(M + '&netbh=pj', 91), A = await open(M, 92), A2 = await open(M + '&lang=en', 93); LL = [H, A, A2];
+      const code = await mkUI(H);
+      const ta = Date.now(); await joinUI(A, code); const ja = await inRoom(A, 2), sa = (Date.now() - ta) / 1000;
+      await joinUI(A2, code); const ja2 = await inRoom(A2, 3);
+      const hd = await dg(H), a2t = await nl(A2);
+      say(!!ja && /^SIG pj✓ mq✓ ANS✓\(mq\) P2P✓ RLY–/.test(ja) && sa < 10 && !!ja2 && /ANS✓\(mq\)/.test(ja2) && hd.oin === 2 && (await ev(H, RO)) === '알파:ok,브라보:ok,찰리:ok', `mq (a) PeerJS 가 방장에게 아무것도 전하지 않음 → MQTT 로 참가 (A ${sa.toFixed(1)}초 · 영어 A2) · 방장 in ${hd.oin} ` + JSON.stringify([ja, ja2]));
+      say(!/[가-힣]/.test(a2t) && /Waiting for the host/.test(a2t), 'mq (a) 영어 방 화면 한글 없음 ' + a2t.slice(0, 140));
+      const hl = await ev(H, () => / · in 2$/.test(G.net.dline()) && document.querySelector('#nl p.hs').style.display === 'none');
+      say(hl, 'mq (a) 방장 진단 줄 끝 in 2 (받은 제안) · 신호 길 한 줄 숨김 ' + await ev(H, () => G.net.dline()));
+      // (d) 같은 제안: 손님 D 가 처음 ANSWER 를 버림 → 4초 뒤 같은 제안 (같은 연결 번호) → 방장은 저장한 답을 다시 · 손님은 하나 · RTCPeerConnection 하나
+      const D = await open(M, 94); LL = [H, A, A2, D]; await ev(D, () => G.net.T.drop('ANSWER', 1));
+      const pc0 = await ev(H, () => __n.pc), td = Date.now(); await joinUI(D, code); const jd = await inRoom(D, 4), sd = (Date.now() - td) / 1000;
+      const [hd2, dd2, pc1] = [await dg(H), await dg(D), await ev(H, () => __n.pc)];
+      say(!!jd && sd > 3.5 && sd < 12 && dd2.ors >= 1 && hd2.odup >= 1 && hd2.oin === 3 && pc1 - pc0 === 1 && (await ev(H, () => G.net.peers().length)) === 3, `mq (d) 같은 제안 다시 → 저장한 답 · 손님 하나 (${sd.toFixed(1)}초 · 손님 ors ${dd2.ors} · 방장 odup ${hd2.odup} · in ${hd2.oin} · 새 pc ${pc1 - pc0})`);
+      await ok([H, A, A2, D], 'mq (a)(d)'); await shut(H, A, A2, D);
+      // (b) MQTT 중개 서버에 닿지 않음 → PeerJS 그대로 · (c) 방장 PeerJS 소켓이 좀비 (서버는 넘기는데 방장에게 안 옴) → 자기 확인이 잡아 다시 연결 → 다음 손님 참가
+      const H2 = await open(MD, 95), B = await open(MD, 96); LL = [H2, B];
+      const code2 = await mkUI(H2); await joinUI(B, code2); const jb = await inRoom(B, 2);
+      say(!!jb && /^SIG pj✓ mq✗ ANS✓\(pj\) P2P✓ RLY–/.test(jb), 'mq (b) MQTT 없음 → PeerJS 로 참가 ' + jb);
+      const sp = await until(() => ev(H2, () => { const h = G.net.diag().hs; return h && h[0].sp >= 0 ? 'sp' + h[0].sp : ''; }), 15000);
+      await ev(H2, () => G.net.T.zombie('pj'));
+      const C = await open(MD, 97); LL = [H2, B, C];
+      const tc = Date.now(); await joinUI(C, code2); const jc = await inRoom(C, 3), sc = (Date.now() - tc) / 1000, hc = await dg(H2), cc = await dg(C);
+      say(!!sp && !!jc && sc < 25 && hc.rd >= 1 && hc.spm >= 1 && cc.ors >= 1, `mq (c) 좀비 방장 소켓 → 자기 확인 놓침 → 다시 연결 → 손님 C 참가 (${sc.toFixed(1)}초 · 방장 rd ${hc.rd} · spm ${hc.spm} · C ors ${cc.ors}) ` + JSON.stringify(hc.hs));
+      // (e) 옛 게임 (2.12.3 mod_net): 옛 손님 O → 새 방장 H2 · 새 손님 N1 → 옛 방장 OH · 새 손님 N2 (답이 5초 늦음 → 다시 보낸 제안을 옛 방장은 '다시 참가' 로 봄 → 다른 답 → 새 연결 번호로 한 번 더)
+      const O = await open('&netp2p=1', 98, true, { old: 1 }); LL = [H2, B, C, O];
+      await joinUI(O, code2); const jo = await inRoom(O, 4);
+      say(!!jo && /^SIG✓ ANS✓ P2P✓/.test(jo), 'mq (e) 옛 손님 (2.12.3) → 새 방장 ' + jo);
+      await ok([H2, B, C, O], 'mq (b)(c)(e)'); await shut(H2, B, C, O);
+      const OH = await open('&netp2p=1', 99, true, { old: 1 }), N1 = await open(M, 100), N2 = await open('&netmq=none&netp2p=1', 101, true, { init: ADLY(2) }); LL = [OH, N1, N2];
+      const code3 = await mkUI(OH); await joinUI(N1, code3); const jn1 = await inRoom(N1, 2);
+      const t2 = Date.now(); await joinUI(N2, code3); const jn2 = await inRoom(N2, 3), s2 = (Date.now() - t2) / 1000, n2 = await dg(N2);
+      say(!!jn1 && /^SIG pj✓ mq✓ ANS✓\(pj\) P2P✓/.test(jn1) && !!jn2 && n2.heal === 1 && n2.ors >= 1 && (await ev(OH, RO)) === '알파:ok,브라보:ok,찰리:ok', `mq (e) 새 손님 → 옛 방장 (N1) · 늦은 답 → 옛 방장의 다른 답 → 새 연결로 한 번 더 (N2 ${s2.toFixed(1)}초 · heal ${n2.heal} · ors ${n2.ors}) ` + JSON.stringify([jn1, jn2]));
+      await ok([OH, N1, N2], 'mq (e) 옛 방장'); await shut(OH, N1, N2);
+      // (g) MQTT 로만 우회 (PeerJS 없음 · 손님 직접 연결 막힘): 참가 · ctl (핑) · 사진 · 한 통 ≤ 4 KB
+      const RH = await open(`&netmq=${MQ.url}&netpj=0&netp2p=1`, 102), RG = await open(`&netmq=${MQ.url}&netpj=0&netp2p=0&lang=en`, 103); LL = [RH, RG];
+      const code4 = await mkUI(RH); const tg = Date.now(); await joinUI(RG, code4); const jg = await inRoom(RG, 2), sg = (Date.now() - tg) / 1000;
+      await ev(RG, () => { window.__sb = 0; G.net.onSnap(() => { __sb++; }); });
+      for (let i = 0; i < 20; i++) { await ev(RH, () => G.net.sendB(1, new Uint8Array(900).buffer)); await sleep(100); }
+      await until(async () => (await ev(RG, () => G.net.rtt(0))) > 0, 5000);
+      const rg = await ev(RG, () => [G.net.mode, G.net.rtt(0), __sb, G.net.D.wsMax]), rh = await ev(RH, () => [G.net.peers().map(p => p.pid + ':' + (p.rl ? 'rl' : 'p2p')).join(), G.net.D.wsMax]);
+      say(!!jg && /^SIG pj– mq✓ ANS✓\(mq\) P2P✗ RLY✓/.test(jg) && rg[0] === 'relay' && rg[1] > 0 && rg[2] >= 5 && rh[0] === '1:rl' && rg[3] <= 4096 && rh[1] <= 4096, `mq (g) MQTT 로만 우회: 참가 ${sg.toFixed(1)}초 · 핑 · 사진 · 한 통 ≤ 4 KB ` + JSON.stringify([jg, rg, rh, MQ.n]));
+      await ok([RH, RG], 'mq (g)'); await shut(RH, RG);
+      // (f) 방장 신호 길 한 줄: W (한국어 · PeerJS + MQ2) · W2 (영어 · MQ2 만) → MQ2 가 꺼짐 → W '하나를 다시 잇는 중' · W2 '끊겨 다시 잇는 중 · 지금은 못 들어옴'
+      const W = await open(`&netmq=${MQ2.url}&netp2p=1`, 104), W2 = await open(`&netmq=${MQ2.url}&netpj=0&netp2p=1&lang=en`, 105); LL = [W, W2];
+      await mkUI(W); await mkUI(W2);
+      await until(async () => (await Promise.all([W, W2].map(p => ev(p, () => G.net.diag().hs.every(x => x.up))))).every(Boolean), 8000);
+      await MQ2.close();
+      const hs = await until(async () => { const t = await Promise.all([W, W2].map(p => ev(p, () => { const e = document.querySelector('#nl p.hs'); return e && e.style.display !== 'none' ? e.innerText : ''; }))); return t[0] && t[1] && t; }, 20000);
+      say(!!hs && /신호 연결 하나를 다시 잇는 중입니다 pj✓ m0✗ · in 0/.test(hs[0]) && /Lost the signaling server, reconnecting · Friends can't join right now m0✗ · in 0/.test(hs[1]) && !/[가-힣]/.test(await nl(W2)), 'mq (f) 방장 신호 길 한 줄 (한국어 · 영어) ' + JSON.stringify(hs));
+      await ok([W, W2], 'mq (f)'); await shut(W, W2);
+      await MQ.close();
+    }
   }
   await b.close(); hs.close();
   console.log(`${bad ? 'FAIL' : 'all PASS'} (${((Date.now() - t0) / 1000) | 0}s)`);

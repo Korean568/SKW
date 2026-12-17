@@ -1,0 +1,47 @@
+{
+ "name": "common/casings",
+ "games": [
+  "tkw",
+  "skw"
+ ],
+ "sha256": "531418dded10d99158990ec7b50d62615cd5667776748fe18713300de9b59312",
+ "bytes": 52832,
+ "tris": 1888,
+ "maps": 256,
+ "res": 256,
+ "budget": {
+  "tris": 2000,
+  "mb": 0.08
+ },
+ "empties": {},
+ "pivots": {
+  "case_556": [0.036, 0, 0],
+  "case_762x39": [0.014, 0, 0],
+  "case_762x51": [-0.026, 0, 0],
+  "case_9mm": [-0.006, 0, 0],
+  "link_m134": [-0.05, 0, 0]
+ },
+ "nodes": [
+  "case_556",
+  "case_556_mesh",
+  "case_762x39",
+  "case_762x39_mesh",
+  "case_762x51",
+  "case_762x51_mesh",
+  "case_9mm",
+  "case_9mm_mesh",
+  "casings",
+  "link_m134",
+  "link_m134_mesh"
+ ],
+ "bbox": {
+  "min": [-0.05667, -0.00594, -0.02252],
+  "max": [0.0408, 0.01821, 0.02866]
+ },
+ "src": "source/assets/blender/common/casings.py",
+ "tools": {
+  "blender": "4.0.2",
+  "gltf-transform": "4.5.1",
+  "skw3": 1
+ }
+}

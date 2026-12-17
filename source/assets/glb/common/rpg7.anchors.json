@@ -1,0 +1,77 @@
+{
+ "note": "G.gunModels.rpg7.pt: eye [sightY, zRear, zFront] -> pt_eye_rear/front (0, y, z); butt = z only; r skipped; opt = PGO-7 eyecup, rkt = rocket base; 'rocket' = EMPTY where P11 parents common/rpg7r while loaded",
+ "code": {
+  "src": "source/mod_guns.js:154",
+  "find": "R.rpg7 = D("
+ },
+ "nodes": [
+  "rpg7",
+  "body",
+  "rocket",
+  "trigger",
+  "trigger_mesh",
+  "rpg7_lod0",
+  "rpg7_lod1",
+  "hammer",
+  "hammer_mesh",
+  "safety",
+  "safety_mesh"
+ ],
+ "extra": [
+  "rocket"
+ ],
+ "empties": {
+  "pt_mz": {
+   "v": [
+    0,
+    0.085,
+    0.21
+   ]
+  },
+  "pt_h2": {
+   "v": [
+    0,
+    -0.045,
+    -0.152
+   ]
+  },
+  "pt_eye_rear": {
+   "v": [
+    0,
+    0.165,
+    -0.2
+   ]
+  },
+  "pt_eye_front": {
+   "v": [
+    0,
+    0.165,
+    -0.045
+   ]
+  },
+  "pt_opt": {
+   "v": [
+    0.06,
+    0.165,
+    -0.205
+   ]
+  },
+  "pt_rkt": {
+   "v": [
+    0,
+    0.085,
+    0.21
+   ]
+  },
+  "pt_gl": {
+   "v": [
+    0,
+    0.12,
+    -0.3
+   ]
+  },
+  "pt_butt": {
+   "z": -0.74
+  }
+ }
+}

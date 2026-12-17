@@ -1,0 +1,42 @@
+{
+ "note": "TKW barracks (mod_tkwmap.js build(): barracks 1 at (-36,0,22.5), barracks 2 at (-36,0,-5.5), no rotation); pt_lamp* = code inLamp positions in the local frame",
+ "nodes": [
+  "base_barracks",
+  "shell",
+  "shell_mesh",
+  "interior",
+  "interior_mesh",
+  "door2",
+  "door2_mesh",
+  "glass1",
+  "glass1_mesh",
+  "glass2",
+  "glass2_mesh"
+ ],
+ "empties": {
+  "pt_lamp1": {
+   "v": [
+    -7,
+    3.23,
+    0
+   ],
+   "src": "script header / mod_tkwmap.js build()"
+  },
+  "pt_lamp2": {
+   "v": [
+    7,
+    3.23,
+    0
+   ],
+   "src": "script header / mod_tkwmap.js build()"
+  },
+  "pt_door": {
+   "v": [
+    0,
+    0,
+    -4.5
+   ],
+   "src": "script header / mod_tkwmap.js build()"
+  }
+ }
+}

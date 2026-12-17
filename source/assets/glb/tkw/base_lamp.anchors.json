@@ -1,0 +1,28 @@
+{
+ "note": "street lamp: lamp6 / lamp4 at the pole foot (P12 KIT lamp6 lamp4); pt_light* = code M.lamps p (x + .46, h - .3, z)",
+ "nodes": [
+  "base_lamp",
+  "lamp6",
+  "lamp6_mesh",
+  "lamp4",
+  "lamp4_mesh"
+ ],
+ "empties": {
+  "pt_light6": {
+   "v": [
+    0.46,
+    5.7,
+    0
+   ],
+   "src": "script header / mod_tkwmap.js build()"
+  },
+  "pt_light4": {
+   "v": [
+    0.46,
+    3.7,
+    0
+   ],
+   "src": "script header / mod_tkwmap.js build()"
+  }
+ }
+}

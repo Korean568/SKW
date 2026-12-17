@@ -1,0 +1,11 @@
+{
+ "note": "gear on bone 4 (head): origin = J[4] (0,1.57,.005) bind pose; show exactly one of peaked / soft",
+ "nodes": [
+  "gear_cap",
+  "peaked",
+  "peaked_mesh",
+  "soft",
+  "soft_mesh"
+ ],
+ "empties": {}
+}
