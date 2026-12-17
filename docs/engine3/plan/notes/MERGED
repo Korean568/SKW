@@ -34,3 +34,5 @@
 12-17 15:38 M3-5 merged e3/A2 (367deea) e3/P04b (d6eb923) e3/A3 (8a698da): check PASS 32 glb 26 tex; sizegate ok (tkw html≈15.8 MB gz≈10.5)
 12-17 15:39 M3-6 merged e3/A1 round 2 (cna own glb, glass fix, 808 emblem) -> 7ce5ec2 (check PASS 33 glb, tkw assets 11.57/13). Launched A5, G1, P11b; resumed P13 for cna glb + mi8 + pine hookup.
 12-17 16:17 M3-7 merged e3/P13 round 3 (cna glb, mi8 nkt/cnt, pine LODs) -> 25d5785 (gates PASS; m35 G-VIS tkw home,base,zoo q2/7 both 12 PASS + skw home,zoo PASS on 8a698da)
+M3-8 f51dc7c e3/P11b (gear control nodes: bolt catch hold-open, fwd_assist when node exists, dust cover, mag, selector; pooled casings 16/32/64; verify_gear3b) gates PASS 2026-12-17T16:43:27Z
+M3-9 e3acca9 e3/G1 (recoil spring + slide; verify_slide) + 194d811 verify_slide m134 abs bound; gates PASS, verify_slide ALL PASS, verify_gear3b ALL PASS 2026-12-17T16:52:36Z
