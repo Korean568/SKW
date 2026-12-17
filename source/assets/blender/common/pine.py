@@ -43,7 +43,7 @@ def needle_tex(sp, n=512, seed=3):
         col[y0:y1, x0:x1][m] = cc[m]
     if sp == 'a':
         base, tip = np.array([.09, .13, .035]), np.array([.2, .25, .07])
-        nlen, nw, step, spread = .21 * n, 1.7, 2.0, .6
+        nlen, nw, step, spread = .24 * n, 1.3, 1.5, .6                   # P. densiflora: 8-12 cm paired needles, thin
     else:
         base, tip = np.array([.03, .06, .04]), np.array([.06, .1, .065])
         nlen, nw, step, spread = .13 * n, 1.8, 1.4, 1.05
@@ -59,12 +59,14 @@ def needle_tex(sp, n=512, seed=3):
             t = k / Ln
             q = P0 + D * k
             for sgn in (1, -1):
-                for _ in range(3 if sp == 'a' else 2):
-                    ang = sgn * (spread + rng.normal(0, .18)) * (1 - .35 * t)
+                for _ in range(4 if sp == 'a' else 2):
+                    ang = sgn * ((rng.uniform(.22, 1.15) if sp == 'a' else spread + rng.normal(0, .18))) * (1 - .35 * t)  # a: brush-like tufts (random fan), b: flat two-ranked fir spray
                     dirv = D * math.cos(ang) + Nrm * math.sin(ang)
                     ln = nlen * (.75 + .35 * rng.random()) * (.6 + .5 * (1 - abs(t - .55)))
                     c = base + (tip - base) * min(1, t * 1.3) * (.7 + .3 * rng.random())
                     c = c * (.8 + .4 * rng.random())
+                    if rng.random() < .04: c = np.array([.16, .1, .04])          # a few dead brown needles (real crowns are never uniformly green)
+                    if sp == 'a' and t < .25: continue                           # red pine: bare twig base, needles crowd the outer part
                     seg(q, q + dirv * ln, nw, c)
             k += step * (.7 + .6 * rng.random())
         seg(P0, P1, 2.4 if br == 0 else 1.6, (.06, .035, .02))
@@ -323,6 +325,7 @@ def build():
             if o.type == 'MESH': o.hide_render = False
         bpy.data.objects.remove(cam)
         sc.render.film_transparent = False
+        out[..., :3] *= .72                                                 # the render is lit by a white sky; the game lights the card again -> remove most of the baked light
         img = A.np_image('pine_card', dilate(out))
         return img
 

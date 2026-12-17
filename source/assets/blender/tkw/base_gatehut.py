@@ -20,7 +20,7 @@ HX, HZ, HH = 1.75, 1.5, 2.8
 
 def build():
     g = K.Kit('base_gatehut')
-    g.define('plaster', 'concrete', c=(.4, .39, .35), r=.9, wc=(.28, .27, .25), wa=.3, g=.75, mb=.45, st=.8, stc=(.11, .1, .085),
+    g.define('plaster', 'concrete', c=(.46, .43, .35), r=.9, wc=(.28, .27, .25), wa=.3, g=.75, mb=.45, st=.8, stc=(.11, .1, .085),
              hv=.12, patch=.6, patch_f=1.2, mud=.7, mh=.8, dust=.15, sun=.12, rv=.1)
     g.define('plinth', 'concrete', c=(.2, .2, .19), r=.92, wa=.3, g=.85, mb=.6, st=.5, mud=.9, mh=.5, form=.15)
     g.define('concrete', 'concrete', c=(.3, .29, .27), r=.9, wa=.35, g=.8, mb=.6, st=.6, stc=(.08, .075, .065), dust=.3, form=.3)

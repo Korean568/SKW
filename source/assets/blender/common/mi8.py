@@ -142,7 +142,7 @@ def airfoil(chord, th, n=16, zc=0.0, yc=0.0, tw=0.0, axis='z'):
     for k in range(n):
         a = 2 * PI * k / n
         xc = .5 - .5 * math.cos(a)                   # 0 = leading edge, 1 = trailing edge
-        yt = 5 * th * (.2969 * math.sqrt(xc) - .126 * xc - .3516 * xc ** 2 + .2843 * xc ** 3 - .1036 * xc ** 4)
+        yt = 5 * th * chord * (.2969 * math.sqrt(xc) - .126 * xc - .3516 * xc ** 2 + .2843 * xc ** 3 - .1036 * xc ** 4)
         y = yt if k < n / 2 else -yt
         u = (.25 - xc) * chord
         uu, vv = u * math.cos(tw) - y * math.sin(tw), u * math.sin(tw) + y * math.cos(tw)
@@ -152,11 +152,11 @@ def airfoil(chord, th, n=16, zc=0.0, yc=0.0, tw=0.0, axis='z'):
 
 def build():
     g = K.Kit('mi8')
-    camo = [((.03, .042, .026), .55, .5, .53, 0.0), ((.13, .11, .07), .45, .58, .61, 1.0)]
-    g.define('mi8_paint', 'painted_steel', c=(.068, .08, .048), r=.56, m=0.0, wc=(.42, .43, .42), wr=.32, wm=1.0, wa=.6, g=.75,
-             mb=.12, kind='blast', pc=(.19, .2, .17), hv=.16, sun=.28, st=.45, stc=(.035, .03, .025), dust=.3, patch=.6, patch_f=.45,
-             camo=camo, belly=(.2, .23, .23), panels=(.5, .42), rivet=.06, mud=.45, mh=1.1, oil=.25, rv=.16, bd=.003)
-    g.define('mi8_cowl', 'painted_steel', c=(.068, .08, .048), r=.5, wc=(.45, .45, .44), wr=.3, wm=1.0, wa=.7, g=.8, mb=.12,
+    camo = [((.045, .055, .032), .55, .5, .53, 0.0), ((.15, .12, .075), .45, .58, .61, 1.0)]  # Soviet-pattern olive / sand-brown
+    g.define('mi8_paint', 'painted_steel', c=(.085, .095, .055), r=.56, m=0.0, wc=(.42, .43, .42), wr=.32, wm=1.0, wa=.6, g=.75,
+             mb=.12, kind='blast', pc=(.19, .2, .17), hv=.16, sun=.28, st=.35, stc=(.035, .03, .025), dust=.3, patch=.6, patch_f=.45,
+             camo=camo, belly=(.2, .23, .23), panels=(.5, .42), rivet=.06, mud=.3, mh=.75, oil=.25, rv=.16, bd=.003)
+    g.define('mi8_cowl', 'painted_steel', c=(.085, .095, .055), r=.5, wc=(.45, .45, .44), wr=.3, wm=1.0, wa=.7, g=.8, mb=.12,
              kind='blast', pc=(.19, .2, .17), hv=.16, sun=.3, st=.6, stc=(.025, .022, .02), dust=.25, camo=camo, panels=(.62, .55),
              rivet=.05, oil=.45, rv=.18)
     g.define('mi8_metal', 'steel', c=(.22, .22, .22), r=.38, m=1.0, wc=(.5, .5, .5), wr=.25, wa=.5, g=.7, mb=.05, kind='brushed', oil=.4)

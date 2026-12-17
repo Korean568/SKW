@@ -177,7 +177,7 @@ def interior(g, node='interior'):
 
 def build():
     g = K.Kit('base_barracks')
-    g.define('plaster', 'concrete', c=(.42, .4, .35), r=.9, wc=(.3, .29, .27), wa=.25, g=.7, mb=.45, st=.75, stc=(.12, .11, .095),
+    g.define('plaster', 'concrete', c=(.47, .44, .36), r=.9, wc=(.3, .29, .27), wa=.25, g=.7, mb=.45, st=.75, stc=(.12, .11, .095),
              hv=.12, patch=.5, patch_f=.35, mud=.6, mh=.9, dust=.15, sun=.12, rv=.1)
     g.define('plinth', 'concrete', c=(.2, .2, .19), r=.92, wa=.3, g=.85, mb=.6, st=.5, mud=.9, mh=.5, form=.15)
     g.define('concrete', 'concrete', c=(.3, .29, .27), r=.9, wa=.35, g=.8, mb=.6, st=.6, stc=(.08, .075, .065), dust=.3, form=.3)
