@@ -27,4 +27,4 @@ HEADS = [  # mods: MakeHuman modelling modifiers (+ = incr side); l-/r- pairs de
 ]
 
 if __name__ == '__main__':
-    C.run_heads('char_heads', HEADS, extras=('cap', 'bun', 'balaclava'))
+    C.run_heads('char_heads', [dict(h, res=512) for h in HEADS], extras=('cap', 'bun', 'balaclava'), hair_res=512)  # generic faces: 512 base (bytes); named faces keep 1k

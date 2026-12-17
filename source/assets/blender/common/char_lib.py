@@ -508,7 +508,7 @@ def shell(P, N, F, fmask, off, W, smooth=8, min_off=.002, hem=.0025, mat=1, name
             X[lp, 1] += yl - kk(X[lp])
             ring = np.unique(Fs[np.isin(Fs, lp).any(1)].ravel())
             ring = ring[~np.isin(ring, lp)]
-            up = 1 if kk(X[ring]).mean() > yl else -1
+            up = -1 if neck else (1 if kk(X[ring]).mean() > yl else -1)  # a neck opening's garment always hangs below it
             X[ring, 1] += np.maximum(up * (yl - kk(X[ring])) + .006, 0) * up  # first row stays clear of the cut (no folded slivers)
     parts = [Part(X, Fs, W[vids], mat, name)]
     if hem:
@@ -555,6 +555,16 @@ def base_body(female=False):
     P, W18 = repose(v)
     B = base()
     F = B['f'][B['g'] == 'body']
+    used = np.isin(np.arange(len(P)), F.ravel())
+    bad = used & (np.abs(P[:, 0]) > .115) & (P[:, 1] > 1.455)  # shoulder-top vertices the arm repose left up in the air → onto the shoulder
+    if bad.any():
+        P = P.copy()
+        good = used & ~bad & (np.abs(P[:, 0]) > .09) & (P[:, 1] > 1.3)
+        G = P[good]
+        for i in np.nonzero(bad)[0]:
+            d = np.hypot(G[:, 0] - P[i, 0], G[:, 2] - P[i, 2])
+            nn = d < .02
+            P[i, 1] = G[nn, 1].max() if nn.any() else G[np.argmin(d), 1]
     N = vnormals(P, F)
     W18 = limit4(smooth_weights(W18, F, 2, .4))
     _BODY[k] = dict(P=P, F=F, N=N, W=W18, v=v)
@@ -1337,8 +1347,9 @@ def collar_on(b, X, mat, h=.036, below=.012, ease=.013, name='collar'):
     t = smoothstep(NECK_CUT - below - .05, NECK_CUT - below, kx) * smoothstep(.15, .115, r)
     rn = r + (np.minimum(r, rc) - r) * t
     X[:, 0] = rn * np.cos(th); X[:, 2] = zc + rn * np.sin(th)
-    top = (kx > NECK_CUT - below) & (rn < np.interp(th, A, R0, period=2 * np.pi) + .05)  # nothing of the opening above the collar's bottom edge
-    X[top, 1] -= (kx[top] - (NECK_CUT - below))
+    r0 = np.interp(th, A, R0, period=2 * np.pi)
+    wq = smoothstep(r0 + .04, r0 + .004, rn) * (kx > NECK_CUT - below)  # the opening's rim tucks under the collar; the shoulder slope stays
+    X[:, 1] -= (kx - (NECK_CUT - below)) * wq
     return [ring], X
 
 
@@ -1585,7 +1596,7 @@ def keep_faces(ob, fn):
     return ob
 
 
-def run_body(name, build, recipes, lod0=16000, res=None, nodes_extra=(), variants=None):
+def run_body(name, build, recipes, lod0=16000, res=None, nodes_extra=(), variants=None, arms=True):
     """build(C) → dict(node → Part) with 'body' (+ 'body_f', part nodes). Material ids index `recipes` (list of dicts with
     'name'). Writes <out>/<name>.glb + stats line. Bake skipped with --nobake (flat colours, pipeline test)."""
     import bpy
@@ -1616,12 +1627,13 @@ def run_body(name, build, recipes, lod0=16000, res=None, nodes_extra=(), variant
         for vr, ov in (variants or {}).items():  # look variants (P.vr): same geometry and ORM / normal, own base colour
             RV = {k: dict(r, **ov.get(k, {})) for k, r in RD.items()}
             vimgs[vr] = bake_set([objs[n] for n in bodies], RV, res, '%s_v%d' % (name, vr), passes=('base',), ao=imgs['ao'], spp=1 if A['fast'] else 4)
+        imgs['orm'].scale(res // 2, res // 2)  # AO + roughness are soft: half resolution (bytes)
         assign_finals(list(objs.values()), RD, imgs)
     for n in bodies:
         l1 = dup(objs[n], n + '_lod1')
         decimate(l1, int(tri_count(objs[n]) * .33), keep=False)
         objs[n + '_lod1'] = l1
-    if 'body' in objs:
+    if 'body' in objs and arms:  # first-person arms only for the kinds a player wears (rok)
         fp = dup(objs['body'], 'arms_fp')
         keep_faces(fp, lambda c, dom: dom in ARM or (abs(c[0]) > .13 and c[1] > 1.3))
         objs['arms_fp'] = fp
@@ -1706,6 +1718,20 @@ def head_build(spec, female=False, ptris=6000, lod=0):
         tq = np.clip((NECK_CUT + .045 - kq) / .05, 0, 1) ** 1.5 * .28
         Vs = Vs.copy(); Vs[:, 0] *= 1 - tq; Vs[:, 2] = zc + (Vs[:, 2] - zc) * (1 - tq)
     Fs = pr['F']
+    lps = [np.array(l) for l in boundary(Fs)]  # the neck's open bottom edge → one clean, level ring under the collar
+    if lps:
+        lp = min(lps, key=lambda l: Vs[l, 1].mean())
+        Vs = Vs.copy()
+        kl = NECK_CUT - .008
+        Vs[lp, 1] += kl - (Vs[lp, 1] + .25 * Vs[lp, 2])
+        zc0 = .019
+        d = Vs[lp][:, [0, 2]] - [0, zc0]; r = np.linalg.norm(d, axis=1, keepdims=True)
+        rn = np.minimum(r, .068); Vs[lp, 0] = d[:, 0] * (rn / r)[:, 0]; Vs[lp, 2] = zc0 + d[:, 1] * (rn / r)[:, 0]
+        ring = np.unique(Fs[np.isin(Fs, lp).any(1)].ravel()); ring = ring[~np.isin(ring, lp)]
+        kr = Vs[ring, 1] + .25 * Vs[ring, 2]
+        Vs[ring, 1] += np.maximum(kl + .007 - kr, 0)
+        d = Vs[ring][:, [0, 2]] - [0, zc0]; r = np.linalg.norm(d, axis=1, keepdims=True)
+        rn = np.minimum(r, .072); Vs[ring, 0] = d[:, 0] * (rn / r)[:, 0]; Vs[ring, 2] = zc0 + d[:, 1] * (rn / r)[:, 0]
     Ws = proxy_apply(bb['W'], pr)
     hv, hf, hm = [], [], []
     o = len(Vs)

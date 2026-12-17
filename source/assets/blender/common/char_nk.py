@@ -4,7 +4,7 @@
 # char_nk — KPA soldier body (PEOPLE3.md §1–2) as in the game (mod_pmat3 kd 2): khaki-olive field tunic worn over the
 # trousers, stand-and-fall collar with red tabs, two chest pockets, brown leather belt with brass buckle, cross strap from
 # the right shoulder to the left hip, two ammo pouches on the belt front, trousers tucked into black leather boots.
-# Nodes: body · body_lod1 · arms_fp · holster (pm bit 8). Skinned to the 18-bone rig.
+# Nodes: body · body_lod1 · holster (pm bit 8); no arms_fp (no first-person KPA). Skinned to the 18-bone rig.
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
@@ -34,22 +34,24 @@ RECIPES = [
 M = {r['name']: i for i, r in enumerate(RECIPES)}
 
 
-def build():
-    b = C.base_body()
+def build(recipes=None, female=False, boot_top=.3, pouches=True, skirt=False, epaulets=False, tight=0.0, belt=True, strap=True, tuck=True):
+    """KPA uniform builder (nk / nko / nkf): recipes must name skin tunic trousers collar boots belt brass pouch (+ stockings with skirt)"""
+    M = {r['name']: i for i, r in enumerate(recipes or RECIPES)}
+    b = C.base_body(female)
     P, F, N, W = b['P'], b['F'], b['N'], b['W']
     R = C.regions(b)
     c = R['c']
     y = c[:, 1]
     ss = C.smoothstep
-    foot = (y < .2) & ~R['arm'] & ~R['hand']
+    foot = (y < min(.2, boot_top - .03)) & ~R['arm'] & ~R['hand']
     tunic = ~R['neckhole'] & ~R['hand'] & (y > .84) & ~(R['leg'] & (y < .86))
-    trous = ~R['head'] & ~foot & (y < 1.0) & R['leg']
+    trous = ~R['head'] & ~foot & (y < (.56 if skirt else 1.0)) & R['leg']  # with a skirt: stockings below it
     arm = lambda Wv: Wv[:, [5, 6, 7, 8, 9, 10]].sum(1)
     # tunic: cotton drill, roomy (KPA cut), hem over the hips, gathered under the belt (y 1.045)
-    tu_off = lambda X, Wv: (.024 + .005 * ss(1.1, 1.35, X[:, 1]) + .008 * C.gauss(X[:, 1], 1.0, .04) + .01 * ss(.98, .88, X[:, 1])) * (1 - arm(Wv)) + (.02 + .004 * C.gauss(X[:, 1], 1.13, .05) - .008 * ss(.99, .93, X[:, 1])) * arm(Wv)
-    tu_min = lambda X, Wv: (.016 + .004 * ss(1.05, 1.3, X[:, 1]) - .008 * C.gauss(X[:, 1], 1.045, .022) + .012 * ss(.98, .88, X[:, 1])) * (1 - arm(Wv)) + (.014 + .003 * C.gauss(X[:, 1], 1.13, .05) - .006 * ss(.99, .93, X[:, 1])) * arm(Wv)
+    tu_off = lambda X, Wv: (.024 - tight + .005 * ss(1.1, 1.35, X[:, 1]) + .008 * C.gauss(X[:, 1], 1.0, .04) + .01 * ss(.98, .88, X[:, 1])) * (1 - arm(Wv)) + (.02 - .6 * tight + .004 * C.gauss(X[:, 1], 1.13, .05) - .008 * ss(.99, .93, X[:, 1])) * arm(Wv)
+    tu_min = lambda X, Wv: (.016 - tight + .004 * ss(1.05, 1.3, X[:, 1]) - .008 * C.gauss(X[:, 1], 1.045, .022) + .012 * ss(.98, .88, X[:, 1])) * (1 - arm(Wv)) + (.014 - .6 * tight + .003 * C.gauss(X[:, 1], 1.13, .05) - .006 * ss(.99, .93, X[:, 1])) * arm(Wv)
     tr_off = lambda X, Wv: .026 + .012 * C.gauss(X[:, 1], .78, .16) + .006 * C.gauss(X[:, 1], .5, .05)
-    tr_min = lambda X, Wv: .016 + .01 * C.gauss(X[:, 1], .76, .14) - .01 * ss(.36, .29, X[:, 1])  # tucked into the boots below the shaft top
+    tr_min = lambda X, Wv: .016 + .01 * C.gauss(X[:, 1], .76, .14) - (.01 * ss(.36, .29, X[:, 1]) if tuck else -.006 * ss(.3, .12, X[:, 1]))  # tucked into the boots below the shaft top
     parts = []
     p, svid, SX = C.shell(P, N, F, tunic, tu_off, W, smooth=90, min_off=tu_min, mat=M['tunic'], name='tunic', proxy=40); parts += p
     sv, sf = C.submesh(F, tunic)
@@ -58,38 +60,60 @@ def build():
     SN = C.vnormals(SX, sf)
     elbow_in = lambda X: ss(.12, .16, np.abs(X[:, 0])) * ss(-.01, .03, X[:, 2])
     SX = C.fold_disp(SX, SN, [(1.13, .05, .028, .004, elbow_in, 0), (1.07, .03, .03, .005, lambda X: ss(.16, .1, np.abs(X[:, 0])), 1.3), (1.0, .025, .026, .004, lambda X: ss(.16, .1, np.abs(X[:, 0])), .2)])
-    strap = np.abs(.8 * SX[:, 0] + .6 * (SX[:, 1] - 1.25) - .02) < .02
-    SX = SX + SN * (.004 * strap * (np.abs(SX[:, 0]) < .2))[:, None]
+    strap_ = np.abs(.8 * SX[:, 0] + .6 * (SX[:, 1] - 1.25) - .02) < .02
+    SX = SX + SN * (.004 * strap_ * (np.abs(SX[:, 0]) < .2) * strap)[:, None]
     for sx in (1, -1):
         SX = C.bulge(SX, SN, (sx * .09, 1.31, 0), 'z', .046, .05, .004)
     parts[0] = C.Part(SX, parts[0].F, parts[0].W, M['tunic'], 'tunic')
-    p, tvid, TX = C.shell(P, N, F, trous, tr_off, W, smooth=90, min_off=tr_min, mat=M['trousers'], name='trousers', proxy=40); parts += p
+    if skirt:
+        tr_off = tr_min = lambda X, Wv: .0012 + 0 * X[:, 1]
+        trous_mat = M['stockings']
+    else:
+        trous_mat = M['trousers']
+    p, tvid, TX = C.shell(P, N, F, trous, tr_off, W, smooth=90 if not skirt else 3, min_off=tr_min, mat=trous_mat, name='trousers', proxy=40 if not skirt else 0, hem=0 if skirt else .003); parts += p
     tv, tf = C.submesh(F, trous)
     Wt = W[tv]
-    TX = C.bridge(TX, (np.abs(TX[:, 0]) < .11) & (TX[:, 1] > .76) & (TX[:, 1] < .98) & (TX[:, 2] > 0), True, .02)
-    TX = C.bridge(TX, (np.abs(TX[:, 0]) < .11) & (TX[:, 1] > .74) & (TX[:, 1] < .9) & (TX[:, 2] < 0), False, .035)
-    TX = C.drape_garment(TX, tf, Wt, [([11, 12, 13], .36, .86, 1, .08), ([14, 15, 16], .36, .86, -1, .08)])
-    TN = C.vnormals(TX, tf)
-    TX = C.fold_disp(TX, TN, [(.47, .045, .03, .005, lambda X: ss(.0, -.04, X[:, 2]), 0), (.34, .035, .024, .006, None, .7)])
-    k = next(i for i, q in enumerate(parts) if q.name == 'trousers')
-    parts[k] = C.Part(TX, parts[k].F, parts[k].W, M['trousers'], 'trousers')
-    p, _, _ = C.boot_part(b, R, M['boots'], top=.3, ease=.012); parts += p
+    if not skirt:
+        TX = C.bridge(TX, (np.abs(TX[:, 0]) < .11) & (TX[:, 1] > .76) & (TX[:, 1] < .98) & (TX[:, 2] > 0), True, .02)
+        TX = C.bridge(TX, (np.abs(TX[:, 0]) < .11) & (TX[:, 1] > .74) & (TX[:, 1] < .9) & (TX[:, 2] < 0), False, .035)
+        TX = C.drape_garment(TX, tf, Wt, [([11, 12, 13], .36, .86, 1, .08), ([14, 15, 16], .36, .86, -1, .08)])
+        TN = C.vnormals(TX, tf)
+        TX = C.fold_disp(TX, TN, [(.47, .045, .03, .005, lambda X: ss(.0, -.04, X[:, 2]), 0), (.34, .035, .024, .006, None, .7)])
+        k = next(i for i, q in enumerate(parts) if q.name == 'trousers')
+        parts[k] = C.Part(TX, parts[k].F, parts[k].W, M['trousers'], 'trousers')
+    else:  # knee-length A-line skirt: a clean loft around both thighs (hull per level), flaring a little toward the hem
+        Lg = R['leg'] & (y > .5) & (y < 1.0)
+        lv = np.linspace(.99, .53, 9)
+        zc = C.axis_of(P, (np.abs(P[:, 0]) < .2) & (P[:, 1] > .5) & (P[:, 1] < 1.0))(.8)[1]
+        sk = C.ring_band(P, lv, .009, (0, zc), M['trousers'], P, W, 'skirt', thick=.004, dk=.03, sel=(P[:, 1] > .48) & (P[:, 1] < 1.02) & (np.abs(P[:, 0]) < .19) & np.isin(np.argmax(W, 1), [0, 1, 11, 12, 14, 15]), flare=np.linspace(0, .03, 9) ** 1.0)
+    p, _, _ = C.boot_part(b, R, M['boots'], top=boot_top, ease=.012 if not skirt else .007); parts += p
     p, _, _ = C.shell(P, N, F, R['hand'], .0012, W, smooth=2, min_off=.0008, mat=M['skin'], name='hands', proxy=0, hem=0); parts += p
     cp, SX = C.collar_on(b, SX, M['collar'], h=.036); parts += cp
     parts[0] = C.Part(SX, parts[0].F, parts[0].W, M['tunic'], 'tunic')
     sel = (np.abs(SX[:, 1] - 1.045) < .05) & (arm(Ws) < .2)  # the torso only (the hanging sleeves pass the belt line)
     zc = C.axis_of(SX, sel & (np.abs(SX[:, 1] - 1.045) < .04))(1.045)[1]
-    parts.append(C.ring_band(SX, [1.021, 1.045, 1.069], .004, (0, zc), M['belt'], P, W, 'belt', sel=sel, thick=.005))
-    bz = SX[sel & (np.abs(SX[:, 0]) < .02)][:, 2].max() + .006
-    parts.append(C.rbox((0, 1.045, bz + .003), (.03, .026, .005), M['brass'], P, W, 'buckle'))
-    for sx in (1, -1):
+    if belt:
+        parts.append(C.ring_band(SX, [1.021, 1.045, 1.069], .004, (0, zc), M['belt'], P, W, 'belt', sel=sel, thick=.005))
+        bz = SX[sel & (np.abs(SX[:, 0]) < .02)][:, 2].max() + .006
+        parts.append(C.rbox((0, 1.045, bz + .003), (.03, .026, .005), M['brass'], P, W, 'buckle'))
+    for sx in ((1, -1) if pouches else ()):
         pz = SX[sel & (np.abs(SX[:, 0] - sx * .1) < .02)][:, 2].max() + .004
         parts.append(C.rbox((sx * .1, 1.02, pz + .02), (.042, .05, .022), M['pouch'], P, W, 'pouch'))
+    if skirt:
+        parts.append(sk)
     body = C.finish_parts(parts)
-    out = dict(body=body)
-    out['holster'] = C.rbox((-.2, .95, .03), (.022, .07, .045), M['belt'], P, W, 'holster')
+    out = dict(body_f=body) if female and not skirt else dict(body=body)
+    hx = SX[sel & (SX[:, 0] < 0)][:, 0].min()
+    out['holster'] = C.rbox((hx - .012, 1.0, .02), (.02, .065, .042), M['belt'], P, W, 'holster')
+    if epaulets:  # shoulder boards (pm bit 8 with the holster): gold-edged boards along the shoulder seam
+        ep = []
+        for sx in (1, -1):
+            q = P[(np.abs(P[:, 0] - sx * .14) < .015) & (np.abs(P[:, 2]) < .025) & (P[:, 1] > 1.3) & (P[:, 1] < 1.5)]
+            top = (q[:, 1].max() if len(q) else 1.41) + .018  # body shoulder + the tunic's ease
+            ep.append(C.rbox((sx * .14, top + .004, -.002), (.042, .004, .024), M.get('epaulet', M['brass']), P, W, 'epaulet', n=4.0))
+        out['epaulets'] = C.finish_parts(ep)
     return out
 
 
 if __name__ == '__main__':
-    C.run_body('char_nk', build, RECIPES, lod0=16500)
+    C.run_body('char_nk', build, RECIPES, lod0=12500, arms=False)

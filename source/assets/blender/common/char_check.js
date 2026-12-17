@@ -44,6 +44,7 @@ async function optimizeChar(raw, out, maps) { // like make.js optimize, but posi
   const doc = await io.read(mid); doc.setLogger(new Logger(Logger.Verbosity.WARN));
   await fixSkin(doc);
   await doc.transform(F.reorder({ encoder: MeshoptEncoder, target: 'size' }), F.quantize({ pattern: /^(NORMAL|TEXCOORD|JOINTS|WEIGHTS)(_\d+)?$/, patternTargets: /^NORMAL$/, quantizeNormal: 8, quantizeTexcoord: 12, quantizeWeight: 8, normalizeWeights: true }));
+  for (const a of doc.getRoot().listAccessors()) if (a.getSparse()) a.setSparse(false); // dense morphs compress far better under meshopt than raw sparse
   shareArms(doc); shareMorphs(doc);
   doc.createExtension(E.EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: E.EXTMeshoptCompression.EncoderMethod.FILTER });
   await doc.transform(F.unpartition());
