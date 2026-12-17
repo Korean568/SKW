@@ -1,0 +1,134 @@
+{
+ "note": "mod_tkwair.js buildNuke()/nuke draws. 'bay_l' EMPTY at [2.3,-1.25,0] rotates about +Z by +bay*1.6, 'bay_r' at [-2.3,-1.25,0] by -bay*1.6 (doors modelled closed).",
+ "nodes": [
+  "bomber",
+  "body",
+  "bay_l",
+  "bay_l_mesh",
+  "bay_r",
+  "bay_r_mesh"
+ ],
+ "empties": {
+  "pt_bay": {
+   "v": [
+    0,
+    -0.85,
+    1.6
+   ],
+   "src": "source/mod_tkwair.js:950 BAY"
+  },
+  "pt_fire": {
+   "v": [
+    3,
+    0,
+    -6
+   ],
+   "src": "source/mod_tkwair.js:1031 fire trail"
+  },
+  "pt_smoke": {
+   "v": [
+    -6,
+    0.4,
+    -5
+   ],
+   "src": "source/mod_tkwair.js:1065 damage smoke"
+  },
+  "pt_tag": {
+   "v": [
+    0,
+    9,
+    0
+   ],
+   "src": "source/mod_tkwair.js:1489 name tag"
+  },
+  "pt_nav_l": {
+   "v": [
+    25.85,
+    0.025,
+    -8.1
+   ],
+   "src": "source/mod_tkwair.js:355 red nav box centre"
+  },
+  "pt_nav_r": {
+   "v": [
+    -25.85,
+    0.025,
+    -8.1
+   ],
+   "src": "source/mod_tkwair.js:355 green nav box centre"
+  },
+  "pt_hinge_l": {
+   "v": [
+    2.3,
+    -1.25,
+    0
+   ],
+   "src": "source/mod_tkwair.js:1058 tka_bdl hinge"
+  },
+  "pt_hinge_r": {
+   "v": [
+    -2.3,
+    -1.25,
+    0
+   ],
+   "src": "source/mod_tkwair.js:1058 tka_bdr hinge"
+  },
+  "pt_flare0": {
+   "v": [
+    -5.5,
+    -1.2,
+    -7
+   ],
+   "src": "source/mod_tkwair.js:1005 flare launch"
+  },
+  "pt_flare1": {
+   "v": [
+    -3.3,
+    -1.2,
+    -7
+   ],
+   "src": "source/mod_tkwair.js:1005 flare launch"
+  },
+  "pt_flare2": {
+   "v": [
+    -1.1,
+    -1.2,
+    -7
+   ],
+   "src": "source/mod_tkwair.js:1005 flare launch"
+  },
+  "pt_flare3": {
+   "v": [
+    1.1,
+    -1.2,
+    -7
+   ],
+   "src": "source/mod_tkwair.js:1005 flare launch"
+  },
+  "pt_flare4": {
+   "v": [
+    3.3,
+    -1.2,
+    -7
+   ],
+   "src": "source/mod_tkwair.js:1005 flare launch"
+  },
+  "pt_flare5": {
+   "v": [
+    5.5,
+    -1.2,
+    -7
+   ],
+   "src": "source/mod_tkwair.js:1005 flare launch"
+  }
+ },
+ "extra": [
+  "pt_beacon_top",
+  "pt_beacon_low",
+  "pt_exh_l0",
+  "pt_exh_l1",
+  "pt_exh_r0",
+  "pt_exh_r1",
+  "pt_eye"
+ ]
+}

@@ -1,0 +1,122 @@
+{
+ "note": "mod_tkwair.js:637 heli constants (PIV EYE HUB TRH DOOR SEAT[0..2], cabin cam, fire) + tkwnet name tag p+[0,4.2,0]. Rotor nodes: 'hub' (pivot HUB, spin about +Y) with child blades 'blade0..3'; 'tailrotor' (pivot TRH, spin about +X); 'door' modelled open (+Z 2.15 m = closed). extra: cosmetic light / exhaust sockets.",
+ "nodes": [
+  "heli_808",
+  "body",
+  "hub",
+  "hub_mesh",
+  "blade0",
+  "blade0_mesh",
+  "blade1",
+  "blade1_mesh",
+  "blade2",
+  "blade2_mesh",
+  "blade3",
+  "blade3_mesh",
+  "tailrotor",
+  "tailrotor_mesh",
+  "door",
+  "door_mesh"
+ ],
+ "empties": {
+  "pt_hub": {
+   "v": [
+    0,
+    2.62,
+    0.3
+   ],
+   "src": "source/mod_tkwair.js:637"
+  },
+  "pt_trh": {
+   "v": [
+    -0.16,
+    2.55,
+    -9.95
+   ],
+   "src": "source/mod_tkwair.js:637"
+  },
+  "pt_piv": {
+   "v": [
+    1.1,
+    0.8,
+    0.5
+   ],
+   "src": "source/mod_tkwair.js:637"
+  },
+  "pt_eye": {
+   "v": [
+    0.46,
+    1.16,
+    0.4
+   ],
+   "src": "source/mod_tkwair.js:637"
+  },
+  "pt_door": {
+   "v": [
+    1.95,
+    -1.12,
+    0.45
+   ],
+   "src": "source/mod_tkwair.js:637"
+  },
+  "pt_seat0": {
+   "v": [
+    -0.84,
+    0.47,
+    0.95
+   ],
+   "src": "source/mod_tkwair.js:637"
+  },
+  "pt_seat1": {
+   "v": [
+    -0.84,
+    0.47,
+    -1.25
+   ],
+   "src": "source/mod_tkwair.js:637"
+  },
+  "pt_seat2": {
+   "v": [
+    -0.84,
+    0.47,
+    -0.15
+   ],
+   "src": "source/mod_tkwair.js:637"
+  },
+  "pt_cam": {
+   "v": [
+    0.5,
+    1.12,
+    -0.3
+   ],
+   "src": "source/mod_tkwair.js:637"
+  },
+  "pt_fire": {
+   "v": [
+    0.6,
+    2.3,
+    -2.7
+   ],
+   "src": "source/mod_tkwair.js:637"
+  },
+  "pt_tag": {
+   "v": [
+    0,
+    4.2,
+    0
+   ],
+   "src": "source/mod_tkwair.js:1290 (name tag p+[0,4.2,0])"
+  }
+ },
+ "extra": [
+  "pt_light_cabin",
+  "pt_nav_l",
+  "pt_nav_r",
+  "pt_nav_tail",
+  "pt_beacon",
+  "pt_beacon_low",
+  "pt_search",
+  "pt_exh_l",
+  "pt_exh_r"
+ ]
+}

@@ -1,0 +1,64 @@
+{
+ "note": "mod_tkwair.js 'tka_msl' / 'tka_rk' / 'tka_fl' / 'tka_bomb' as one glb: EMPTY '<item>' (turntable offset) -> '<item>_mesh' in the item frame (+Z nose). Use '<item>_mesh' (or zero the EMPTY's position). Bomb sits at bomber BAY [0,-.85,1.6].",
+ "nodes": [
+  "ordnance",
+  "bomb",
+  "bomb_mesh",
+  "missile",
+  "missile_mesh",
+  "rocket",
+  "rocket_mesh",
+  "flare",
+  "flare_mesh"
+ ],
+ "empties": {
+  "pt_bomb_at": {
+   "v": [
+    0,
+    0,
+    0
+   ],
+   "src": "ordnance.py turntable layout"
+  },
+  "pt_missile_at": {
+   "v": [
+    -2.4,
+    0,
+    0
+   ],
+   "src": "ordnance.py turntable layout"
+  },
+  "pt_rocket_at": {
+   "v": [
+    1.7,
+    0,
+    0
+   ],
+   "src": "ordnance.py turntable layout"
+  },
+  "pt_flare_at": {
+   "v": [
+    3.6,
+    0,
+    0
+   ],
+   "src": "ordnance.py turntable layout"
+  },
+  "pt_missile_motor": {
+   "v": [
+    -2.4,
+    0,
+    -2.74
+   ],
+   "src": "ordnance.py missile nozzle (fx trail)"
+  },
+  "pt_rocket_motor": {
+   "v": [
+    1.7,
+    0,
+    -0.635
+   ],
+   "src": "ordnance.py rocket nozzle (fx trail)"
+  }
+ }
+}
