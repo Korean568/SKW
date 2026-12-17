@@ -4,8 +4,8 @@
   "tkw",
   "skw"
  ],
- "sha256": "5a32db9eed99133eccb7ef96de8953bcc44b88d17bcbfa44bd75f5a2226349ea",
- "bytes": 435612,
+ "sha256": "3a8c097afe78f423ac391066b27161dde40dcbb7630916a74c69971f49523fea",
+ "bytes": 423420,
  "tris": 12820,
  "tris_lod1": 4125,
  "maps": 1024,
@@ -63,7 +63,7 @@
  ],
  "bbox": {
   "min": [-0.2395, 0, -0.12354],
-  "max": [0.2395, 1.55127, 0.23828]
+  "max": [0.2395, 1.55127, 0.23804]
  },
  "src": "source/assets/blender/common/char_nk.py",
  "tools": {

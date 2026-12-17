@@ -1348,8 +1348,8 @@ def collar_on(b, X, mat, h=.036, below=.012, ease=.013, name='collar'):
     rn = r + (np.minimum(r, rc) - r) * t
     X[:, 0] = rn * np.cos(th); X[:, 2] = zc + rn * np.sin(th)
     r0 = np.interp(th, A, R0, period=2 * np.pi)
-    wq = smoothstep(r0 + .04, r0 + .004, rn) * (kx > NECK_CUT - below)  # the opening's rim tucks under the collar; the shoulder slope stays
-    X[:, 1] -= (kx - (NECK_CUT - below)) * wq
+    cap = (NECK_CUT - below) - .25 * X[:, 2] + .85 * np.maximum(rn - r0, 0) + .002  # yoke: from the collar's bottom edge the cloth slopes up to the shoulders
+    X[:, 1] -= np.maximum(X[:, 1] - cap, 0) * ((rn < .22) & (X[:, 1] > 1.3))  # no ragged flaps of the opening standing above the collar
     return [ring], X
 
 
@@ -1571,7 +1571,26 @@ def fold_disp(X, Nx, specs):
 
 
 def finish_parts(parts):
-    return compact(join(parts))
+    return compact(join(sync_hems(parts)))
+
+
+def sync_hems(parts):
+    """a shell's '<name>_hem' strips were made from the shell as it left shell(): re-seat them on the garment's final shape
+    (drape · folds · collar gather moved the openings since) → no stray hem lines floating where the opening used to be"""
+    main = {q.name: q for q in parts if not q.name.endswith('_hem')}
+    out = []
+    for q in parts:
+        m = main.get(q.name[:-4]) if q.name.endswith('_hem') else None
+        if m is not None and len(m.V) < len(q.V) and q.F.shape[1] == 4:
+            n0 = len(m.V)
+            V = q.V.copy()
+            hem = float(np.median(np.linalg.norm(V[q.F[:, 2]] - V[q.F[:, 1]], axis=1)))
+            V[:n0] = m.V
+            Xn = vnormals(m.V, m.F)
+            V[q.F[:, 2]] = m.V[q.F[:, 1]] - Xn[q.F[:, 1]] * hem
+            q = Part(V, q.F, q.W, q.mat, q.name)
+        out.append(q)
+    return out
 
 
 def keep_faces(ob, fn):
@@ -2210,7 +2229,7 @@ def head_uv(ob, part, lm, extra_uv, cache=True):
     import bpy
     me = ob.data
     nF = len(part.F)
-    key = os.path.join(CACHE, 'headuv_v19_%d.npz' % nF)
+    key = os.path.join(CACHE, 'headuv_v20_%d.npz' % nF)
     if cache and os.path.exists(key):
         return np.load(key)['uv']
     mat = part.mat
@@ -2237,6 +2256,37 @@ def head_uv(ob, part, lm, extra_uv, cache=True):
                 zmax[(a_ + i, b_ + j)] = max(zmax.get((a_ + i, b_ + j), -1), z_)
     hid_ |= np.array([c[2] < zmax.get((int(np.floor(c[0] / .002)), int(np.floor(c[1] / .002))), -1) - .01 for c in cF[fi]])  # mouth roof / sockets behind the lips and lids
     front[fi[hid_]] = False
+    fi = np.where(front)[0]  # what still overlaps in the projection (folds at the jaw line) → the inner face leaves the island
+    Pq = part.V[part.F[fi]] - ctr
+    G = np.stack([np.arctan2(Pq[..., 0], Pq[..., 2]), np.arctan2(Pq[..., 1], np.hypot(Pq[..., 0], Pq[..., 2]))], -1)
+    Dq = np.linalg.norm(Pq, axis=2)
+    lo_ = G.reshape(-1, 2).min(0); res = 900
+    G = (G - lo_) / (G.reshape(-1, 2).max(0) - lo_).max() * res
+    zb = np.full((res + 2, res + 2), -1.0); ib = np.full((res + 2, res + 2), -1)
+    px = []
+    for k in range(len(fi)):
+        a, b_, c_ = G[k]
+        x0, y0 = np.floor(G[k].min(0)).astype(int); x1, y1 = np.ceil(G[k].max(0)).astype(int)
+        xs, ys = np.meshgrid(np.arange(x0, x1 + 1) + .5, np.arange(y0, y1 + 1) + .5)
+        den = (b_[1] - c_[1]) * (a[0] - c_[0]) + (c_[0] - b_[0]) * (a[1] - c_[1])
+        if abs(den) < 1e-12:
+            px.append(None); continue
+        l1 = ((b_[1] - c_[1]) * (xs - c_[0]) + (c_[0] - b_[0]) * (ys - c_[1])) / den
+        l2 = ((c_[1] - a[1]) * (xs - c_[0]) + (a[0] - c_[0]) * (ys - c_[1])) / den
+        l3 = 1 - l1 - l2
+        ins = (l1 >= -1e-6) & (l2 >= -1e-6) & (l3 >= -1e-6)
+        X_, Y_ = np.floor(xs[ins]).astype(int), np.floor(ys[ins]).astype(int)
+        dep = l1[ins] * Dq[k, 0] + l2[ins] * Dq[k, 1] + l3[ins] * Dq[k, 2]
+        px.append((X_, Y_, dep))
+        for xx, yy, dd in zip(X_, Y_, dep):
+            if dd > zb[yy, xx]:
+                zb[yy, xx] = dd; ib[yy, xx] = k
+    lose = np.zeros(len(fi), bool)
+    for k, q in enumerate(px):
+        if q is not None and len(q[0]):
+            X_, Y_, dep = q
+            lose[k] = ((ib[Y_, X_] != k) & (zb[Y_, X_] > dep + .002)).any()
+    front[fi[lose]] = False
     groups = [(front, 'skin_face', True), ((mat == 0) & ~front & (cF[:, 0] > 0), 'skin_l', True), ((mat == 0) & ~front & (cF[:, 0] <= 0), 'skin_r', True), ((2, 3), 'mouth', True), ((4,), 'lash', True)]
     if not me.uv_layers:
         me.uv_layers.new(name='UVMap')
