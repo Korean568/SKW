@@ -768,7 +768,7 @@
       const mt = new T3.MeshStandardNodeMaterial({ roughness: .85, metalness: 0, side: kind === 'rock' ? T3.FrontSide : T3.DoubleSide }); mt.name = 'tkwmap:' + kind;
       const hi = hash(instanceIndex.add(kind === 'grass' ? 3 : 11)), Pw = positionWorld, Nw = normalize(normalWorld);
       mt.positionNode = Fn(() => { const pl = positionLocal, h = positionGeometry.y, dl = length(pl.sub(cameraPosition)), fade = ss(70, 48, dl), sw = kind === 'rock' ? vec3(0) : vec3(sin(U.time.mul(1.7).add(hi.mul(31)).add(pl.x.mul(.2))), 0, cos(U.time.mul(1.3).add(hi.mul(17)).add(pl.z.mul(.2)))).mul(h.mul(h).mul(.25)); return kind === 'rock' ? pl : pl.add(sw).sub(vec3(0, fade.oneMinus().mul(.6), 0)); })();
-      const al = (kind === 'grass' ? mix(V3n(.05, .07, .025), V3n(.1, .1, .04), hi).mul(positionGeometry.y.mul(1.8).add(.45)) : kind === 'fern' ? mix(V3n(.07, .05, .03), V3n(.04, .06, .03), hi).mul(.9) : TX.rock.sample(Pw.xz.add(Pw.y).mul(.7)).rgb.mul(1.6).mul(hi.mul(.4).add(.7))).toVar();
+      const al = (kind === 'grass' ? mix(V3n(.04, .055, .02), V3n(.075, .075, .03), hi).mul(positionGeometry.y.mul(1.1).add(.55)) : kind === 'fern' ? mix(V3n(.07, .05, .03), V3n(.04, .06, .03), hi).mul(.9) : TX.rock.sample(Pw.xz.add(Pw.y).mul(.7)).rgb.mul(1.6).mul(hi.mul(.4).add(.7))).toVar();
       mt.colorNode = vec4(al, 1); mt.emissiveNode = lampTerm(Pw, Nw, al, float(kind === 'rock' ? .03 : 0), float(20)); return mt;
     };
     const veg = { grass: { geo: grassGeo, mat: vegMat('grass'), mesh: null }, fern: { geo: fernGeo, mat: vegMat('fern'), mesh: null }, rock: { geo: rockGeo, mat: vegMat('rock'), mesh: null } };
