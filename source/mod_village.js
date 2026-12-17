@@ -340,261 +340,377 @@
     /* 지면 (극좌표 격자, 3 km) */
   bat(()=>surf(160,120,(u,v)=>{ const r=3200*v**2.4,a=u*2*PI; return gy(sin(a)*r,cos(a)*r); },[1,1,1],0),[[...M4.ident(),0,.5,0,0]],0);
  };
-  /* 셰이더 */
- const WGSL=/* wgsl */`
-struct U{s:vec4f,d:array<vec4f,12>,f:array<vec4f,12>}; // s: x 불(0..1) y 시간 z LOW / d[k]: x 문 열림 y 집 타는 정도 / f[k]: xyz 지붕 불 위치 w 세기
-@group(1)@binding(0)var<uniform>u:U;
-@group(1)@binding(1)var ban:texture_2d<f32>;
-struct I{@location(0)p:vec3f,@location(1)n:vec3f,@location(2)c:vec3f,@location(3)m:f32,@location(4)a:vec4f,@location(5)b:vec4f,@location(6)d:vec4f,@location(7)e:vec4f,@location(8)t:vec4f};
-struct V{@builtin(position)p:vec4f,@location(0)w:vec3f,@location(1)n:vec3f,@location(2)c:vec3f,@location(3)@interpolate(flat)m:f32,@location(4)o:vec3f,@location(5)q:vec3f,@location(6)@interpolate(flat)t:vec4f};
-fn tf(i:I,vp:mat4x4f)->V{
-var p=i.p;var n=i.n;
-if(i.t.x==2.){ // 문: 경첩(원점) 기준 안쪽으로 회전 + 쓰러짐
-let k=u.d[i32(i.t.z)].x;let a=k*1.45;
-p=vec3f(p.x*cos(a)+p.z*sin(a),p.y-k*(.04+p.x*.12),-p.x*sin(a)+p.z*cos(a));n=vec3f(n.x*cos(a)+n.z*sin(a),n.y,-n.x*sin(a)+n.z*cos(a));}
-let M=mat4x4f(i.a,i.b,i.d,i.e);let w=(M*vec4f(p,1.)).xyz;
-return V(vp*vec4f(w,1.),w,normalize((M*vec4f(n,0.)).xyz),i.c,i.m,i.p,i.n,i.t);
-}
-@vertex fn vs(i:I)->V{return tf(i,g.viewProj);}
-@vertex fn vsS(i:I)->@builtin(position)vec4f{return tf(i,g.shadowVP).p;}
-var<private> HS:array<vec4f,10>=array<vec4f,10>(${H.map(h=>`vec4f(${h.c[0].toFixed(3)},${h.c[2].toFixed(3)},${(h.cs/h.s).toFixed(4)},${(h.sn/h.s).toFixed(4)})`).join(',')}); // 집 중심 xz · cos/s · sin/s
-fn sdb(p:vec2f,b:vec2f)->f32{let d=abs(p)-b;return length(max(d,vec2f(0.)))+min(max(d.x,d.y),0.);}
-fn nz(p:vec2f)->f32{return textureSampleLevel(noiseTex,linSamp,p*.0039,0.).x;} // 인자 = 칸/m
-fn fd(s:f32,px:f32)->f32{return clamp(s/px*.35-.5,0.,1.);}
-fn ln(x:f32,w:f32,px:f32)->f32{return 1.-smoothstep(w,w+px,abs(x));}
-fn fireL(P:vec3f,N:vec3f)->vec3f{ // 불타는 지붕 주황빛
-var c=vec3f(0.);if(u.s.x<.001){return c;}
-for(var k=0;k<12;k++){let f=u.f[k];if(f.w<=0.){continue;}
-let v=f.xyz-P;let d2=dot(v,v);c+=f.w*(max(dot(N,v*inverseSqrt(d2)),0.)*.75+.25)/(1.+d2*.09);}
-return c*vec3f(1.,.4,.12);
-}
-fn ground(P:vec3f,N:vec3f,px:f32,ao:ptr<function,f32>,wt:ptr<function,f32>,fq:ptr<function,f32>)->vec3f{
-let r=length(P.xz);let a=nz(P.xz*.011);let b=nz(P.xz*.043+a*.3)*.6+nz(P.xz*.13)*.4;let c=nz(P.xz*.41)*.6+nz(P.xz*1.1)*.4;let e=nz(P.xz*2.3)*.5+nz(P.xz*5.7)*.5;
-let hf=mix(.5,c,fd(1.,px))*.6+mix(.5,e,fd(.12,px))*.4;
-// 흙 광장: 다져진 회갈색 흙 + 바퀴 자국
-var dirt=mix(vec3f(.33,.29,.24),vec3f(.43,.37,.3),b)*(.8+.4*hf);
-dirt=mix(dirt,vec3f(.25,.21,.17),smoothstep(.62,.8,nz(P.xz*.09+4.))*.7); // 젖은 얼룩
-dirt*=1.-.18*smoothstep(.7,.9,nz(P.xz*.8+2.))*fd(.3,px); // 발자국·패임
-let rx=P.x-3.*sin(P.z*.02);let rd=smoothstep(3.2,2.2,abs(rx))*smoothstep(-10.,-15.,P.z);
-let rut=ln(abs(rx)-.8,.18,px*2.)*rd;dirt*=1.-.25*rut;
-var wet=0.;var fr=0.;
-if(r<36.){ // 광장·마당 세부: 오솔길 · 바퀴 자국 · 웅덩이 · 짚 · 자갈 · 우물가 · 낙수선 · 응달 서리
-let sq=1.-smoothstep(19.,27.,r);let wv=vec2f(-9.6,9.4);
-var pa=0.;var dr=0.;var sh=0.;
-for(var k=0;k<10;k++){let h=HS[k];let Lh=length(h.xy);let d=h.xy/Lh;let al2=dot(P.xz,d);let pp=abs(P.x*d.y-P.z*d.x)+.4*(nz(P.xz*.6+f32(k)*3.)-.5);
-pa=max(pa,smoothstep(.8,.3,pp)*smoothstep(2.,5.,al2)*smoothstep(Lh-1.5,Lh-4.,al2));
-let v=P.xz-h.xy;let q=vec2f(v.x*h.z-v.y*h.w,v.x*h.w+v.y*h.z);let e=max(abs(q.x)-4.95,abs(q.y)-3.35);
-dr=max(dr,ln(e-.1,.06+.05*nz(q*2.5),px*2.));sh=max(sh,smoothstep(-3.,-4.,q.y)*smoothstep(-9.,-5.5,q.y)*smoothstep(6.5,4.5,abs(q.x)));}
-{let d=normalize(wv);let al2=dot(P.xz,d);let pp=abs(P.x*d.y-P.z*d.x)+.3*(nz(P.xz*.7+9.)-.5);pa=max(pa,smoothstep(.6,.25,pp)*smoothstep(1.,3.,al2)*smoothstep(length(wv)-.6,length(wv)-2.,al2));}
-dirt=mix(dirt,vec3f(.47,.42,.35)*(.9+.2*hf),pa*.7*sq); // 다져진 오솔길
-let tx=P.x-3.*sin(P.z*.02)-1.8*sin(P.z*.09+.6);let tr=smoothstep(-18.,-9.,P.z)*smoothstep(21.5,16.,P.z)*smoothstep(3.,2.,abs(tx))*sq;
-let rt=ln(abs(tx)-.8,.16,px*2.)*tr;
-dirt*=1.-.14*ln(abs(tx)-.8,.45,px*2.)*tr;dirt=mix(dirt,dirt*.6*(.85+.3*sin(P.z*26.)*fd(.04,px)),rt); // 바퀴 자국 + 무늬
-let dw=smoothstep(3.6,1.,length(P.xz-wv));
-let pn=nz(P.xz*.37+11.)*.65+nz(P.xz*1.3+3.)*.35;
-wet=max(smoothstep(.77,.8,pn)*sq*(1.-.6*pa),max(rt*smoothstep(.62,.68,nz(P.xz*.35+5.)),dw*smoothstep(.6,.66,nz(P.xz*.9+2.))));
-let dm=max(max(smoothstep(.68,.75,pn)*sq,dw*.8),dr*.9);
-dirt*=1.-.4*dm;dirt=mix(dirt,vec3f(.1,.095,.09),wet); // 젖은 흙 · 웅덩이
-let sc=floor(P.xz/.4);let hs=hash21(sc+.5); // 흩어진 짚
-if(hs>.5-.25*smoothstep(10.,20.,r)){let an=hs*40.;let dv=vec2f(cos(an),sin(an));let v=P.xz-sc*.4-vec2f(hash21(sc+7.1),hash21(sc+3.3))*.3-.05;let t=clamp(dot(v,dv),-.13,.13);
-dirt=mix(dirt,vec3f(.64,.54,.3)*(.8+.4*hash21(sc+1.)),ln(length(v-dv*t),.007,px)*fd(.02,px)*(1.-wet)*.9);}
-let gc=floor(P.xz/.09);let gh=hash21(gc);let gd=length(P.xz-gc*.09-vec2f(hash21(gc+1.7),hash21(gc+4.2))*.05-.02); // 자갈
-dirt=mix(dirt,vec3f(.5,.49,.46)*(.6+.6*hash21(gc+9.)),step(.6-.15*pa,gh)*ln(gd,.011+.012*gh,px)*fd(.03,px)*(1.-wet)*.85);
-fr=sh*smoothstep(.3,.6,nz(P.xz*1.1+6.));
-}
-*wt=wet;*fq=fr;
-// 마른 풀 (마당·둑)
-let grass=mix(vec3f(.3,.25,.13),vec3f(.4,.33,.18),c)*(.75+.5*hf);
-var al=mix(dirt,grass,smoothstep(.45,.75,b*.6+smoothstep(14.,24.,r)*.6)*(1.-rd)*(1.-wet));
-// 논: 그루터기 줄 + 논둑 격자 (남쪽)
-let fz=smoothstep(42.,60.,r)*(1.-smoothstep(260.,420.,r))*(1.-rd);
-if(fz>0.){
-let q=vec2f(P.x+P.z*.3,P.z-P.x*.3);let cell=fract(q/vec2f(18.,11.));
-let bd=max(ln(cell.x-.5,.46,px/18.),ln(cell.y-.5,.45,px/11.));
-let rows=.5+.5*sin(q.x*21.)*fd(.3,px);
-var fl=mix(vec3f(.36,.29,.17),vec3f(.25,.19,.12),smoothstep(.4,.7,nz(q*.05)))*(.85+.25*rows);
-fl=mix(fl,vec3f(.2,.17,.12),smoothstep(.55,.75,nz(q*.02+5.))*.6); // 젖은 흙
-al=mix(al,mix(fl,grass*.9,1.-bd),fz);
-}
-// 구릉·산: 마른 풀 · 바위 · 먼 산 푸른빛
-let hz=smoothstep(150.,400.,r);
-let rock=smoothstep(.85,.7,N.y);
-al=mix(al,mix(mix(vec3f(.27,.22,.13),vec3f(.18,.17,.11),a),vec3f(.3,.29,.27)*(.7+.4*c),rock),hz);
-*ao=1.;
-return al;
-}
-@fragment fn fs(i:V)->@location(0)vec4f{
-let P=i.w;let o=i.o;let m=i.m;let px=length(fwidth(P))+1e-4;let pt=i.t.x;
-let E=normalize(g.cam.xyz-P);var N=normalize(i.n);let bk=dot(N,E)<0.;if(bk){N=-N;}
-let hk=i32(i.t.z);let burn=select(0.,u.d[hk].y,pt==1.);
-var al=i.c;var gl=.03;var em=vec3f(0.);var ao=1.;var wt=0.;var fz=0.;
-// 실내 판정 (집 공간): 벽 중심선 안쪽 · 천장 아래
-let inn=pt==1.&&abs(o.x)<${HW-.07}&&abs(o.z)<${HD-.07}&&o.y<2.41&&o.y>.25;
-let tq=vec2f(o.x+o.z*.83,o.y);
-if(m==0.){al=ground(P,N,px,&ao,&wt,&fz);}
-else if(m==1.){ // 회벽 / 실내 벽지
-let n=nz(tq*.37)*.45+nz(tq*1.3)*.35+nz(tq*4.1)*.2*fd(.25,px);
-if(inn){ // 도배지: 이음매 · 잔무늬 · 얼룩 · 걸레받이
-let pq=fract(vec2f(tq.x+tq.y,tq.x-tq.y)/.16);
-al=vec3f(.76,.69,.54)*(.86+.24*n);al=mix(al,al*vec3f(.86,.82,.74),ln(length(pq-.5),.07,px/.16)*fd(.05,px)*.45);
-al*=1.-.14*(1.-ln(fract(tq.x/.9)-.5,.493,px/.9))*fd(.1,px);
-al*=1.-.22*smoothstep(.6,.85,nz(tq*.5+5.))*smoothstep(1.5,2.4,o.y);al*=1.-.2*smoothstep(.9,.35,o.y);
-if(o.y<${FY+.13}){al=vec3f(.3,.22,.14)*(.8+.3*n);}
-if(o.y>2.39){al=vec3f(.64,.58,.46)*(.85+.2*n)*(1.-.15*(1.-ln(fract(o.x/.9)-.5,.49,px/.9)));}}
-else{
-al*=.82+.3*n;
-let st=nz(vec2f(tq.x*2.3,tq.y*.1+.3));al*=1.-.3*smoothstep(.45,.9,st)*smoothstep(1.,2.4,o.y);
-al=mix(al,vec3f(.27,.2,.14),(1.-smoothstep(.2,.75+.3*n,o.y))*.65);
-let pe=smoothstep(.62,.66,nz(tq*.33+7.)*.65+n*.35);al=mix(al,vec3f(.36,.27,.18)*(.75+.35*nz(tq*7.)),pe);
-let cr=abs(nz(vec2f(tq.x*.21,tq.y*.09)+3.)-.5)+.06*nz(tq*1.7);al*=1.-.45*ln(cr-.03,.004,px*.5)*fd(.02,px)*step(.55,nz(tq*.13+9.));
-al*=1.-.7*burn*smoothstep(1.2,2.6,o.y+.5*nz(tq*.8));
-}
-}
-else if(m==2.||m==6.||m==9.){ // 나무 · 문 · 껍질
-let gq=select(vec2f(o.x+o.z,o.y),vec2f(o.y,o.x+o.z),abs(i.q.y)>.5);
-let gr=nz(vec2f(gq.x*.6,gq.y*9.))*.6+nz(vec2f(gq.x*2.,gq.y*30.))*.4*fd(.03,px);
-al*=.7+.5*gr;
-if(m==6.){al*=1.-.45*ln(fract(o.x/.15+.5)-.5,.03,px/.15);al*=.8+.3*nz(o.xy*vec2f(2.,.3));}
-if(m==9.){al*=.75+.4*nz(vec2f(atan2(o.x,o.z)*2.,o.y*1.5));}
-}
-else if(m==3.){ // 지붕: 시멘트 기와 / 녹슨 함석
-let fr=abs(i.q.z)>abs(i.q.x);let along=select(o.z,o.x,fr);let sl=select(o.x,o.z,fr);
-let n=nz(o.xz*.7);
-if(i.t.y<.45){
-let rp=sin(along*20.9);al=vec3f(.34,.34,.33)*(.8+.3*n)*(.82+.18*rp*fd(.3,px));
-al*=1.-.4*ln(fract(sl/.36)-.08,.05,px/.36)*fd(.36,px);
-al=mix(al,vec3f(.24,.26,.16),smoothstep(.6,.8,nz(o.xz*.5+3.))*.6);
-}else{
-let rp=sin(along*82.);al=mix(vec3f(.36,.2,.11),vec3f(.44,.43,.41),smoothstep(.35,.65,n+nz(o.xz*4.)*.25))*(.85+.2*rp*fd(.076,px));gl=.12;
-al*=1.-.4*ln(fract(along/.9)-.5,.01,px/.9);
-}
-let ch=smoothstep(.0,.6,burn*(1.2+.5*nz(o.xz*.9))-.2);al=mix(al,vec3f(.025,.022,.02),ch);
-em+=vec3f(1.,.32,.06)*smoothstep(.5,.8,nz(o.xz*.9+g.cam.w*.4))*ch*(1.+.7*sin(g.cam.w*9.+o.x*3.))*2.2*burn;
-}
-else if(m==4.){al*=.7+.45*nz(o.xz*1.7+o.y)*nz(o.xy*.9+o.z);al=mix(al,vec3f(.26,.27,.18),smoothstep(.65,.8,nz(o.xz*2.))*.4);}
-else if(m==5.){ // 장판: 노란 니스 종이 + 이음매, 광택
-let q=o.xz/.9;let c=fract(q+vec2f(.5,0.));
-al*=.82+.25*nz(o.xz*1.3);al*=1.-.35*max(ln(c.x-.5,.465,px/.9),ln(c.y-.5,.465,px/.9))*fd(.2,px);
-gl=.35; // 접촉 그림자: 벽 · 가구 밑
-var cd=min(${HW-.13}-abs(o.x),${HD-.13}-abs(o.z));
-cd=min(cd,abs(o.x+1.4)-.13+select(0.,9.,o.z>.2&&o.z<1.1));cd=min(cd,select(9.,abs(o.x-1.8)-.13,o.z<-.6));cd=min(cd,select(9.,abs(o.z+.6)-.13,o.x>1.8&&(o.x<2.3||o.x>3.1)));
-cd=min(cd,sdb(o.xz-vec2f(-.55,-2.22),vec2f(.75,.25)));cd=min(cd,sdb(o.xz-vec2f(3.4,1.95),vec2f(.72,.52)));cd=min(cd,sdb(o.xz-vec2f(-3.55,-2.05),vec2f(.5,.33)));
-cd=min(cd,sdb(o.xz-vec2f(-2.2,-2.21),vec2f(.4,.26)));cd=min(cd,length(o.xz-vec2f(2.55,2.1))-.3);
-ao=mix(.4,1.,smoothstep(-.05,.5,cd))*(1.-.4*smoothstep(.46,.2,length(o.xz-vec2f(.6,.3))));
-if(o.x>1.8&&o.z<-.6){al=vec3f(.24,.19,.14)*(.7+.5*nz(o.xz*3.));gl=.02;}
-}
-else if(m==7.){ // 창호지 + 살
-let c=fract(vec2f(o.x/.2,o.y/.22));
-let lat=max(ln(c.x-.5,.44,px/.2),ln(c.y-.5,.43,px/.22));
-let rip=step(.88,nz(floor(vec2f(o.x/.2,o.y/.22))*.37+i.t.y*9.));
-al=mix(vec3f(.78,.74,.64)*(.85+.2*nz(o.xy*4.)),vec3f(.16,.11,.07),1.-lat);
-let day=skyBase(vec3f(0.,.4,1.))*1.1+g.sunCol.rgb*.12;
-if(dot(normalize(i.n)*sign(o.z),E)<0.){em=day*(1.-rip)*lat*.55*al;al*=.5;}
-if(rip>.5){al=vec3f(.03);}
-}
-else if(m==8.){al*=.7+.6*nz(o.xz*3.+o.y);}
-else if(m==10.){ // 구호판
-let uv=vec2f(o.x/6.2+.5,(4.35-o.y));
-let t=textureSampleLevel(ban,linSamp,uv,0.);
-al=mix(vec3f(.42,.03,.025)*(.8+.3*nz(o.xy*2.)),t.rgb,t.a);if(bk){al=vec3f(.2,.18,.15);}
-al*=1.-.3*smoothstep(.6,.85,nz(o.xy*vec2f(1.,.2)));
-}
-else if(m==11.){al*=.85+.25*nz(vec2f(atan2(o.x,o.z)*3.,o.y*.6));gl=.45;al=mix(al,vec3f(.3,.27,.22),smoothstep(.55,.8,nz(o.xz*4.+o.y))*.5);}
-else if(m==12.){gl=.25;al*=.8+.4*nz(o.xy*5.);}
-else if(m==13.){al*=.8+.3*nz(o.xz*6.+o.y*3.);al*=.9+.1*sin(o.x*40.)*fd(.025,px);}
-else if(m==14.){ // 처형 벽: 콘크리트·벽돌, 총탄 자국
-let q=o.xy;let n=nz(q*.8)*.6+nz(q*4.)*.4;
-al=mix(vec3f(.5,.48,.44),vec3f(.43,.27,.2),smoothstep(.55,.62,nz(q*.4+2.)));
-let br=fract(vec2f(q.x/.24+.5*floor(q.y/.08),q.y/.08));al*=1.-.2*max(ln(br.x-.5,.46,px/.24),ln(br.y-.5,.4,px/.08))*smoothstep(.55,.62,nz(q*.4+2.))*fd(.08,px);
-al*=.78+.35*n;
-let cl=floor(q/.11);let h=hash21(cl);let f=fract(q/.11)-.5;let band=smoothstep(.5,1.,o.y)*smoothstep(2.2,1.6,o.y);
-let pk=step(1.-.35*band,h);let d=length(f+(hash21(cl+7.)-.5)*.4);
-al=mix(al,al*1.25,pk*ln(d-.24,.05,px/.11));al*=1.-pk*.75*smoothstep(.2,.05,d);
-al*=1.-.35*smoothstep(.5,.85,nz(vec2f(q.x*1.5,q.y*.12)))*smoothstep(.0,.8,o.y);
-}
-else if(m==15.){al*=.85+.3*nz(o.yz*2.);}
-else if(m==16.){gl=.1;}
-else if(m==17.){ // 달력
-let uv=vec2f((o.x-.78)/.34,(o.y-1.25)/.5);
-if(uv.y>.7){al=mix(vec3f(.62,.1,.07),vec3f(.85,.7,.3),step(.5,nz(o.xy*18.)))*(.8+.2*nz(o.xy*9.));}
-else{let gc=fract(uv*vec2f(7.,8.6));al*=1.-.55*ln(length(gc-.5)-.1,.09,.2)*step(.05,uv.y);}
-}
-// 접지 AO: 벽 바닥·처마 밑
-if(pt==1.&&!inn){ao=mix(.55,1.,smoothstep(.15,.9,o.y))*select(1.,.6,o.y>2.45&&N.y<-.3);}
-if(pt==3.||pt==4.){ao=mix(.6,1.,smoothstep(0.,.5,o.y));}
-if(inn&&m==1.){ // 벽 아래 · 천장 모서리 · 벽 모서리 접촉 그림자
-ao=mix(.5,1.,smoothstep(${FY},${FY+.5},o.y))*mix(.72,1.,smoothstep(2.4,2.1,o.y));
-let cd=select(min(${HD-.13}-abs(o.z),abs(o.z+.6)-.13),min(min(${HW-.13}-abs(o.x),abs(o.x+1.4)-.13),abs(o.x-1.8)-.13),abs(i.q.z)>.5);
-ao*=mix(.7,1.,smoothstep(0.,.55,cd));}
-let Ls=g.sun.xyz;let nl=max(dot(N,Ls),0.);let nv=max(dot(N,E),0.);
-let sh0=shadowAt(P,N);let sv=sh0*mix(.35,1.,cloudVis(P));
-if(m==0.){let fr=clamp(fz+(1.-sh0)*.3*smoothstep(.55,.7,nz(P.xz*.9+2.))*step(length(P.xz),34.),0.,1.)*(1.-wt);al=mix(al,vec3f(.58,.6,.62),fr*.5);gl=max(gl,max(wt,fr*.25));} // 응달 서리 · 웅덩이 광택
-var c:vec3f;
-if(inn){ // 실내: 창·문으로 드는 낮빛 (집 공간에서 계산)
-let Nl=normalize(select(i.q,-i.q,bk));let sb=skyBase(vec3f(0.,.35,1.));let day=mix(sb,vec3f(1.,.8,.56)*dot(sb,vec3f(.33)),.7)*1.8+g.sunCol.rgb*.15;
-var e=vec3f(.03)+day*.09;
-let dor=.3+.7*u.d[hk].x;
-for(var j=0;j<5;j++){
-var O=vec3f(.6,1.2,2.75);var A=4.6*dor;
-if(j==1){O=vec3f(-2.8,1.45,2.7);A=1.4;}if(j==2){O=vec3f(2.6,1.45,2.7);A=1.4;}if(j==3){O=vec3f(-.2,1.5,-2.7);A=1.2;}if(j==4){O=vec3f(-2.75,1.5,-2.7);A=1.2;}
-let v=O-o;let d=length(v);let fz=max(sign(O.z)*v.z/d,0.);
-e+=day*A*(max(dot(Nl,v/d),0.)*.8+.2)*fz/(d*d*.7+.5);
-}
-if(o.y<.4){e+=day*(smoothstep(.6,.3,abs(o.x-.6))*smoothstep(.6,2.3,o.z)*dor*1.3+(smoothstep(.55,.3,abs(o.x+2.8))+smoothstep(.55,.3,abs(o.x-2.6)))*smoothstep(.45,.2,abs(o.z-1.55))*.45);} // 문·창으로 드는 빛 자국
-let sI=sv*step(.5,g.sunCol.w);
-c=al*(e*ao+g.sunCol.rgb*nl*sI+ambAt(N)/mix(1.,.12,g.wind.w)*.05+pointLights(P,N)+fireL(P,N)*.25)+gl*e*pow(1.-nv,4.)*.6;
-}else{
-let R=reflect(-E,N);let sp=10.+250.*gl*gl;
-let am=ambAt(N);c=al*(g.sunCol.rgb*nl*sv+mix(am,vec3f(dot(am,vec3f(.3,.5,.2)))*vec3f(1.04,1.,.94),smoothstep(.6,.95,g.fog.y)*.75)/mix(1.,.12,g.wind.w)*ao+pointLights(P,N)+fireL(P,N)); // 흐린 날: 회색 하늘빛
-c+=g.sunCol.rgb*sv*pow(max(dot(N,normalize(Ls+E)),0.),sp)*gl*(sp+8.)*.03*min(nl*8.,1.);
-c=mix(c,skyBase(vec3f(R.x,abs(R.y),R.z))*ao*.7,gl*(.04+.96*pow(1.-nv,5.))*.6);
-if(wt>0.){let sk=skyBase(vec3f(R.x,abs(R.y),R.z));c=mix(c,mix(sk,vec3f(dot(sk,vec3f(.3,.5,.2))),min(g.fog.y,1.)*.8)*.62,wt*(.45+.45*pow(1.-nv,3.)));} // 웅덩이에 비친 하늘
-}
-// 연기 낀 대기 (마을이 탈 때)
-let sm=u.s.x*(1.-exp(-length(P-g.cam.xyz)*.012));c=mix(c,vec3f(.09,.06,.05),sm*.55);
-return vec4f(fogAt(c+em,P),1.);
-}`;
-  /* GPU */
- let mod,bgl,bg,vb,xb,ib,ub,tex,ms,pipe,pipeS;
- const UB=new Float32Array(100);
- const mkp=(vs,fs,o)=>G.dev.createRenderPipeline({
-  layout: G.layout(bgl),vertex: { module: mod,entryPoint: vs,buffers: [
-   { arrayStride: 40,attributes: [[0,0,'x3'],[1,12,'x3'],[2,24,'x3'],[3,36,'']].map(([l,o,f])=>({ shaderLocation: l,offset: o,format: 'float32'+f })) },
-   { arrayStride: 80,stepMode: 'instance',attributes: [4,5,6,7,8].map((l,i)=>({ shaderLocation: l,offset: i*16,format: 'float32x4' })) }] },
-  fragment: fs?{ module: mod,entryPoint: fs,targets: [{ format: G.HDR }] }:undefined,primitive: { cullMode: 'none' },...o });
- const run=(p,pl,sh)=>{
-  if (!vb||!pl) return;
-  p.setPipeline(pl); p.setBindGroup(1,bg); p.setVertexBuffer(0,vb); p.setVertexBuffer(1,ib); p.setIndexBuffer(xb,'uint32');
-  for (const b of B) if (!sh||b.fl&1) p.drawIndexed(b.n,G.Q.level||b.c<200?b.c:b.c>>1,b.i0,0,b.f);
+
+ const T3=typeof THREE3!=='undefined'?THREE3:null,NPF=30,UB=new Float32Array(100);// ENGINE 3 (P16): the old WGSL village shader ported to TSL (same colours, noise, patterns) on three PBR lighting · build() batches → one InstancedMesh each · doors = one InstancedMesh (CPU swing matrices) · C7: tileable detail (common/*_c), pool scatter of dry grass + paddy stubble, common/pine glb for the hill pines, chimney smoke plumes, low morning mist · THREE3 absent → CPU only · puffs per chimney · uniform block (update() fills it as before)
+ const R3={ ready: 0,root: null,batches: [],door: null,mats: null,banner: null,pineB: null,pineM: null,pine: null,grass: null,plume: null,assets: {},veg: -1,scat: 0,mist: 0,mistV: .0045,mistH: 7 };// engine-3 objects (made once in init, never per frame)
+ VL.r3=R3;// diagnostics / tests (read only)
+ const TMEAN={ plaster: [.534,.514,.456],wood: [.169,.071,.022],dirt: [.136,.077,.035] };// linear means of the common tileables (detail = luminance / mean luminance → the old palette stays) · only 3 + noise + banner: the fragment stage has 16 sampled textures in all (CSM · cloud map · PMREM · spot shadows share them)
+ const TEXN=Object.keys(TMEAN).map(k=>'common/'+k+'_c'),PINE='common/pine';
+ let U3=null,TX=null;
+ const kit3=()=>{ // materials: village (all batches + doors), grass (scatter), smoke (chimney plumes)
+  const S=T3.TSL,{ Fn,If,float,vec2,vec3,vec4,uniform,uniformArray,attribute,varying,mix,select,max,min,abs,fract,floor,sin,cos,exp,pow,sqrt,length,normalize,dot,cross,step,fwidth,round,texture,output,positionWorld,positionGeometry,positionLocal,normalGeometry,normalViewGeometry,normalWorldGeometry,positionViewDirection,cameraPosition,cameraProjectionMatrix,cameraViewMatrix,inverseSqrt }=S;
+  const GU=G.U,TL=G.tsl||null,UT=GU.time,USD=GU.sunDir,USC=GU.sunCol;
+  const v4s=n=>uniformArray([...Array(n)].map(()=>new T3.Vector4()),'vec4');
+  const U=U3={ d: v4s(12),f: v4s(12),s: uniform(new T3.Vector4()),ch: v4s(10),cs: uniform(new T3.Vector4(0,9,1,0)),kin: uniform(.55),gf: uniform(new T3.Vector2(55,95)),env: uniform(new T3.Vector4(.75,1.04,1,.94)),kg: uniform(.82),kp: uniform(.4) };// per house: door · burn / roof fire xyz · strength / fire · time · LOW / chimney tops / smoke: on · rise · drift · - / interior light gain / grass fade (m)
+  const nzd=new Uint8Array(65536),r7=G.rng(7); for (let i=0; i<262144; i++) { const v=r7()*256; if (!(i&3)) nzd[i>>2]=v; }// the old core.js noiseTex (G.rng(7) R channel, 256², repeat, linear)
+  const nt=new T3.DataTexture(nzd,256,256,T3.RedFormat,T3.UnsignedByteType); nt.wrapS=nt.wrapT=T3.RepeatWrapping; nt.magFilter=nt.minFilter=T3.LinearFilter; nt.generateMipmaps=false; nt.colorSpace=T3.NoColorSpace; nt.name='village.noise'; nt.needsUpdate=true;
+  const NT=texture(nt),nz=p=>NT.sample(p.mul(.0039)).level(0).x;// old nz(p)
+  const ph=m=>{ const d=new Uint8Array(64); for (let i=0; i<16; i++) { for (let c=0; c<3; c++) d[i*4+c]=Math.round(255*m[c]**(1/2.2)); d[i*4+3]=255; } const t=new T3.DataTexture(d,4,4,T3.RGBAFormat,T3.UnsignedByteType); t.wrapS=t.wrapT=T3.RepeatWrapping; t.magFilter=t.minFilter=T3.LinearFilter; t.colorSpace=T3.SRGBColorSpace; t.name='village.ph'; t.needsUpdate=true; return t; };
+  TX={}; for (const k in TMEAN) TX[k]=texture(ph(TMEAN[k]));// placeholders (= the mean colour → detail 1) until the webp tileables load
+  const lum=c=>dot(c,vec3(.2126,.7152,.0722));
+  const det=(k,uv,amt)=>{ const m=TMEAN[k],ml=.2126*m[0]+.7152*m[1]+.0722*m[2]; return mix(float(1),lum(TX[k].sample(uv).rgb).div(ml).clamp(.35,1.9),amt); };// tileable luminance detail around 1
+  const C=v=>typeof v==='number'?float(v):v;
+  const ss=(a,b,x)=>{ const t=(typeof a==='number'&&typeof b==='number'?C(x).sub(a).mul(1/(b-a)):C(x).sub(a).div(C(b).sub(a))).clamp(0,1); return t.mul(t).mul(t.mul(-2).add(3)); };// smoothstep (e0 > e1 too, like the old WGSL)
+  const fd=(s,px)=>float(s*.35).div(px).sub(.5).clamp(0,1),ln=(x,w,px)=>float(1).sub(ss(w,C(w).add(px),abs(x)));
+  const h21=p=>{ const q=fract(p.mul(vec2(123.34,456.21))),r=q.add(dot(q,q.add(45.32))); return fract(r.x.mul(r.y)); };
+  const h33=p=>{ const q=fract(p.mul(vec3(.1031,.103,.0973))),r=q.add(dot(q,q.yxz.add(33.33))); return fract(r.xxy.add(r.yxx).mul(r.zyx)); };
+  const vn=p=>{ const i=floor(p),f=fract(p),u=f.mul(f).mul(f.mul(-2).add(3)); return mix(mix(h21(i),h21(i.add(vec2(1,0))),u.x),mix(h21(i.add(vec2(0,1))),h21(i.add(vec2(1,1))),u.x),u.y); };
+  const fbm4=p0=>{ let p=p0,a=.5,s=float(0); for (let i=0; i<4; i++) { s=s.add(vn(p).mul(a)); p=vec2(p.x.mul(1.6).sub(p.y.mul(1.2)),p.x.mul(1.2).add(p.y.mul(1.6))); a*=.5; } return s; };
+  const sdb=(p,b)=>{ const d=abs(p).sub(b); return length(max(d,vec2(0))).add(min(max(d.x,d.y),0)); };
+  const ambAt=TL?TL.ambAt:N=>vec3(.35,.38,.42).mul(N.y.mul(.35).add(.65)),fogAt=TL?TL.fogAt:c=>c,skyBase=TL?TL.skyBase:()=>vec3(.5,.52,.55);// shared sky3 TSL (fallbacks without sky3)
+  const rough=gl=>float(1).sub(pow(gl.clamp(0,1),.6).mul(.94)).clamp(.05,1);// old gloss (Blinn 10+250·gl²) → GGX roughness
+  const NF=select(dot(normalViewGeometry,positionViewDirection).lessThan(0),normalViewGeometry.negate(),normalViewGeometry);// normal always toward the camera (double sided, like the old shader)
+  const mR=round(varying(attribute('mat','float'),'vViMat')),cA=varying(attribute('color','vec3'),'vViCol'),tA=varying(attribute('iext','vec4'),'vViExt');
+  const HS=H.map(h=>[h.c[0],h.c[2],h.cs/h.s,h.sn/h.s]);// house centre xz · cos/s · sin/s
+  const fireL=(P,N)=>{ let c=vec3(0); for (let k=0; k<12; k++) { const f=U.f.element(k),v=f.xyz.sub(P),d2=dot(v,v).add(1e-3); c=c.add(f.w.mul(max(dot(N,v.mul(inverseSqrt(d2))),0).mul(.75).add(.25)).div(d2.mul(.09).add(1))); } return c.mul(vec3(1,.4,.12)).mul(step(.001,U.s.x)); };// burning roofs: orange glow
+  const ground=(P,N,px,wt,fq)=>{ // old ground(): plaza dirt, paths, ruts, puddles, straw, gravel, frost, dry grass, paddies, hills
+   const r=length(P.xz),a=nz(P.xz.mul(.011)),b=nz(P.xz.mul(.043).add(a.mul(.3))).mul(.6).add(nz(P.xz.mul(.13)).mul(.4)),c=nz(P.xz.mul(.41)).mul(.6).add(nz(P.xz.mul(1.1)).mul(.4)),e=nz(P.xz.mul(2.3)).mul(.5).add(nz(P.xz.mul(5.7)).mul(.5));
+   const hf=mix(float(.5),c,fd(1,px)).mul(.6).add(mix(float(.5),e,fd(.12,px)).mul(.4)).toVar('viHf');
+   const dd=det('dirt',P.xz.mul(.37),.55),dg=det('dirt',P.xz.mul(.21).add(.37),.45);
+   const dirt=mix(vec3(.33,.29,.24),vec3(.43,.37,.3),b).mul(hf.mul(.4).add(.8)).mul(dd).toVar('viDirt');
+   dirt.assign(mix(dirt,vec3(.25,.21,.17),ss(.62,.8,nz(P.xz.mul(.09).add(4))).mul(.7)));
+   dirt.mulAssign(float(1).sub(ss(.7,.9,nz(P.xz.mul(.8).add(2))).mul(.18).mul(fd(.3,px))));
+   const rx=P.x.sub(sin(P.z.mul(.02)).mul(3)),rd=ss(3.2,2.2,abs(rx)).mul(ss(-10,-15,P.z)).toVar('viRd');
+   dirt.mulAssign(float(1).sub(ln(abs(rx).sub(.8),.18,px.mul(2)).mul(rd).mul(.25)));
+   If(r.lessThan(36),()=>{
+    const sq=float(1).sub(ss(19,27,r)),wv=[-9.6,9.4],pa=float(0).toVar('viPa'),dr=float(0).toVar('viDr'),sh=float(0).toVar('viSh');
+    for (let k=0; k<10; k++) { const h=HS[k],Lh=Math.hypot(h[0],h[1]),dx=h[0]/Lh,dz=h[1]/Lh;
+     const al2=P.x.mul(dx).add(P.z.mul(dz)),pp=abs(P.x.mul(dz).sub(P.z.mul(dx))).add(nz(P.xz.mul(.6).add(k*3)).sub(.5).mul(.4));
+     pa.assign(max(pa,ss(.8,.3,pp).mul(ss(2,5,al2)).mul(ss(Lh-1.5,Lh-4,al2))));
+     const vx=P.x.sub(h[0]),vz=P.z.sub(h[1]),q=vec2(vx.mul(h[2]).sub(vz.mul(h[3])),vx.mul(h[3]).add(vz.mul(h[2]))),e2=max(abs(q.x).sub(4.95),abs(q.y).sub(3.35));
+     dr.assign(max(dr,ln(e2.sub(.1),nz(q.mul(2.5)).mul(.05).add(.06),px.mul(2))));
+     sh.assign(max(sh,ss(-3,-4,q.y).mul(ss(-9,-5.5,q.y)).mul(ss(6.5,4.5,abs(q.x))))); }
+    { const Lw=Math.hypot(wv[0],wv[1]),dx=wv[0]/Lw,dz=wv[1]/Lw,al2=P.x.mul(dx).add(P.z.mul(dz)),pp=abs(P.x.mul(dz).sub(P.z.mul(dx))).add(nz(P.xz.mul(.7).add(9)).sub(.5).mul(.3));
+     pa.assign(max(pa,ss(.6,.25,pp).mul(ss(1,3,al2)).mul(ss(Lw-.6,Lw-2,al2)))); }
+    dirt.assign(mix(dirt,vec3(.47,.42,.35).mul(hf.mul(.2).add(.9)),pa.mul(.7).mul(sq)));// beaten paths
+    const tx=P.x.sub(sin(P.z.mul(.02)).mul(3)).sub(sin(P.z.mul(.09).add(.6)).mul(1.8)),tr=ss(-18,-9,P.z).mul(ss(21.5,16,P.z)).mul(ss(3,2,abs(tx))).mul(sq);
+    const rt=ln(abs(tx).sub(.8),.16,px.mul(2)).mul(tr);
+    dirt.mulAssign(float(1).sub(ln(abs(tx).sub(.8),.45,px.mul(2)).mul(tr).mul(.14))); dirt.assign(mix(dirt,dirt.mul(.6).mul(sin(P.z.mul(26)).mul(fd(.04,px)).mul(.3).add(.85)),rt));// cart ruts
+    const dw=ss(3.6,1,length(P.xz.sub(vec2(wv[0],wv[1])))),pn=nz(P.xz.mul(.37).add(11)).mul(.65).add(nz(P.xz.mul(1.3).add(3)).mul(.35));
+    wt.assign(max(ss(.77,.8,pn).mul(sq).mul(pa.mul(-.6).add(1)),max(rt.mul(ss(.62,.68,nz(P.xz.mul(.35).add(5)))),dw.mul(ss(.6,.66,nz(P.xz.mul(.9).add(2)))))));
+    const dm=max(max(ss(.68,.75,pn).mul(sq),dw.mul(.8)),dr.mul(.9));
+    dirt.mulAssign(float(1).sub(dm.mul(.4))); dirt.assign(mix(dirt,vec3(.1,.095,.09),wt));// wet mud · puddles
+    const sc=floor(P.xz.div(.4)),hs=h21(sc.add(.5));// scattered straw
+    If(hs.greaterThan(float(.5).sub(ss(10,20,r).mul(.25))),()=>{ const an=hs.mul(40),dv=vec2(cos(an),sin(an)),v=P.xz.sub(sc.mul(.4)).sub(vec2(h21(sc.add(7.1)),h21(sc.add(3.3))).mul(.3)).sub(.05),t=dot(v,dv).clamp(-.13,.13);
+     dirt.assign(mix(dirt,vec3(.64,.54,.3).mul(h21(sc.add(1)).mul(.4).add(.8)),ln(length(v.sub(dv.mul(t))),.007,px).mul(fd(.02,px)).mul(float(1).sub(wt)).mul(.9))); });
+    const gc=floor(P.xz.div(.09)),gh=h21(gc),gd=length(P.xz.sub(gc.mul(.09)).sub(vec2(h21(gc.add(1.7)),h21(gc.add(4.2))).mul(.05)).sub(.02));// gravel
+    dirt.assign(mix(dirt,vec3(.5,.49,.46).mul(h21(gc.add(9)).mul(.6).add(.6)),step(float(.6).sub(pa.mul(.15)),gh).mul(ln(gd,gh.mul(.012).add(.011),px)).mul(fd(.03,px)).mul(float(1).sub(wt)).mul(.85)));
+    fq.assign(sh.mul(ss(.3,.6,nz(P.xz.mul(1.1).add(6)))));
+   });
+   const grass=mix(vec3(.3,.25,.13),vec3(.4,.33,.18),c).mul(hf.mul(.5).add(.75)).mul(dg);
+   const al=mix(dirt,grass,ss(.45,.75,b.mul(.6).add(ss(14,24,r).mul(.6))).mul(float(1).sub(rd)).mul(float(1).sub(wt))).toVar('viGAl');
+   const fz=ss(42,60,r).mul(float(1).sub(ss(260,420,r))).mul(float(1).sub(rd));// paddies: stubble rows + bund grid (south)
+   If(fz.greaterThan(0),()=>{
+    const q=vec2(P.x.add(P.z.mul(.3)),P.z.sub(P.x.mul(.3))),cell=fract(q.div(vec2(18,11)));
+    const bd=max(ln(cell.x.sub(.5),.46,px.div(18)),ln(cell.y.sub(.5),.45,px.div(11))),rows=sin(q.x.mul(21)).mul(fd(.3,px)).mul(.5).add(.5);
+    const fl=mix(vec3(.36,.29,.17),vec3(.25,.19,.12),ss(.4,.7,nz(q.mul(.05)))).mul(rows.mul(.25).add(.85)).mul(dd).toVar('viFl');
+    fl.assign(mix(fl,vec3(.2,.17,.12),ss(.55,.75,nz(q.mul(.02).add(5))).mul(.6)));
+    al.assign(mix(al,mix(fl,grass.mul(.9),float(1).sub(bd)),fz));
+   });
+   const hz=ss(150,400,r),rock=ss(.85,.7,N.y);// hills: dry grass · rock · far blue
+   return mix(al,mix(mix(vec3(.27,.22,.13),vec3(.18,.17,.11),a).mul(dg),vec3(.3,.29,.27).mul(c.mul(.4).add(.7)).mul(det('plaster',P.xz.mul(.07),.6)),rock),hz);
+  };
+  const V={ al: vec3(.5).toVar('viAl'),gl: float(.03).toVar('viGl'),ao: float(1).toVar('viAo'),em: vec3(0).toVar('viEm') };// material outputs (written once at the end of colorNode, read by the other slots)
+  const col=Fn(()=>{ // old fs, m 0–17 (model space o, house space for parts 1/2)
+   const P=positionWorld,o=positionGeometry,m=mR,t=tA,pt=round(t.x),px=length(fwidth(P)).add(1e-4).toVar('viPx'),E=normalize(cameraPosition.sub(P));
+   const N0=normalWorldGeometry,bk=dot(N0,E).lessThan(0),N=select(bk,N0.negate(),N0).toVar('viN'),qn=normalGeometry;
+   const hk=round(t.z).toInt(),Dh=U.d.element(hk),burn=select(pt.equal(1),Dh.y,float(0));
+   const al=vec3(cA).toVar('viAl0'),gl=float(.03).toVar('viGl0'),em=vec3(0).toVar('viEm0'),ao=float(1).toVar('viAo0'),wt=float(0).toVar('viWt'),fz=float(0).toVar('viFz');
+   const inn=pt.equal(1).and(abs(o.x).lessThan(HW-.07)).and(abs(o.z).lessThan(HD-.07)).and(o.y.lessThan(2.41)).and(o.y.greaterThan(.25));
+   const tq=vec2(o.x.add(o.z.mul(.83)),o.y);
+   If(m.lessThan(.5),()=>{ al.assign(ground(P,N,px,wt,fz));
+   }).ElseIf(m.equal(1),()=>{ // plaster outside / wallpaper inside
+    const n=nz(tq.mul(.37)).mul(.45).add(nz(tq.mul(1.3)).mul(.35)).add(nz(tq.mul(4.1)).mul(.2).mul(fd(.25,px)));
+    If(inn,()=>{ // wallpaper: seams · small pattern · stains · skirting
+     const pq=fract(vec2(tq.x.add(tq.y),tq.x.sub(tq.y)).div(.16));
+     al.assign(vec3(.76,.69,.54).mul(n.mul(.24).add(.86))); al.assign(mix(al,al.mul(vec3(.86,.82,.74)),ln(length(pq.sub(.5)),.07,px.div(.16)).mul(fd(.05,px)).mul(.45)));
+     al.mulAssign(float(1).sub(float(1).sub(ln(fract(tq.x.div(.9)).sub(.5),.493,px.div(.9))).mul(.14).mul(fd(.1,px))));
+     al.mulAssign(float(1).sub(ss(.6,.85,nz(tq.mul(.5).add(5))).mul(.22).mul(ss(1.5,2.4,o.y)))); al.mulAssign(float(1).sub(ss(.9,.35,o.y).mul(.2)));
+     If(o.y.lessThan(FY+.13),()=>{ al.assign(vec3(.3,.22,.14).mul(n.mul(.3).add(.8))); });
+     If(o.y.greaterThan(2.39),()=>{ al.assign(vec3(.64,.58,.46).mul(n.mul(.2).add(.85)).mul(float(1).sub(float(1).sub(ln(fract(o.x.div(.9)).sub(.5),.49,px.div(.9))).mul(.15)))); });
+    }).Else(()=>{
+     al.mulAssign(n.mul(.3).add(.82).mul(det('plaster',tq.mul(.45),.6)));
+     const st=nz(vec2(tq.x.mul(2.3),tq.y.mul(.1).add(.3))); al.mulAssign(float(1).sub(ss(.45,.9,st).mul(.3).mul(ss(1,2.4,o.y))));// rain streaks under the eaves
+     al.assign(mix(al,vec3(.27,.2,.14),float(1).sub(ss(.2,n.mul(.3).add(.75),o.y)).mul(.65)));// mud splash at the foot
+     const pe=ss(.62,.66,nz(tq.mul(.33).add(7)).mul(.65).add(n.mul(.35))); al.assign(mix(al,vec3(.36,.27,.18).mul(nz(tq.mul(7)).mul(.35).add(.75)).mul(det('dirt',tq.mul(.6),.5)),pe));// plaster fallen off → mud wall
+     const cr=abs(nz(vec2(tq.x.mul(.21),tq.y.mul(.09)).add(3)).sub(.5)).add(nz(tq.mul(1.7)).mul(.06)); al.mulAssign(float(1).sub(ln(cr.sub(.03),.004,px.mul(.5)).mul(fd(.02,px)).mul(step(.55,nz(tq.mul(.13).add(9)))).mul(.45)));
+     al.mulAssign(float(1).sub(burn.mul(ss(1.2,2.6,o.y.add(nz(tq.mul(.8)).mul(.5)))).mul(.7)));
+    });
+   }).ElseIf(m.equal(2).or(m.equal(6)).or(m.equal(9)),()=>{ // wood · doors · bark
+    const gq=select(abs(qn.y).greaterThan(.5),vec2(o.y,o.x.add(o.z)),vec2(o.x.add(o.z),o.y));
+    const gr=nz(vec2(gq.x.mul(.6),gq.y.mul(9))).mul(.6).add(nz(vec2(gq.x.mul(2),gq.y.mul(30))).mul(.4).mul(fd(.03,px)));
+    al.mulAssign(gr.mul(.4).add(.75).mul(det('wood',select(m.equal(9),vec2(gq.x.mul(.8),gq.y.mul(.5)),vec2(gq.x.mul(1.2),gq.y.mul(.35))),.55)));
+    If(m.equal(6),()=>{ al.mulAssign(float(1).sub(ln(fract(o.x.div(.15).add(.5)).sub(.5),.03,px.div(.15)).mul(.45))); al.mulAssign(nz(o.xy.mul(vec2(2,.3))).mul(.3).add(.8)); gl.assign(.06); });
+    If(m.equal(9),()=>{ al.mulAssign(nz(vec2(S.atan(o.x,o.z).mul(2),o.y.mul(1.5))).mul(.4).add(.75)); });
+   }).ElseIf(m.equal(3),()=>{ // roof: cement tiles / rusty tin
+    const fr=abs(qn.z).greaterThan(abs(qn.x)),along=select(fr,o.x,o.z),sl=select(fr,o.z,o.x),n=nz(o.xz.mul(.7));
+    If(t.y.lessThan(.45),()=>{
+     const rp=sin(along.mul(20.9)); al.assign(vec3(.34,.34,.33).mul(n.mul(.3).add(.8)).mul(rp.mul(.18).mul(fd(.3,px)).add(.82)).mul(det('plaster',vec2(along,sl).mul(.6),.6)));
+     al.mulAssign(float(1).sub(ln(fract(sl.div(.36)).sub(.08),.05,px.div(.36)).mul(fd(.36,px)).mul(.4)));
+     al.assign(mix(al,vec3(.24,.26,.16),ss(.6,.8,nz(o.xz.mul(.5).add(3))).mul(.6)));// moss / lichen
+     gl.assign(.05);
+    }).Else(()=>{
+     const rp=sin(along.mul(82)); al.assign(mix(vec3(.36,.2,.11),vec3(.44,.43,.41),ss(.35,.65,n.add(nz(o.xz.mul(4)).mul(.25)))).mul(rp.mul(.2).mul(fd(.076,px)).add(.85))); gl.assign(.12);
+     al.mulAssign(float(1).sub(ln(fract(along.div(.9)).sub(.5),.01,px.div(.9)).mul(.4)));
+    });
+    const ch=ss(0,.6,burn.mul(nz(o.xz.mul(.9)).mul(.5).add(1.2)).sub(.2)); al.assign(mix(al,vec3(.025,.022,.02),ch));// charred
+    em.addAssign(vec3(1,.3,.05).mul(ss(.58,.85,nz(o.xz.mul(2.1).add(UT.mul(.4))).mul(.6).add(nz(o.xz.mul(7.3).sub(UT.mul(.9))).mul(.4)))).mul(ch).mul(sin(UT.mul(9).add(o.x.mul(3))).mul(.5).add(1)).mul(1.4).mul(burn));// glowing embers in cracks of the charred roof
+   }).ElseIf(m.equal(4),()=>{ al.mulAssign(nz(o.xz.mul(1.7).add(o.y)).mul(nz(o.xy.mul(.9).add(o.z))).mul(.45).add(.7).mul(det('plaster',o.xz.add(o.yy).mul(.5),.6))); al.assign(mix(al,vec3(.26,.27,.18),ss(.65,.8,nz(o.xz.mul(2))).mul(.4)));
+   }).ElseIf(m.equal(5),()=>{ // floor: yellow varnished paper + seams, glossy
+    const q=o.xz.div(.9),c=fract(q.add(vec2(.5,0)));
+    al.mulAssign(nz(o.xz.mul(1.3)).mul(.25).add(.82)); al.mulAssign(float(1).sub(max(ln(c.x.sub(.5),.465,px.div(.9)),ln(c.y.sub(.5),.465,px.div(.9))).mul(fd(.2,px)).mul(.35)));
+    gl.assign(.35);
+    const c0=min(float(HW-.13).sub(abs(o.x)),float(HD-.13).sub(abs(o.z))).toVar('viCd');
+    c0.assign(min(c0,abs(o.x.add(1.4)).sub(.13).add(select(o.z.greaterThan(.2).and(o.z.lessThan(1.1)),float(9),float(0)))));
+    c0.assign(min(c0,select(o.z.lessThan(-.6),abs(o.x.sub(1.8)).sub(.13),float(9))));
+    c0.assign(min(c0,select(o.x.greaterThan(1.8).and(o.x.lessThan(2.3).or(o.x.greaterThan(3.1))),abs(o.z.add(.6)).sub(.13),float(9))));
+    for (const [x,z,w,h] of [[-.55,-2.22,.75,.25],[3.4,1.95,.72,.52],[-3.55,-2.05,.5,.33],[-2.2,-2.21,.4,.26]]) c0.assign(min(c0,sdb(o.xz.sub(vec2(x,z)),vec2(w,h))));
+    c0.assign(min(c0,length(o.xz.sub(vec2(2.55,2.1))).sub(.3)));
+    ao.assign(mix(float(.4),float(1),ss(-.05,.5,c0)).mul(float(1).sub(ss(.46,.2,length(o.xz.sub(vec2(.6,.3)))).mul(.4))));
+    If(o.x.greaterThan(1.8).and(o.z.lessThan(-.6)),()=>{ al.assign(vec3(.24,.19,.14).mul(nz(o.xz.mul(3)).mul(.5).add(.7))); gl.assign(.02); });
+   }).ElseIf(m.equal(7),()=>{ // paper window + lattice
+    const c=fract(vec2(o.x.div(.2),o.y.div(.22))),lat=max(ln(c.x.sub(.5),.44,px.div(.2)),ln(c.y.sub(.5),.43,px.div(.22)));
+    const rip=step(.88,nz(floor(vec2(o.x.div(.2),o.y.div(.22))).mul(.37).add(t.y.mul(9))));
+    al.assign(mix(vec3(.78,.74,.64).mul(nz(o.xy.mul(4)).mul(.2).add(.85)),vec3(.16,.11,.07),float(1).sub(lat)));
+    const day=skyBase(vec3(0,.4,1)).mul(1.1).add(USC.mul(.12));
+    If(dot(N0.mul(o.z.sign()),E).lessThan(0),()=>{ em.assign(day.mul(float(1).sub(rip)).mul(lat).mul(.55).mul(al)); al.mulAssign(.5); });// seen from inside: the daylight glows through the paper
+    If(rip.greaterThan(.5),()=>{ al.assign(vec3(.03)); });
+   }).ElseIf(m.equal(8),()=>{ al.mulAssign(nz(o.xz.mul(3).add(o.y)).mul(.6).add(.7));
+   }).ElseIf(m.equal(10),()=>{ // banner
+    const uv=vec2(o.x.div(6.2).add(.5),float(4.35).sub(o.y)),tb=texture(R3.banner,uv).level(0);
+    al.assign(mix(vec3(.42,.03,.025).mul(nz(o.xy.mul(2)).mul(.3).add(.8)),tb.rgb,tb.a)); If(bk,()=>{ al.assign(vec3(.2,.18,.15)); });
+    al.mulAssign(float(1).sub(ss(.6,.85,nz(o.xy.mul(vec2(1,.2)))).mul(.3)));
+   }).ElseIf(m.equal(11),()=>{ al.mulAssign(nz(vec2(S.atan(o.x,o.z).mul(3),o.y.mul(.6))).mul(.25).add(.85)); gl.assign(.45); al.assign(mix(al,vec3(.3,.27,.22),ss(.55,.8,nz(o.xz.mul(4).add(o.y))).mul(.5)));
+   }).ElseIf(m.equal(12),()=>{ gl.assign(.25); al.mulAssign(nz(o.xy.mul(5)).mul(.4).add(.8));
+   }).ElseIf(m.equal(13),()=>{ al.mulAssign(nz(o.xz.mul(6).add(o.y.mul(3))).mul(.3).add(.8)); al.mulAssign(sin(o.x.mul(40)).mul(fd(.025,px)).mul(.1).add(.9));
+   }).ElseIf(m.equal(14),()=>{ // execution wall: concrete / brick, bullet pocks
+    const q=o.xy,n=nz(q.mul(.8)).mul(.6).add(nz(q.mul(4)).mul(.4)),bz=ss(.55,.62,nz(q.mul(.4).add(2)));
+    al.assign(mix(vec3(.5,.48,.44).mul(det('plaster',q.mul(.5),.6)),vec3(.43,.27,.2),bz));
+    const br=fract(vec2(q.x.div(.24).add(floor(q.y.div(.08)).mul(.5)),q.y.div(.08))); al.mulAssign(float(1).sub(max(ln(br.x.sub(.5),.46,px.div(.24)),ln(br.y.sub(.5),.4,px.div(.08))).mul(bz).mul(fd(.08,px)).mul(.2)));
+    al.mulAssign(n.mul(.35).add(.78));
+    const cl=floor(q.div(.11)),hh=h21(cl),f=fract(q.div(.11)).sub(.5),band=ss(.5,1,o.y).mul(ss(2.2,1.6,o.y)),pk=step(float(1).sub(band.mul(.35)),hh),d=length(f.add(h21(cl.add(7)).sub(.5).mul(.4)));
+    al.assign(mix(al,al.mul(1.25),pk.mul(ln(d.sub(.24),.05,px.div(.11))))); al.mulAssign(float(1).sub(pk.mul(.75).mul(ss(.2,.05,d)))); ao.mulAssign(float(1).sub(pk.mul(ss(.2,.06,d)).mul(.5)));
+    al.mulAssign(float(1).sub(ss(.5,.85,nz(vec2(q.x.mul(1.5),q.y.mul(.12)))).mul(.35).mul(ss(0,.8,o.y))));
+   }).ElseIf(m.equal(15),()=>{ al.mulAssign(nz(o.yz.mul(2)).mul(.3).add(.85)); gl.assign(.4);
+   }).ElseIf(m.equal(16),()=>{ gl.assign(.1);
+   }).ElseIf(m.equal(17),()=>{ // calendar
+    const uv=vec2(o.x.sub(.78).div(.34),o.y.sub(1.25).div(.5));
+    If(uv.y.greaterThan(.7),()=>{ al.assign(mix(vec3(.62,.1,.07),vec3(.85,.7,.3),step(.5,nz(o.xy.mul(18)))).mul(nz(o.xy.mul(9)).mul(.2).add(.8))); })
+    .Else(()=>{ const gc=fract(uv.mul(vec2(7,8.6))); al.mulAssign(float(1).sub(ln(length(gc.sub(.5)).sub(.1),.09,float(.2)).mul(step(.05,uv.y)).mul(.55))); });
+   });
+   If(pt.equal(1).and(inn.not()),()=>{ ao.assign(mix(float(.55),float(1),ss(.15,.9,o.y)).mul(select(o.y.greaterThan(2.45).and(N.y.lessThan(-.3)),float(.6),float(1)))); });// contact AO: wall foot · under the eaves
+   If(pt.equal(3).or(pt.equal(4)),()=>{ ao.mulAssign(mix(float(.6),float(1),ss(0,.5,o.y))); });
+   If(inn.and(m.equal(1)),()=>{ // interior contact shadows: wall foot · ceiling corner · wall corners
+    ao.assign(mix(float(.5),float(1),ss(FY,FY+.5,o.y)).mul(mix(float(.72),float(1),ss(2.4,2.1,o.y))));
+    const cd=select(abs(qn.z).greaterThan(.5),min(min(float(HW-.13).sub(abs(o.x)),abs(o.x.add(1.4)).sub(.13)),abs(o.x.sub(1.8)).sub(.13)),min(float(HD-.13).sub(abs(o.z)),abs(o.z.add(.6)).sub(.13)));
+    ao.mulAssign(mix(float(.7),float(1),ss(0,.55,cd)));
+   });
+   If(m.lessThan(.5),()=>{ const fr=fz.clamp(0,1).mul(float(1).sub(wt)); al.assign(mix(al.mul(U.kg),vec3(.58,.6,.62),fr.mul(.5))); gl.assign(max(gl,max(wt,fr.mul(.25))));// frost in the shade · puddle gloss
+    If(wt.greaterThan(.001),()=>{ const Rf=S.reflect(E.negate(),N),sk=skyBase(vec3(Rf.x,abs(Rf.y),Rf.z)),nv=max(dot(N,E),0); em.addAssign(mix(sk,vec3(dot(sk,vec3(.3,.5,.2))),.8).mul(.62).mul(wt).mul(pow(float(1).sub(nv),3).mul(.45).add(.45)).mul(GU.indoor.mul(-.88).add(1)).mul(U.kp)); });// puddles mirror the grey sky (old shader)
+   });
+   If(inn,()=>{ // interior: daylight through the door and windows (house space) — the old main light inside, now an emissive fill; ambient env light is cut by the AO
+    const Nl=select(bk,qn.negate(),qn),sb=skyBase(vec3(0,.35,1)),day=mix(sb,vec3(1,.8,.56).mul(dot(sb,vec3(.33))),.7).mul(1.8).add(USC.mul(.15));
+    const e=vec3(.03).add(day.mul(.09)).toVar('viE'),dor=Dh.x.mul(.7).add(.3);
+    for (const [O,A] of [[[.6,1.2,2.75],4.6],[[-2.8,1.45,2.7],1.4],[[2.6,1.45,2.7],1.4],[[-.2,1.5,-2.7],1.2],[[-2.75,1.5,-2.7],1.2]]) {
+     const v=vec3(...O).sub(o),d=length(v),f2=max(v.z.mul(Math.sign(O[2])).div(d),0),Ak=A===4.6?dor.mul(A):float(A);
+     e.addAssign(day.mul(Ak).mul(max(dot(Nl,v.div(d)),0).mul(.8).add(.2)).mul(f2).div(d.mul(d).mul(.7).add(.5)));
+    }
+    If(o.y.lessThan(.4),()=>{ e.addAssign(day.mul(ss(.6,.3,abs(o.x.sub(.6))).mul(ss(.6,2.3,o.z)).mul(dor).mul(1.3).add(ss(.55,.3,abs(o.x.add(2.8))).add(ss(.55,.3,abs(o.x.sub(2.6)))).mul(ss(.45,.2,abs(o.z.sub(1.55)))).mul(.45)))); });// light patches on the floor
+    em.addAssign(al.mul(e).mul(ao).mul(U.kin)); em.addAssign(al.mul(fireL(P,N)).mul(.25)); ao.mulAssign(.3);
+   }).Else(()=>{ em.addAssign(al.mul(fireL(P,N))); });
+   V.al.assign(al); V.gl.assign(gl); V.ao.assign(ao); V.em.assign(em);
+   return vec4(V.al,1);
+  })();
+  const haze=Fn(()=>{ // smoky air while the village burns (old fs end) → fog (sky3 fogAt)
+   const P=positionWorld,sm=U.s.x.mul(float(1).sub(exp(length(P.sub(cameraPosition)).mul(-.012))));
+   return vec4(fogAt(mix(output.rgb,vec3(.09,.06,.05),sm.mul(.55)),P),output.a);
+  })();
+  const main=new T3.MeshStandardNodeMaterial({ roughness: .9,metalness: 0 }); main.name='village'; main.side=T3.DoubleSide;
+  main.colorNode=col; main.roughnessNode=rough(V.gl); main.metalnessNode=float(0); main.aoNode=V.ao; main.emissiveNode=V.em; main.normalNode=NF;
+  if (TL) { main.fog=false; main.outputNode=haze; }
+  const grass=new T3.MeshStandardNodeMaterial({ roughness: .92,metalness: 0 }); grass.name='village.grass'; grass.side=T3.DoubleSide;
+  { const gt=attribute('gt','float'),hy=positionGeometry.y,vG=varying(vec2(gt,hy),'vViGt');
+   grass.positionNode=Fn(()=>{ const pl=positionLocal,dl=length(pl.xz.sub(cameraPosition.xz)),fade=ss(U.gf.y,U.gf.x,dl),hi=fract(gt.mul(7.13)),w=sin(UT.mul(1.7).add(hi.mul(31)).add(pl.x.mul(.35)).add(pl.z.mul(.2))).mul(.6).add(sin(UT.mul(3.1).add(pl.z.mul(.7))).mul(.25));
+    const sw=vec3(GU.wind.x,0,GU.wind.y).mul(w.add(.4)).mul(hy.mul(hy)).mul(select(gt.greaterThan(1.5),float(.05),float(.45)));
+    return pl.add(sw).sub(vec3(0,fade.oneMinus().mul(.8),0)); })();
+   grass.colorNode=Fn(()=>{ const k=vG.x,hi=fract(k.mul(7.13)),h=vG.y,st=k.greaterThan(1.5),P=positionWorld,n=nz(P.xz.mul(.8));
+    const dry=mix(vec3(.42,.35,.19),vec3(.62,.52,.3),hi).mul(n.mul(.3).add(.85)),stub=mix(vec3(.5,.42,.25),vec3(.62,.53,.32),hi);
+    const base=select(st,stub,mix(dry,vec3(.24,.24,.12),step(.82,hi).mul(.6)));
+    return vec4(base.mul(mix(float(.45),float(1),ss(0,select(st,float(.18),float(.5)),h))),1); })();
+   grass.aoNode=ss(0,.35,vG.y).mul(.5).add(.5); grass.normalNode=normalViewGeometry;// up-ish blade normals on both faces (no back-face flip → no dark undersides)
+  }
+  const smoke=new T3.MeshBasicNodeMaterial(); smoke.name='village.smoke';
+  smoke.blending=T3.CustomBlending; smoke.blendEquation=smoke.blendEquationAlpha=T3.AddEquation; smoke.blendSrc=smoke.blendSrcAlpha=T3.OneFactor; smoke.blendDst=smoke.blendDstAlpha=T3.OneMinusSrcAlphaFactor; smoke.premultipliedAlpha=false; smoke.transparent=true; smoke.depthWrite=false; smoke.fog=false; smoke.lights=false; smoke.side=T3.DoubleSide;
+  { const pk=attribute('pk','vec2'),k=pk.x.toInt(),j=pk.y,B=U.ch.element(k),Q=U.cs,h=h33(vec3(j,pk.x,5.3)),per=float(14),ph=fract(j.div(NPF).add(UT.div(per)).add(h.x.mul(.3).div(NPF)));
+   const y=Q.y.mul(pow(ph,.75)),wd=pow(ph,.8).mul(1.5).add(.2),dr=vec3(GU.wind.x,0,GU.wind.y).mul(y.mul(Q.z).mul(.55)),c=B.xyz.add(dr).add(vec3(h.y.sub(.5).mul(wd).mul(.7),y,h.z.sub(.5).mul(wd).mul(.7)));
+   const sz=pow(ph,.7).mul(1.4).add(.18).mul(h.y.mul(.4).add(.8)),f=normalize(cameraPosition.sub(c)),rr=normalize(cross(vec3(0,1,0),f)),up=cross(f,rr);
+   const q0=positionGeometry.xy,an=h.z.mul(6.28).add(UT.mul(.05).mul(h.x.sub(.5))),q=vec2(q0.x.mul(cos(an)).sub(q0.y.mul(sin(an))),q0.x.mul(sin(an)).add(q0.y.mul(cos(an))));
+   const live=B.w.greaterThan(.5).and(Q.x.greaterThan(.01)),w=c.add(rr.mul(q.x).add(up.mul(q.y)).mul(sz)),al=ss(0,.06,ph).mul(float(1).sub(ss(.35,1,ph))).mul(Q.x);
+   smoke.vertexNode=select(live,cameraProjectionMatrix.mul(cameraViewMatrix).mul(vec4(w,1)),vec4(0,0,2,1));// stateless puffs (instance id + time) · chimneys without a house off screen
+   const vU=varying(q0,'vViPu'),vW=varying(w,'vViPw'),vB=varying(vec3(al,ph,h.x),'vViPb'),vR=varying(rr,'vViPr'),vUp=varying(up,'vViPup');
+   smoke.outputNode=Fn(()=>{ const d=length(vU),n=fbm4(vU.mul(1.5).add(vB.z.mul(17))),a=ss(1,.2,d.add(n.sub(.5).mul(.9))).mul(vB.x).mul(.42).mul(step(d,1));
+    const Nn=normalize(vR.mul(vU.x).add(vUp.mul(vU.y)).add(normalize(cameraPosition.sub(vW)).mul(sqrt(max(float(1).sub(d.mul(d)),0)))));
+    const sh=mix(float(.55),float(.7),ss(0,.6,vB.y)).mul(n.mul(.4).add(.8)),c0=vec3(sh).mul(vec3(.92,.94,1)).mul(ambAt(Nn).mul(1.3).add(USC.mul(max(dot(Nn,USD),0).mul(.6).add(.3)).mul(.5)));
+    return vec4(fogAt(c0,vW).mul(a),a); })(); }
+  const envOf=src=>Fn(()=>{ const c=src,g=lum(c),k=U.env.x.mul(ss(.6,1.2,GU.cloud)); return mix(c,vec3(g).mul(U.env.yzw),k); })();// overcast: the sky light turns grey (old shader: ambient mixed to its grey · warm tint); the PMREM context (uv · level) passes through to the scene's pmremTexture
+  return { main,grass,smoke,envOf };
  };
- const banner=()=>{ // 구호판 글자 (가상의 일반 구호)
+ const banner=()=>{ // slogan board text (invented generic slogan) → canvas texture
   const cv=document.createElement('canvas'); cv.width=1024; cv.height=164; const x=cv.getContext('2d');
   x.fillStyle='rgba(0,0,0,0)'; x.clearRect(0,0,1024,164);
   x.strokeStyle='#e8d9a0'; x.lineWidth=6; x.strokeRect(14,14,996,136);
   x.fillStyle='#f3e6b0'; x.textAlign='center'; x.textBaseline='middle';
   x.font='bold 84px "Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR","NanumGothic",sans-serif';
   x.fillText('위대한 령도자를 따라 앞으로!',512,86,960);
-  return x.getImageData(0,0,1024,164).data;
+  return cv;
+ };
+ const DOOR=1,PINEB=-2;// build() batch order: [0] houses · [1] doors · … · [len−2] hill pines · [len−1] ground
+ const mk3=()=>{ // draw objects: one InstancedMesh per build() batch (same build() · rnd() order → same batches) · doors = one InstancedMesh with CPU swing matrices
+  try { const t=R3.banner=new T3.CanvasTexture(banner()); t.flipY=false; t.colorSpace=T3.SRGBColorSpace; t.generateMipmaps=false; t.minFilter=t.magFilter=T3.LinearFilter; t.name='village.banner'; } catch (e) { G.err('village banner '+e); R3.banner=new T3.DataTexture(new Uint8Array(4),1,1); R3.banner.needsUpdate=true; }
+  const M=R3.mats=kit3(); R3.U=U3; const VF=new Float32Array(V),IB=new T3.InterleavedBuffer(VF,10);
+  const A={ position: new T3.InterleavedBufferAttribute(IB,3,0),normal: new T3.InterleavedBufferAttribute(IB,3,3),color: new T3.InterleavedBufferAttribute(IB,3,6),mat: new T3.InterleavedBufferAttribute(IB,1,9) };
+  const v3=new T3.Vector3(),geo=b=>{ let lo=1e9,hi=-1; for (let i=b.i0; i<b.i0+b.n; i++) { const v=X[i]; if (v<lo) lo=v; if (v>hi) hi=v; }
+   const g=new T3.BufferGeometry(); for (const k in A) g.setAttribute(k,A[k]); g.setIndex(new T3.BufferAttribute(Uint32Array.from(X.slice(b.i0,b.i0+b.n)),1));
+   const bx=new T3.Box3(),sp=new T3.Sphere(); for (let i=lo; i<=hi; i++) bx.expandByPoint(v3.fromArray(VF,i*10)); bx.getCenter(sp.center); let r=0; for (let i=lo; i<=hi; i++) r=max(r,sp.center.distanceToSquared(v3.fromArray(VF,i*10)));
+   sp.radius=sqrt(r)+.05; g.boundingBox=bx; g.boundingSphere=sp; return g; };// bounds from the batch's own vertex range
+  const root=R3.root=new T3.Group(); root.name='village'; root.matrixAutoUpdate=false; root.visible=false;
+  B.forEach((b,bi)=>{
+   const g=geo(b),m=new T3.InstancedMesh(g,M.main,b.c),ia=m.instanceMatrix.array,ex=new Float32Array(b.c*4);
+   for (let k=0; k<b.c; k++) { const s=(b.f+k)*20; for (let j=0; j<16; j++) ia[k*16+j]=IN[s+j]; for (let j=0; j<4; j++) ex[k*4+j]=IN[s+16+j]; }
+   g.setAttribute('iext',new T3.InstancedBufferAttribute(ex,4)); m.computeBoundingSphere(); m.boundingSphere.radius+=bi===DOOR?1.5:0; m.castShadow=!!(b.fl&1); m.receiveShadow=true; m.matrixAutoUpdate=false; m.name='village#'+bi; b.m3=m; root.add(m); R3.batches.push(b);
+  });
+  const db=B[DOOR],dm=db.m3;// doors: base matrix per house + hinge swing (old vertex shader: rotate about the hinge, sag and tilt as it breaks)
+  dm.instanceMatrix.setUsage(T3.DynamicDrawUsage);
+  R3.door={ m: dm,base: [...Array(db.c)].map((_,k)=>new T3.Matrix4().fromArray(IN,(db.f+k)*20)),L: new T3.Matrix4(),W: new T3.Matrix4(),last: new Float32Array(db.c).fill(-9) };
+  const pb=B[B.length+PINEB]; R3.pineB=pb; R3.pineM=new Float32Array(pb.c*16); for (let k=0; k<pb.c; k++) for (let j=0; j<16; j++) R3.pineM[k*16+j]=IN[(pb.f+k)*20+j];
+  const pg=new T3.InstancedBufferGeometry(),pk=new Float32Array(10*NPF*2); pg.setAttribute('position',new T3.BufferAttribute(new Float32Array([-1,-1,0,1,-1,0,-1,1,0,1,1,0]),3)); pg.setIndex([0,1,2,2,1,3]);
+  for (let k=0; k<10; k++) for (let j=0; j<NPF; j++) { pk[(k*NPF+j)*2]=k; pk[(k*NPF+j)*2+1]=j; }
+  pg.setAttribute('pk',new T3.InstancedBufferAttribute(pk,2)); pg.instanceCount=10*NPF;
+  const pl=R3.plume=new T3.Mesh(pg,M.smoke); pl.name='village.smoke'; pl.frustumCulled=false; pl.matrixAutoUpdate=false; pl.renderOrder=4; root.add(pl);
+  H.forEach((h,k)=>{ const p=hw(h,[HW+.6,3.62,-1.6]); U3.ch.array[k].set(p[0],p[1],p[2],1); });// chimney tops (houses + office)
+  G.scene.add(root);
+  G.warm(B[0].m3); G.warm(pl);// one variant each (warm-up zoo)
+  R3.ready=1;
+ };
+ const mkPine=g=>{ // common/pine (A2): pine_<a|b>_<lod1|card> under the procedural pines' own matrices (foot at the node origin, 8.4 m at scale 1 ≈ the procedural 8 m) · lod1 within 300 m of the plaza, cards beyond
+  if (!g||!g.scene||!R3.ready) return;
+  const by={},rel=new T3.Matrix4(); g.scene.updateMatrixWorld(true);
+  g.scene.traverse(o=>{ if (!o.isMesh||!o.geometry) return; let p=o,F=null; while (p&&p!==g.scene) { if (!p.isMesh&&/^pine_[a-z]_(lod1|card)$/i.test(p.name||'')) { F=p; break; } p=p.parent; }
+   if (!F) return; const key=F.name.toLowerCase(); rel.copy(F.matrixWorld).invert().multiply(o.matrixWorld); const gg=o.geometry.clone(); gg.applyMatrix4(rel); (by[key]=by[key]||[]).push({ g: gg,mat: o.material }); });
+  const SP=['a','b'].filter(s=>by['pine_'+s+'_lod1']||by['pine_'+s+'_card']); if (!SP.length) return;
+  const pb=R3.pineB,n=pb.c,PM=R3.pineM,grp=new T3.Group(); grp.name='village.pines'; grp.matrixAutoUpdate=false;
+  const sets=[];
+  for (let si=0; si<SP.length; si++) for (const lod of ['lod1','card']) {
+   const parts=by['pine_'+SP[si]+'_'+lod]||by['pine_'+SP[si]+'_'+(lod==='lod1'?'card':'lod1')]; if (!parts) continue;
+   const idx=[]; for (let i=0; i<n; i++) { if (i%SP.length!==si) continue; const x=PM[i*16+12],z=PM[i*16+14],near=Math.hypot(x,z)<300; if (near===(lod==='lod1')) idx.push(i); }
+   if (!idx.length) continue;
+   const half=idx.filter(i=>i<n>>1).length;
+   for (const { g: gg,mat } of parts) { const m=new T3.InstancedMesh(gg,mat,idx.length); idx.forEach((i,k)=>{ for (let j=0; j<16; j++) m.instanceMatrix.array[k*16+j]=PM[i*16+j]; }); m.computeBoundingSphere(); m.castShadow=false; m.receiveShadow=true; m.matrixAutoUpdate=false; m.name='village.pine.'+SP[si]+lod; m.userData.full=idx.length; m.userData.half=half; grp.add(m); sets.push(m); G.warm(m); }
+  }
+  if (!sets.length) return;
+  R3.root.add(grp); R3.pine={ grp,sets }; pb.m3.visible=false; R3.assets[PINE]='glb';
+  qual(G.Q);
+ };
+ const SCAT=function (a) { // pool job vil.scatter (self-contained · seeded · no Math.random): dry-grass tufts on the yards and banks, stubble clumps along the paddy rows → InstancedMesh matrices on a main-thread height grid
+  let s=a.seed>>>0; const R=()=>{ s=s+0x6D2B79F5|0; let t=Math.imul(s^s>>>15,1|s); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; };
+  const hg=a.h,nx=a.nx,x0=a.x0,d=a.dx,ht=(x,z)=>{ const fx=Math.min(Math.max((x-x0)/d,0),nx-1.001),fz=Math.min(Math.max((z-x0)/d,0),nx-1.001),i=fx|0,j=fz|0,u=fx-i,v=fz-j,k=j*nx+i; return (hg[k]*(1-u)+hg[k+1]*u)*(1-v)+(hg[k+nx]*(1-u)+hg[k+nx+1]*u)*v; };
+  const vh=(x,y)=>{ const i=Math.floor(x),j=Math.floor(y),f=x-i,g=y-j,hh=(p,q)=>{ let h=Math.imul(p,374761393)+Math.imul(q,668265263)|0; h=Math.imul(h^h>>>13,1274126177); return ((h^h>>>16)>>>0)/4294967296; },u=f*f*(3-2*f),w=g*g*(3-2*g); return (hh(i,j)*(1-u)+hh(i+1,j)*u)*(1-w)+(hh(i,j+1)*(1-u)+hh(i+1,j+1)*u)*w; };
+  const rr=a.rr,ci=a.circ,pa=a.paths,out=[],tr=[];
+  const bad=(x,z,r)=>{ for (let k=0; k<rr.length; k+=6) { const dx=x-rr[k],dz=z-rr[k+1],qx=dx*rr[k+2]-dz*rr[k+3],qz=dx*rr[k+3]+dz*rr[k+2]; if (Math.abs(qx)<rr[k+4]&&Math.abs(qz)<rr[k+5]) return 1; }
+   for (let k=0; k<ci.length; k+=3) { const dx=x-ci[k],dz=z-ci[k+1]; if (dx*dx+dz*dz<ci[k+2]*ci[k+2]) return 1; }
+   if (Math.abs(x-3*Math.sin(z*.02))<3.4&&z<-9) return 1;
+   if (z>-18&&z<21.5&&Math.abs(x-3*Math.sin(z*.02)-1.8*Math.sin(z*.09+.6))<2.2&&r<27) return 1;
+   for (let k=0; k<pa.length; k+=3) { const al=x*pa[k]+z*pa[k+1],pp=Math.abs(x*pa[k+1]-z*pa[k]); if (pp<1&&al>1.5&&al<pa[k+2]-2) return 1; }
+   return 0; };
+  for (const K of a.kinds) {
+   const m=new Float32Array(K.n*16),t=new Float32Array(K.n); let n=0;
+   for (let tries=0; n<K.n&&tries<K.n*30; tries++) {
+    const r=Math.sqrt(K.r0*K.r0+(K.r1*K.r1-K.r0*K.r0)*R()),an=R()*6.2832; let x=Math.sin(an)*r,z=Math.cos(an)*r;
+    if (K.rows) { const qx=x+z*.3,qy=z-x*.3,cx=((qx/18)%1+1)%1,cy=((qy/11)%1+1)%1; if (Math.abs(cx-.5)>.44||Math.abs(cy-.5)>.43) continue; const sx=Math.round(qx/.299)*.299+(R()-.5)*.04; x=(sx-.3*qy)/1.09; z=(qy+.3*sx)/1.09; }
+    else { const c=vh(x*.12+3.1,z*.12+7.7)*.7+vh(x*.5,z*.5)*.3; if (c<K.c0+R()*.25) continue; }
+    if (bad(x,z,r)) continue;
+    const gx=ht(x+.5,z)-ht(x-.5,z),gz=ht(x,z+.5)-ht(x,z-.5); if (gx*gx+gz*gz>K.slope*K.slope) continue;
+    if (!K.rows&&r<16&&R()*7<16-r) continue;
+    const y=ht(x,z)-.02,ya=R()*6.2832,sc=K.s0+(K.s1-K.s0)*R(),sy=sc*(.75+.5*R()),c=Math.cos(ya),sn=Math.sin(ya),o=n*16;
+    m[o]=c*sc; m[o+2]=-sn*sc; m[o+5]=sy; m[o+8]=sn*sc; m[o+10]=c*sc; m[o+12]=x; m[o+13]=y; m[o+14]=z; m[o+15]=1;
+    t[n]=(K.rows?2:0)+R()*.999; n++;
+   }
+   out.push({ n,m,t }); tr.push(m.buffer,t.buffer);
+  }
+  return { result: { kinds: out },transfer: tr };
+ };
+ const scatArgs=()=>{ // height grid (the real terr, 1 m) · rotated house rects · round obstacles · kinds sized for veg 2 (count = n · veg / 2)
+  const nx=241,x0=-120,h=new Float32Array(nx*nx); for (let j=0; j<nx; j++) for (let i=0; i<nx; i++) h[j*nx+i]=terr(x0+i,x0+j);
+  const rr=[]; for (const q of H) rr.push(q.c[0],q.c[2],q.cs/q.s,q.sn/q.s,5.9,4.2);
+  for (const b of RECT) rr.push(b[0],b[1],cos(b[2]),sin(b[2]),b[3]+.25,b[4]+.25);
+  const ci=[]; for (const c of ROUND) ci.push(c[0],c[1],c[2]+.2);
+  const pa=[]; for (const q of [...H.slice(0,10).map(h=>[h.c[0],h.c[2]]),[-9.6,9.4]]) { const L0=Math.hypot(q[0],q[1]); pa.push(q[0]/L0,q[1]/L0,L0); }
+  return { seed: 2311,h,nx,x0,dx: 1,rr: new Float32Array(rr),circ: new Float32Array(ci),paths: new Float32Array(pa),kinds: [{ n: 26000,r0: 9,r1: 46,s0: .7,s1: 1.35,c0: .28,slope: .4 },{ n: 22000,r0: 50,r1: 112,s0: .8,s1: 1.2,rows: 1,slope: .12 }] };
+ };
+ const mkScatter=res=>{ // two InstancedMeshes (grass · stubble) of one tuft geometry
+  if (!res||!res.kinds||!R3.ready||R3.grass) return;
+  const P=[],Nn=[],I=[];
+  for (let k=0; k<6; k++) { const a=k/6*PI*2+.4,c=cos(a),s=sin(a),w=.035,hh=.38+(k%3)*.1,lean=.16+(k%2)*.08,b=P.length/3; // blade: base pair, middle pair, tip (bent outward)
+   P.push(-s*w,0,c*w, s*w,0,-c*w, c*lean*.45-s*w*.6,hh*.55,s*lean*.45+c*w*.6, c*lean*.45+s*w*.6,hh*.55,s*lean*.45-c*w*.6, c*lean,hh,s*lean);
+   for (let i=0; i<5; i++) Nn.push(c*.35,1,s*.35); I.push(b,b+1,b+2, b+1,b+3,b+2, b+2,b+3,b+4); }
+  const g=new T3.BufferGeometry(); g.setAttribute('position',new T3.Float32BufferAttribute(P,3)); g.setAttribute('normal',new T3.Float32BufferAttribute(Nn,3)); g.setIndex(I);
+  const L=res.kinds.map((K,i)=>{ const gg=i?g.clone():g; gg.setAttribute('gt',new T3.InstancedBufferAttribute(K.t,1)); const m=new T3.InstancedMesh(gg,R3.mats.grass,max(K.n,1)); m.instanceMatrix=new T3.InstancedBufferAttribute(K.m,16); m.count=K.n; m.frustumCulled=false; m.castShadow=false; m.receiveShadow=true; m.matrixAutoUpdate=false; m.name='village.'+(i?'stubble':'grass'); m.userData.n=K.n; R3.root.add(m); G.warm(m); return m; });
+  R3.grass=L; R3.scat=L.map(m=>m.userData.n); qual(G.Q);
+ };
+ const scatter=()=>{ // once, when the tier first wants vegetation (t1 under webdriver: none)
+  if (R3.veg>=0||!R3.ready) return; R3.veg=1;
+  try { const a=scatArgs(),run=G.pool&&G.pool.run?G.pool.run('vil.scatter',a,[a.h.buffer]):Promise.resolve(SCAT(a).result); run.then(r=>{ try { mkScatter(r); } catch (e) { G.err('[3D] village scatter '+(e.stack||e)); } },e=>G.err('[3D] village scatter '+e)); } catch (e) { G.err('[3D] village scatter '+(e.stack||e)); }
+ };
+ if (G.pool&&G.pool.def) G.pool.def('vil.scatter',SCAT,()=>{ const nx=21,h=new Float32Array(nx*nx); for (let i=0; i<h.length; i++) h[i]=Math.sin(i*.37)*.3;
+  return [{ seed: 7,h,nx,x0: -10,dx: 1,rr: new Float32Array([0,0,1,0,2,2]),circ: new Float32Array([5,5,1]),paths: new Float32Array([1,0,8]),kinds: [{ n: 50,r0: 2,r1: 9,s0: .8,s1: 1.2,c0: .2,slope: .5 },{ n: 30,r0: 3,r1: 9,s0: .8,s1: 1,rows: 1,slope: .5 }] }]; });
+ const qual=Q=>{ // tier → counts only (no recompile): LOW halves the hill pines (old rule c ≥ 200 → c/2), grass = n · veg / 2, fade distance
+  if (!R3.ready) return; const lo=!(Q&&Q.level),veg=Q&&Q.veg||0;
+  const pb=R3.pineB; pb.m3.count=lo&&pb.c>=200?pb.c>>1:pb.c;
+  if (R3.pine) for (const m of R3.pine.sets) m.count=lo?m.userData.half:m.userData.full;
+  if (R3.grass) R3.grass.forEach(m=>{ m.count=Math.round(m.userData.n*Math.min(veg,2)/2); m.visible=m.count>0; });
+  if (U3) U3.gf.value.set(30+25*Math.min(veg,2),50+30*Math.min(veg,2));
+  if (veg>0) scatter();
+  envSet();
+ };
+ const envSet=()=>{ if (!R3.mats||!G.envNode||R3.envSrc===G.envNode) return; R3.envSrc=G.envNode; const e=R3.mats.envOf(G.envNode); for (const k of ['main','grass']) { R3.mats[k].envNode=e; R3.mats[k].needsUpdate=true; } };// sky3 sets its environment node once (async init) → my materials wrap it (tier switch / boot only)
+ const sync3=()=>{ // prepare: CPU state → Three (no new objects · no renderer calls)
+  const on=!!VL.on; R3.root.visible=on; if (G.envNode!==R3.envSrc) envSet();
+  if (on) { G.env.mist=R3.mistV; G.env.mistH=R3.mistH; R3.mist=1; } else if (R3.mist) { G.env.mist=0; R3.mist=0; }// low morning mist over the fields (sky3 ground mist) only while the village is shown
+  if (!on) return;
+  const U=U3; U.s.value.set(UB[0],UB[1],UB[2],0);
+  for (let k=0; k<12; k++) { U.d.array[k].set(UB[4+k*4],UB[5+k*4],0,0); U.f.array[k].set(UB[52+k*4],UB[53+k*4],UB[54+k*4],UB[55+k*4]); }
+  U.cs.value.x=cl(1-UB[0]*3,0,1); U.cs.value.y=9; U.cs.value.z=.35+.04*(G.env.windSpd||9);
+  const D=R3.door,ia=D.m.instanceMatrix.array; let ch=0;
+  for (let k=0; k<D.base.length; k++) { const s=+UB[4+k*4]||0; if (s===D.last[k]) continue; D.last[k]=s; ch=1;
+   const a=s*1.45,c=cos(a),sn=sin(a); D.L.set(c,0,sn,0, -.12*s,1,0,-.04*s, -sn,0,c,0, 0,0,0,1); D.W.multiplyMatrices(D.base[k],D.L).toArray(ia,k*16); }
+  if (ch) { D.m.instanceMatrix.clearUpdateRanges(); D.m.instanceMatrix.addUpdateRange(0,D.base.length*16); D.m.instanceMatrix.needsUpdate=true; }
  };
  // 불: 지붕 위치별 fx 'fire' 궤적 (가까운 순 몇 개만) + 셰이더 주황빛 + 점광 1
  const burn=new Float32Array(16),TH=H.map((_,k)=>k<NH?.08+((k*5)%NH)/NH*.55:.5);
  let near=[],nt=0,smk=0;const FE=new Float32Array(16);
  G.register('village',{
   init() {
-   const dev=G.dev,U=GPUBufferUsage,T=GPUTextureUsage,S2=GPUShaderStage,buf=(a,usage)=>{ const b=dev.createBuffer({ size: a.byteLength,usage: usage|U.COPY_DST }); dev.queue.writeBuffer(b,0,a); return b; };
    try { build(); } catch (e) { G.err('village build '+(e.stack||e)); }
-   vb=buf(new Float32Array(V),U.VERTEX); xb=buf(new Uint32Array(X),U.INDEX); ib=buf(new Float32Array(IN),U.VERTEX); ub=buf(UB,U.UNIFORM); V=X=IN=0;
-   tex=dev.createTexture({ size: [1024,164],format: 'rgba8unorm',usage: T.TEXTURE_BINDING|T.COPY_DST });
-   try { dev.queue.writeTexture({ texture: tex },banner(),{ bytesPerRow: 4096 },[1024,164]); } catch (e) { G.err('village banner '+e); }
-   bgl=dev.createBindGroupLayout({ entries: [{ binding: 0,visibility: S2.VERTEX|S2.FRAGMENT,buffer: {} },{ binding: 1,visibility: S2.FRAGMENT,texture: {} }] });
-   bg=dev.createBindGroup({ layout: bgl,entries: [{ binding: 0,resource: { buffer: ub } },{ binding: 1,resource: tex.createView() }] });
-   mod=G.shader(WGSL,'village');
-   pipeS=mkp('vsS',null,{ depthStencil: { format: G.DEPTH,depthWriteEnabled: true,depthCompare: 'less',depthBias: 2,depthBiasSlopeScale: 2 } });
+   if (T3&&G.scene) {
+    try { mk3(); } catch (e) { G.err('[3D] village '+(e.stack||e)); }
+    if (R3.ready&&G.assets&&G.assets.has) { // tileables + pine glb (missing / ?noassets=1 → procedural look, unchanged)
+     const want=[...TEXN,PINE].filter(n=>G.assets.has(n));
+     if (want.length) try { G.assets.load(want).then(r=>{ want.forEach((n,i)=>{ const x=r&&r[i]; R3.assets[n]=!!x; if (!x) return; try { if (n===PINE) mkPine(x); else TX[n.slice(7,-2)].value=x; } catch (e) { G.err('[3D] village '+n+' '+(e.stack||e)); } }); }); } catch (e) { G.err('[3D] village assets '+e); }
+    }
+   }
+   V=X=IN=0;
   },
-  onQuality({ msaa: n }) {
-   if (n==ms) return; ms=n;
-   pipe=mkp('vs','fs',{ multisample: { count: n },depthStencil: { format: G.DEPTH,depthWriteEnabled: true,depthCompare: 'greater' } });
-  },
+  onQuality(Q) { try { qual(Q); } catch (e) { G.err('[3D] village '+(e.stack||e)); } },
   update(dt) {
    if (!VL.on) return;
    try {
@@ -633,8 +749,6 @@ return vec4f(fogAt(c+em,P),1.);
     }
    } catch (e) { G.err('[village] '+(e.stack||e)); }
   },
-  prepare() { VL.on&&ub&&G.dev.queue.writeBuffer(ub,0,UB); },
-  shadow(p) { VL.on&&run(p,pipeS,1); },
-  opaque(p) { VL.on&&run(p,pipe,0); }
+  prepare() { if (R3.ready) try { sync3(); } catch (e) { G.err('[3D] village '+(e.stack||e)); } }
  },'story');
 }
