@@ -20,7 +20,11 @@
   "trigger",
   "trigger_mesh",
   "k14_lod0",
-  "k14_lod1"
+  "k14_lod1",
+  "mag_release",
+  "mag_release_mesh",
+  "safety",
+  "safety_mesh"
  ],
  "empties": {
   "pt_mz": {
@@ -67,6 +71,13 @@
   },
   "pt_butt": {
    "z": -0.38
+  },
+  "pt_ej": {
+   "v": [
+    -0.019,
+    0.082,
+    0.068
+   ]
   }
  }
 }

@@ -3,9 +3,9 @@
  "games": [
   "skw"
  ],
- "sha256": "9c3e3e1b501c842962058cc087cfc054b3675b9002b29edc7fc1fd97aef5ea09",
- "bytes": 687472,
- "tris": 23264,
+ "sha256": "c230449f84abb160ab66fb732f70ebc53816b5807705ec4e179e2ea8c91293a4",
+ "bytes": 713612,
+ "tris": 21820,
  "tris_lod1": 1545,
  "zero_tris_dropped": 1240,
  "maps": 2048,
@@ -17,6 +17,7 @@
  "empties": {
   "pt_bip": [0, 0.035, 0.38],
   "pt_butt": [0, 0, -0.38],
+  "pt_ej": [-0.019, 0.082, 0.068],
   "pt_eye_front": [0, 0.137, 0.27],
   "pt_eye_rear": [0, 0.137, -0.1],
   "pt_gl": [0, 0.17, 0.05],
@@ -29,6 +30,8 @@
   "bipod": [0, 0.035, 0.38],
   "bolt": [0, 0.07, 0.03],
   "mag": [0, 0.045, 0.065],
+  "mag_release": [0, 0.033, 0.0415],
+  "safety": [-0.0175, 0.072, -0.036],
   "trigger": [0, 0.022, 0.018]
  },
  "nodes": [
@@ -46,13 +49,18 @@
   "k14_lod1",
   "mag",
   "mag_mesh",
+  "mag_release",
+  "mag_release_mesh",
   "pt_bip",
   "pt_butt",
+  "pt_ej",
   "pt_eye_front",
   "pt_eye_rear",
   "pt_gl",
   "pt_h2",
   "pt_mz",
+  "safety",
+  "safety_mesh",
   "trigger",
   "trigger_mesh"
  ],

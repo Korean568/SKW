@@ -1,7 +1,7 @@
 # k7.py — Daewoo K7 integrally-suppressed 9 mm SMG: finned barrel shroud, long welded suppressor, K1-style box receiver,
 # straight 9 mm magazine, A2-style grip, side-folding two-strut skeleton stock.
 # games: skw
-# budget: 24000 0.6
+# budget: 24000 0.62
 # maps: 2k
 # Frame (bone 17, arms.md §8.4): origin = right-fist grip centre, +Z muzzle, +Y up, +X = the gun's left. Metres.
 # Empties pt_* = G.gunModels.k7.pt (source/mod_guns.js "R.k7 = D(", checked by check.js through k7.anchors.json).
@@ -169,8 +169,19 @@ def _a3_recipe(mat, R, mask_img, uvname='UVMap', scale=1.0):
 K.build_recipe = _a3_recipe
 A3_ORM = dict(half=True)                                                  # ORM at half detail (box down + bilinear up): AO bake noise and
 _orig_bake = K.bake                                                       # sub-mm roughness noise cost WebP bytes and are invisible in game
+A3_BASE_BLUR = 0.0                                                        # sigma (px) on the baked base colour: sub-texel value noise costs WebP bytes
+def _a3_blur(im, sig):
+    import numpy as np
+    w, h = im.size; px = np.empty(w * h * 4, np.float32); im.pixels.foreach_get(px); px = px.reshape(h, w, 4)
+    r = max(1, int(math.ceil(sig * 2.5))); k = np.exp(-np.arange(-r, r + 1) ** 2 / (2 * sig * sig)); k /= k.sum()
+    for ax in (0, 1):
+        pad = np.pad(px[:, :, :3], [(r, r) if a == ax else (0, 0) for a in range(3)], mode='edge'); acc = np.zeros_like(px[:, :, :3])
+        for i, kv in enumerate(k): acc += kv * (pad[i:i + h] if ax == 0 else pad[:, i:i + w])
+        px[:, :, :3] = acc
+    im.pixels.foreach_set(px.reshape(-1)); im.update()
 def _a3_bake(kit, *a, **kw):
     imgs = _orig_bake(kit, *a, **kw)
+    if A3_BASE_BLUR and 'base' in imgs: _a3_blur(imgs['base'], A3_BASE_BLUR)
     if A3_ORM.get('half') and 'orm' in imgs:
         import numpy as np
         im = imgs['orm']; w, h = im.size; px = np.empty(w * h * 4, np.float32); im.pixels.foreach_get(px); px = px.reshape(h, w, 4)
@@ -242,6 +253,7 @@ def _a3_empties(kit):
     return out
 K.empties = _a3_empties
 # </A3L>
+A3_BASE_BLUR = .75                                                        # sizegate A3 3.0 MiB: base colour sigma .75 px (~.4 mm) -> ~25 % fewer WebP bytes
 
 g = K.Kit('k7', detail=.9)                                          # sizegate A3 3.0 MiB: 10 % fewer round segments, sub-0.7 mm bevels single-chamfer
 # finishes (QUALITY §3): parkerized steel shroud / suppressor (oil, carbon at the muzzle), hard-anodised aluminium receiver

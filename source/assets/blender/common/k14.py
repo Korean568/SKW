@@ -1,7 +1,7 @@
 # k14.py — K14 bolt-action sniper rifle (7.62x51): ribbed suppressor, fluted heavy barrel, octagonal M-LOK forend, round
 # action on a polymer chassis, thumbhole stock with cheek riser, integral long-range scope, folding bipod.
 # games: skw
-# budget: 26000 0.62
+# budget: 26000 0.66
 # maps: 2k
 # Frame (bone 17, arms.md §8.4): origin = right-fist grip centre, +Z muzzle, +Y up, +X = the gun's left. Metres.
 # Empties pt_* = G.gunModels.k14.pt (source/mod_guns.js "R.k14 = D(", checked by check.js through k14.anchors.json).
@@ -13,6 +13,9 @@
 #   bipod     yoke + pin + knob, hinge (0,.035,.38): unfold = rotate about local X (+1.4 rad swings the legs down)
 #   bipod_l / bipod_r   legs, nested under bipod, pivots x +-.013: splay = rotate about local Z
 #   mag       5-round box magazine, drops along -Y · trigger  rotates about X through (0,.022,.018)
+#   mag_release  paddle ahead of the trigger guard, pivot (0,.033,.0415), rocks about X (forward = release)
+#   safety    two-position rocker on the right tang behind the bolt handle, pivot (-.0175,.072,-.036), about X (fire = forward)
+# Empty pt_ej (QUALITY §8): ejection-port centre, local +Z = ejection direction (case leaves on the bolt cycle).
 # Ported from the scratch asset pass ($S/assets/guns/src/k14.py, lib_gun API) onto lib/skw3.py.
 import os, sys, math
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'lib'))
@@ -169,8 +172,19 @@ def _a3_recipe(mat, R, mask_img, uvname='UVMap', scale=1.0):
 K.build_recipe = _a3_recipe
 A3_ORM = dict(half=True)                                                  # ORM at half detail (box down + bilinear up): AO bake noise and
 _orig_bake = K.bake                                                       # sub-mm roughness noise cost WebP bytes and are invisible in game
+A3_BASE_BLUR = 0.0                                                        # sigma (px) on the baked base colour: sub-texel value noise costs WebP bytes
+def _a3_blur(im, sig):
+    import numpy as np
+    w, h = im.size; px = np.empty(w * h * 4, np.float32); im.pixels.foreach_get(px); px = px.reshape(h, w, 4)
+    r = max(1, int(math.ceil(sig * 2.5))); k = np.exp(-np.arange(-r, r + 1) ** 2 / (2 * sig * sig)); k /= k.sum()
+    for ax in (0, 1):
+        pad = np.pad(px[:, :, :3], [(r, r) if a == ax else (0, 0) for a in range(3)], mode='edge'); acc = np.zeros_like(px[:, :, :3])
+        for i, kv in enumerate(k): acc += kv * (pad[i:i + h] if ax == 0 else pad[:, i:i + w])
+        px[:, :, :3] = acc
+    im.pixels.foreach_set(px.reshape(-1)); im.update()
 def _a3_bake(kit, *a, **kw):
     imgs = _orig_bake(kit, *a, **kw)
+    if A3_BASE_BLUR and 'base' in imgs: _a3_blur(imgs['base'], A3_BASE_BLUR)
     if A3_ORM.get('half') and 'orm' in imgs:
         import numpy as np
         im = imgs['orm']; w, h = im.size; px = np.empty(w * h * 4, np.float32); im.pixels.foreach_get(px); px = px.reshape(h, w, 4)
@@ -230,9 +244,21 @@ def a3_closeup(kit, tag, target, eye, lens=50, size=640, spp=64):
     sc.render.filepath = os.path.join(K.ARGS['turntable'], '%s_%s.png' % (kit.id, tag)); _bpy.ops.render.render(write_still=True)
     for o in added: _bpy.data.objects.remove(o)
     for o in kit.meshes(): o.hide_render = False
+A3_DIR = {}                                                               # empty name -> engine-frame direction of its local +Z (pt_ej: ejection)
+def a3_ej(kit, p, d, name='pt_ej'):
+    """QUALITY §8: EMPTY at the ejection-port centre, its +Z axis (engine/glTF frame) = the real ejection direction d"""
+    kit.empty(name, p); A3_DIR[name] = d
+_orig_empties = K.empties
+def _a3_empties(kit):
+    out = _orig_empties(kit)
+    for e in out:
+        if e.name in A3_DIR: e.rotation_mode = 'QUATERNION'; e.rotation_quaternion = (-_vb(A3_DIR[e.name]).normalized()).to_track_quat('Y', 'Z')   # glTF +Z = Blender -Y
+    return out
+K.empties = _a3_empties
 # </A3L>
+A3_BASE_BLUR = .75                                                        # sizegate A3 3.0 MiB: base colour sigma .75 px (~.4 mm) -> ~25 % fewer WebP bytes
 
-g = K.Kit('k14')
+g = K.Kit('k14', detail=.9)                                          # sizegate A3 3.0 MiB: 10 % fewer round segments, sub-0.7 mm bevels single-chamfer
 # finishes (QUALITY §3 layers on the lib presets): oil / carbon streaks, faded anodising, hand polish, scuffed polymer
 g.define('parker', 'parker', hue=.5, fade=(1.12, 1.1, 1.06), streak=.5, streak_c=(.03, .028, .024), smudge=.8, bleach=.3)
 g.define('anodized', 'anodized', hue=.6, fade=(1.25, 1.22, 1.2), streak=.35, smudge=.9, bleach=.35)
@@ -373,7 +399,16 @@ g.screw('mag_base', (0, -.064, .068), (0, -1, 0), .0035, 'steel', node='mag')
 g.pivot('trigger', (0, .022, .018))
 g.prism('trigger', fillet([(.0205, .031), (.0255, .016), (.0225, .0), (.014, -.0085), (.0095, -.0065), (.016, .0005), (.0185, .016), (.016, .031)],
                           [0, .004, .004, .002, .002, .004, .004, 0], 3), .0026, 'steel', node='trigger', bevel=.0004)
-g.tube('guard', [(0, .032, .05), (0, .004, .052), (0, -.009, .04), (0, -.011, .0), (0, -.006, -.012), (0, .02, -.018)], .0034, 'anodized', res=6, smooth_path=True)
+g.tube('guard', [(0, .032, .037), (0, .004, .038), (0, -.009, .03), (0, -.011, .0), (0, -.006, -.012), (0, .02, -.018)], .0034, 'anodized', res=6, smooth_path=True)
+g.pivot('mag_release', (0, .033, .0415))                                                   # paddle between guard and mag: rocks about X (pushed forward = mag free)
+g.prism('mag_release', fillet([(.039, .034), (.0435, .034), (.0432, .016), (.0418, .0125), (.0392, .0135), (.0395, .03)], [0, 0, .0015, .0012, .0012, 0], 2),
+        .0055, 'steel', node='mag_release', bevel=.0004)
+g.pivot('safety', (-.0175, .072, -.036))                                                   # two-position rocker safety (right tang, behind the bolt handle): about X
+g.prism('safety', fillet([(-.044, .0705), (-.028, .0705), (-.026, .0745), (-.03, .079), (-.042, .079), (-.046, .0745)], .0012, 2), 0, 'steel',
+        xs=(-.0215, -.0185), node='safety', bevel=.0004)
+for i in range(4):
+    g.box('safety_knurl', (-.0218, .0792, -.041 + i * .003), (.0016, .0004, .0006), 'steel', node='safety', bevel=0)
+g.cyl('safety_pin', (-.0175, .072, -.036), (-.0222, .072, -.036), .0016, 'steel', segs=8, node='safety')
 g.prism('chassis', fillet([(.205, .041), (.205, .060), (-.024, .060), (-.024, .03), (-.005, .028), (.042, .028), (.042, .035), (.094, .035), (.12, .04)],
                           [.002, .003, .004, .006, .006, .002, .002, .003, .003], 3), .0205, 'polymer', bevel=.002, segs=2)
 
@@ -447,6 +482,8 @@ g.anchor('eye_front', (0, SY, .27))
 g.anchor('gl', (0, .17, .05))
 g.anchor('bip', (0, .035, .38))
 g.anchor('butt', (0, 0, -.38))
+
+a3_ej(g, (-.019, BY + .012, .068), (-.85, .45, -.2))                               # QUALITY §8: port centre on the receiver skin; bolt cycle throws the case right + up
 
 # ======================================================================= markings + hand polish (QUALITY §3)
 decal(['blued'], a3_text('k14ser', ['K14  7.62x51mm', 'No. 14-000527'], px=64, spacing=1.1), (.0226, BY + .006, .13), (0, 0, -1), (1, 0, 0), .0085,

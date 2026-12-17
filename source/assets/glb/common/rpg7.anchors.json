@@ -11,7 +11,11 @@
   "trigger",
   "trigger_mesh",
   "rpg7_lod0",
-  "rpg7_lod1"
+  "rpg7_lod1",
+  "hammer",
+  "hammer_mesh",
+  "safety",
+  "safety_mesh"
  ],
  "extra": [
   "rocket"

@@ -11,6 +11,9 @@
 #   rocket    EMPTY (no mesh) at the muzzle (0,.085,.21) = pt_rkt: P11 parents a clone of common/rpg7r here while loaded
 #             (rpg7r origin = rocket base, +Z nose; hide its 'fins' node while it sits in the tube)
 #   trigger   rotates about X through (0,.022,.03)
+#   hammer    external hammer, spur out of the FCG rear, pin (0,.05,-.035): authored DOWN (fired); cock = rotate about X
+#   safety    cross-bolt through the FCG at (0,.045,-.012): slides along X (red band shows on the fire side)
+# No pt_ej (the RPG-7 ejects nothing, QUALITY §8).
 # Ported from the scratch asset pass ($S/assets/guns/src/rpg7.py, lib_gun API) onto lib/skw3.py.
 import os, sys, math
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'lib'))
@@ -167,8 +170,19 @@ def _a3_recipe(mat, R, mask_img, uvname='UVMap', scale=1.0):
 K.build_recipe = _a3_recipe
 A3_ORM = dict(half=True)                                                  # ORM at half detail (box down + bilinear up): AO bake noise and
 _orig_bake = K.bake                                                       # sub-mm roughness noise cost WebP bytes and are invisible in game
+A3_BASE_BLUR = 0.0                                                        # sigma (px) on the baked base colour: sub-texel value noise costs WebP bytes
+def _a3_blur(im, sig):
+    import numpy as np
+    w, h = im.size; px = np.empty(w * h * 4, np.float32); im.pixels.foreach_get(px); px = px.reshape(h, w, 4)
+    r = max(1, int(math.ceil(sig * 2.5))); k = np.exp(-np.arange(-r, r + 1) ** 2 / (2 * sig * sig)); k /= k.sum()
+    for ax in (0, 1):
+        pad = np.pad(px[:, :, :3], [(r, r) if a == ax else (0, 0) for a in range(3)], mode='edge'); acc = np.zeros_like(px[:, :, :3])
+        for i, kv in enumerate(k): acc += kv * (pad[i:i + h] if ax == 0 else pad[:, i:i + w])
+        px[:, :, :3] = acc
+    im.pixels.foreach_set(px.reshape(-1)); im.update()
 def _a3_bake(kit, *a, **kw):
     imgs = _orig_bake(kit, *a, **kw)
+    if A3_BASE_BLUR and 'base' in imgs: _a3_blur(imgs['base'], A3_BASE_BLUR)
     if A3_ORM.get('half') and 'orm' in imgs:
         import numpy as np
         im = imgs['orm']; w, h = im.size; px = np.empty(w * h * 4, np.float32); im.pixels.foreach_get(px); px = px.reshape(h, w, 4)
@@ -228,6 +242,17 @@ def a3_closeup(kit, tag, target, eye, lens=50, size=640, spp=64):
     sc.render.filepath = os.path.join(K.ARGS['turntable'], '%s_%s.png' % (kit.id, tag)); _bpy.ops.render.render(write_still=True)
     for o in added: _bpy.data.objects.remove(o)
     for o in kit.meshes(): o.hide_render = False
+A3_DIR = {}                                                               # empty name -> engine-frame direction of its local +Z (pt_ej: ejection)
+def a3_ej(kit, p, d, name='pt_ej'):
+    """QUALITY §8: EMPTY at the ejection-port centre, its +Z axis (engine/glTF frame) = the real ejection direction d"""
+    kit.empty(name, p); A3_DIR[name] = d
+_orig_empties = K.empties
+def _a3_empties(kit):
+    out = _orig_empties(kit)
+    for e in out:
+        if e.name in A3_DIR: e.rotation_mode = 'QUATERNION'; e.rotation_quaternion = (-_vb(A3_DIR[e.name]).normalized()).to_track_quat('Y', 'Z')   # glTF +Z = Blender -Y
+    return out
+K.empties = _a3_empties
 # </A3L>
 
 g = K.Kit('rpg7')
@@ -297,7 +322,7 @@ def knurl(k, a): return lambda th, t, r: r * (1 - a * abs(math.sin(k * th)))
 
 
 g.define('tube_green', 'painted_steel', c=(.045, .052, .036), r=.52, wa=.8, g=.8, hue=.8, patch=.5, bleach=.5, streak=.6, smudge=.6, chips=.6, chip_c=(.05, .045, .04))   # enamel over steel, chipped
-g.define('wood', 'wood', c=(.21, .07, .025), hue=.7, fade=(1.2, 1.1, .9), smudge=.5, bleach=.5, streak=.3)   # varnished birch, sun-darkened
+g.define('wood', 'wood', c=(.12, .045, .02), wc=(.2, .09, .04), hue=.7, fade=(1.2, 1.1, .9), smudge=.5, bleach=.5, streak=.3)   # varnished birch, sun-darkened
 g.define('webbing', 'canvas', c=(.05, .055, .036))
 
 # ======================================================================= launch tube with the rear venturi bell and muzzle ring
@@ -322,9 +347,15 @@ for z0, z1 in ((-.574, -.562), (-.437, -.423), (-.232, -.22)):
 g.prism('fcg', fillet([(-.045, .029), (.05, .029), (.058, .045), (.05, .064), (-.04, .064), (-.05, .05)], .004, 3), .0125, 'parker', bevel=.0008)
 for zs in (-.03, .035):
     g.screw('fcs', (-.0125, .055, zs), (-1, 0, 0), .0022, 'steel')
-lathe2('safety', [(0, .004), (.004, .004), (.005, 0)], 'steel', axis=((-.0125, .045, -.012), (-.018, .045, -.012)), segs=12, bevel=0)
-lathe2('safety_l', [(0, .004), (.004, .004), (.005, 0)], 'steel', axis=((.0125, .045, -.012), (.018, .045, -.012)), segs=12, bevel=0)
-rbox('hammer', (0, .068, -.035), (.012, .01, .03), 'parker', r=.003)
+g.pivot('safety', (0, .045, -.012))                                                        # cross-bolt safety through the FCG: slides along X (pushed right = safe)
+lathe2('safety', [(0, .004), (.004, .004), (.005, 0)], 'steel', axis=((-.0125, .045, -.012), (-.018, .045, -.012)), segs=12, bevel=0, node='safety')
+lathe2('safety_l', [(0, .004), (.004, .004), (.005, 0)], 'steel', axis=((.0125, .045, -.012), (.018, .045, -.012)), segs=12, bevel=0, node='safety')
+g.pivot('hammer', (0, .05, -.035))                                                         # external hammer: spur out of the FCG rear under the tube; cock = rotate about X (spur down/back)
+g.prism('hammer', fillet([(-.03, .046), (-.045, .0435), (-.057, .046), (-.0665, .0505), (-.0655, .0555), (-.053, .0565), (-.04, .0562), (-.03, .054)],
+                         [.002, .003, .003, .002, .002, .003, .003, .002], 2), .0045, 'parker', node='hammer', bevel=.0005)
+for i in range(3):
+    g.box('hammer_serr', (0, .0485 + i * .0025, -.0665 + .0004 * i), (.0042, .0006, .0006), 'parker', node='hammer', bevel=0)
+g.cyl('hammer_pin', (-.0128, .05, -.035), (.0128, .05, -.035), .0022, 'steel', segs=10)
 for zc in (-.04, .045):
     lathe2('tclamp', [(zc - .006, .0262), (zc - .006, .0285), (zc + .006, .0285), (zc + .006, .0262)], 'parker', c=(0, TY), segs=40, loop=True, bevel=.0003)
 fg = [(.045, .016, .021, 0, .004), (.03, .0155, .022, 0, .002), (.0, .016, .022, 0, -.002), (-.03, .0162, .0225, 0, -.004), (-.06, .016, .022, 0, -.004),
