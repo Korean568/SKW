@@ -37,7 +37,7 @@ def case(node, x, L, rim_r, rim_t, groove_r, base_r, rp, mat, pmat, shoulder=Non
     zc = L * .44                                     # centre of mass sits a little toward the heavy head
     def Z(z): return z - zc
     g.pivot(node, (x, 0, 0))
-    g.lathe(node + '_primer', [(Z(.00038), .00055), (Z(0), .00125), (Z(0), rp), (Z(.00022), rp)], pmat, segs=SEG, c=(x, 0), node=node, bevel=0, cap=True)
+    pr = g.lathe(node + '_primer', [(Z(.00038), .00055), (Z(0), .00125), (Z(0), rp), (Z(.00022), rp)], pmat, segs=SEG, c=(x, 0), node=node, bevel=0, cap=True)
     nr = neck_r if neck_r else mouth_r
     prof = [(Z(.00022), rp), (Z(0), rp + .00028), (Z(0), rim_r - .00028), (Z(.00028), rim_r), (Z(rim_t - .00018), rim_r),
             (Z(rim_t + .00028), groove_r), (Z(rim_t + .0011), groove_r), (Z(rim_t + .0017), base_r - .0001)]
@@ -45,7 +45,8 @@ def case(node, x, L, rim_r, rim_t, groove_r, base_r, rp, mat, pmat, shoulder=Non
         zs, rs, zn = shoulder
         prof += [(Z(zs), rs), (Z(zn), nr)]
     prof += [(Z(L - .00018), nr), (Z(L), nr - .00016), (Z(L), nr - .00034), (Z(L - .0045), nr - .00034), (Z(L - .0062), .0009)]
-    g.lathe(node, prof, mat, segs=SEG, c=(x, 0), node=node, bevel=0, cap=False)   # open: the primer closes the head, the neck end is deep inside
+    body = g.lathe(node, prof, mat, segs=SEG, c=(x, 0), node=node, bevel=0, cap=False)   # open: the primer closes the head, the neck end is deep inside
+    for ob in (pr, body): ob.data.auto_smooth_angle = math.radians(44)   # 11 sides = 32.7 deg per facet: smooth round, rim / groove steps stay crisp
     return Z(L), zc
 
 
