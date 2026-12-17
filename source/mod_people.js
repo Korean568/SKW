@@ -707,7 +707,7 @@
     for(const L of[K.fp,...Object.values(K.fv)])if(L)for(const p of L)p.fp=1;
     if(K.b||K.f)C3.K[kd]=K;return;}
    for(const nm of g.nodes.keys()){let m=/^head_([a-z0-9]+)$/.exec(nm);if(m&&!C3.H[m[1]]){const l0=c3n(g,nm);if(l0)C3.H[m[1]]={l0,l1:c3n(g,nm+'_lod1')};continue;}
-    m=/^hair_([a-z0-9_]+)$/.exec(nm);if(m&&!/_lod1$/.test(nm)&&!C3.HR[m[1]]){const L=c3n(g,nm);if(L)C3.HR[m[1]]=L;}}});
+    m=/^hair_(short_cap|[a-z]+\d*)$/.exec(nm);if(m&&!C3.HR[m[1]]){const L=c3n(g,nm);if(L)C3.HR[m[1]]=L;}}});
   C3.GM=Object.keys(C3.H).filter(k=>/^m\d+$/.test(k)).sort();C3.GF=Object.keys(C3.H).filter(k=>/^f\d+$/.test(k)).sort();
   let nb=0,nh=0,nr=0;const ext=K=>sum(K.kp)+sum(K.hol)+sum(K.sk)+sum(K.ep);
   for(const k in C3.K){const K=C3.K[k];for(const L of[K.b,K.b1,K.f,K.f1,K.fp,...Object.values(K.v).flatMap(v=>[v.l0,v.l1]),...Object.values(K.fv)])nb=Math.max(nb,sum(L)+ext(K));}
