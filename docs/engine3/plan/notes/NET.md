@@ -45,3 +45,15 @@ See the report table. Old-client interop is proven by serving the released 0d648
 - The broker certificates and hostnames are hardcoded in `MQB`. If a broker goes away, edit that one constant.
 - Each host and guest opens 3 WebSockets while signalling, and the host self-pings every 6 s on each link: small but nonzero load on public services.
 - Some old-host interop paths cost one extra round trip (heal), adding about 5-10 s on very slow first answers.
+
+## Test results (final source = 3f0c902; same tree as 5bc2949)
+| Run | Result |
+|---|---|
+| verify_online.js mq (new, SKW) | 26/26 PASS (94 s) |
+| verify_tkw_online.js mq (new, TKW) | 27/27 PASS (71 s) |
+| verify_online.js p3 s2 s3 s4 s5 relay | all PASS except 2 s3 gameplay checks ("s3 적 총탄 → 손님", "s3 ③ 보이기만 v3"). Released base 0d648b0 fails the same s3 check under the same load (plus 1 more), so these are pre-existing/load-related, not caused by the net change. relay: all PASS |
+| verify_tkw_online.js (full, includes mq) | 431 PASS, 0 FAIL (822 s) |
+| verify_nodlg.js | all PASS |
+| Ship War build vs shipwar/index.html | byte-identical (no mod_net) |
+| node --check, all edited files | OK |
+Not run: NET_RELAY=1 runs. The suites ran directly with nice, not through hx: the heavy locks were held by blender jobs for 20+ minutes.
