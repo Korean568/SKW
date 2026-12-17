@@ -1,9 +1,11 @@
-// G1 반동 · 슬라이딩 검증 — node verify_slide.js [skw | recoil | pose | tkw] (인자 없으면 전부) · 자체 정적 서버(srv.js) · ?step (그리지 않음 · 로직만)
+// G1 반동 · 슬라이딩 검증 — node verify_slide.js [skw | recoil | pose | tkw | s3 | s4 | s5] (인자 없으면 전부) · 자체 정적 서버(srv.js) · ?step (그리지 않음 · 로직만)
 // skw (스토리 1 · mod_fps): 달리다가 C → 슬라이딩 (거리 · 시간 창 · 시작 속도 ≈ 1.25 × 달리기 · 끝 속도 = 앉아 걷기 · 눈높이 낮아짐 · 카메라 롤) · 다시 쓰기까지 .6초 ·
 //   C 를 먼저 누르고 달리면 없음 (앉은 채로는 달리지 않음) · M134 는 없음 (달리기 없음) · 슬라이드 점프 (속도 이어 감 · 상한) · 벽에 막히면 멈춤 · 안내 줄 (한국어 · 영어)
 // recoil (mod_arms): 무기마다 10발 뒤 조준 흔들림 (예전 = 봇 경로 · 새 = 스프링) 표 · 놓으면 0 으로 돌아감 · 같은 무늬 (결정적) · Math.random 부르는 수 그대로 · 봇 경로는 예전 식 그대로 · 1인칭 모델 스프링 (view.rk) 0 으로
 // pose (mod_people): 'slide' 자세 — 골반이 낮고 몸이 뒤로 · 왼발이 앞 · 왼손이 바닥 쪽 · 캡슐(총알)이 관절을 따라감
 // tkw (TKW 기지 · mod_tkwbase): 슬라이딩 거리 · 다시 쓰기 · 함께 하기 깃발 (달림 16 + 앉음 128 — 예전 친구는 앉음으로 봄)
+// s3 · s4 · s5 (G2 · mod_story3 고혁명 조작 · mod_story4 착륙장 걸어서 전투 · mod_story5 걸어서 전투): 같은 규칙 (달리기 × 1.25 → 앉아 걷기 · .75 초 · 다시 쓰기 .6 초) · 눈높이 · 롤
+//   · 앉기 먼저면 없음 · 슬라이드 점프 · 함께 하기 내 병사 (달림 + 앉음 → 친구 화면 'slide') · 봇은 슬라이딩 없음 · 슬라이딩이 아닐 때 카메라 up = [0,1,0] 그대로
 const { chromium } = require('playwright');
 const { FLAGS } = require('./flags3');
 const X106 = 'ext=0&diff=easy';
@@ -110,6 +112,73 @@ const LIB = `(()=>{
       say(!r.errs.length, 'pose: no G.errors ' + J(r.errs.slice(0, 3)));
     }
     say(!logs.length, 'skw page: no console warnings / errors ' + J(logs.slice(0, 3)));
+    await p.close();
+  }
+
+  if (want('s3') || want('s4') || want('s5')) { // G2: 스토리 3 · 4 · 5 걸어서 조작 (확장 켬 · 쉬움)
+    const [p, logs] = await open(`&lang=ko&diff=easy&god&mods=${MODS}`);
+    await p.evaluate(`(()=>{window.KEY=(k,v)=>{G.keys[k]=v?1:0;};window.KEYS0=()=>{for(const k of ['KeyW','KeyA','KeyS','KeyD','ShiftLeft','KeyC','ControlLeft','Space'])G.keys[k]=0;};
+      window.STOP=()=>{for(const k of ['story3','story4','story5'])G[k]&&G[k].on&&G[k].stop();ST(2);};// 앞 묶음의 스토리를 끔 (카메라를 덮어쓰지 않게)
+      // SLT(me, body, put, ck): 같은 순서로 잼 — 달리기 → 앉기 키 → 슬라이딩 · 다시 쓰기 · 앉기 먼저 · 슬라이드 점프 · 함께 하기 몸 (net.body)
+      window.SLT=(me,body,put,ck)=>{const o={};
+        const run=n=>{const L=[];for(let i=0;i<n;i++){const x=me.p[0],z=me.p[2];ST(1);const u=G.cam.up;L.push({sl:me.sl>0?1:0,v:r3(Math.hypot(me.p[0]-x,me.p[2]-z)/.05),cr:r3(me.cr),up:r3(Math.hypot(u[0],u[2])),u1:u[1],eye:r3(G.cam.pos[1]-me.p[1]),air:me.j&&me.j.y>0?1:0,sj:me.sj?1:0});}return L;};
+        put();KEY('KeyW',1);KEY('ShiftLeft',1);const pre=run(16);o.vRun=pre[15].v;o.eye0=pre[15].eye;o.upRun=Math.max(...pre.map(x=>x.up));o.u1=pre[15].u1;
+        KEY(ck,1);const L=run(24),n=L.filter(x=>x.sl).length,k1=L.findIndex(x=>!x.sl);o.first=L[0].sl;o.n=n;o.T=r3(n*.05);o.dist=r3(L.slice(0,n).reduce((s,x)=>s+x.v*.05,0));
+        o.peak=Math.max(...L.map(x=>x.v));o.endV=L[k1]?L[k1].v:-1;o.eyeMin=Math.min(...L.map(x=>x.eye));o.upMax=Math.max(...L.slice(0,n).map(x=>x.up));o.crEnd=L[Math.max(0,n-1)].cr;
+        o.after=L.slice(n,24).map(x=>x.v);
+        KEY(ck,0);ST(1);KEY(ck,1);o.cd=run(4).every(x=>!x.sl);KEY(ck,0);run(14);KEY(ck,1);o.again=run(3).some(x=>x.sl);ST(2);o.body=body();KEY(ck,0);run(24);o.upRest=L.length&&run(1)[0].up;
+        KEYS0();put();KEY(ck,1);run(6);KEY('KeyW',1);KEY('ShiftLeft',1);const hc=run(16);o.crouchFirst={slide:hc.some(x=>x.sl),v:hc[15].v};KEYS0();run(10);
+        put();KEY('KeyW',1);KEY('ShiftLeft',1);run(16);KEY(ck,1);run(3);const was=me.sl>0;KEY('Space',1);const jj=run(16);KEY('Space',0);const aft=run(6);
+        o.sjump={was,air:jj.filter(x=>x.air).map(x=>x.v),sj:jj.some(x=>x.sj),landed:!aft.some(x=>x.air),after:aft.slice(-3).map(x=>x.v),eyeMax:Math.max(...jj.map(x=>x.eye))};KEYS0();run(12);
+        return o;};
+      return 1;})()`);
+    const chk = (t, r, rs, cw) => { // rs 달리기 · cw 앉아 걷기 (총 배율 전) — 기대: 처음 ≈ 1.25 × 달리기 · 끝 = 앉아 걷기 · 거리 ≈ .75 × (처음 + 끝) / 2
+      const mv = r.vRun / rs, cwv = cw * mv, d0 = .75 * (1.25 * r.vRun + cwv) / 2;
+      say(r.vRun > rs * .8 && r.first === 1, `${t}: sprint ${r.vRun} m/s → C starts a slide on the same frame (first ${r.first})`);
+      say(r.T >= .65 && r.T <= .85 && r.dist >= d0 * .8 && r.dist <= d0 * 1.25, `${t}: slide lasts ${r.T} s (.65–.85) over ${r.dist} m (expected ≈ ${d0.toFixed(2)} m)`);
+      say(r.peak >= 1.15 * r.vRun && r.peak <= 1.3 * r.vRun && r.endV >= 0 && r.endV <= cwv + .05, `${t}: speed ${r.peak} m/s (≈ 1.25 × ${r.vRun}) → ${r.endV} m/s (crouch walk ${cwv.toFixed(2)})`);
+      say(r.eyeMin < r.eye0 - .35 && r.crEnd > .9 && r.upMax > .04 && r.upRun === 0 && r.u1 === 1 && r.upRest === 0, `${t}: eye ${r.eye0} → ${r.eyeMin} m · roll ${r.upMax} while sliding · camera up exactly [0,1,0] when not sliding (${r.upRun}, ${r.upRest})`);
+      say(r.cd && r.again, `${t}: no new slide within .6 s (${r.cd}) · slides again after the cooldown (${r.again})`);
+      say(!r.crouchFirst.slide && r.crouchFirst.v < cwv + .1, `${t}: holding C then sprinting = crouch walk, no slide ` + J(r.crouchFirst));
+      const cap = 1.1 * r.vRun + .05;
+      say(r.sjump.was && r.sjump.sj && r.sjump.air.length > 3 && r.sjump.air.every(v => v <= cap) && Math.max(...r.sjump.air) > cwv + .3 && r.sjump.landed && r.sjump.after.every(v => v <= r.vRun + .05), `${t}: slide-jump keeps momentum in the air (${J(r.sjump.air)} ≤ cap ${cap.toFixed(2)}) then normal ${J(r.sjump.after)}`);
+      say(r.body && r.body.run && r.body.cr > .5, `${t}: co-op body while sliding = run + crouch (friends see 'slide') ` + J({ run: r.body && r.body.run, cr: r.body && +(+r.body.cr).toFixed(2) }));
+    };
+    if (want('s3')) {
+      const r = await p.evaluate(`(()=>{const S3=G.story3,S=S3.S,me=S3.me;STOP();G.story.begin(3,{beat:'escort',d:{ph:'hall'}});ST(30);S3.bot=false;ST(2);
+        const p0=me.p.slice(),y0=me.yaw;const put=()=>{KEYS0();me.p=p0.slice();me.yaw=y0;me.pit=0;me.sl=0;me.slc=0;me.sj=null;S.lock=0;S.fixF=0;ST(6);};
+        const o=SLT(me,()=>S3.net.body(),put,'KeyC');o.pre={ko:S.ko,walk:S.walk,cm:S.cm,p:p0.map(r3),y:r3(y0)};
+        // 리충성(단검)에는 앉기 키가 없음 → 슬라이딩 없음
+        S.ko=0;put();KEY('KeyW',1);KEY('ShiftLeft',1);ST(16);KEY('KeyC',1);let k=0;for(let i=0;i<10;i++){ST(1);k=Math.max(k,me.sl);}KEYS0();o.knife=k;S.ko=1;ST(4);
+        o.errs=G.errors.slice();return o;})()`);
+      say(r.pre.ko === 1 && r.pre.walk && r.pre.cm === 'fp', 's3: 고혁명 on foot at the hall checkpoint ' + J(r.pre));
+      chk('s3', r, 3.8, 1.9 * .5);
+      say(r.knife === 0, 's3: no slide as 리충성 (knife segments have no crouch key)');
+      say(!r.errs.length, 's3: no G.errors ' + J(r.errs.slice(0, 3)));
+    }
+    if (want('s4')) {
+      const r = await p.evaluate(`(()=>{const S4=G.story4,S=S4.S,me=S4.me;STOP();S4.go('lz');ST(40);S4.bot=false;ST(2);
+        const put=()=>{KEYS0();me.p=[0,me.p[1],6];me.yaw=0;me.pit=0;me.sl=0;me.slc=0;me.sj=null;ST(6);};
+        const o=SLT(me,()=>S4.net.body(),put,'KeyC');o.pre={mode:S.mode,cm:S.cm,beat:S.beat};
+        put();S4.bot=true;let k=0;for(let i=0;i<200;i++){ST(1);k=Math.max(k,me.sl||0);}S4.bot=false;KEYS0();o.bot=k;
+        o.errs=G.errors.slice();return o;})()`);
+      say(r.pre.mode === 'foot' && r.pre.cm === 'fp', 's4: landing-zone fight on foot ' + J(r.pre));
+      chk('s4', r, 2.6, 1.5 * .55);
+      say(r.bot === 0, 's4: the test bot never slides (200 steps)');
+      say(!r.errs.length, 's4: no G.errors ' + J(r.errs.slice(0, 3)));
+    }
+    if (want('s5')) {
+      const r = await p.evaluate(`(()=>{const S5=G.story5,S=S5.S,me=S5.me;STOP();G.story.begin(5);S5.bot=false;S5.go('b2');ST(30);
+        const p0=me.p.slice(),y0=me.yaw;const put=()=>{KEYS0();me.p=p0.slice();me.yaw=y0;me.pit=0;me.sl=0;me.slc=0;me.sj=null;S.fixF=0;ST(6);};
+        const o=SLT(me,()=>S5.net.body(),put,'ControlLeft');o.pre={mode:S.mode,walk:S.walk,cm:S.cm,beat:S.beat,p:p0.map(r3),y:r3(y0)};
+        put();S5.bot=true;let k=0;for(let i=0;i<200;i++){ST(1);k=Math.max(k,me.sl||0);}S5.bot=false;KEYS0();o.bot=k;
+        o.errs=G.errors.slice();return o;})()`);
+      say(r.pre.mode === 'foot' && r.pre.walk && r.pre.cm === 'fp', 's5: b2 on foot ' + J(r.pre));
+      chk('s5', r, 2.6, 1.5 * .55);
+      say(r.bot === 0, 's5: the test bot never slides (200 steps)');
+      say(!r.errs.length, 's5: no G.errors ' + J(r.errs.slice(0, 3)));
+    }
+    say(!logs.length, 'story page: no console warnings / errors ' + J(logs.slice(0, 3)));
     await p.close();
   }
 
