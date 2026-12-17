@@ -1,7 +1,7 @@
 #!/bin/bash
 set -u # 엔진 3 관문 (P05 · DESIGN §5.0 · $S/bin/gate 와 같은 검사): bash tools/gates.sh [sw|frozen|nodlg|rand|legacy|size|all]...  기본 all = sw frozen nodlg rand · 줄마다 PASS / FAIL / SKIP · 하나라도 FAIL 이면 끝 코드 1
 R=$(cd "$(dirname "$0")/.." && pwd) && cd "$R" || exit 2 # 저장소 (또는 작업 트리) 맨 위
-BASE=${GATE_BASE:-0d648b0} # 엔진 3 시작 커밋 = 얼린 파일 비교 기준 (CI 는 fetch-depth: 0 이어야 함)
+BASE=${GATE_BASE:-b7b8236} # 얼린 파일 비교 기준 = 오프닝을 뺀 커밋 (그 전 기준 0d648b0 = 엔진 3 시작) (CI 는 fetch-depth: 0 이어야 함)
 if [ -z "${NODE_PATH:-}" ]; then NODE_PATH="$R/desktop/node_modules"; g=$(npm root -g 2>/dev/null) && NODE_PATH="$NODE_PATH:$g"; export NODE_PATH; fi # esbuild 0.28.2: CI 는 desktop/node_modules · 에이전트는 env.sh 의 NODE_PATH
 T=$(mktemp -d) && trap 'rm -rf "$T"' EXIT || exit 2
 FROZEN="source/core.js source/template.html source/mod_gpu.js source/mod_sky.js source/mod_post.js source/mod_mesh.js source/mod_fx.js source/mod_ocean.js source/mod_models.js source/mod_game.js source/mod_audio.js source/mod_i18n.js source/mod_enui.js source/mod_ennav.js source/stubs.js source/poses.js clkky-opening.js" # Ship War 가 쓰는 옛 엔진 파일 (DESIGN §1.1)
