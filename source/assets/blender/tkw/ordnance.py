@@ -194,6 +194,8 @@ def paint(T):
     T.base, T.rough, T.metal, T.height = base, np.clip(rough, .04, 1), np.clip(metal, 0, 1), h
 
 
+from heli_808 import cu_shot as AK_cu
+
 if __name__ == '__main__':
     A = Asset('ordnance', ao_dist=.35, ao_samples=16, tt_spp=12)
-    A.run(build, paint)
+    A.run(build, paint, extra_shots=AK_cu((1.4, 0.7, 1.6), (0, 0, 0.3), 40))

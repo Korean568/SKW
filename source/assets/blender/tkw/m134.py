@@ -8,14 +8,14 @@
 # Code constants: muzzle = piv + dw*.74 -> pt_mz [0,0,.74]; gunner eye = piv - dw*.66 + up*.36 -> pt_eye [0,.36,-.66].
 # Spade grips at z -.34, x +-.1 (pt_grip_l / pt_grip_r for the gunner's hands), feed chute toward [.2,-.3,-.16] (pt_feed).
 # Frame: +X = gun's left (engine convention), +Y up, +Z muzzle. Fully procedural on lib/skw3.py.
-import os, sys, math
+import os, sys, math, re
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'lib'))
 import skw3 as K
 from skw3 import fillet, rrect, PI
 import mathutils
 
 g = K.Kit('m134')
-g.define('housing', 'parkerized', c=(.045, .047, .045))
+g.define('housing', 'parkerized', c=(.045, .047, .045), wa=1.15, g=.95)                 # more handling wear + oily grime (QUALITY §3)
 g.define('barrel', 'parkerized', c=(.05, .05, .052), r=.5)
 g.define('barrel_hot', 'blued', c=(.03, .03, .038), r=.38, g=.8)                 # muzzle third: heat-blued, sooty
 g.define('drive', 'paint_blk')
@@ -145,9 +145,9 @@ K.empties = _empties_dir
 
 def _export_nt(kit, path, skins=False, anim=False):                  # skw3.export minus TANGENT (three derives the frame; A1 cap 4.0 MB)
     import bpy
-    for im in bpy.data.images:                                        # ORM at half res (AO / roughness / metal are low-frequency; A1 cap 4.0 MB)
-        if 'orm' in im.name.lower() and im.size[0] >= 2048:
-            im.scale(im.size[0] // 2, im.size[1] // 2)
+    for im in bpy.data.images:                                        # ORM soften: down to half and back up (AO / roughness / metal are low-frequency; A1 cap 4.0 MB)
+        if re.search(r'_orm(\.|$)', im.name.lower()) and im.size[0] >= 2048:      # not '_normal'
+            w_, h_ = im.size[0], im.size[1]; im.scale(w_ // 2, h_ // 2); im.scale(w_, h_)
             if im.filepath_raw: im.save()
     for o in kit.scene.objects: o.select_set(False)
     bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', use_selection=False, export_apply=True, export_yup=True,
@@ -157,5 +157,20 @@ def _export_nt(kit, path, skins=False, anim=False):                  # skw3.expo
 
 
 K.export = _export_nt
+_turntable0 = K.turntable
+
+
+def _turntable_cu(kit, prefix, **kw):                                 # 4 studio views + a close-up of the receiver / feeder / case chute
+    out = _turntable0(kit, prefix, **kw)
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import heli_808 as AK
+
+    class _A: pass
+    a = _A(); a.kit = kit
+    out.append(AK.shot(a, prefix + '_cu.png', (.42, .16, .34), (.0, -.03, -.08), 38, size=(640, 360), spp=64, sun=(40, 150)))
+    return out
+
+
+K.turntable = _turntable_cu
 g.finish()
 K.run(g, bake_kw=dict(edge_r=.0015, cav_d=.006, ao_d=.06, orm_soften=3))

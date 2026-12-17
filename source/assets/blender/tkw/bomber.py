@@ -1,5 +1,5 @@
 # games: tkw
-# budget: 40000 0.55
+# budget: 40000 0.3
 # maps: 1k
 # bomber.py — HERO: stealth flying-wing bomber (B-2-like, fictional; flown by the CIA agent) for the TKW nuke segment (chase cam).
 # Replaces mod_tkwair.js buildNuke() 'tka_bmb' (wing, l.335-356) + bomb-bay doors 'tka_bdl' / 'tka_bdr' (l.357-358).
@@ -348,9 +348,11 @@ def bomber_shots(A, d):
     el.rotation_euler.y = -1.6; er.rotation_euler.y = 1.6                       # engine roll +ph about +Z = -ph about Blender +Y
     out.append(shot(A, os.path.join(d, 'bomber_bay.png'), (9, -9, 9), (0, -.8, 1.6), 45, sun=(40, 200), env=2.0))
     el.rotation_euler.y = er.rotation_euler.y = 0
+    out.append(shot(A, os.path.join(d, 'bomber_cu.png'), (5.5, 3.6, 13.5), (0, 1.6, 6.5), 40, spp=64, sun=(40, 200)))   # cockpit / intakes close-up
     return out
 
 
 if __name__ == '__main__':
-    A = Asset('bomber', emissive=True, ao_dist=1.6, ao_samples=16, tt_spp=12)
+    A = Asset('bomber', emissive=True, ao_dist=1.6, ao_samples=16, tt_spp=32)
+    A.ao_keep = INTERIOR
     A.run(build, paint, extra_shots=bomber_shots)

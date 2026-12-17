@@ -1,5 +1,5 @@
 # games: tkw
-# budget: 22000 0.35
+# budget: 22000 0.32
 # maps: 1k
 # cnbase_hangar.py — HERO: hardened aircraft shelter (cast-concrete arch vault, fictional PLA air base) of the TKW nuke target.
 # Replaces mod_tkwair.js vault(x, z, yw, R=17, l=18, col) in buildBase() (l.286-289, 8 of them at z 300): semicircular arch
@@ -189,6 +189,8 @@ def paint(T):
     T.base, T.rough, T.metal, T.height = base, np.clip(rough, .04, 1), np.clip(metal, 0, 1), h
 
 
+from heli_808 import cu_shot as AK_cu
+
 if __name__ == '__main__':
     A = Asset('cnbase_hangar', ao_dist=6.0, ao_samples=16, edge_r=.05, tt_spp=12)
-    A.run(build, paint)
+    A.run(build, paint, extra_shots=AK_cu((12, 3, 34), (2, 4, 20.5), 45))

@@ -1,5 +1,5 @@
 # games: tkw
-# budget: 30000 0.5
+# budget: 30000 0.55
 # maps: 1k
 # sam.py — HERO: Chinese long-range SAM launcher (HQ-9-class 8x8 TEL, 4 canisters elevated) of the TKW nuke run.
 # Replaces mod_tkwair.js 'tka_sl' (box truck 2.8 x 1.4 x 8 + 4 tubes r .42 pitched .9 rad), drawn today as
@@ -89,6 +89,21 @@ def build(A):
         for s in (1, -1): b.box(min(s * .9, s * 1.15), .62, -4.17, max(s * .9, s * 1.15), .74, -4.14)
     with b.S(PLATE, 2.0):
         b.box(-.35, .55, 4.12, .35, .72, 4.14)
+    with b.S(MDARK, 1.4):                                                     # cab front detail (QUALITY §1 secondary detail)
+        b.box(-1.32, .48, 4.05, 1.32, .7, 4.28)                               # steel bumper (≈ 2.6 m)
+        for s in (1, -1):
+            b.box(min(s * .95, s * 1.2), .3, 4.0, max(s * .95, s * 1.2), .48, 4.2)          # tow hooks / bumper horns
+            b.cyl((s * .95, .97, 4.1), (s * .95, .97, 4.2), .1, .11, 16)                     # headlight bezel (Ø 0.22)
+            b.tube([(s * 1.3, 1.25, 3.95), (s * 1.36, 1.3, 3.95), (s * 1.36, 2.3, 3.85), (s * 1.3, 2.35, 3.85)], .016, 8, False)   # A-pillar grab handle
+        b.box(-1.18, 2.7, 3.72, 1.18, 2.76, 3.95)                             # sun visor over the windscreen
+        b.cyl((0, 2.08, 4.04), (0, 2.69, 3.81), .025, .025, 8)                 # windscreen centre pillar (on the glass slope)
+        for s in (1, -1):                                                     # wipers parked at the bottom edge
+            b.cyl((s * .55, 2.1, 4.03), (s * .05, 2.13, 4.0), .007, .007, 6)
+            b.cyl((s * .55, 2.1, 4.04), (s * .55, 2.06, 4.06), .012, .012, 8)
+    with b.S(GRILLE, 1.6):
+        b.box(-.6, 1.18, 4.1, .6, 1.5, 4.135)                                 # front air grille
+    with b.S(MBARE, 1.4):
+        for s in (1, -1): b.box(min(s * 1.34, s * 1.36), 1.55, 2.5, max(s * 1.34, s * 1.36), 1.58, 2.68)   # door handles
     # ── wheels, axles, stabiliser jacks (deployed) ──
     for zc in WHEEL_Z:
         for s in (1, -1): wheel(b, s * 1.12, zc)
@@ -209,6 +224,9 @@ def paint(T):
     T.base, T.rough, T.metal, T.height = base, np.clip(rough, .04, 1), np.clip(metal, 0, 1), h
 
 
+from heli_808 import cu_shot as AK_cu
+
 if __name__ == '__main__':
     A = Asset('sam', ao_dist=1.0, ao_samples=16, tt_spp=12)
-    A.run(build, paint)
+    A.ao_keep = set()
+    A.run(build, paint, extra_shots=AK_cu((3.6, 2.4, 6.2), (0, 1.7, 2.8), 45))

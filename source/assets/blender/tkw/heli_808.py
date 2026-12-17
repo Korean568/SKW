@@ -1,5 +1,5 @@
 # games: tkw
-# budget: 70000 1.5
+# budget: 70000 0.85
 # maps: 2k
 # heli_808.py — HERO: friendly ROK Army transport helicopter (fictional KUH-1 Surion-class, 808th unit) for the TKW heli
 # sortie, seen from the door gunner's seat (full cabin interior) and from outside (co-op mates, intro, landing).
@@ -284,7 +284,6 @@ def tris_of(ob):
 
 
 # ───────────── UV atlas ─────────────
-ORM_HALF = True                                                    # ORM map at half resolution (A1 cap 4.0 MB: ~-60 % ORM bytes, the base + normal keep full res)
 NORMAL_GAIN = 2.5                                                  # height (m) -> tangent normal gain for every air asset (1.0 left the maps almost flat)
 DEN_BY_SID = {}                                                    # per-asset texel-area multiplier by surface id (heli: hull x3, cabin x.55)
 
@@ -718,6 +717,7 @@ class Asset:
         self.parts, self.anchors, self.glass_sids, self.plain = [], [], set(), {}   # plain: sid -> bpy material (factor only)
         self.T = {}; self.t0 = time.time(); self.objs = []; self.empty_of = {}
         self.extra_tex = []                                    # (Paint -> rgb array, path) written after painting
+        self.ao_keep = None                                    # sids whose baked AO goes into ORM.r (None = all; set() = none, r = 1)
 
     def part(self, *a, **k):
         p = Part(*a, **k); self.parts.append(p); return p
@@ -778,10 +778,11 @@ class Asset:
         def full(a, fill):
             o = np.empty((r * r, a.shape[1]), np.float32); o[:] = fill; o[Pt.idx] = a; return dilate(o, cov)
         base = full(Pt.base, (.2, .2, .2))
-        orm = full(np.stack([np.clip(getattr(Pt, 'ao_final', Pt.ao), 0, 1), np.clip(Pt.rough, .03, 1), np.clip(Pt.metal, 0, 1)], 1), (1, .6, 0))
-        orm = soften(orm, cov, r, max(1, r // 1024))                    # [1 2 1] passes (like skw3 orm_soften): texel noise -> fewer WebP bytes
-        ro = r // 2 if ORM_HALF else r                                  # ORM at half the base/normal size: AO / roughness / metal are low-frequency
-        if ro != r: orm = orm.reshape(ro, 2, ro, 2, 3).mean((1, 3)).reshape(-1, 3)
+        ao = np.clip(getattr(Pt, 'ao_final', Pt.ao), 0, 1)
+        if self.ao_keep is not None: ao = np.where(Pt.m(*self.ao_keep), ao, 1.0)   # AO map only where the renderer's GTAO can't see (cabins, bays); the
+        orm = full(np.stack([ao, np.clip(Pt.rough, .03, 1), np.clip(Pt.metal, 0, 1)], 1), (1, .6, 0))   # exterior keeps its cavity grime in baseColor (WebP bytes)
+        orm = soften(orm, cov, r, max(2, r // 340))                     # [1 2 1] passes (sigma ~1.7 texel at 2k, 1.2 at 1k): AO / roughness / metal are
+        ro = r                                                          #   low-frequency; texel noise costs WebP bytes (A1 cap 4.0 MB). check.js wants full res.
         imgs = {'base': save_png(self.name + '_basecolor', base, r, os.path.join(out, self.name + '_basecolor.png'), srgb=True),
                 'orm': save_png(self.name + '_orm', orm, ro, os.path.join(out, self.name + '_orm.png')),
                 'nrm': save_png(self.name + '_normal', nrm, r, os.path.join(out, self.name + '_normal.png'))}
@@ -848,6 +849,11 @@ def shot(A, path, campos, target, fov=60, size=(640, 360), spp=None, sun=(35, 14
     t = time.time(); bpy.ops.render.render(write_still=True); log('shot', path, round(time.time() - t, 1), 's')
     for o in added: bpy.data.objects.remove(o)
     return path
+
+
+def cu_shot(cam, tgt, fov=42, sun=(35, 140)):
+    """extra_shots hook: one close-up review render <name>_cu.png (QUALITY §4: 4 angles + 1 close-up)"""
+    return lambda A, d: [shot(A, os.path.join(d, A.name + '_cu.png'), cam, tgt, fov, spp=64, sun=sun)]
 
 
 # ───────────── helicopter building blocks (shared with nka.py) ─────────────
@@ -1411,6 +1417,7 @@ def paint_heli(T):
     seams = np.clip(lz + ly * (z < 4.3) + lx * (y > 1.6), 0, 1) * ext
     ang = np.arctan2(y - .75, x)
     riv = rivet_rows(P, N, 2, [p for p in ZP if p < -2.4 or p > 2.3], ang, .012, .038, .0048, T.ts) + rivet_rows(P, N, 1, [-.25, 1.75], z, .012, .04, .0048, T.ts)
+    riv = riv + rivet_rows(P, N, 2, [-2.5, -1.9, -1.25, -.62, 1.55, 2.2, -2.3, -1.6, -.4, .7, 1.4], ang, .012, .04, .0048, T.ts) * ((y > 1.3) | (y < .55))   # cabin frames above / below the window band
     riv = np.clip(riv, 0, 1) * ext
     h -= seams * .0025; h += riv * .0012
     base = base * (1 - (.32 * seams + .12 * riv)[:, None]); rough = rough + .08 * seams           # grime-filled seams read at distance (sub-texel grooves)
@@ -1608,6 +1615,7 @@ def heli_shots(A, d):
 if __name__ == '__main__':
     A = Asset('heli_808', emissive=True, glass=dict(tint=(.05, .06, .065), alpha=.2, rough=.03), ao_dist=.7, ao_samples=12, tt_spp=40)
     A.glass_sids = {GLASS}
+    A.ao_keep = INTERIOR | {AMMO, MBARE}
     DEN_BY_SID.update({HULL: 3.0, RADOME: 3.0, BLADE: 1.6, TAILBLADE: 1.4, IWALL: .55, IFLOOR: .6, FABRIC: .6, STRAP: .5, BUCKLE: .5, IFRAME: .55,
                        IPANEL: .6, KIT: .6, NET: .4, AMMO: .6, PSEAT: .8, COCK: .8})
     A.run(build_heli, paint_heli, after_build=gun_arc_check, extra_shots=heli_shots)

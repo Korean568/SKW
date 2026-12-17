@@ -3,16 +3,18 @@
  "games": [
   "tkw"
  ],
- "sha256": "db8498763bd92b228c3b1726821115eb81a8020c701079611517d61127fac3b1",
- "bytes": 817992,
+ "sha256": "d3ebeb92714f9725b01ebd5a69996ae13b7bedcbc281e59088c19922137cda34",
+ "bytes": 638048,
  "tris": 32832,
  "maps": 2048,
  "res": 2048,
  "budget": {
   "tris": 45000,
-  "mb": 0.7
+  "mb": 0.65
  },
  "empties": {
+  "pt_ej": [-0.02, -0.108, -0.03],
+  "pt_ej_link": [0.11, -0.06, -0.02],
   "pt_eye": [0, 0.36, -0.66],
   "pt_feed": [0.2, -0.3, -0.16],
   "pt_grip_l": [0.1, 0.02, -0.34],
@@ -27,6 +29,8 @@
   "barrels_mesh",
   "body",
   "m134",
+  "pt_ej",
+  "pt_ej_link",
   "pt_eye",
   "pt_feed",
   "pt_grip_l",

@@ -1,12 +1,12 @@
 # games: tkw
-# budget: 45000 0.7
+# budget: 45000 0.4
 # maps: 1k
 # nka.py — HERO: enemy attack helicopter (Mi-24 'Hind'-class: stepped tandem canopies, anhedral stub wings, 2 rocket pods,
 # ATGM rails, chin gun turret) for the TKW heli waves. Replaces mod_tkwair.js buildEnemies() 'tka_nka' + rotor 'tka_nkar'
 # (5 x R8.6) + tail rotor 'tka_nkat' (3 x R1.6). Ported from the scratch asset pass ($S/assets/air/src/tka_nka.py).
 # ONE mesh, TWO liveries in the same UV layout (DESIGN §3.3 A1: 'cna' = same mesh + CN livery texture):
 #   embedded baseColor = NK (KPAF olive / brown blotches, light-blue belly, invented red-rhombus roundels, tactical '57')
-#   tex/tkw/livery_nk.webp = the same NK baseColor · tex/tkw/livery_cn.webp = PLA Army Aviation digital camo,
+#   tex/tkw/livery_cn.webp = PLA Army Aviation digital camo (livery_nk.webp dropped: it duplicated the embedded baseColor),
 #   invented triangle marking with red/yellow bars, '035' — swap material.map; ORM / normal stay shared.
 # Anchors = ED.nka (mod_tkwair.js:631): hub [0,2.78,.5] (node 'hub' spins about +Y, child blades 'blade0..4'),
 #   th [-.22,2.7,-10.1] (node 'tailrotor' spins about +X), gun [0,-.08,8] (pt_gun, at the chin turret muzzle),
@@ -245,10 +245,12 @@ def paint(T):
     T.base, T.rough, T.metal, T.height, T.emit = paint_livery(T, 'nk')
 
 
+from heli_808 import cu_shot as AK_cu
+
 if __name__ == '__main__':
     A = Asset('nka', emissive=True, glass=dict(tint=(.04, .05, .06), alpha=.75, rough=.04), ao_dist=.8, ao_samples=16)
     A.glass_sids = {GLASS}
+    A.ao_keep = {CABIN}
     AK.DEN_BY_SID.update({HULL: 2.2, FAIR: 1.6, BLADE: 1.4})            # hull texels first (seen from outside only)
-    A.extra_tex = [(lambda T: T.base, os.path.join(LIV, 'livery_nk.webp'), 80),
-                   (lambda T: paint_livery(T, 'cn')[0], os.path.join(LIV, 'livery_cn.webp'), 80)]
-    A.run(build, paint)
+    A.extra_tex = [(lambda T: paint_livery(T, 'cn')[0], os.path.join(LIV, 'livery_cn.webp'), 80)]   # livery_nk dropped: = the embedded baseColor, unused (P13 loads livery_cn only)
+    A.run(build, paint, extra_shots=AK_cu((3.8, 1.3, 10.0), (0, 0.5, 5.8), 40))

@@ -1,5 +1,5 @@
 # games: tkw
-# budget: 32000 0.5
+# budget: 32000 0.62
 # maps: 1k
 # aa_site.py — HERO: dug-in quad 14.5 mm anti-aircraft gun position (ZPU-4-class towed mount, fictional PLA/KPA site) of the
 # TKW nuke run (13 sites around the Chinese base, seen from the bomber chase cam and in the heli valley).
@@ -285,6 +285,8 @@ def paint(T):
     T.base, T.rough, T.metal, T.height = base, np.clip(rough, .04, 1), np.clip(metal, 0, 1), h
 
 
+from heli_808 import cu_shot as AK_cu
+
 if __name__ == '__main__':
     A = Asset('aa_site', ao_dist=.9, ao_samples=16, tt_spp=12)
-    A.run(build, paint)
+    A.run(build, paint, extra_shots=AK_cu((2.6, 2.0, 3.4), (0, 1.2, 0.5), 45))
