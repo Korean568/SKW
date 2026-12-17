@@ -1,0 +1,57 @@
+{
+ "name": "skw/airliner_cabin",
+ "games": [
+  "skw"
+ ],
+ "sha256": "63ab2c34f4917a9f1a79b933c1dd7b1689aad8f0356a113f6b052e15b6d077b9",
+ "bytes": 526144,
+ "tris": 20580,
+ "tris_lod1": 1600,
+ "zero_tris_dropped": 140,
+ "maps": 1024,
+ "res": 1024,
+ "budget": {
+  "tris": 30000,
+  "mb": 1
+ },
+ "empties": {},
+ "pivots": {
+  "bin": [0, 0, 0],
+  "galley": [0, 0, 0],
+  "lav": [0, 0, 0],
+  "oxygen_mask": [0.98, 1.625, 0],
+  "seat_row": [0, 0, 0],
+  "seat_row_lod1": [0, 0, 0],
+  "window_bezel": [0, 0, 0],
+  "window_shade": [0, 0, 0]
+ },
+ "nodes": [
+  "airliner_cabin",
+  "bin",
+  "bin_mesh",
+  "galley",
+  "galley_mesh",
+  "lav",
+  "lav_mesh",
+  "oxygen_mask",
+  "oxygen_mask_mesh",
+  "seat_row",
+  "seat_row_lod1",
+  "seat_row_lod1_mesh",
+  "seat_row_mesh",
+  "window_bezel",
+  "window_bezel_mesh",
+  "window_shade",
+  "window_shade_mesh"
+ ],
+ "bbox": {
+  "min": [-1.72004, -0.00006, -0.85194],
+  "max": [1.97751, 2.17502, 0.804]
+ },
+ "src": "source/assets/blender/skw/airliner_cabin.py",
+ "tools": {
+  "blender": "4.0.2",
+  "gltf-transform": "4.5.1",
+  "skw3": 1
+ }
+}
