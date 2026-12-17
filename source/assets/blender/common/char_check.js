@@ -94,7 +94,7 @@ function shareArms(doc) { // arms_fp = faces of body: point its primitives at th
 async function expPositions(file, bits) { // meshopt EXPONENTIAL filter on float POSITION / morph POSITION views: decodes to FLOAT (IBMs stay T(−J)), ~35 % smaller than plain float
   const { MeshoptEncoder, MeshoptDecoder } = lib('meshoptimizer'); await MeshoptEncoder.ready; await MeshoptDecoder.ready;
   const b = fs.readFileSync(file), jl = b.readUInt32LE(12), j = JSON.parse(b.slice(20, 20 + jl).toString()), bin = b.slice(20 + jl + 8, 20 + jl + 8 + b.readUInt32LE(20 + jl));
-  const pos = new Map(); for (const m of j.meshes || []) for (const p of m.primitives) { pos.set(p.attributes.POSITION, 1); for (const t of p.targets || []) if (t.POSITION !== undefined) pos.set(t.POSITION, 1); }
+  const pos = new Map(); for (const m of j.meshes || []) for (const p of m.primitives) { pos.set(p.attributes.POSITION, bits); for (const t of p.targets || []) if (t.POSITION !== undefined && !pos.has(t.POSITION)) pos.set(t.POSITION, Math.min(bits, 8)); } // morph deltas: 8 bits per shared exponent (≤ 0.4 % of the delta)
   const views = new Map(); for (const ai of pos.keys()) { const ac = j.accessors[ai]; if (ac.componentType === 5126 && !ac.byteOffset) views.set(ac.bufferView, ai); }
   const chunks = []; let off = 0;
   j.bufferViews.forEach((v, i) => {
@@ -103,7 +103,7 @@ async function expPositions(file, bits) { // meshopt EXPONENTIAL filter on float
       data = bin.slice(e.byteOffset || 0, (e.byteOffset || 0) + e.byteLength);
       if (views.has(i) && !e.filter && e.byteStride === 12) {
         const raw = new Uint8Array(e.count * 12); MeshoptDecoder.decodeGltfBuffer(raw, e.count, 12, data, e.mode, 'NONE');
-        const enc = MeshoptEncoder.encodeFilterExp(new Float32Array(raw.buffer), e.count, 12, bits, 'Clamped'), c = MeshoptEncoder.encodeGltfBuffer(enc, e.count, 12, 'ATTRIBUTES');
+        const enc = MeshoptEncoder.encodeFilterExp(new Float32Array(raw.buffer), e.count, 12, pos.get(views.get(i)), 'Clamped'), c = MeshoptEncoder.encodeGltfBuffer(enc, e.count, 12, 'ATTRIBUTES');
         const back = new Uint8Array(e.count * 12); MeshoptDecoder.decodeGltfBuffer(back, e.count, 12, c, 'ATTRIBUTES', 'EXPONENTIAL');
         const f = new Float32Array(back.buffer), ac = j.accessors[views.get(i)], mn = [Infinity, Infinity, Infinity], mx = [-Infinity, -Infinity, -Infinity];
         for (let k = 0; k < e.count; k++) for (let c3 = 0; c3 < 3; c3++) { const x = f[k * 3 + c3]; if (x < mn[c3]) mn[c3] = x; if (x > mx[c3]) mx[c3] = x; }

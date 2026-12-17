@@ -1643,6 +1643,9 @@ def run_body(name, build, recipes, lod0=16000, res=None, nodes_extra=(), variant
         for vr, ov in (variants or {}).items():  # look variants (P.vr): same geometry and ORM / normal, own base colour
             RV = {k: dict(r, **ov.get(k, {})) for k, r in RD.items()}
             vimgs[vr] = bake_set([objs[n] for n in bodies], RV, res, '%s_v%d' % (name, vr), passes=('base',), ao=imgs['ao'], spp=1 if A['fast'] else 4)
+        if res >= 1024:  # AO / roughness / normal detail of cloth reads the same from half-res maps at game distance (base colour stays full) → ~200 KB less
+            imgs['normal'].scale(res // 2, res // 2); imgs['normal'].name = name + '_nrm_half'
+            imgs['orm'].scale(res // 2, res // 2); imgs['orm'].name = name + '_orm_half'
         assign_finals(list(objs.values()), RD, imgs)
     for n in bodies:
         l1 = dup(objs[n], n + '_lod1')
@@ -2111,8 +2114,8 @@ def hair_build(V, Fs, nskin, lm, style, name='hair'):
     def field(Q, f, k=4):  # smooth random field ≈ ±1 (sum of random plane waves)
         d = rng.normal(size=(k, 3)); d /= np.linalg.norm(d, axis=1)[:, None]; ph = rng.uniform(0, 6.28, k)
         return np.sin(Q @ d.T * f + ph).sum(1) / np.sqrt(k / 2)
-    e = np.clip((dv[vids] + .002 + .0035 * field(X, 260)) / .014, 0, 1)  # broken hairline (tufts and gaps, not a drawn line)
-    th = th * (1 + .22 * np.clip(field(X, 70), -1.5, 1.5) * np.clip(th / .006, 0, 1))  # clumps: lumpy, not a moulded cap
+    e = np.clip((dv[vids] + .002 + .006 * field(X, 230)) / .014, 0, 1)  # broken hairline (tufts and gaps, not a drawn line)
+    th = th * (1 + .35 * np.clip(field(X, 75), -1.5, 1.5) * np.clip(th / .006, 0, 1))  # clumps: lumpy, not a moulded cap
     th = .0012 + (th - .0012) * (e ** .6)
     H = X + N * th[:, None]
     if S.get('curl'):
@@ -2125,10 +2128,10 @@ def hair_build(V, Fs, nskin, lm, style, name='hair'):
     if S['top'] >= .007:  # loose outer strand shell: alpha-tested strands over the body of the hair → broken, see-through silhouette
         n = len(H)
         Nh = vnormals(H, F)
-        fz = (.0022 + .0025 * top) * (1 + .4 * field(X, 120)) * np.clip(e * 1.5, 0, 1)
+        fz = (.003 + .004 * top) * (1 + .5 * np.abs(field(X, 140))) * np.clip(e * 1.5, 0, 1)
         H = np.concatenate([H, H + Nh * fz[:, None]])
         F = np.concatenate([F, F + n])
-        e = np.concatenate([e, e * .62])
+        e = np.concatenate([e, e * .7])
     W = np.zeros((len(H), 18)); W[:, 4] = 1
     p = Part(H, F, W, 0, name)
     p.extra = dict(e=e)
