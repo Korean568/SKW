@@ -1,6 +1,6 @@
 'use strict';
 { /* ═══ TKW NET — 제 3차 한국전쟁 멀티플레이 (친구와 함께 · 최대 4명 · 언제나 같은 편): 방 · 로비 화면 · 장면 맞춤 · 상태 사진 · 입력 · 친구 모습 (G.tkwNet) ═══
-     연결은 mod_net 그대로 씀 (SKW 와 공용 · 직접 연결이 안 되면 신호 서버를 거치는 우회까지): 신호 번호만 tkw3- · tkw3g- 로 바꿈 (SKW 는 skw2-) → SKW 방과 절대 섞이지 않음 · 버전 표 TAG 가 같아야 참가 · 최대 인원은 여기서 막음
+     연결은 mod_net 그대로 씀 (SKW 와 공용 · 직접 연결이 안 되면 신호 서버를 거치는 우회까지 · 1.0.4 신호 길 PeerJS + MQTT): 신호 번호만 tkw3- · tkw3g- 로 바꿈 (SKW 는 skw2- · MQTT 주제도 tkw3/…) → SKW 방과 절대 섞이지 않음 · 버전 표 TAG 가 같아야 참가 · 최대 인원은 여기서 막음
      세션 저장 키: 이 페이지에서만 sessionStorage 'skw-net' → 'tkw-net' (SKW 는 이 모듈을 넣지 않음) · localStorage 는 쓰지 않음
      방장(0번)이 정함: 장면 진행 · 카드 · 실패 · 다시 하기 · 북한군 · 경보 · 정보 · 무전 · 늦게 온 친구 · 처치 판정 / 각자 정함: 자기 몸 · 카메라 · 무기 · 체력 · 쓰러짐 · 되살아남 · 무적 3초
      대사 없음: 친구는 호출 부호(알파 · 브라보 · 찰리 · 델타)로만 · 글자는 로비 · 카드 · HUD · 짧은 알림뿐 (영어: mod_entkwnet)
@@ -26,19 +26,19 @@
   /* ── 신호 번호 · 버전 · 인원 문 (방장: mod_net 의 offer 보다 먼저) ── */
   function gate(m, s) {
     const p = m.payload || {}, h = p.hello || {}, cid = p.connectionId;
-    const no = w => { try { s.send(m.src, 'ANSWER', { connectionId: cid, deny: w, hv: TV, hp: TP }); } catch (e) { } D.deny.push(w); D.deny.length > 20 && D.deny.shift(); return false; };
+    const no = w => { try { s.send(m.src, 'ANSWER', { connectionId: cid, deny: w, hv: TV, hp: TP, dd: 1 }); } catch (e) { } D.deny.push(w); D.deny.length > 20 && D.deny.shift(); return false; }; // dd: 1.0.4 방장 (손님은 이 거절을 그대로 믿음 · 옛 1.0.3 방장의 '가득 참' 은 다시 보낸 제안 탓일 수 있어 3초 기다림)
     if (h.g !== TAG) return no('ver');
     const tk = String(h.tok), re = [...PT].some(([pid, t]) => t === tk && G.net.peers().some(p => p.pid === pid)); // 다시 참가: 아직 방에 있는 (끊긴) 자기 자리일 때만 · 나간 뒤에는 새 사람처럼 셈
     if (!re && G.net.peers().length + 1 >= MAX) return no('full'); // mod_net 은 새 사람을 첫 await 전에 넣음 → 동시에 와도 넘치지 않음
     return true;
   }
-  if (G.net) {
-    const S0 = G.net.sigs.peerjs, fix = i => String(i).replace(/^skw2(g?)-/, 'tkw3$1-');
-    G.net.sigs.peerjs = () => { const s = S0(); return {
-      open: (i, t) => s.open(fix(i), t),
+  if (G.net) { // 1.0.4: 신호 길마다 (PeerJS · MQTT 중개 서버) 감쌈 — 번호 · 주제는 tkw3 · 제안에 TAG · 방장 문 (ok · buf · ping · tick · redial · close 는 그대로 물려받음)
+    const fix = i => String(i).replace(/^skw2(g?)-/, 'tkw3$1-');
+    const wsig = s => Object.assign(Object.create(s), {
+      open: (i, t, ...a) => s.open(fix(i), t, ...a),
       send: (d, ty, p) => { if (ty === 'OFFER' && p && p.hello) p.hello.g = TAG; return s.send(fix(d), ty, p); },
-      onmsg: f => s.onmsg(m => { if (m && m.type === 'OFFER' && G.net.role === 'host' && !gate(m, s)) return; f(m); }),
-      ondown: f => s.ondown(f), close: () => s.close(), get ok() { return s.ok; }, get buf() { return s.buf; } }; }; // buf: 우회 사진이 밀렸는지 (mod_net)
+      onmsg: f => s.onmsg(m => { if (m && m.type === 'OFFER' && G.net.role === 'host' && !(G.net.dup && G.net.dup(m.src, (m.payload || {}).connectionId)) && !gate(m, s)) m.dn = 1; f(m); }) }); // dn: 문이 거절함 (mod_net 은 받은 제안 수만 셈) · 이미 받은 제안 (다른 길 · 다시 보냄) 은 문을 다시 지나지 않음 (방이 그 손님으로 가득 찼어도 같은 답)
+    for (const k of Object.keys(G.net.sigs)) { const S0 = G.net.sigs[k]; G.net.sigs[k] = (...a) => wsig(S0(...a)); }
   }
 
   /* ── 보간 (고리 8칸 · 직선 · 150ms 까지 앞질러 짐작 · 그 뒤 멈춤) — ang: 각도 칸 (넣을 때 펼침) ── */
@@ -236,7 +236,7 @@
       sm(P.p, m.p, dt, 12); P.yaw = lerpA(P.yaw, m.yaw, min(1, dt * 14));
       const f = [sin(m.yaw) * cos(m.pit), sin(m.pit), cos(m.yaw) * cos(m.pit)], e = [P.p[0], P.p[1] + 1.5, P.p[2]], fr = m.fire, ad = m.f & 8, cr = m.f & 128;
       P.gun = AVG[m.x[1]] ?? 0; P.vis = true; P.dead = m.down;
-      P.pose = m.down ? 'dead' : fr ? 'fire' : ad ? 'aim' : cr ? 'crouch' : m.f & 16 ? 'run' : m.mv ? 'walk' : 'stand';
+      P.pose = m.down ? 'dead' : cr && m.f & 16 ? 'slide' : fr ? 'fire' : ad ? 'aim' : cr ? 'crouch' : m.f & 16 ? 'run' : m.mv ? 'walk' : 'stand';
       P.aim = !m.down && (fr || ad) ? [e[0] + f[0] * 20, e[1] + f[1] * 20, e[2] + f[2] * 20] : null; P.look = m.down ? null : [e[0] + f[0] * 5, e[1] + f[1] * 5, e[2] + f[2] * 5];
       const ds = (m.shots - P._sh) & 255; P._sh = m.shots;
       if (ds > 0 && ds < 64 && !m.down && P._ok && G.fx) for (let k = 0; k < min(4, ds); k++) try {
@@ -255,7 +255,8 @@
     nodev: ['이 기기에서는 멀티플레이를 할 수 없어요'], close: ['방장이 방을 닫았어요'], lost: ['방장과 연결이 끊겼어요'], closed: ['방이 닫혔어요'],
     sig: ['신호 서버에 닿지 않아요', '학교 · 회사 인터넷이 막았을 수 있어요 · 다른 인터넷(휴대폰 핫스팟 등)으로 해 보세요'], noans: ['방장 게임이 응답하지 않아요', '방장이 게임을 켜 두었는지 확인해 주세요'],
     both: ['직접 연결과 우회 연결 모두 실패했어요', '잠시 뒤 다시 하거나 한 사람이 다른 인터넷(휴대폰 핫스팟 등)으로 바꿔 보세요'], norly: ['방장 게임이 우회 연결을 몰라요', '방장도 게임을 최신 버전으로 업데이트해 주세요'],
-    noadmit: ['방장이 들여보내 주지 않았어요', '잠시 뒤 다시 참가해 보세요'] }; // sig · noans · both · norly (옛 방장 1.0.0) · noadmit · net: mod_net 이 알려 준 막힌 곳 (+ 진단 줄)
+    noadmit: ['방장이 들여보내 주지 않았어요', '잠시 뒤 다시 참가해 보세요'], herr: ['방장 게임에서 연결을 만들지 못했어요', '방장이 게임을 다시 켠 뒤 다시 참가해 보세요'] }; // sig · noans · both · norly (옛 방장 1.0.0) · noadmit · herr (1.0.4) · net: mod_net 이 알려 준 막힌 곳 (+ 진단 줄)
+  const HS = { warn: '신호 연결 하나를 다시 잇는 중이에요', bad: '신호 서버와 연결이 끊겨 다시 잇는 중이에요 · 지금은 친구가 들어올 수 없어요' }; // 1.0.4 방장 방 화면 한 줄 (G.net.health · 진단 조각은 번역 안 함)
   const sec = s => ui.l && ui.l.querySelector(`section[data-s=${s}]`);
   const btns = () => { const s = sec(scr); return s ? [...s.querySelectorAll('button')].filter(b => b.offsetParent) : []; };
   function focus(L) { L = L || btns(); if (fi >= L.length) fi = 0; L.forEach((b, i) => b.classList.toggle('f', i === fi)); }
@@ -265,7 +266,7 @@
     const m = MSG[why] || ['연결하지 못했어요', '인터넷 연결을 확인해 주세요'], s = sec('msg'); if (!s) return;
     s.querySelector('h2').textContent = m[0]; const p = s.querySelector('p'), l2 = why === 'ver' ? hv ? `방장 ${hv} · 내 게임 ${TV}` : '' : m[1] || '';
     p.textContent = l2; p.style.display = l2 ? '' : 'none';
-    const d = s.querySelector('.dg'), dl = dg && (/^(sig|noans|both|norly|noadmit|nf|net)$/.test(why) || !MSG[why]) ? dg : ''; d.textContent = dl; d.style.display = dl ? '' : 'none'; // 진단 줄 (화면을 찍어 보낼 수 있게 · 영어로 바꾸지 않음)
+    const d = s.querySelector('.dg'), dl = dg && (/^(sig|noans|both|norly|noadmit|herr|nf|net)$/.test(why) || !MSG[why]) ? dg : ''; d.textContent = dl; d.style.display = dl ? '' : 'none'; // 진단 줄 (화면을 찍어 보낼 수 있게 · 영어로 바꾸지 않음)
     show('msg');
   }
   function busy(w) { const p = sec('busy').querySelector('.w'); p.textContent = w || ''; p.style.display = w ? '' : 'none'; show('busy'); }
@@ -281,6 +282,8 @@
     if (mxe._t !== t1) { mxe._t = t1; mxe.textContent = t1; } if (h3._t !== t2) { h3._t = t2; h3.textContent = t2; } if (wt._t !== t3) { wt._t = t3; wt.textContent = t3; }
     const h = L.map(r => `<li><b>${esc(r.cs)}</b>${r.pid === 0 ? '<em>방장</em>' : ''}${r.pid === N.pid ? '<em>나</em>' : ''}${r.rl ? '<em class=rl>우회</em>' : ''}${r.st === 'lost' ? '<em class=lo>연결 끊김</em>' : r.st === 'conn' ? '<em class=lo>연결 중…</em>' : ''}${host && r.pid !== 0 ? `<button data-a=kick data-p=${r.pid}>내보내기</button>` : ''}</li>`).join('');
     const ul = s.querySelector('ul'); if (ul._h !== h) { ul._h = h; ul.innerHTML = h; focus(); }
+    const hz = host && N.health ? N.health() : null, hp = s.querySelector('.hs'), hh = hz && HS[hz.k] ? `${esc(HS[hz.k])} <span data-i18n-skip>${esc(hz.s)}</span>` : ''; // 신호 길이 끊겨 다시 잇는 중 (방장만)
+    if (hp._h !== hh) { hp._h = hh; hp.innerHTML = hh; hp.style.display = hh ? '' : 'none'; }
   }
   function room() { if (!G.net || G.net.state !== 'room') return; show('room'); roomUI(); }
   async function create() {
@@ -353,6 +356,7 @@
     const N = G.net; if (!N) return;
     N.onSnap(onBin);
     N.on('room', R => { if (isG()) rosterDiff(R); roomUI(); chT = 0; });
+    N.on('health', () => roomUI()); // 신호 길 상태 바뀜 → 방장 방 화면 한 줄
     N.on('join', (pid, m) => { if (!isH()) return; PT.set(pid, String(m && m.tok)); N.send(pid, { t: 'tw', g: TAG, n: MAX }); toast(`${N.cs(pid)} 참가`); if (play) lateQ.add(pid); });
     N.on('leave', (pid, why) => { if (!isH() || why === 'replace') return; toast(`${N.cs(pid)} ${why === 'lost' || why === 'timeout' || why === 'close' || why === 'failed' ? '연결 끊김' : '나감'}`); lateQ.delete(pid); RP.delete(pid); BU.delete(pid); PT.delete(pid); const h = HOOK(seg); h && h.gone && play && h.gone(pid); });
     N.on('lost', pid => { if (isH()) toast(`${N.cs(pid)} 연결 끊김`); });
@@ -402,7 +406,7 @@
 #tkl nav button:hover,#tkl nav button.f,#tkl section>button:hover,#tkl section>button.f{color:#fff;border-left-color:#c9302c;background:linear-gradient(90deg,#c9302c33,#0000);padding-left:1.3em}
 #tkl nav .pri{color:#fff;background:linear-gradient(90deg,#c9302c55,#0000)}#tkl section>button{font-size:14px;padding:.3em .9em;border:1px solid #fff3;border-radius:6px;margin:.1em 0 .2em}
 #tkl ul{list-style:none;margin:0;padding:0;max-height:40vh;overflow-y:auto}#tkl li{display:flex;align-items:center;gap:.55em;padding:.4em .3em;border-bottom:1px solid #ffffff14;font:700 16px system-ui,'Malgun Gothic',sans-serif;letter-spacing:.1em}
-#tkl li em{font-style:normal;font-size:11px;letter-spacing:.06em;padding:.1em .55em;border-radius:4px;background:#c9302c44;color:#ffc2b8}#tkl li em.lo{background:#55555588;color:#ccc}#tkl li em.rl{background:#2f6db544;color:#bcd8ff}#tkl p.dg{font:12px ui-monospace,Consolas,monospace;color:#7f93a8;letter-spacing:.04em;word-break:normal}
+#tkl li em{font-style:normal;font-size:11px;letter-spacing:.06em;padding:.1em .55em;border-radius:4px;background:#c9302c44;color:#ffc2b8}#tkl li em.lo{background:#55555588;color:#ccc}#tkl li em.rl{background:#2f6db544;color:#bcd8ff}#tkl p.dg{font:12px ui-monospace,Consolas,monospace;color:#7f93a8;letter-spacing:.04em;word-break:normal}#tkl p.hs{color:#ffc27a}#tkl p.hs span{font:12px ui-monospace,Consolas,monospace;color:#c9a27a;letter-spacing:.04em;margin-left:.3em}
 #tkl li button{margin-left:auto;font:600 12px system-ui,'Malgun Gothic',sans-serif;padding:.3em .8em;border:1px solid #fff3;border-radius:6px;background:#0006;color:#dfe6ee;cursor:pointer}#tkl li button.f,#tkl li button:hover{border-color:#c9302c;color:#fff}
 html.touch #tkl button{min-height:44px}html.touch #tkl li button{min-height:36px}@media(max-height:480px){#tkl h1{font-size:34px}#tkl nav{margin-top:.5em;gap:0}#tkl h3{margin-top:.5em}#tkl ul{max-height:30vh}}
 #tkp{position:absolute;left:50%;bottom:calc(10px + var(--sb,0px));transform:translateX(-50%);z-index:5;display:none;gap:6px;pointer-events:none;font:700 12px system-ui,'Malgun Gothic',sans-serif;letter-spacing:.08em}
@@ -413,7 +417,7 @@ html.touch #tkl button{min-height:44px}html.touch #tkl li button{min-height:36px
       ui.l = G.el('div', { id: 'tkl', innerHTML: `<div class=pn>`
         + `<section data-s=join><h2>방 참가</h2><p>방 코드 6자리를 넣어요</p><input id=tklc maxlength=6 autocomplete=off autocapitalize=characters spellcheck=false><nav><button data-a=jgo class=pri>참가</button><button data-a=back>◂ 뒤로</button></nav></section>`
         + `<section data-s=busy><h2>연결 중…</h2><p class=w></p><nav><button data-a=cancel>취소</button></nav></section>`
-        + `<section data-s=room><small>방 코드</small><h1 class=code data-i18n-skip></h1><button data-a=copy class=ho>코드 복사</button><p class="hn ho">친구에게 코드를 알려 주세요</p><p class=mx>최대 4명 · 모두 같은 편</p>`
+        + `<section data-s=room><small>방 코드</small><h1 class=code data-i18n-skip></h1><button data-a=copy class=ho>코드 복사</button><p class="hn ho">친구에게 코드를 알려 주세요</p><p class=mx>최대 4명 · 모두 같은 편</p><p class=hs style="display:none"></p>`
         + `<h3>참가자 1/4</h3><ul></ul><p class=wt>방장이 시작하기를 기다리는 중</p><nav><button data-a=start class="pri ho">시작</button><button data-a=leave>나가기</button></nav></section>`
         + `<section data-s=msg><h2></h2><p></p><p class=dg data-i18n-skip></p><nav><button data-a=ok class=pri>확인</button></nav></section>`
         + `<section data-s=cf><h2></h2><nav><button data-a=yes class=pri></button><button data-a=no>돌아가기</button></nav></section></div>` });

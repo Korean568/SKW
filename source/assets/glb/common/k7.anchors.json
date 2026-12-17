@@ -1,0 +1,72 @@
+{
+ "note": "G.gunModels.k7.pt: eye [sightY, zRear, zFront] -> pt_eye_rear/front (0, y, z); butt = z only; r skipped",
+ "code": {
+  "src": "source/mod_guns.js:108",
+  "find": "R.k7 = D("
+ },
+ "nodes": [
+  "k7",
+  "body",
+  "bolt",
+  "bolt_mesh",
+  "mag",
+  "mag_mesh",
+  "stock",
+  "stock_mesh",
+  "trigger",
+  "trigger_mesh",
+  "selector",
+  "selector_mesh",
+  "k7_lod0",
+  "k7_lod1",
+  "mag_release",
+  "mag_release_mesh"
+ ],
+ "empties": {
+  "pt_mz": {
+   "v": [
+    0,
+    0.065,
+    0.47
+   ]
+  },
+  "pt_h2": {
+   "v": [
+    0,
+    -0.01,
+    0.2
+   ]
+  },
+  "pt_eye_rear": {
+   "v": [
+    0,
+    0.128,
+    0
+   ]
+  },
+  "pt_eye_front": {
+   "v": [
+    0,
+    0.128,
+    0.1
+   ]
+  },
+  "pt_gl": {
+   "v": [
+    0,
+    0.108,
+    0.03
+   ]
+  },
+  "pt_butt": {
+   "z": -0.3
+  },
+  "pt_ej": {
+   "v": [
+    -0.0242,
+    0.0832,
+    0.046
+   ]
+  }
+ }
+}

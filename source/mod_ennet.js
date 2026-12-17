@@ -33,6 +33,10 @@
       '잠시 뒤 다시 하거나, 한 사람이 다른 인터넷(휴대폰 핫스팟 등)으로 바꿔 보세요': 'Try again in a moment, or have one player switch to another connection (such as a phone hotspot)',
       '방장 게임이 우회 연결에 답하지 않습니다': "The host's game is not answering the relay connection", '방장 게임도 최신 버전인지 확인한 뒤 다시 참가하세요': "Check that the host's game is up to date too, then join again",
       '방장이 들여보내 주지 않았습니다': 'The host did not let you in', '방장에게 들어오게 해 달라고 한 뒤 다시 참가하세요': 'Ask the host to let you in, then join again',
+      /* ── 2.12.4: 방장 게임 오류 · 방장 신호 길 상태 ── */
+      '방장 게임에서 연결을 만들지 못했습니다': "The host's game couldn't set up the connection", '방장이 게임을 다시 켠 뒤 다시 참가하세요': 'Have the host restart the game, then join again',
+      '신호 연결 하나를 다시 잇는 중입니다': 'Reconnecting one signaling link', '신호 서버와 연결이 끊겨 다시 잇는 중입니다 · 지금은 친구가 들어올 수 없습니다': "Lost the signaling server, reconnecting · Friends can't join right now",
+      '신호 서버와 연결이 끊겨 다시 잇는 중입니다': 'Lost the signaling server, reconnecting', '지금은 친구가 들어올 수 없습니다': "Friends can't join right now",
       '우회': 'Relay',
       /* ── 게임 중 ── */
       '방장이 일시정지했습니다': 'The host paused the game', '방장을 기다리는 중': 'Waiting for the host',

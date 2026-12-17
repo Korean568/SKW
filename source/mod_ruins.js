@@ -350,238 +350,240 @@
   // 꼬리 로터 (3 깃 + 허브, 축 X)
   bat(()=>{ for (let k=0; k<3; k++) { const b=k*2*PI/3; surf(8,10,(u,v)=>{ const a=u*2*PI,r=L(.18,1.95,v),cz=.13*cos(a),cy=.025*sin(a); return [cy,r*cos(b)-cz*sin(b),r*sin(b)+cz*cos(b)]; },[.15,.15,.14],24); } pill([0,0,0],[.12,.14,.14],2,MT,22,0,8,5); },[1],3);
  };
-   /* 셰이더 */
- const WGSL=/* wgsl */`
-struct U{s:vec4f,h:vec4f,k:vec4f}; // s: x 시간 y 로터 속도 z 문 w 품질 / h: x 깜박 y 먼지 공기 끔 z 문 뚫기 (ext) / k: 헬기 x, 고도, z, 방위
-@group(1)@binding(0)var<uniform>u:U;
-@group(1)@binding(1)var sgt:texture_2d<f32>;
-struct I{@location(0)p:vec3f,@location(1)n:vec3f,@location(2)c:vec3f,@location(3)m:f32,@location(4)a:vec4f,@location(5)b:vec4f,@location(6)d:vec4f,@location(7)e:vec4f,@location(8)t:vec4f};
-struct V{@builtin(position)p:vec4f,@location(0)w:vec3f,@location(1)n:vec3f,@location(2)c:vec3f,@location(3)@interpolate(flat)m:f32,@location(4)o:vec3f,@location(5)@interpolate(flat)t:vec4f,@location(6)q:vec3f};
-fn tf(i:I,vp:mat4x4f)->V{
-var p=i.p;
-if(i.m==24.&&p.x>1.){let r=(p.x-.8)/9.85;p.y+=mix(-.5,.18,u.s.y)*r*r;} // 깃 처짐 (정지) → 원추 (회전)
-let M=mat4x4f(i.a,i.b,i.d,i.e);let w=(M*vec4f(p,1.)).xyz;
-let s2=vec3f(dot(i.a.xyz,i.a.xyz),dot(i.b.xyz,i.b.xyz),dot(i.d.xyz,i.d.xyz))+1e-6;
-let n=mat3x3f(i.a.xyz,i.b.xyz,i.d.xyz)*(i.n/s2);
-return V(vp*vec4f(w,1.),w,n,i.c,i.m,p,i.t,i.n);
-}
-@vertex fn vs(i:I)->V{return tf(i,g.viewProj);}
-@vertex fn vsS(i:I)->@builtin(position)vec4f{return tf(i,g.shadowVP).p;}
-fn nz(p:vec2f)->f32{return textureSampleLevel(noiseTex,linSamp,p*.0039,0.).x;}
-fn fd(s:f32,px:f32)->f32{return clamp(s/px*.35-.5,0.,1.);}
-fn ln(x:f32,w:f32,px:f32)->f32{return 1.-smoothstep(w,w+px,abs(x));}
-fn star(p0:vec2f,r:f32,rf:f32)->f32{ // 오각별 SDF
-let k1=vec2f(.809017,-.587785);let k2=vec2f(-k1.x,k1.y);var p=vec2f(abs(p0.x),p0.y);
-p-=2.*max(dot(k1,p),0.)*k1;p-=2.*max(dot(k2,p),0.)*k2;p.x=abs(p.x);p.y-=r;
-let ba=rf*vec2f(-k1.y,k1.x)-vec2f(0.,1.);let h=clamp(dot(p,ba)/dot(ba,ba),0.,r);
-return length(p-ba*h)*sign(p.y*ba.x-p.x*ba.y);
-}
-fn crack(q:vec2f,px:f32)->f32{let c=abs(nz(q)-.5)+.03*nz(q*7.);return ln(c-.012,.006,px*.4)*smoothstep(.45,.6,nz(q*.37+3.));}
-fn ground(P:vec3f,px:f32)->vec3f{
-let ax=abs(P.x);let a=nz(P.xz*.05);let b=nz(P.xz*.31)*.6+nz(P.xz*1.3)*.4;let e=mix(.5,nz(P.xz*4.1),fd(.1,px));
-// 아스팔트: 바랜 회색 + 땜질 + 균열
-var c=mix(vec3f(.19,.19,.185),vec3f(.29,.28,.265),a*.7+b*.3)*(.85+.3*e);
-c=mix(c,vec3f(.11,.11,.11),smoothstep(.62,.66,nz(P.xz*.07+5.))*.8);
-c*=1.-.6*crack(P.xz*.18,px);
-// 차선: 중앙 황색 2줄 · 흰 점선 · 가장자리
-let wear=smoothstep(.25,.6,nz(P.xz*.6+2.)*.6+e*.4);
-var mk=max(ln(ax-.22,.07,px),0.);let mky=mk;
-mk=max(mk,max(ln(ax-4.3,.07,px),ln(ax-8.6,.07,px))*step(fract(P.z/9.),.42));
-mk=max(mk,ln(ax-12.4,.07,px));
-c=mix(c,select(vec3f(.8,.78,.72),vec3f(.75,.58,.14),mky>0.),mk*wear*.85*step(ax,12.8));
-// 횡단보도 (z 36~41)
-let cw=step(36.,P.z)*step(P.z,41.)*step(fract(P.x/1.1),.55)*step(ax,12.5);c=mix(c,vec3f(.78,.77,.72),cw*wear*.8);
-// 보도: 블록 포장 + 연석
-if(ax>13.05){let q=fract(vec2f(P.x/.3,P.z/.3+.5*floor(P.x/.3)));c=mix(vec3f(.42,.36,.33),vec3f(.5,.48,.45),step(.5,nz(floor(P.xz/vec2f(.3))*.71)))*(.8+.3*b);
-c*=1.-.35*max(ln(q.x-.5,.46,px/.3),ln(q.y-.5,.46,px/.3))*fd(.3,px);}
-// 먼지·잔해 가루 (건물 쪽·더미 주변), 폭발 그을음
-let du=smoothstep(.3,.8,nz(P.xz*.09)*.7+nz(P.xz*.4)*.3+smoothstep(10.,19.,ax)*.5);c=mix(c,vec3f(.44,.41,.37)*(.8+.4*b),du*.75);
-var CT=array<vec3f,4>(vec3f(-5.,17.,3.2),vec3f(7.,47.,2.6),vec3f(-3.,-14.,2.4),vec3f(10.,62.,3.));
-for(var k=0;k<4;k++){let o=CT[k];
-let d=length(P.xz-o.xy)/o.z;let rad=.5+.5*sin(atan2(P.z-o.y,P.x-o.x)*9.+nz(P.xz*2.)*3.);
-c*=1.-.85*smoothstep(1.3,.3,d+rad*.25);c=mix(c,vec3f(.03),smoothstep(.55,.2,d));}
-// 먼 땅: 잔해 흙
-let far=smoothstep(60.,90.,max(ax,abs(P.z-80.)-200.));c=mix(c,mix(vec3f(.3,.28,.25),vec3f(.2,.19,.17),a),far);
-return c;
-}
-@fragment fn fs(i:V)->@location(0)vec4f{
-let P=i.w;let o=i.o;let m=i.m;let px=length(fwidth(P))+1e-4;
-let E=normalize(g.cam.xyz-P);var N=normalize(i.n);if(dot(N,E)<0.){N=-N;}
-var al=i.c;var gl=.03;var em=vec3f(0.);var ao=1.;var sunk=1.;
-if(m==0.){al=ground(P,px);
-// 헬기 접지 그늘 (동체 · 바퀴)
-let hd=P.xz-u.k.xz;let cy=cos(u.k.w);let sy=sin(u.k.w);let lx=hd.x*cy-hd.y*sy;let lz=hd.x*sy+hd.y*cy;let alt=max(u.k.y,0.);
-let q=vec2f(max(abs(lx)-1.,0.),max(abs(lz-1.5)-6.,0.));ao*=1.-.6*smoothstep(2.4+alt*.6,0.,length(q))*smoothstep(7.,.3,alt);
-let wq=min(min(length(vec2f(abs(lx)-2.08,lz+.9)),length(vec2f(lx,lz-6.45))),length(vec2f(lx*.5,(lz+14.)*.3)));ao*=1.-.6*smoothstep(.75,.12,wq)*smoothstep(.6,.05,alt);}
-else if(m==1.||m==16.){ // 칠한 콘크리트 외벽: 색 4 종 · 물때 · 그을음 · 총탄 자국 · 벗겨짐
-let pv=i32(i.t.w);var PC=array<vec3f,4>(vec3f(.74,.7,.62),vec3f(.62,.62,.6),vec3f(.72,.62,.53),vec3f(.56,.6,.63));var pc=PC[clamp(pv,0,3)];
-if(m==16.){pc=vec3f(.6,.58,.54);}
-let q=vec2f(P.x+P.z,P.y);let n=nz(q*.9)*.5+nz(q*3.7)*.3+nz(q*11.)*.2*fd(.1,px);
-al=pc*(.84+.24*n);
-al*=1.-.28*smoothstep(.4,.9,nz(vec2f(q.x*2.1,q.y*.09)))*smoothstep(.2,.9,nz(q*.13)); // 빗물 줄
-let pe=smoothstep(.6,.64,nz(q*.5+7.)*.6+n*.4);al=mix(al,vec3f(.45,.44,.41)*(.8+.3*nz(q*6.)),pe);
-let so=smoothstep(.5,.85,nz(vec2f(q.x*.11,q.y*.05-.3)+i.t.y*3.)*.7+nz(q*.4)*.3);al=mix(al,vec3f(.035,.03,.028),so*.92); // 화재 그을음
-let cl=floor(q/.16);let h=hash21(cl);let f=fract(q/.16)-.5;let pk=step(.93,h);let d=length(f);
-al=mix(al,al*.35,pk*smoothstep(.22,.05,d)*fd(.04,px));
-}
-else if(m==2.){ // 실내: 깊을수록 어둡고 그을림
-let dp=-o.z;al=mix(vec3f(.4,.37,.33),vec3f(.06,.05,.045),smoothstep(.45,.75,nz(P.xz*.5+P.y)))*(.8+.3*nz(P.xy*3.+P.zz));
-ao=mix(.18,1.,exp(-dp*.5));sunk=smoothstep(2.2,.3,dp);
-}
-else if(m==3.||m==9.){ // 생 콘크리트 · 잔해
-let q=P.xz+P.yy*.7;al*=.7+.45*nz(q*2.3)*nz(q*.8+P.y);al=mix(al,vec3f(.34,.32,.3),smoothstep(.6,.8,nz(q*5.))*.5);
-if(m==9.){al=mix(al,vec3f(.29,.27,.25),smoothstep(.4,.7,nz(q*1.3)));al*=.85+.3*step(.7,nz(q*9.));}
-}
-else if(m==4.){al=mix(vec3f(.22,.1,.05),vec3f(.12,.08,.06),nz(P.xy*30.));gl=.1;}
-else if(m==5.){ // 불탄 차: 녹 · 숯 · 남은 도색
-let q=o.xz*2.+o.yy;let n=nz(q*3.);al=mix(i.c,vec3f(.06,.05,.045),smoothstep(.4,.7,nz(q)+(1.-o.y)*.2));
-al=mix(al,vec3f(.36,.17,.08)*(.7+.5*n),smoothstep(.55,.7,nz(q*1.7+4.))*.7);
-if(i.t.w>.5&&o.y<.9){al=mix(al,vec3f(.55,.56,.57),smoothstep(.5,.6,nz(q*.8+1.))*.6);}
-if(i.c.r<.05){al=i.c;ao=.4;}gl=.05;
-}
-else if(m==6.){ // 모래주머니 천
-let q=o.xz*40.;al*=(.85+.2*sin(q.x)*sin(q.y*1.1)*fd(.02,px))*(.8+.35*nz(P.xz*3.+P.yy*5.));al*=.85+.3*i.t.y;
-al=mix(al,vec3f(.3,.27,.2),smoothstep(.5,.8,nz(P.xz*2.))*.4);
-}
-else if(m==7.){ // 간판 (아틀라스 1024²: 512×128 칸 2 열 — 0~9 · 10 아이스크림 띠 / 11 = 로고 배지 256² at (512,640), y 뒤집기 같음)
-let k=f32(i32(i.t.w));let cell=vec2f(k%2.,floor(k/2.));var uv=(cell+vec2f(clamp(o.x,.01,.99),1.-clamp(o.y,.02,.98)))/vec2f(2.,8.);
-if(k==11.){uv=(vec2f(512.,640.)+vec2f(clamp(o.x,.01,.99),1.-clamp(o.y,.01,.99))*256.)/1024.;}
-al=textureSampleLevel(sgt,linSamp,uv,0.).rgb;if(dot(i.n,E)<0.){al=vec3f(.25,.24,.22);}
-let so=smoothstep(.45,.8,nz(o.xy*vec2f(3.,1.)+i.t.y*7.));al=mix(al,vec3f(.04,.035,.03),so*.85);al*=.75+.3*nz(o.xy*9.);gl=.15;
-}
-else if(m==8.){al*=.8+.3*nz(P.xy*4.);gl=.15;}
-else if(m==10.){ // 먼 고층: 창 격자 (대부분 어둡게 깨짐), 그을음
-let q=vec2f(P.x+P.z,P.y);let w=fract(vec2f(q.x/3.2,q.y/3.));let wi=step(.18,w.x)*step(w.x,.82)*step(.3,w.y)*step(w.y,.85)*fd(3.,px);
-let cl=floor(vec2f(q.x/3.2,q.y/3.));al=vec3f(.5,.49,.47)*(.75+.35*nz(cl*.3+i.t.y*9.));
-al=mix(al,vec3f(.06,.06,.065)*(.7+.6*hash21(cl)),wi*.9);
-al=mix(al,vec3f(.04,.035,.03),smoothstep(.5,.85,nz(q*.03+i.t.y*5.))*.85);
-}
-else if(m==11.||m==14.||m==15.){let q=P.xz+P.yy;al*=.78+.3*nz(q*1.5)+.1*nz(q*7.);al*=1.-.3*smoothstep(.5,.9,nz(vec2f(q.x*3.,P.y*.3)));if(m==11.){al*=1.-.5*crack(q*.4,px);}}
-else if(m==12.){al=vec3f(.035,.032,.03)*(.8+.4*nz(P.xy*20.));gl=.1;}
-else if(m==13.){al*=.75+.35*nz(P.xy*2.+P.zz);gl=.12;let so=smoothstep(.4,.8,nz(P.xy*.6+P.zz*.4));al=mix(al,vec3f(.05,.04,.035),so*.7);if(i.c.r<.3){ao=.35;}}
-// ── 헬기 재질 (모델 공간 o) ──
-else if(m==20.){ // 올리브색 도장: 패널선 · 리벳 띠 · 그을음 · 창 · 문 · 붉은 별
-al=vec3f(.27,.29,.17)*(.88+.2*nz(o.xz*3.+o.yy*2.));gl=.12;let pc2=floor(vec2f(o.z/1.05,o.y/.62));al*=.92+.12*hash21(pc2+i.t.x*7.);
-let ps=max(max(ln(fract(o.z/1.05)-.5,.007,px*.6),ln(o.y-1.3,.006,px*.6)),ln(fract(o.y/.62)-.5,.004,px*.6)*.6)*fd(.05,px);al*=1.-.45*ps;
-let rv=max(ln(fract(o.z/1.05)-.47,.006,px),ln(fract(o.z/1.05)-.53,.006,px))*smoothstep(.35,.2,abs(fract(o.y/.09)-.5))*fd(.02,px);al*=1.-.25*rv;
-al=mix(al,vec3f(.17,.15,.1),smoothstep(1.2,.75,o.y)*.5*step(abs(o.x),1.4)); // 아랫배 흙먼지
-al=mix(al,vec3f(.04,.035,.03),smoothstep(-1.,-2.6,o.z)*smoothstep(2.9,3.6,o.y)*smoothstep(.3,.9,abs(o.x))*(.6+.4*nz(o.xz*4.))); // 배기 그을음
-if(u.h.z>.5&&i.t.x<.5&&o.x>.5&&o.z<4.95&&o.z>max(3.55,4.95-1.45*u.s.z)&&o.y>.8&&o.y<2.62){discard;} // ext: 열린 문 자리는 뚫림 (객실 안이 보임)
-if(u.h.z>.5&&i.t.x<.5&&o.z>-2.55&&o.z<5.55&&o.y>.9&&o.y<2.92){let q=abs(o.y-1.875)/1.125;if(abs(o.x)<1.25*pow(max(0.,1.-pow(q,3.2)),1./3.2)-.05){discard;}} // ext: 객실 안으로 튀어나온 부분 (엔진 덮개 밑면 등)
-let ax=abs(o.x);var glass=0.;
-if(o.z>5.85&&o.z<7.15&&o.y>2.08&&o.y<2.86&&ax>.72){glass=1.-ln(o.z-6.5,.03,px);} // 조종석 옆창
-if(o.z>6.45&&o.y>2.25&&ax<1.05&&o.z<7.7){glass=max(glass,(1.-ln(o.x,.05,px))*(1.-ln(o.z-6.45,.04,px)));} // 앞유리
-if(o.z>7.6&&o.y>1.1&&o.y<2.25){let fr=max(ln(fract(o.z/.42)-.5,.04,px),ln(fract(o.x/.5)-.5,.03,px));glass=max(glass,1.-fr);} // 유리 기수
-if(o.z>-2.3&&o.z<5.6&&ax>1.&&o.y>1.7&&o.y<2.6){ // 둥근 객실 창
-let zc=round((o.z-.25)/1.08)*1.08+.25;let d=length(vec2f(o.z-zc,o.y-2.15));
-let door=o.x>0.&&o.z>3.3&&o.z<5.1;
-if(!door&&zc<5.5){glass=max(glass,smoothstep(.215,.2,d));al*=1.-.4*ln(d-.23,.015,px);}
-}
-if(glass>.01){al=mix(al,vec3f(.025,.03,.035),glass);gl=mix(gl,1.,glass);}
-// 좌현 문 개구부: 문이 열리면 어두운 객실
-if(o.x>.5&&o.z>3.55&&o.z<4.95&&o.y>.8&&o.y<2.62&&i.t.x<.5){let fr=1.-ln(o.z-4.25,.69,px)*ln(o.y-1.71,.9,px);al=mix(vec3f(.02,.02,.018)*(1.+o.y),al*.6,fr);gl=.02;ao=.6;}
-if(i.t.x==1.){ // 문 판: 둥근 창 1 · 테두리
-let d=length(vec2f(o.z-4.25,o.y-2.15));al=mix(al,vec3f(.025,.03,.035),smoothstep(.215,.2,d));gl=mix(gl,1.,smoothstep(.215,.2,d));
-al*=1.-.4*max(ln(o.z-3.57,.02,px),ln(o.z-4.93,.02,px));}
-// 꼬리 붐 붉은 별 (흰 원 + 붉은 테)
-if(o.z<-6.5&&o.z>-10.5&&ax>.15){let q=vec2f((o.z+8.5)*sign(o.x),o.y-2.62);let d=length(q);
-let rs=step(d,.56)*step(.47,d);let wh=step(d,.47);let st=smoothstep(.01,-.01,star(q,.42,.42));
-al=mix(al,vec3f(.75,.73,.68),wh);al=mix(al,vec3f(.55,.04,.03),max(rs,st));}
-// 꼬리 붐 번호 대신 흰 띠
-}
-else if(m==21.){al=vec3f(.03);gl=1.;}
-else if(m==22.){al=vec3f(.1,.1,.095)*(.8+.3*nz(o.xz*9.));gl=.25;}
-else if(m==23.){al=vec3f(.035,.035,.033);gl=.06;}
-else if(m==24.){al=vec3f(.12,.12,.115);gl=.2;if(o.x>9.9){al=vec3f(.55,.45,.1);} if(abs(o.y)>.3){al=vec3f(.12);}}
-else if(m==26.){al=mix(vec3f(.22,.17,.13),vec3f(.05,.045,.04),smoothstep(-1.,-2.,o.z));gl=.2;}
-else if(m==27.||m==28.){let bl=select(1.,u.h.x,m==28.);em=i.c*(.25+bl*3.);al=vec3f(.2);}
-// 지면 접지 AO (건물·차·잔해)
-if(m==1.||m==3.||m==5.||m==9.||m==14.||m==15.||m==16.){ao*=mix(.55,1.,smoothstep(0.,.9,P.y));}
-let Ls=g.sun.xyz;let nl=max(dot(N,Ls),0.);let nv=max(dot(N,E),0.);
-let sv=shadowAt(P,N)*mix(.35,1.,cloudVis(P))*sunk;
-let R=reflect(-E,N);let spw=10.+250.*gl*gl;
-let am=ambAt(N);var c=al*(g.sunCol.rgb*nl*sv+mix(am,vec3f(dot(am,vec3f(.3,.4,.3))),.55)*1.25*ao+pointLights(P,N));
-c+=g.sunCol.rgb*sv*pow(max(dot(N,normalize(Ls+E)),0.),spw)*gl*(spw+8.)*.03*min(nl*8.,1.);
-c=mix(c,skyBase(vec3f(R.x,abs(R.y),R.z))*ao*.8,gl*(.04+.96*pow(1.-nv,5.))*.7);
-// 먼지 낀 공기 (전투 직후)
-let dd=length(P-g.cam.xyz);let hz=skyBase(normalize(vec3f(-E.x,.06,-E.z)));c=mix(c,mix(hz,vec3f(dot(hz,vec3f(.33))),.6)*vec3f(.72,.66,.6),(1.-exp(-dd*.006))*.55*exp(-max(P.y,0.)*.004)*(1.-u.h.y));
-return vec4f(fogAt(c+em,P),1.);
-}
-// ── 반투명: 연기 기둥 (상태 없는 퍼프: 인스턴스 번호 + 시간) · 로터 원판 ──
-struct PU{p:array<vec4f,6>,q:array<vec4f,6>}; // p: 바닥 xyz, 높이 / q: 폭, 개수, 주기(s), 불빛
-@group(1)@binding(2)var<uniform>pu:PU;
-struct PV{@builtin(position)p:vec4f,@location(0)uv:vec2f,@location(1)w:vec3f,@location(2)@interpolate(flat)b:vec4f,@location(3)r:vec3f,@location(4)up:vec3f};
-@vertex fn vp(@builtin(vertex_index)vi:u32,@builtin(instance_index)ii:u32)->PV{
-let k=ii/256u;let j=f32(ii%256u);let P=pu.p[k];let Q=pu.q[k];
-let h=hash33(vec3f(j,f32(k),3.7));let ph=fract(j/Q.y+g.cam.w/Q.z+h.x*.3/Q.y);
-let y=P.w*pow(ph,.7);let wd=Q.x*(.25+1.3*pow(ph,.8));
-let c=P.xyz+vec3f(y*.35*ph+(h.y-.5)*wd*.8,y,(h.z-.5)*wd*.6+y*.12*ph);
-let sz=Q.x*(.45+1.1*pow(ph,.7))*(.8+.4*h.y);
-let f=normalize(g.cam.xyz-c);let r=normalize(cross(vec3f(0.,1.,0.),f));let up=cross(f,r);
-let q0=vec2f(f32(vi&1u),f32((vi>>1u)&1u))*2.-1.;let a=h.z*6.28+g.cam.w*.03*(h.x-.5);let q=vec2f(q0.x*cos(a)-q0.y*sin(a),q0.x*sin(a)+q0.y*cos(a));
-let w=c+(r*q.x+up*q.y)*sz;
-let al=smoothstep(0.,.05,ph)*(1.-smoothstep(.45,1.,ph));
-return PV(g.viewProj*vec4f(w,1.),q0,w,vec4f(al,ph,h.x,Q.w),r,up);
-}
-@fragment fn fp(v:PV)->@location(0)vec4f{
-let d=length(v.uv);if(d>1.){discard;}
-let n=fbm(v.uv*1.6+v.b.z*17.,4);
-let a=smoothstep(1.,.25,d+(n-.5)*.8)*v.b.x*.85;if(a<.004){discard;}
-let Nn=normalize(v.r*v.uv.x+v.up*v.uv.y+normalize(g.cam.xyz-v.w)*sqrt(max(1.-d*d,0.)));
-let shade=mix(.035,.16,smoothstep(.0,.8,v.b.y))*(.7+.5*n);
-var c=vec3f(shade)*(ambAt(Nn)*1.6+g.sunCol.rgb*(.25+.75*max(dot(Nn,g.sun.xyz),0.))*.55);
-let fl=smoothstep(v.b.w,v.b.w*.2,v.b.y)*step(.001,v.b.w);c=mix(c,vec3f(1.,.34,.07)*(1.+n*1.5)*(4.-3.*v.b.y/max(v.b.w,.01)),fl);
-return vec4f(fogAt(c,v.w)*a,a);
-}
-struct DI{@location(0)a:vec4f,@location(1)b:vec4f,@location(2)d:vec4f,@location(3)e:vec4f,@location(4)t:vec4f}; // 행렬 + (불투명도, 깃 수, 각, -)
-struct DV{@builtin(position)p:vec4f,@location(0)uv:vec2f,@location(1)w:vec3f,@location(2)@interpolate(flat)t:vec4f,@location(3)n:vec3f};
-@vertex fn vd(@builtin(vertex_index)vi:u32,i:DI)->DV{
-let q=vec2f(f32(vi&1u),f32((vi>>1u)&1u))*2.-1.;let M=mat4x4f(i.a,i.b,i.d,i.e);let w=(M*vec4f(q.x,0.,q.y,1.)).xyz;
-return DV(g.viewProj*vec4f(w,1.),q,w,i.t,normalize(i.b.xyz));
-}
-@fragment fn fdsk(v:DV)->@location(0)vec4f{
-let r=length(v.uv);if(r>1.||r<.07){discard;}
-let th=atan2(v.uv.y,v.uv.x);let x=fract((th-v.t.z)*v.t.y/6.2832);
-let st=exp(-x*5.)+exp(-(1.-x)*40.)*.5;
-var a=v.t.x*(.3+.7*st)*smoothstep(1.,.96,r)*smoothstep(.07,.2,r)*(.6+.4*r)*.6;
-let tip=smoothstep(.93,.97,r)*smoothstep(1.,.98,r);
-var N=v.n;if(dot(N,g.cam.xyz-v.w)<0.){N=-N;}
-var c=vec3f(.1)*(ambAt(N)+g.sunCol.rgb*max(dot(N,g.sun.xyz),0.)*.4);
-c=mix(c,vec3f(.4,.33,.1)*(ambAt(N)+g.sunCol.rgb*.3),tip*.8);a=max(a,tip*v.t.x*.45);
-return vec4f(fogAt(c,v.w)*a,a);
-}`;
-  /* GPU */
- let mod,bgl,bg,vb,xb,ib,hb,db,ub,pb,tex,ms,pipe,pipeS,pipeP,pipeD;
- const UB=new Float32Array(12),HBUF=new Float32Array(9*20),DBUF=new Float32Array(2*20),PB=new Float32Array(48);
+ const UB=new Float32Array(12),HBUF=new Float32Array(9*20),DBUF=new Float32Array(2*20),PB=new Float32Array(48);// 그리기 상태 (poseHeli · update 가 씀 → prepare 가 Three 객체로 옮김) · UB: 0 시간 1 로터 속도 2 문 3 품질 4 깜박 5 먼지 공기 끔 6 문 뚫기 (ext) 8~11 헬기 x · 고도 · z · 방위
  const PLUME=[[-150,0,560,560,70,64,70,.06],[240,0,380,300,40,40,55,.06],[-26,5,21,130,9,40,26,.03],[30,6,-42,90,7,28,22,0],[-9.6,.9,57,7,1.1,26,3.2,.45],[-10.5,.6,9,5,.6,16,3.6,0]];
- const mkp=(vs,fs,o)=>G.dev.createRenderPipeline({
-  layout: G.layout(bgl),vertex: { module: mod,entryPoint: vs,buffers: [
-   { arrayStride: 40,attributes: [[0,0,'x3'],[1,12,'x3'],[2,24,'x3'],[3,36,'']].map(([l,o,f])=>({ shaderLocation: l,offset: o,format: 'float32'+f })) },
-   { arrayStride: 80,stepMode: 'instance',attributes: [4,5,6,7,8].map((l,i)=>({ shaderLocation: l,offset: i*16,format: 'float32x4' })) }] },
-  fragment: fs?{ module: mod,entryPoint: fs,targets: [{ format: G.HDR }] }:undefined,primitive: { cullMode: 'none' },...o });
- const pre={ color: { srcFactor: 'one',dstFactor: 'one-minus-src-alpha' },alpha: { srcFactor: 'one',dstFactor: 'one-minus-src-alpha' } };
- const run=(p,pl,sh)=>{
-  if (!vb||!pl) return;
-  p.setPipeline(pl); p.setBindGroup(1,bg); p.setVertexBuffer(0,vb); p.setIndexBuffer(xb,'uint32');
-  const lo=!G.Q.level,ho=!RU.on;let cur=null;// ho: 헬기만 (ext.heli)
-  for (const b of B) {
-   if (sh&&!(b.fl&1)||lo&&b.fl&4||ho&&!(b.fl&2)) continue;
-   const hv=b.fl&2; if (hv&&!H.vis) continue;
-   const vbI=hv?hb:ib; if (vbI!==cur) { p.setVertexBuffer(1,vbI); cur=vbI; }
-   p.drawIndexed(b.n,hv?b.c:lo&&b.fl&8?b.c>>1:b.c,b.i0,0,hv?b.f2:b.f);
-  }
+ const T3=typeof THREE3!=='undefined'?THREE3:null,NP=72,MI8='common/mi8';// 엔진 3 (THREE3 없으면 CPU 만) · 연기 기둥 하나당 퍼프 칸 (PLUME 개수 ≤ 70) · Mi-8 glb 이름
+ const R3={ ready: 0,city: null,heli: null,proc: null,glb: null,disc: [],plume: null,batches: [],mats: null,atlas: null,useGlb: 0,glbWant: 0 };// 엔진 3 객체 (init 에서 한 번 · 매 프레임 새로 만들지 않음)
+ RU.r3=R3;// 진단 · 테스트용 (읽기 전용)
+ let U3=null;// TSL 유니폼 (kit3)
+ const kit3=()=>{ // 재질 4 종: 도시 (InstancedMesh · 칸 iext) · 헬기 (Mesh · 물체별 part) · 로터 원판 · 연기 기둥 — 옛 WGSL fs 를 TSL 로 (같은 색 · 잡음 · 무늬), 빛은 three PBR (해 · PMREM · 점광 · 그림자 · GTAO)
+  const S=T3.TSL,{ Fn,If,float,vec2,vec3,vec4,uniform,uniformArray,attribute,varying,mix,select,max,min,abs,fract,floor,sin,cos,exp,pow,sqrt,length,normalize,dot,cross,step,fwidth,atan,round,texture,Discard,output,positionWorld,positionGeometry,normalViewGeometry,normalWorldGeometry,positionViewDirection,cameraPosition,cameraProjectionMatrix,cameraViewMatrix }=S;
+  const GU=G.U||{},TL=G.tsl||null,UT=GU.time||uniform(0),USD=GU.sunDir||uniform(new T3.Vector3(0,1,0)),USC=GU.sunCol||uniform(new T3.Vector3(1,1,1));
+  const U=U3={ hk: uniform(new T3.Vector4(0,1e3,0,0)),rs: uniform(1),door: uniform(0),blink: uniform(0),cut: uniform(0),air: uniform(1),
+   pp: uniformArray(PLUME.map(()=>new T3.Vector4()),'vec4'),pq: uniformArray(PLUME.map(()=>new T3.Vector4()),'vec4') };// 헬기 x · 고도 · z · 방위 (접지 그늘) · 로터 · 문 · 충돌등 깜박 · 문 뚫기 (ext) · 먼지 공기 · 연기 기둥 (바닥 xyz 높이 / 폭 개수 주기 불빛)
+  const nzd=new Uint8Array(65536),r7=G.rng(7); for (let i=0; i<262144; i++) { const v=r7()*256; if (!(i&3)) nzd[i>>2]=v; }// 옛 core.js noiseTex 와 같은 백색 잡음 (G.rng(7) 의 R 채널, 256² 반복 · 선형)
+  const nt=new T3.DataTexture(nzd,256,256,T3.RedFormat,T3.UnsignedByteType); nt.wrapS=nt.wrapT=T3.RepeatWrapping; nt.magFilter=nt.minFilter=T3.LinearFilter; nt.generateMipmaps=false; nt.colorSpace=T3.NoColorSpace; nt.name='ruins.noise'; nt.needsUpdate=true;
+  const NT=texture(nt),nz=p=>NT.sample(p.mul(.0039)).level(0).x;// 옛 nz(p)
+  const C=v=>typeof v==='number'?float(v):v;
+  const ss=(a,b,x)=>{ const t=(typeof a==='number'&&typeof b==='number'?C(x).sub(a).mul(1/(b-a)):C(x).sub(a).div(C(b).sub(a))).clamp(0,1); return t.mul(t).mul(t.mul(-2).add(3)); };// smoothstep (e0 > e1 도 옛 WGSL 처럼)
+  const fd=(s,px)=>float(s*.35).div(px).sub(.5).clamp(0,1),ln=(x,w,px)=>{ const t=abs(x).sub(w).div(px).clamp(0,1); return float(1).sub(t.mul(t).mul(t.mul(-2).add(3))); };
+  const h21=p=>{ const q=fract(p.mul(vec2(123.34,456.21))),r=q.add(dot(q,q.add(45.32))); return fract(r.x.mul(r.y)); };
+  const h33=p=>{ const q=fract(p.mul(vec3(.1031,.103,.0973))),r=q.add(dot(q,q.yxz.add(33.33))); return fract(r.xxy.add(r.yxx).mul(r.zyx)); };
+  const vn=p=>{ const i=floor(p),f=fract(p),u=f.mul(f).mul(f.mul(-2).add(3)); return mix(mix(h21(i),h21(i.add(vec2(1,0))),u.x),mix(h21(i.add(vec2(0,1))),h21(i.add(vec2(1,1))),u.x),u.y); };
+  const fbm4=p0=>{ let p=p0,a=.5,s=float(0); for (let i=0; i<4; i++) { s=s.add(vn(p).mul(a)); p=vec2(p.x.mul(1.6).sub(p.y.mul(1.2)),p.x.mul(1.2).add(p.y.mul(1.6))); a*=.5; } return s; };
+  const crack=(q,px)=>{ const c=abs(nz(q).sub(.5)).add(nz(q.mul(7)).mul(.03)); return ln(c.sub(.012),.006,px.mul(.4)).mul(ss(.45,.6,nz(q.mul(.37).add(3)))); };
+  const star=(p0,r,rf)=>{ const k1=vec2(.809017,-.587785),k2=vec2(-.809017,-.587785); let p=vec2(abs(p0.x),p0.y); p=p.sub(k1.mul(max(dot(k1,p),0).mul(2))); p=p.sub(k2.mul(max(dot(k2,p),0).mul(2))); p=vec2(abs(p.x),p.y.sub(r));
+   const ba=vec2(.587785*rf,.809017*rf-1),h=dot(p,ba).div(dot(ba,ba)).clamp(0,r); return length(p.sub(ba.mul(h))).mul(p.y.mul(ba.x).sub(p.x.mul(ba.y)).sign()); };// 오각별 SDF
+  const ambAt=TL?TL.ambAt:N=>vec3(.35,.38,.42).mul(N.y.mul(.35).add(.65)),fogAt=TL?TL.fogAt:(c)=>c,skyBase=TL?TL.skyBase:()=>vec3(.5,.52,.55);// sky3 공용 TSL (없으면 대신)
+  const rough=gl=>float(1).sub(pow(gl.clamp(0,1),.6).mul(.94)).clamp(.05,1);// 옛 광택 (Blinn 10+250·gl²) → GGX 거칠기
+  const NF=select(dot(normalViewGeometry,positionViewDirection).lessThan(0),normalViewGeometry.negate(),normalViewGeometry);// 옛 셰이더처럼 법선은 늘 카메라 쪽 (양면 · 감김 방향과 무관)
+  const mA=attribute('mat','float'),mR=round(varying(mA,'vRuMat')),cA=varying(attribute('color','vec3'),'vRuCol');
+  const ground=(P,px)=>{ // 대로: 아스팔트 · 땜질 · 균열 · 차선 · 횡단보도 · 보도 블록 · 먼지 · 폭발 그을음 · 먼 흙 (옛 ground())
+   const ax=abs(P.x),a=nz(P.xz.mul(.05)),b=nz(P.xz.mul(.31)).mul(.6).add(nz(P.xz.mul(1.3)).mul(.4)),e=mix(float(.5),nz(P.xz.mul(4.1)),fd(.1,px));
+   let c=mix(vec3(.19,.19,.185),vec3(.29,.28,.265),a.mul(.7).add(b.mul(.3))).mul(e.mul(.3).add(.85));
+   c=mix(c,vec3(.11,.11,.11),ss(.62,.66,nz(P.xz.mul(.07).add(5))).mul(.8));
+   c=c.mul(float(1).sub(crack(P.xz.mul(.18),px).mul(.6)));
+   const wear=ss(.25,.6,nz(P.xz.mul(.6).add(2)).mul(.6).add(e.mul(.4))),mky=ln(ax.sub(.22),.07,px);
+   let mk=max(mky,max(ln(ax.sub(4.3),.07,px),ln(ax.sub(8.6),.07,px)).mul(step(fract(P.z.div(9)),.42))); mk=max(mk,ln(ax.sub(12.4),.07,px));
+   c=mix(c,select(mky.greaterThan(0),vec3(.75,.58,.14),vec3(.8,.78,.72)),mk.mul(wear).mul(.85).mul(step(ax,12.8)));
+   const cw=step(36,P.z).mul(step(P.z,41)).mul(step(fract(P.x.div(1.1)),.55)).mul(step(ax,12.5)); c=mix(c,vec3(.78,.77,.72),cw.mul(wear).mul(.8));
+   const q=fract(vec2(P.x.div(.3),P.z.div(.3).add(floor(P.x.div(.3)).mul(.5)))),sw=mix(vec3(.42,.36,.33),vec3(.5,.48,.45),step(.5,nz(floor(P.xz.div(.3)).mul(.71)))).mul(b.mul(.3).add(.8));
+   c=select(ax.greaterThan(13.05),sw.mul(float(1).sub(max(ln(q.x.sub(.5),.46,px.div(.3)),ln(q.y.sub(.5),.46,px.div(.3))).mul(fd(.3,px)).mul(.35))),c);
+   const du=ss(.3,.8,nz(P.xz.mul(.09)).mul(.7).add(nz(P.xz.mul(.4)).mul(.3)).add(ss(10,19,ax).mul(.5))); c=mix(c,vec3(.44,.41,.37).mul(b.mul(.4).add(.8)),du.mul(.75));
+   for (const [x,z,r] of [[-5,17,3.2],[7,47,2.6],[-3,-14,2.4],[10,62,3]]) { const d=length(P.xz.sub(vec2(x,z))).div(r),rad=sin(atan(P.z.sub(z),P.x.sub(x)).mul(9).add(nz(P.xz.mul(2)).mul(3))).mul(.5).add(.5);
+    c=c.mul(float(1).sub(ss(1.3,.3,d.add(rad.mul(.25))).mul(.85))); c=mix(c,vec3(.03,.03,.03),ss(.55,.2,d)); }
+   const far=ss(60,90,max(ax,abs(P.z.sub(80)).sub(200))); return mix(c,mix(vec3(.3,.28,.25),vec3(.2,.19,.17),a),far);
+  };
+  const vars=k=>({ al: vec3(.5).toVar(k+'Al'),gl: float(.03).toVar(k+'Gl'),ao: float(1).toVar(k+'Ao'),em: vec3(0).toVar(k+'Em') });// 재질 출력 (색 Fn 끝에서 한 번 씀 → 다른 칸이 읽음)
+  const cityCol=V=>Fn(()=>{ // 도시 색 (옛 fs m 0~16)
+   const P=positionWorld,o=positionGeometry,m=mR,t=varying(attribute('iext','vec4'),'vRuExt'),px=length(fwidth(P)).add(1e-4).toVar('ruPx'),E=normalize(cameraPosition.sub(P));
+   const al=vec3(cA).toVar('ruAl0'),gl=float(.03).toVar('ruGl0'),ao=float(1).toVar('ruAo0'),sk=float(1).toVar('ruSk0');
+   If(m.lessThan(.5),()=>{ al.assign(ground(P,px)); // 헬기 접지 그늘 (동체 · 바퀴)
+    const hk=U.hk,hd=P.xz.sub(hk.xz),cy=cos(hk.w),sy=sin(hk.w),lx=hd.x.mul(cy).sub(hd.y.mul(sy)),lz=hd.x.mul(sy).add(hd.y.mul(cy)),alt=max(hk.y,0);
+    const q=vec2(max(abs(lx).sub(1),0),max(abs(lz.sub(1.5)).sub(6),0)); ao.mulAssign(float(1).sub(ss(alt.mul(.6).add(2.4),0,length(q)).mul(ss(7,.3,alt)).mul(.6)));
+    const wq=min(min(length(vec2(abs(lx).sub(2.08),lz.add(.9))),length(vec2(lx,lz.sub(6.45)))),length(vec2(lx.mul(.5),lz.add(14).mul(.3)))); ao.mulAssign(float(1).sub(ss(.75,.12,wq).mul(ss(.6,.05,alt)).mul(.6)));
+   }).ElseIf(m.equal(1).or(m.equal(16)),()=>{ // 칠한 콘크리트 외벽: 색 4 종 · 물때 · 그을음 · 총탄 자국 · 벗겨짐
+    const pv=t.w.round(),pc=select(m.equal(16),vec3(.6,.58,.54),select(pv.lessThan(.5),vec3(.74,.7,.62),select(pv.lessThan(1.5),vec3(.62,.62,.6),select(pv.lessThan(2.5),vec3(.72,.62,.53),vec3(.56,.6,.63)))));
+    const q=vec2(P.x.add(P.z),P.y),n=nz(q.mul(.9)).mul(.5).add(nz(q.mul(3.7)).mul(.3)).add(nz(q.mul(11)).mul(.2).mul(fd(.1,px)));
+    al.assign(pc.mul(n.mul(.24).add(.84)));
+    al.mulAssign(float(1).sub(ss(.4,.9,nz(vec2(q.x.mul(2.1),q.y.mul(.09)))).mul(ss(.2,.9,nz(q.mul(.13)))).mul(.28)));
+    const pe=ss(.6,.64,nz(q.mul(.5).add(7)).mul(.6).add(n.mul(.4))); al.assign(mix(al,vec3(.45,.44,.41).mul(nz(q.mul(6)).mul(.3).add(.8)),pe));
+    const so=ss(.5,.85,nz(vec2(q.x.mul(.11),q.y.mul(.05).sub(.3)).add(t.y.mul(3))).mul(.7).add(nz(q.mul(.4)).mul(.3))); al.assign(mix(al,vec3(.035,.03,.028),so.mul(.92)));
+    const cl=floor(q.div(.16)),f=fract(q.div(.16)).sub(.5),pk=step(.93,h21(cl)); al.assign(mix(al,al.mul(.35),pk.mul(ss(.22,.05,length(f))).mul(fd(.04,px)))); ao.mulAssign(float(1).sub(pk.mul(ss(.2,.06,length(f))).mul(.5)));
+   }).ElseIf(m.equal(2),()=>{ // 실내: 깊을수록 어둡고 그을림
+    const dp=o.z.negate(); al.assign(mix(vec3(.4,.37,.33),vec3(.06,.05,.045),ss(.45,.75,nz(P.xz.mul(.5).add(P.y)))).mul(nz(P.xy.mul(3).add(P.zz)).mul(.3).add(.8)));
+    ao.assign(mix(float(.18),float(1),exp(dp.mul(-.5)))); sk.assign(ss(2.2,.3,dp));
+   }).ElseIf(m.equal(3).or(m.equal(9)),()=>{ // 생 콘크리트 · 잔해
+    const q=P.xz.add(P.yy.mul(.7)); al.mulAssign(nz(q.mul(2.3)).mul(nz(q.mul(.8).add(P.y))).mul(.45).add(.7)); al.assign(mix(al,vec3(.34,.32,.3),ss(.6,.8,nz(q.mul(5))).mul(.5)));
+    If(m.equal(9),()=>{ al.assign(mix(al,vec3(.29,.27,.25),ss(.4,.7,nz(q.mul(1.3))))); al.mulAssign(step(.7,nz(q.mul(9))).mul(.3).add(.85)); });
+   }).ElseIf(m.equal(4),()=>{ al.assign(mix(vec3(.22,.1,.05),vec3(.12,.08,.06),nz(P.xy.mul(30)))); gl.assign(.1); // 철근
+   }).ElseIf(m.equal(5),()=>{ // 불탄 차: 녹 · 숯 · 남은 도색
+    const q=o.xz.mul(2).add(o.yy),n=nz(q.mul(3)); al.assign(mix(cA,vec3(.06,.05,.045),ss(.4,.7,nz(q).add(float(1).sub(o.y).mul(.2)))));
+    al.assign(mix(al,vec3(.36,.17,.08).mul(n.mul(.5).add(.7)),ss(.55,.7,nz(q.mul(1.7).add(4))).mul(.7)));
+    If(t.w.greaterThan(.5).and(o.y.lessThan(.9)),()=>{ al.assign(mix(al,vec3(.55,.56,.57),ss(.5,.6,nz(q.mul(.8).add(1))).mul(.6))); });
+    If(cA.x.lessThan(.05),()=>{ al.assign(cA); ao.assign(.4); }); gl.assign(.05);
+   }).ElseIf(m.equal(6),()=>{ // 모래주머니 천
+    const q=o.xz.mul(40); al.mulAssign(sin(q.x).mul(sin(q.y.mul(1.1))).mul(fd(.02,px)).mul(.2).add(.85).mul(nz(P.xz.mul(3).add(P.yy.mul(5))).mul(.35).add(.8))); al.mulAssign(t.y.mul(.3).add(.85));
+    al.assign(mix(al,vec3(.3,.27,.2),ss(.5,.8,nz(P.xz.mul(2))).mul(.4)));
+   }).ElseIf(m.equal(7),()=>{ // 간판 (아틀라스 1024²: 512×128 칸 2 열 — 0~9 · 10 아이스크림 띠 / 11 = 로고 배지 256² at (512,640))
+    const k=t.w.round(),uc=vec2(o.x.clamp(.01,.99),float(1).sub(o.y.clamp(.02,.98))),uv=select(k.equal(11),vec2(512,640).add(vec2(o.x.clamp(.01,.99),float(1).sub(o.y.clamp(.01,.99))).mul(256)).div(1024),vec2(k.sub(floor(k.div(2)).mul(2)),floor(k.div(2))).add(uc).div(vec2(2,8)));
+    al.assign(texture(R3.atlas,uv).level(0).rgb); If(dot(normalWorldGeometry,E).lessThan(0),()=>{ al.assign(vec3(.25,.24,.22)); });
+    const so=ss(.45,.8,nz(o.xy.mul(vec2(3,1)).add(t.y.mul(7)))); al.assign(mix(al,vec3(.04,.035,.03),so.mul(.85))); al.mulAssign(nz(o.xy.mul(9)).mul(.3).add(.75)); gl.assign(.15);
+   }).ElseIf(m.equal(8),()=>{ al.mulAssign(nz(P.xy.mul(4)).mul(.3).add(.8)); gl.assign(.15);
+   }).ElseIf(m.equal(10),()=>{ // 먼 고층: 창 격자 (대부분 어둡게 깨짐), 그을음
+    const q=vec2(P.x.add(P.z),P.y),w=fract(vec2(q.x.div(3.2),q.y.div(3))),wi=step(.18,w.x).mul(step(w.x,.82)).mul(step(.3,w.y)).mul(step(w.y,.85)).mul(fd(3,px)),cl=floor(vec2(q.x.div(3.2),q.y.div(3)));
+    al.assign(vec3(.5,.49,.47).mul(nz(cl.mul(.3).add(t.y.mul(9))).mul(.35).add(.75))); al.assign(mix(al,vec3(.06,.06,.065).mul(h21(cl).mul(.6).add(.7)),wi.mul(.9)));
+    al.assign(mix(al,vec3(.04,.035,.03),ss(.5,.85,nz(q.mul(.03).add(t.y.mul(5)))).mul(.85)));
+   }).ElseIf(m.equal(11).or(m.equal(14)).or(m.equal(15)),()=>{ const q=P.xz.add(P.yy); al.mulAssign(nz(q.mul(1.5)).mul(.3).add(.78).add(nz(q.mul(7)).mul(.1))); al.mulAssign(float(1).sub(ss(.5,.9,nz(vec2(q.x.mul(3),P.y.mul(.3)))).mul(.3)));
+    If(m.equal(11),()=>{ al.mulAssign(float(1).sub(crack(q.mul(.4),px).mul(.5))); });
+   }).ElseIf(m.equal(12),()=>{ al.assign(vec3(.035,.032,.03).mul(nz(P.xy.mul(20)).mul(.4).add(.8))); gl.assign(.1);
+   }).ElseIf(m.equal(13),()=>{ al.mulAssign(nz(P.xy.mul(2).add(P.zz)).mul(.35).add(.75)); gl.assign(.12); al.assign(mix(al,vec3(.05,.04,.035),ss(.4,.8,nz(P.xy.mul(.6).add(P.zz.mul(.4)))).mul(.7))); If(cA.x.lessThan(.3),()=>{ ao.assign(.35); }); });
+   If(m.equal(1).or(m.equal(3)).or(m.equal(5)).or(m.equal(9)).or(m.equal(14)).or(m.equal(15)).or(m.equal(16)),()=>{ ao.mulAssign(mix(float(.55),float(1),ss(0,.9,P.y))); });// 지면 접지 AO
+   V.al.assign(al.mul(mix(float(.6),float(1),sk))); V.gl.assign(gl); V.ao.assign(ao);
+   return vec4(V.al,1);
+  })();
+  const uPart=uniform(0).onObjectUpdate(({ object })=>object.userData.part||0);// 헬기 부분 (0 동체 · 1 문 · 2 나머지)
+  const heliCol=V=>Fn(()=>{ // 헬기 색 (옛 fs m 20~28, 모델 공간 o)
+   const P=positionWorld,o=positionGeometry,m=mR,pt=uPart,px=length(fwidth(P)).add(1e-4).toVar('ruHPx');
+   const al=vec3(cA).toVar('ruHAl'),gl=float(.03).toVar('ruHGl'),ao=float(1).toVar('ruHAo'),em=vec3(0).toVar('ruHEm');
+   If(m.equal(20),()=>{ // 올리브색 도장: 패널선 · 리벳 띠 · 그을음 · 창 · 문 · 붉은 별
+    al.assign(vec3(.27,.29,.17).mul(nz(o.xz.mul(3).add(o.yy.mul(2))).mul(.2).add(.88))); gl.assign(.12); al.mulAssign(h21(floor(vec2(o.z.div(1.05),o.y.div(.62))).add(pt.mul(7))).mul(.12).add(.92));
+    const fz=fract(o.z.div(1.05)),ps=max(max(ln(fz.sub(.5),.007,px.mul(.6)),ln(o.y.sub(1.3),.006,px.mul(.6))),ln(fract(o.y.div(.62)).sub(.5),.004,px.mul(.6)).mul(.6)).mul(fd(.05,px)); al.mulAssign(float(1).sub(ps.mul(.45)));
+    const rv=max(ln(fz.sub(.47),.006,px),ln(fz.sub(.53),.006,px)).mul(ss(.35,.2,abs(fract(o.y.div(.09)).sub(.5)))).mul(fd(.02,px)); al.mulAssign(float(1).sub(rv.mul(.25)));
+    al.assign(mix(al,vec3(.17,.15,.1),ss(1.2,.75,o.y).mul(.5).mul(step(abs(o.x),1.4))));
+    al.assign(mix(al,vec3(.04,.035,.03),ss(-1,-2.6,o.z).mul(ss(2.9,3.6,o.y)).mul(ss(.3,.9,abs(o.x))).mul(nz(o.xz.mul(4)).mul(.4).add(.6))));
+    const cut=U.cut.greaterThan(.5).and(pt.lessThan(.5));// ext: 열린 문 자리 · 객실 안으로 튀어나온 부분은 뚫림 (객실 안이 보임)
+    Discard(cut.and(o.x.greaterThan(.5)).and(o.z.lessThan(4.95)).and(o.z.greaterThan(max(float(3.55),float(4.95).sub(U.door.mul(1.45))))).and(o.y.greaterThan(.8)).and(o.y.lessThan(2.62)));
+    const qc=abs(o.y.sub(1.875)).div(1.125); Discard(cut.and(o.z.greaterThan(-2.55)).and(o.z.lessThan(5.55)).and(o.y.greaterThan(.9)).and(o.y.lessThan(2.92)).and(abs(o.x).lessThan(pow(max(float(1).sub(pow(qc,3.2)),0),1/3.2).mul(1.25).sub(.05))));
+    const ax=abs(o.x),gs=float(0).toVar('ruGlass');
+    If(o.z.greaterThan(5.85).and(o.z.lessThan(7.15)).and(o.y.greaterThan(2.08)).and(o.y.lessThan(2.86)).and(ax.greaterThan(.72)),()=>{ gs.assign(float(1).sub(ln(o.z.sub(6.5),.03,px))); });// 조종석 옆창
+    If(o.z.greaterThan(6.45).and(o.y.greaterThan(2.25)).and(ax.lessThan(1.05)).and(o.z.lessThan(7.7)),()=>{ gs.assign(max(gs,float(1).sub(ln(o.x,.05,px)).mul(float(1).sub(ln(o.z.sub(6.45),.04,px))))); });// 앞유리
+    If(o.z.greaterThan(7.6).and(o.y.greaterThan(1.1)).and(o.y.lessThan(2.25)),()=>{ gs.assign(max(gs,float(1).sub(max(ln(fract(o.z.div(.42)).sub(.5),.04,px),ln(fract(o.x.div(.5)).sub(.5),.03,px))))); });// 유리 기수
+    If(o.z.greaterThan(-2.3).and(o.z.lessThan(5.6)).and(ax.greaterThan(1)).and(o.y.greaterThan(1.7)).and(o.y.lessThan(2.6)),()=>{ // 둥근 객실 창
+     const zc=round(o.z.sub(.25).div(1.08)).mul(1.08).add(.25),d=length(vec2(o.z.sub(zc),o.y.sub(2.15))),door=o.x.greaterThan(0).and(o.z.greaterThan(3.3)).and(o.z.lessThan(5.1));
+     If(door.not().and(zc.lessThan(5.5)),()=>{ gs.assign(max(gs,ss(.215,.2,d))); al.mulAssign(float(1).sub(ln(d.sub(.23),.015,px).mul(.4))); });
+    });
+    If(gs.greaterThan(.01),()=>{ al.assign(mix(al,vec3(.025,.03,.035),gs)); gl.assign(mix(gl,float(1),gs)); });
+    If(o.x.greaterThan(.5).and(o.z.greaterThan(3.55)).and(o.z.lessThan(4.95)).and(o.y.greaterThan(.8)).and(o.y.lessThan(2.62)).and(pt.lessThan(.5)),()=>{ // 좌현 문 개구부: 문이 열리면 어두운 객실
+     const fr=float(1).sub(ln(o.z.sub(4.25),.69,px).mul(ln(o.y.sub(1.71),.9,px))); al.assign(mix(vec3(.02,.02,.018).mul(o.y.add(1)),al.mul(.6),fr)); gl.assign(.02); ao.assign(.6); });
+    If(pt.equal(1),()=>{ const d=length(vec2(o.z.sub(4.25),o.y.sub(2.15))),w=ss(.215,.2,d); al.assign(mix(al,vec3(.025,.03,.035),w)); gl.assign(mix(gl,float(1),w)); al.mulAssign(float(1).sub(max(ln(o.z.sub(3.57),.02,px),ln(o.z.sub(4.93),.02,px)).mul(.4))); });// 문 판: 둥근 창 · 테두리
+    If(o.z.lessThan(-6.5).and(o.z.greaterThan(-10.5)).and(ax.greaterThan(.15)),()=>{ // 꼬리 붐 붉은 별 (흰 원 + 붉은 테)
+     const q=vec2(o.z.add(8.5).mul(o.x.sign()),o.y.sub(2.62)),d=length(q),rs=step(d,.56).mul(step(.47,d)),wh=step(d,.47),st=ss(.01,-.01,star(q,.42,.42));
+     al.assign(mix(al,vec3(.75,.73,.68),wh)); al.assign(mix(al,vec3(.55,.04,.03),max(rs,st))); });
+   }).ElseIf(m.equal(21),()=>{ al.assign(vec3(.03)); gl.assign(1);
+   }).ElseIf(m.equal(22),()=>{ al.assign(vec3(.1,.1,.095).mul(nz(o.xz.mul(9)).mul(.3).add(.8))); gl.assign(.25);
+   }).ElseIf(m.equal(23),()=>{ al.assign(vec3(.035,.035,.033)); gl.assign(.06);
+   }).ElseIf(m.equal(24),()=>{ al.assign(select(o.x.greaterThan(9.9).and(abs(o.y).lessThanEqual(.3)),vec3(.55,.45,.1),vec3(.12,.12,.115))); gl.assign(.2);
+   }).ElseIf(m.equal(26),()=>{ al.assign(mix(vec3(.22,.17,.13),vec3(.05,.045,.04),ss(-1,-2,o.z))); gl.assign(.2);
+   }).ElseIf(m.equal(27).or(m.equal(28)),()=>{ em.assign(cA.mul(select(m.equal(28),U.blink,float(1)).mul(3).add(.25))); al.assign(vec3(.2)); });
+   V.al.assign(al); V.gl.assign(gl); V.ao.assign(ao); V.em.assign(em);
+   return vec4(V.al,1);
+  })();
+  const haze=air=>Fn(()=>{ // 먼지 낀 공기 (전투 직후, 옛 fs 끝) → 안개 (sky3 fogAt)
+   const P=positionWorld,E=normalize(cameraPosition.sub(P)),dd=length(P.sub(cameraPosition)),hz=varying(skyBase(normalize(vec3(E.x.negate(),.06,E.z.negate()))),'vRuHz');
+   const k=float(1).sub(exp(dd.mul(-.006))).mul(.55).mul(exp(max(P.y,0).mul(-.004))).mul(air);
+   return vec4(fogAt(mix(output.rgb,mix(hz,vec3(dot(hz,vec3(.33))),.6).mul(vec3(.72,.66,.6)),k),P),output.a);
+  })();
+  const pbr=(name,col,V,air)=>{ const mt=new T3.MeshStandardNodeMaterial({ roughness: .9,metalness: 0 }); mt.name=name; mt.side=T3.DoubleSide; mt.colorNode=col; mt.roughnessNode=rough(V.gl); mt.metalnessNode=float(0); mt.aoNode=V.ao; mt.emissiveNode=V.em; mt.normalNode=NF;
+   if (TL) { mt.fog=false; mt.outputNode=haze(air); } return mt; };
+  const Vc=vars('ruVc'),Vh=vars('ruVh'),city=pbr('ruins.city',cityCol(Vc),Vc,float(1)),heli=pbr('ruins.heli',heliCol(Vh),Vh,U.air);
+  { const p=positionGeometry,r=p.x.sub(.8).div(9.85); heli.positionNode=vec3(p.x,p.y.add(select(round(mA).equal(24).and(p.x.greaterThan(1)),mix(float(-.5),float(.18),U.rs).mul(r).mul(r),float(0))),p.z); }// 깃 처짐 (정지) → 원추 (회전)
+  const premul=m=>{ m.blending=T3.CustomBlending; m.blendEquation=m.blendEquationAlpha=T3.AddEquation; m.blendSrc=m.blendSrcAlpha=T3.OneFactor; m.blendDst=m.blendDstAlpha=T3.OneMinusSrcAlphaFactor; m.premultipliedAlpha=false; m.transparent=true; m.depthWrite=false; m.fog=false; m.lights=false; m.side=T3.DoubleSide; };
+  const uDk=uniform(new T3.Vector4()).onObjectUpdate(({ object })=>object.userData.dk);// 원판: 불투명도 · 깃 수 · 각
+  const disc=new T3.MeshBasicNodeMaterial(); disc.name='ruins.disc'; premul(disc);
+  disc.outputNode=Fn(()=>{ // 회전 원판: 깃 그림자 줄 · 노란 끝
+   const uv=positionGeometry.xz,r=length(uv),th=atan(uv.y,uv.x),x=fract(th.sub(uDk.z).mul(uDk.y).div(6.2832)),st=exp(x.mul(-5)).add(exp(float(1).sub(x).mul(-40)).mul(.5)),w=positionWorld;
+   const ok=step(r,1).mul(step(.07,r)),tip=ss(.93,.97,r).mul(ss(1,.98,r)),N0=normalWorldGeometry,N=select(dot(N0,cameraPosition.sub(w)).lessThan(0),N0.negate(),N0);
+   const a=max(uDk.x.mul(st.mul(.7).add(.3)).mul(ss(1,.96,r)).mul(ss(.07,.2,r)).mul(r.mul(.4).add(.6)).mul(.6),tip.mul(uDk.x).mul(.45)).mul(ok);
+   const c=mix(vec3(.1).mul(ambAt(N).add(USC.mul(max(dot(N,USD),0)).mul(.4))),vec3(.4,.33,.1).mul(ambAt(N).add(USC.mul(.3))),tip.mul(.8));
+   return vec4(fogAt(c,w).mul(a),a);
+  })();
+  const plume=new T3.MeshBasicNodeMaterial(); plume.name='ruins.plume'; premul(plume);
+  { const pk=attribute('pk','vec2'),k=pk.x.toInt(),j=pk.y,PP=U.pp.element(k),Q=U.pq.element(k),h=h33(vec3(j,pk.x,3.7)),ph=fract(j.div(Q.y).add(UT.div(Q.z)).add(h.x.mul(.3).div(Q.y)));
+   const y=PP.w.mul(pow(ph,.7)),wd=Q.x.mul(pow(ph,.8).mul(1.3).add(.25)),c=PP.xyz.add(vec3(y.mul(.35).mul(ph).add(h.y.sub(.5).mul(wd).mul(.8)),y,h.z.sub(.5).mul(wd).mul(.6).add(y.mul(.12).mul(ph))));
+   const sz=Q.x.mul(pow(ph,.7).mul(1.1).add(.45)).mul(h.y.mul(.4).add(.8)),f=normalize(cameraPosition.sub(c)),rr=normalize(cross(vec3(0,1,0),f)),up=cross(f,rr);
+   const q0=positionGeometry.xy,an=h.z.mul(6.28).add(UT.mul(.03).mul(h.x.sub(.5))),q=vec2(q0.x.mul(cos(an)).sub(q0.y.mul(sin(an))),q0.x.mul(sin(an)).add(q0.y.mul(cos(an))));
+   const live=j.lessThan(Q.y),w=c.add(rr.mul(q.x).add(up.mul(q.y)).mul(sz)),al=ss(0,.05,ph).mul(float(1).sub(ss(.45,1,ph)));
+   plume.vertexNode=select(live,cameraProjectionMatrix.mul(cameraViewMatrix).mul(vec4(w,1)),vec4(0,0,2,1));// 상태 없는 퍼프 (인스턴스 번호 + 시간) · 남는 칸은 화면 밖
+   const vU=varying(q0,'vRuPu'),vW=varying(w,'vRuPw'),vB=varying(vec4(al,ph,h.x,Q.w),'vRuPb'),vR=varying(rr,'vRuPr'),vUp=varying(up,'vRuPup');
+   plume.outputNode=Fn(()=>{ const d=length(vU),n=fbm4(vU.mul(1.6).add(vB.z.mul(17))),a=ss(1,.25,d.add(n.sub(.5).mul(.8))).mul(vB.x).mul(.85).mul(step(d,1));
+    const Nn=normalize(vR.mul(vU.x).add(vUp.mul(vU.y)).add(normalize(cameraPosition.sub(vW)).mul(sqrt(max(float(1).sub(d.mul(d)),0)))));
+    const sh=mix(float(.035),float(.16),ss(0,.8,vB.y)).mul(n.mul(.5).add(.7)),c0=vec3(sh).mul(ambAt(Nn).mul(1.6).add(USC.mul(max(dot(Nn,USD),0).mul(.75).add(.25)).mul(.55)));
+    const fl=ss(vB.w,vB.w.mul(.2),vB.y).mul(step(.001,vB.w)),c=mix(c0,vec3(1,.34,.07).mul(n.mul(1.5).add(1)).mul(float(4).sub(vB.y.mul(3).div(max(vB.w,.01)))),fl);
+    return vec4(fogAt(c,vW).mul(a),a); })(); }
+  const lamp=k=>{ const m=new T3.MeshBasicNodeMaterial(); m.name='ruins.lamp'+k; m.colorNode=[vec3(3,.1,.05),vec3(.1,2.6,.6),vec3(2,2,1.8),vec3(4,.15,.05).mul(U.blink.mul(3).add(.25))][k]; return m; };// glb 등 빈 노드: 좌 적 · 우 녹 · 백 · 충돌 방지 (깜박)
+  return { city,heli,disc,plume,lamps: [0,1,2,3].map(lamp) };
+ };
+ const mk3=()=>{ // 그리기 객체: 배치마다 InstancedMesh (같은 build() · rnd() 순서 → 배치 그대로) · 헬기 = 부분마다 Mesh · 로터 원판 2 · 연기 기둥 1
+  const M=R3.mats=kit3(),VF=new Float32Array(V),IB=new T3.InterleavedBuffer(VF,10);
+  const A={ position: new T3.InterleavedBufferAttribute(IB,3,0),normal: new T3.InterleavedBufferAttribute(IB,3,3),color: new T3.InterleavedBufferAttribute(IB,3,6),mat: new T3.InterleavedBufferAttribute(IB,1,9) };
+  const v3=new T3.Vector3(),geo=b=>{ let lo=1e9,hi=-1; for (let i=b.i0; i<b.i0+b.n; i++) { const v=X[i]; if (v<lo) lo=v; if (v>hi) hi=v; }
+   const g=new T3.BufferGeometry(); for (const k in A) g.setAttribute(k,A[k]); g.setIndex(new T3.BufferAttribute(Uint32Array.from(X.slice(b.i0,b.i0+b.n)),1));
+   const bx=new T3.Box3(),sp=new T3.Sphere(); for (let i=lo; i<=hi; i++) bx.expandByPoint(v3.fromArray(VF,i*10)); bx.getCenter(sp.center); let r=0; for (let i=lo; i<=hi; i++) r=max(r,sp.center.distanceToSquared(v3.fromArray(VF,i*10)));
+   sp.radius=sqrt(r)+.01; g.boundingBox=bx; g.boundingSphere=sp; return g; };// 배치의 정점 범위로 경계 (공유 정점 버퍼 전체가 아님)
+  const city=R3.city=new T3.Group(); city.name='ruins'; city.matrixAutoUpdate=false; city.visible=false;
+  for (const b of B) { if (b.fl&2) continue;
+   const g=geo(b),m=new T3.InstancedMesh(g,M.city,b.c),ia=m.instanceMatrix.array,ex=new Float32Array(b.c*4);
+   for (let k=0; k<b.c; k++) { const s=(b.f+k)*20; for (let j=0; j<16; j++) ia[k*16+j]=IN[s+j]; for (let j=0; j<4; j++) ex[k*4+j]=IN[s+16+j]; }
+   g.setAttribute('iext',new T3.InstancedBufferAttribute(ex,4)); m.computeBoundingSphere(); m.castShadow=!!(b.fl&1); m.receiveShadow=true; m.matrixAutoUpdate=false; m.name='ruins#'+R3.batches.length; b.m3=m; city.add(m); R3.batches.push(b); }
+  const heli=R3.heli=new T3.Group(); heli.name='ruins.heli'; heli.matrixAutoUpdate=false; heli.visible=false;
+  const proc=R3.proc=new T3.Group(); proc.name='ruins.heli.proc'; proc.matrixAutoUpdate=false; heli.add(proc);
+  for (const b of B) { if (!(b.fl&2)) continue; const g=geo(b);
+   for (let k=0; k<b.c; k++) { const m=new T3.Mesh(g,M.heli); m.matrixAutoUpdate=false; m.frustumCulled=false; m.castShadow=true; m.receiveShadow=true; m.userData.slot=b.f2+k; m.userData.part=0; m.name='ruins.heli#'+(b.f2+k); proc.add(m); } }
+  const dg=new T3.BufferGeometry(); dg.setAttribute('position',new T3.BufferAttribute(new Float32Array([-1,0,-1,1,0,-1,-1,0,1,1,0,1]),3)); dg.setAttribute('normal',new T3.BufferAttribute(new Float32Array([0,1,0,0,1,0,0,1,0,0,1,0]),3)); dg.setIndex([0,2,1,1,2,3]);
+  for (let k=0; k<2; k++) { const d=new T3.Mesh(dg,M.disc); d.name='ruins.disc'+k; d.matrixAutoUpdate=false; d.frustumCulled=false; d.renderOrder=3; d.visible=false; d.userData.dk=new T3.Vector4(); heli.add(d); R3.disc.push(d); }
+  const pg=new T3.InstancedBufferGeometry(),pk=new Float32Array(PLUME.length*NP*2); pg.setAttribute('position',new T3.BufferAttribute(new Float32Array([-1,-1,0,1,-1,0,-1,1,0,1,1,0]),3)); pg.setIndex([0,1,2,2,1,3]);
+  for (let k=0; k<PLUME.length; k++) for (let j=0; j<NP; j++) { pk[(k*NP+j)*2]=k; pk[(k*NP+j)*2+1]=j; }
+  pg.setAttribute('pk',new T3.InstancedBufferAttribute(pk,2)); pg.instanceCount=PLUME.length*NP;
+  const pl=R3.plume=new T3.Mesh(pg,M.plume); pl.name='ruins.plume'; pl.frustumCulled=false; pl.matrixAutoUpdate=false; pl.renderOrder=4; city.add(pl);
+  G.scene.add(city,heli);
+  G.warm(R3.batches[0].m3); G.warm(proc.children[0]); G.warm(R3.disc[0]); G.warm(pl);// 재질 · 형상 변형 하나씩 (워밍업 zoo)
+  R3.ready=1;
+ };
+ const mkGlb=g=>{ // Mi-8 (A2 common/mi8): body · door · hub · blade×5 · tailrotor 노드 + 등 빈 노드 → 절차 헬기 대신 (모델 공간 = 같은 원점 · +Z 기수)
+  if (!g||!g.scene||!R3.ready) return;
+  const root=G.assets.clone(MI8); if (!root) return;
+  root.name='ruins.mi8'; root.matrixAutoUpdate=false; root.updateMatrixWorld(true);
+  const find=n=>{ let o=null; root.traverse(c=>{ if (!o&&c.name===n) o=c; }); return o; },W=new T3.Matrix4(),I=new T3.Matrix4();
+  const node=o=>{ if (!o) return null; I.copy(root.matrixWorld).invert(); W.multiplyMatrices(I,o.parent.matrixWorld); const A=W.clone().invert().toArray(),Bm=W.clone().multiply(o.matrix).toArray(); o.matrixAutoUpdate=false; return { o,A,B: Bm }; };// 부모 (모델 공간) → A = 부모⁻¹ · B = 부모 · 노드 바탕 행렬
+  const hub=find('hub'),bl=[]; root.traverse(c=>{ if (/^blade/i.test(c.name)&&c.parent&&!/^blade/i.test(c.parent.name)) bl.push(c); }); bl.sort((a,b)=>a.name<b.name?-1:a.name>b.name?1:0);
+  const under=o=>{ for (let p=o.parent; p; p=p.parent) if (p===hub) return 1; return 0; };
+  const G3={ root,door: node(find('door')),hub: node(hub),tail: node(find('tailrotor')),blades: bl.map(o=>Object.assign(node(o),{ under: under(o) })) };
+  const lg=new T3.SphereGeometry(.07,8,6),lit=[]; root.traverse(c=>{ if (c.isMesh) { c.castShadow=true; c.receiveShadow=true; } else if (c!==root&&!c.children.length&&/light|lamp|nav|beacon|strobe|^lt[_.]/i.test(c.name)) lit.push(c); });
+  for (const c of lit) { const n=c.name,k=/beacon|anti|strobe|blink/i.test(n)?3:/left|port|red|[_.]l$/i.test(n)?0:/right|starboard|green|[_.]r$/i.test(n)?1:2,s=new T3.Mesh(lg,R3.mats.lamps[k]); s.name='ruins.mi8.'+n; s.castShadow=false; c.add(s); }
+  root.visible=false; R3.heli.add(root); G.warm(root); R3.glb=G3;
+ };
+ const putN=(n,R)=>{ if (!n) return; n.o.matrix.fromArray(M4.mul(n.A,M4.mul(R,n.B))); n.o.matrixWorldNeedsUpdate=true; };
+ const glbPose=()=>{ // glb 노드: 문 −Z 1.45 · 허브/깃 HUB 축 회전 · 꼬리 로터 TR 축 · 빠르면 깃 숨김 (원판)
+  const g=R3.glb,bv=1-sm(.5,.8,H.rs); g.root.matrix.fromArray(H.M); g.root.matrixWorldNeedsUpdate=true;
+  putN(g.door,M4.trs([0,0,-1.45*H.door],0));
+  const rh=M4.mul(M4.trs(HUB,H.ang),M4.trs([-HUB[0],-HUB[1],-HUB[2]],0)); putN(g.hub,rh);
+  for (const b of g.blades) { if (!b.under) putN(b,rh); b.o.visible=bv>=.02; }
+  if (g.tail) { putN(g.tail,M4.mul(M4.trs(TR,0,H.tang),M4.trs([-TR[0],-TR[1],-TR[2]],0))); g.tail.o.visible=bv>=.02; }
+ };
+ const sync3=()=>{ // prepare: CPU 상태 → Three (새 객체 없음 · 렌더러 호출 없음)
+  if (!R3.ready) return;
+  const ex=RU.ext,ho=!RU.on&&!!(ex&&ex.heli),hv=!!RU.on||ho;
+  R3.city.visible=!!RU.on; R3.heli.visible=hv&&!!H.vis;
+  if (!hv) return;
+  const U=U3; U.rs.value=H.rs; U.door.value=H.door; U.blink.value=UB[4]; U.cut.value=UB[6]; U.air.value=1-UB[5]; U.hk.value.set(UB[8],RU.on?UB[9]:1e3,UB[10],UB[11]);
+  const c=G.cam&&G.cam.pos||[0,0,0],cd=hypot(c[0]-H.pos[0],c[1]-H.pos[1]-2,c[2]-H.pos[2]),ug=R3.useGlb=R3.glb&&!(ex&&cd<9)?1:0;// 밖에서 보면 glb · ext 로 헬기 안 (문 뚫기 필요) 이면 절차
+  R3.proc.visible=!ug; if (R3.glb) R3.glb.root.visible=!!ug;
+  if (ug) glbPose(); else for (const m of R3.proc.children) { const s=m.userData.slot*20; m.matrix.fromArray(HBUF,s); m.userData.part=HBUF[s+16]; m.visible=HBUF[s+15]!==0; m.matrixWorldNeedsUpdate=true; }
+  for (let k=0; k<2; k++) { const d=R3.disc[k]; d.matrix.fromArray(DBUF,k*20); d.userData.dk.set(DBUF[k*20+16],DBUF[k*20+17],DBUF[k*20+18],0); d.visible=DBUF[16]>.002; d.matrixWorldNeedsUpdate=true; }
+  if (RU.on) for (let k=0; k<PLUME.length; k++) { U.pp.array[k].fromArray(PB,k*4); U.pq.array[k].fromArray(PB,24+k*4); }
  };
  const FONT='"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR","NanumGothic",sans-serif';
  let acx=null;// 아틀라스 캔버스 (로고가 늦게 풀리면 칸 10 · 11 만 다시 그림)
  const atlas=()=>{ // 1024² : 간판 10 종 (512×128, 2 열 × 5 행 — 일반 상호, 실존 상표 없음) + 칸 10 아이스크림 띠 (6 행 왼쪽) + 칸 11 로고 배지 256² (512,640)
-  const cv=document.createElement('canvas'); cv.width=1024; cv.height=1024; const x=acx=cv.getContext('2d',{ willReadFrequently: true });
+  const cv=document.createElement('canvas'); cv.width=1024; cv.height=1024; const x=acx=cv.getContext('2d');
   const BG=['#1d4f9c','#2f8a3c','#d8d2c0','#b22a22','#e2b51c','#f4f4f0','#25255a','#2a7fae','#1f6d3a','#c4501c'],FG=['#fff','#fff','#c12','#fff','#222','#1d4f9c','#f6d36a','#fff','#fff','#fff'];
   SIGN.forEach((t,k)=>{ const ox=(k%2)*512,oy=floor(k/2)*128;
    x.fillStyle=BG[k]; x.fillRect(ox,oy,512,128); x.strokeStyle='#0005'; x.lineWidth=8; x.strokeRect(ox+4,oy+4,504,120);
    x.fillStyle=FG[k]; x.textAlign='center'; x.textBaseline='middle'; x.font='bold 74px '+FONT;
    x.fillText(t,ox+256,oy+68,470); });
   icCells(x,null);
-  return x.getImageData(0,0,1024,1024).data;
+  return cv;
  };
  const badge=(x,X,Y,w,h,im)=>{ // 로고 배지 (im 없으면 대신: 분홍 원 + 글자)
   if (im) { x.drawImage(im,X,Y,w,h); return; }
@@ -668,29 +670,21 @@ return vec4f(fogAt(c,v.w)*a,a);
  RU.ENV={ sunEl: 8,sunAz: 32,cloud: .85,haze: .8,fogDen: 1/1100,cloudBase: 900,cloudTop: 2600,indoor: 0,exposure: 1.15 };
  G.register('ruins',{
   init() {
-   const dev=G.dev,U=GPUBufferUsage,T=GPUTextureUsage,S2=GPUShaderStage,buf=(a,usage)=>{ const b=dev.createBuffer({ size: a.byteLength,usage: usage|U.COPY_DST }); dev.queue.writeBuffer(b,0,a); return b; };
    try { build(); const h0=B.length; buildHeli(); let k=0; for (let i=h0; i<B.length; i++) { B[i].f2=k; k+=B[i].c; } } catch (e) { G.err('ruins build '+(e.stack||e)); }
-   vb=buf(new Float32Array(V),U.VERTEX); xb=buf(new Uint32Array(X),U.INDEX); ib=buf(new Float32Array(IN),U.VERTEX); V=X=IN=0;
-   hb=buf(HBUF,U.VERTEX); db=buf(DBUF,U.VERTEX); ub=buf(UB,U.UNIFORM); pb=buf(PB,U.UNIFORM);
-   tex=dev.createTexture({ size: [1024,1024],format: 'rgba8unorm',usage: T.TEXTURE_BINDING|T.COPY_DST });
-   try { dev.queue.writeTexture({ texture: tex },atlas(),{ bytesPerRow: 4096 },[1024,1024]); } catch (e) { G.err('ruins atlas '+e); }
-   const cx=acx; acx=null;// 캔버스는 로고를 기다리는 동안만 잡아 둠
-   if (G.logo&&G.logo.bara&&G.logo.bara.src&&cx) try { // 아이스크림 가게 로고: 풀리면 칸 10 · 11 (행 640~895) 만 다시 그려 올림
-    const im=new Image(); im.onload=()=>{ try { icCells(cx,im); dev.queue.writeTexture({ texture: tex,origin: [0,640] },cx.getImageData(0,640,1024,256).data,{ bytesPerRow: 4096 },[1024,256]); } catch (e) { G.err('ruins logo '+e); } };
-    im.src=G.logo.bara.src;
-   } catch (e) { G.err('ruins logo '+e); }
-   bgl=dev.createBindGroupLayout({ entries: [{ binding: 0,visibility: S2.VERTEX|S2.FRAGMENT,buffer: {} },{ binding: 1,visibility: S2.FRAGMENT,texture: {} },{ binding: 2,visibility: S2.VERTEX,buffer: {} }] });
-   bg=dev.createBindGroup({ layout: bgl,entries: [{ binding: 0,resource: { buffer: ub } },{ binding: 1,resource: tex.createView() },{ binding: 2,resource: { buffer: pb } }] });
-   mod=G.shader(WGSL,'ruins');
-   pipeS=mkp('vsS',null,{ depthStencil: { format: G.DEPTH,depthWriteEnabled: true,depthCompare: 'less',depthBias: 2,depthBiasSlopeScale: 2 } });
+   if (T3&&G.scene) {
+    try { const cv=atlas(),tx=R3.atlas=new T3.CanvasTexture(cv); tx.flipY=false; tx.colorSpace=T3.SRGBColorSpace; tx.generateMipmaps=false; tx.minFilter=tx.magFilter=T3.LinearFilter; tx.name='ruins.signs'; } catch (e) { G.err('ruins atlas '+e); }
+    const cx=acx; acx=null;// 캔버스는 로고를 기다리는 동안만 잡아 둠
+    if (G.logo&&G.logo.bara&&G.logo.bara.src&&cx&&R3.atlas) try { // 아이스크림 가게 로고: 풀리면 칸 10 · 11 만 다시 그려 올림
+     const im=new Image(),tx=R3.atlas; im.onload=()=>{ try { icCells(cx,im); tx.needsUpdate=true; } catch (e) { G.err('ruins logo '+e); } };
+     im.src=G.logo.bara.src;
+    } catch (e) { G.err('ruins logo '+e); }
+    try { mk3(); } catch (e) { G.err('[3D] ruins '+(e.stack||e)); }
+    if (R3.ready&&G.assets&&G.assets.has&&G.assets.has(MI8)) { R3.glbWant=1; try { G.assets.load([MI8]).then(r=>{ try { mkGlb(r&&r[0]); } catch (e) { G.err('[3D] ruins mi8 '+(e.stack||e)); } }); } catch (e) { G.err('[3D] ruins mi8 '+e); } }// 없으면 절차 헬기 그대로
+   }
+   V=X=IN=0;
   },
-  onQuality({ msaa: n }) {
-   if (n==ms) return; ms=n;
-   pipe=mkp('vs','fs',{ multisample: { count: n },depthStencil: { format: G.DEPTH,depthWriteEnabled: true,depthCompare: 'greater' } });
-   const tr={ depthStencil: { format: G.DEPTH,depthWriteEnabled: false,depthCompare: 'greater' },multisample: { count: n },primitive: { topology: 'triangle-strip',cullMode: 'none' } };
-   pipeP=G.dev.createRenderPipeline({ layout: G.layout(bgl),vertex: { module: mod,entryPoint: 'vp' },fragment: { module: mod,entryPoint: 'fp',targets: [{ format: G.HDR,blend: pre }] },...tr });
-   pipeD=G.dev.createRenderPipeline({ layout: G.layout(bgl),vertex: { module: mod,entryPoint: 'vd',buffers: [{ arrayStride: 80,stepMode: 'instance',attributes: [0,1,2,3,4].map(l=>({ shaderLocation: l,offset: l*16,format: 'float32x4' })) }] },
-    fragment: { module: mod,entryPoint: 'fdsk',targets: [{ format: G.HDR,blend: pre }] },...tr });
+  onQuality(Q) { // LOW: fl 4 생략 · fl 8 절반 (개수만 바꿈 → 다시 컴파일 없음)
+   const lo=!(Q&&Q.level); for (const b of R3.batches) { b.m3.count=lo&&b.fl&8?b.c>>1:b.c; b.m3.visible=!(lo&&b.fl&4); }
   },
   update(dt) {
    const ex=RU.ext,ho=!RU.on&&!!(ex&&ex.heli);
@@ -713,18 +707,9 @@ return vec4f(fogAt(c,v.w)*a,a);
    } catch (e) { G.err('[ruins] '+(e.stack||e)); }
   },
   prepare() {
-   const ex=RU.ext; if (!(RU.on||ex&&ex.heli)||!ub) return; const q=G.dev.queue;
-   if (ex&&ex.pose) try { poseHeli(0); } catch (e) { G.err('[ruins] ext '+e); } // 같은 프레임 이야기 쪽 자세로 다시 (헬기 안 카메라와 어긋나지 않게)
-   q.writeBuffer(ub,0,UB); q.writeBuffer(hb,0,HBUF); q.writeBuffer(db,0,DBUF); q.writeBuffer(pb,0,PB);
-  },
-  shadow(p) { (RU.on||heliOnly())&&run(p,pipeS,1); },
-  opaque(p) { (RU.on||heliOnly())&&run(p,pipe,0); },
-  transparent(p) {
-   if (!(RU.on||heliOnly())||!pipeP) return;
-   p.setPipeline(pipeD); p.setBindGroup(1,bg); p.setVertexBuffer(0,db); if (H.vis&&DBUF[16]>.002) p.draw(4,2,0,0);
-   if (!RU.on) return;
-   p.setPipeline(pipeP); p.setBindGroup(1,bg);
-   for (let k=0; k<6; k++) { const n=PB[25+k*4]|0; n>0&&p.draw(4,n,0,k*256); }
+   const ex=RU.ext;
+   if ((RU.on||ex&&ex.heli)&&ex&&ex.pose) try { poseHeli(0); } catch (e) { G.err('[ruins] ext '+e); } // 같은 프레임 이야기 쪽 자세로 다시 (헬기 안 카메라와 어긋나지 않게)
+   try { sync3(); } catch (e) { G.err('[3D] ruins '+(e.stack||e)); }
   }
  },'story');
 }

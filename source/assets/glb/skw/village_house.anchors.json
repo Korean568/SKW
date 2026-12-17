@@ -1,0 +1,36 @@
+{
+ "note": "SKW story 2 cottage (mod_village.js house space hw(): origin house centre on the ground, +Z = door wall HD 2.6); variant A = walls+roof_a, B = walls+roof_b; door EMPTY at the code hinge ins(hw(h,[.15,FY,HD]))",
+ "nodes": [
+  "village_house",
+  "walls",
+  "walls_mesh",
+  "roof_a",
+  "roof_a_mesh",
+  "roof_b",
+  "roof_b_mesh",
+  "interior",
+  "interior_mesh",
+  "door",
+  "door_mesh",
+  "jar",
+  "jar_mesh"
+ ],
+ "empties": {
+  "pt_door": {
+   "v": [
+    0.15,
+    0.32,
+    2.6
+   ],
+   "src": "mod_village.js door batch ins(hw(h,[.15,FY,HD]))"
+  },
+  "pt_chimney": {
+   "v": [
+    5.1,
+    3.84,
+    -1.6
+   ],
+   "src": "script (smoke anchor)"
+  }
+ }
+}

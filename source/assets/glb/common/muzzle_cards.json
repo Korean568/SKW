@@ -4,14 +4,14 @@
   "tkw",
   "skw"
  ],
- "sha256": "0a816883438df86b1587ef6ea0f7d2ccf400858e8b90e85d85e86da39e58b059",
- "bytes": 43076,
- "tris": 18,
- "maps": 512,
- "res": 512,
+ "sha256": "e234994fd78f2f98b8b5907a432575c4e4b0ff68b48f81d55843f1437690fcad",
+ "bytes": 115864,
+ "tris": 44,
+ "maps": 1024,
+ "res": 1024,
  "budget": {
-  "tris": 200,
-  "mb": 0.08
+  "tris": 400,
+  "mb": 0.25
  },
  "empties": {},
  "pivots": {
@@ -29,8 +29,8 @@
   "star2_mesh"
  ],
  "bbox": {
-  "min": [-0.05, -0.05, 0],
-  "max": [0.05, 0.05, 0.12]
+  "min": [-0.12294, -0.12294, -0.00001],
+  "max": [0.12294, 0.12294, 0.192]
  },
  "src": "source/assets/blender/common/muzzle_cards.py",
  "tools": {

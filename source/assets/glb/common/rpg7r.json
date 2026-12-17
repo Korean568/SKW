@@ -1,0 +1,38 @@
+{
+ "name": "common/rpg7r",
+ "games": [
+  "skw"
+ ],
+ "sha256": "575bfc79dddd89649d6737510df62d1d444cfad2ba324029a0f56eac19e7fcf7",
+ "bytes": 73368,
+ "tris": 3108,
+ "maps": 512,
+ "res": 512,
+ "budget": {
+  "tris": 4000,
+  "mb": 0.12
+ },
+ "empties": {
+  "pt_mz": [0, 0, 0.39]
+ },
+ "pivots": {
+  "fins": [0, 0, 0]
+ },
+ "nodes": [
+  "body",
+  "fins",
+  "fins_mesh",
+  "pt_mz",
+  "rpg7r"
+ ],
+ "bbox": {
+  "min": [-0.06102, -0.07, -0.16],
+  "max": [0.06102, 0.07, 0.393]
+ },
+ "src": "source/assets/blender/common/rpg7r.py",
+ "tools": {
+  "blender": "4.0.2",
+  "gltf-transform": "4.5.1",
+  "skw3": 1
+ }
+}

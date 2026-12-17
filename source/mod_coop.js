@@ -205,7 +205,7 @@
         sm(P.p,r.p,dt,12);P.yaw=P._fy=P._fy==null?r.yaw:P._fy + wrp(r.yaw-P._fy)*min(1,dt*14);
         const f=[sin(r.yaw)*cos(r.pit),sin(r.pit),cos(r.yaw)*cos(r.pit)],e=[r.p[0],r.p[1]+(r.eh||1.5),r.p[2]];
         P.gun=avG(r,'k2c1');P.vis=true;P.dead=!!r.dead;
-        P.pose=r.dead?'dead':r.fire?'fire':r.ads?'aim':r.cr>.5?'crouch':r.run?'run':r.mv>.6?'walk':'stand';
+        P.pose=r.dead?'dead':r.cr>.5&&r.run?'slide':r.fire?'fire':r.ads?'aim':r.cr>.5?'crouch':r.run?'run':r.mv>.6?'walk':'stand';
         P.aim=r.dead||!(r.fire||r.ads)?null:[e[0]+f[0]*20,e[1]+f[1]*20,e[2]+f[2]*20];P.look=r.dead?null:[e[0]+f[0]*5,e[1]+f[1]*5,e[2]+f[2]*5];
         r.fire&&!r.dead&&fireFx(P,P._fx||(P._fx={t:0}),dt,'r556');
       } else if(S.on&&S.cm!=='title'&&C){
@@ -282,7 +282,7 @@
     const F=FP(),fo=!!(F&&F.on),o=G.cabin?G.cabin.w([0,0,0]).map(x=>round(x)):[0,0,0],L=[],P=[];
     if(fo){
       const pl=F.pl;
-      P.push({pid:K.pid,f:(pl.dead?1:0)|(K.away?2:0)|(shotT>now()-150?4:0)|(F.pl.ads>.5?8:0)|(pl.run?16:0)|32|(K.wait?64:0),p:pl.p,yaw:pl.yaw,pit:pl.pit,gun:gCur(),cr:pl.cr,ins:pl.ins});
+      P.push({pid:K.pid,f:(pl.dead?1:0)|(K.away?2:0)|(shotT>now()-150?4:0)|(F.pl.ads>.5?8:0)|(pl.run||pl.sl?16:0)|32|(K.wait?64:0),p:pl.p,yaw:pl.yaw,pit:pl.pit,gun:gCur(),cr:pl.cr,ins:pl.ins});
       for(const r of RP.values()) if(r.fps&&fresh(r)&&K.ing.has(r.pid)) P.push({pid:r.pid,f:(r.dead?1:0)|(r.away?2:0)|(r.fire?4:0)|(r.ads?8:0)|(r.run?16:0)|32|(r.wait?64:0)|(r.quiet?128:0),p:r.p,yaw:r.yaw,pit:r.pit,gun:r.gun,cr:r.cr,ins:r.ins});
       const E=F.E(),A=F.net.A;
       for(const e of E){const Q=e.P;if(!e.nid) continue;if(Q.dead&&(seq + e.nid) % 10) continue;L.push({nid:e.nid,P:Q});}
@@ -358,7 +358,7 @@
       v.setUint8(20,min(15,round(pl.cr*15))|((pl.ins&3)<<4));v.setUint8(21,min(255,round((pl.mv||0)*20)));
       v.setUint8(23,gIdx(gCur()));v.setUint8(24,round((1.62-.62*pl.cr)*100));
     }
-    v.setUint8(22,(pl&&pl.dead?1:0)|(pl&&pl.ads>.5?2:0)|(shotT>now()-150?4:0)|(K.away?8:0)|(pl&&pl.run?16:0)|(fo?32:0)|(G.arms&&G.arms.quiet?64:0)|(K.wait?128:0));
+    v.setUint8(22,(pl&&pl.dead?1:0)|(pl&&pl.ads>.5?2:0)|(shotT>now()-150?4:0)|(K.away?8:0)|(pl&&(pl.run||pl.sl)?16:0)|(fo?32:0)|(G.arms&&G.arms.quiet?64:0)|(K.wait?128:0));
     return b;
   }
   function onInput(buf,pid){// 방장: 손님 입력

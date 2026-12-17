@@ -13,7 +13,7 @@
   const cfg = Object.assign({ q: '', vol: .8, sens: 1 }, ls(KEY) || {});
   const touch = () => document.documentElement.classList.contains('touch');
   const T = G.tkw = { on: false, seg: '', ver: G.TKW_LABEL || 'dev', cfg, busy: 0 }; // ver = source/tkw-version.json 의 label (build.js 가 넣음 · 홈 왼쪽 아래 v1.00 · 온라인 버전 표) · 빌드 안 한 dev.html 은 'dev'
-  let ui = {}, menu = '', panel = 'home', fi = 0, held = 0, crT = null, home = true, homeT = 0;
+  let ui = {}, menu = '', panel = 'home', fi = 0, held = 0, crT = null, home = true, homeT = 0, dofW = -1;
   const UPD = D && D.update && typeof D.update.onStatus === 'function' ? D.update : null; let updR = false; // 앱 (PC · Android · iOS) 의 게임 자동 업데이트 (skwDesktop.update) · updR = 받아 둔 새 게임이 있음 → 홈에서만 '지금 적용'
 
   /* ── 장면 카드: 검은 화면에 글자 (서서히 나타나고 사라짐) — lines: [[글자, 종류 'k' 작은 위 · 'b' 큰 제목 · 's' 아래]] ── */
@@ -28,7 +28,7 @@
       const done = r => { if (fin) return; fin = 1; if (cardF === done) cardF = null; c.classList.remove('in'); try { o.out && o.out(r); } catch (e) { G.err('[tkw] card out ' + (e.stack || e)); } setTimeout(() => { if (!c.classList.contains('in')) c.className = ''; T.busy = Math.max(0, T.busy - 1); res(r); }, 650); };
       if (o.buttons) { c.querySelectorAll('nav button').forEach(b => b.onclick = () => done(+b.dataset.i)); fi = 0; focus(c.querySelectorAll('nav button')); try { document.pointerLockElement && document.exitPointerLock(); } catch (e) { } }
       else setTimeout(() => done(-1), (hold + .7) * 1000);
-      if (o.mid) mt = setTimeout(o.mid, 700); // 완전히 까매진 뒤 (장면 바꾸기) · o.out(r) = 걷히기 시작할 때 (다음 장면 시작)
+      if (o.mid) mt = setTimeout(() => { o.mid(); if (G.warmAsync) G.warmAsync(); }, 700); // 완전히 까매진 뒤 (장면 바꾸기) · o.out(r) = 걷히기 시작할 때 (다음 장면 시작) · 엔진 3: 카드 뒤에서 새 장면의 셰이더를 미리 컴파일 (G.warmAsync)
       done.mt = () => clearTimeout(mt); cardF = done;
     });
   }
@@ -416,6 +416,7 @@ html.touch #tkm button{min-height:44px}html.touch #ov.tkh .k{display:none}html.t
     update(dt) {
       if (ui.upd) { const h = !(updR && home && !T.on && !T.cr && !(G.tkwNet && G.tkwNet.inRoom)); if (ui.upd.hidden !== h) ui.upd.hidden = h; } // '지금 적용' 은 홈에서만 보임 (바뀔 때만 씀)
       if (G.tkwMap) { const A = AIR(); if (home || T.cr) { homeCam(dt); G.tkwMap.night(); } else if (A && A.on || T.seg !== 'base') G.tkwMap.on = false; } // 하늘 구간 · 구간 사이 카드: 기지 지도 끔
+      if (G.post && G.post.dof) { const d = home && !T.cr ? 1 : 0; if (d !== dofW) { dofW = d; G.post.dof(!!d, 66); } } // 엔진 3: 홈 화면 = 배경 흐림 (t ≥ 6 · 카메라 → 기지 가운데 ≈ 66 m) · 바뀔 때만
       if (G.sfx.listener) G.sfx.listener(G.cam.pos, V3.norm(V3.sub(G.cam.target, G.cam.pos)));
     },
   }, 'story');

@@ -51,7 +51,8 @@
   const RD0 = () => UNITS.map(() => 0); // 무전 상태 (0 안 부름 · 1 부르는 중 · 2 응답)
   const B = G.tkwBase = { on: false, EZ };
   const S = B.S = { phase: '', t: 0, intel: [], alarm: 0, at: 0, hp: 100, hurtT: -9, dead: 0, radio: RD0(), rc: -1, rt: 0, sgo: 'office', cp: null, shots: 0, kills: 0, seen: 0, lkp: null, flash: 0 };
-  const me = { p: [0, 0, 0], yaw: 0, pit: 0, cr: 0, mv: 0, run: 0, j: {}, bob: 0, bobA: 0, sw: [0, 0], lt: -9 };
+  const me = { p: [0, 0, 0], yaw: 0, pit: 0, cr: 0, mv: 0, run: 0, j: {}, bob: 0, bobA: 0, sw: [0, 0], lt: -9, sl: 0, slc: 0, sj: null, slk: 0, slR: 0, ck0: 0 }; // G1 슬라이딩: sl 경과 초 (0 = 아님) · slc 다시 쓰기까지 · sj 슬라이드 점프 속도 · slk 점프 뒤 C 뗄 때까지 서기 · slR 카메라 롤
+  const SL = { t: .75, k: 1.25, cd: .6, j: 1.1, roll: .07 }; // G1 슬라이딩: 시간 · 시작 속도 (× 달리기) · 다시 쓰기까지 · 슬라이드 점프 상한 (× 달리기) · 카메라 롤 rad (mod_fps 와 같은 값)
   let O = {}, E = [], AMB = [], SEON = null, ESC = [], HE = null, mouse = { dx: 0, dy: 0 }, kp = {}, ui = {}, near = null, T0 = 0;
   let NT = null, PLc = null, PLf = -1; // NT: 멀티플레이 {role, pid, slot, late} (null = 혼자) · PLc: 이 프레임의 사람 목록 (방장)
   const DA = [], DJ = {}; // DA: 날아가는 · 박힌 주사기 {p, v, d 난 거리, by 던진 사람, own 1 = 판정함 (혼자 · 방장) / 0 = 모습만, rest, t, prop} · DJ: 방장이 받는 손님 던지기 양동이 {c 남은 개수, t 실제 시각 초} (사람마다)
@@ -119,7 +120,7 @@ html.touch #tbr small{display:none}html.touch #tbh{left:calc(72px + var(--sl));b
     clearPeople();
     Object.assign(S, { phase: cp.phase, t: 0, intel: cp.intel.slice(), alarm: 0, at: 0, hp: 100, hurtT: -9, dead: 0, radio: RD0(), rc: -1, rt: 0, sgo: cp.sgo, sgoT: cp.intel.length ? 0 : null, seen: 0, lkp: null, flash: 0, sus: 0, rd: 0, fk: 0, dnT: 0, dnk: 0 }); // sgoT: 정보를 가진 체크포인트면 새 시계로 곧 출발 · fk 실패 카드 보냄 · dnT/dnk 호출 완료 시각 · 보냄
     M.items.forEach(it => { it.got = S.intel.includes(it.k); M.items_on[it.k] = it.got ? 0 : 1; });
-    Object.assign(me, { p: cp.p.slice(), yaw: cp.yaw, pit: -.05, cr: 0, mv: 0, run: 0, j: {}, lt: -9 });
+    Object.assign(me, { p: cp.p.slice(), yaw: cp.yaw, pit: -.05, cr: 0, mv: 0, run: 0, j: {}, lt: -9, sl: 0, slc: 0, sj: null, slk: 0, slR: 0 });
     if (NT) { Object.assign(S, { xk: 0, xn: 0, gnT: -99, fT: 0, lsT: -9, msh: {} }); if (!(NT.late && nearMate())) me.p = slotP(cp, NT.slot | 0); NT.late = false; TN().up(); TN().inv(3); } // 멀티플레이: 내 자리 (늦게 오면 친구 곁) · 무적 3초
     M.collide(me.p, .3);
     for (const [kind, seed, gun, mode, a, yaw] of SQUAD) spawn(kind, seed, gun, mode, a, yaw);
@@ -364,19 +365,30 @@ html.touch #tbr small{display:none}html.touch #tbh{left:calc(72px + var(--sl));b
     const f = live ? (K.KeyW ? 1 : 0) - (K.KeyS ? 1 : 0) : 0, s = live ? (K.KeyD ? 1 : 0) - (K.KeyA ? 1 : 0) : 0, crk = live && (K.KeyC || K.ControlLeft);
     const ms = .0022 * (V.sens || 1); if (live) { me.yaw -= mouse.dx * ms; me.pit = cl(me.pit - mouse.dy * ms, -1.35, 1.35); }
     me.sw = [cl(me.sw[0] * .85 - mouse.dx * .0015, -.12, .12), cl(me.sw[1] * .85 + mouse.dy * .0015, -.12, .12)]; mouse.dx = mouse.dy = 0;
-    me.cr += ((crk ? 1 : 0) - me.cr) * min(1, dt * 10);
-    const run = live && (K.ShiftLeft || K.ShiftRight) && f > 0 && !(a && a.inp.ads) && me.cr < .3;
-    const spd = (run ? 5.4 : 3 * (1 - me.cr * .45) * (1 - (V.ads || 0) * .35)) * (V.mv || 1), fx = sin(me.yaw), fz = cos(me.yaw);
-    const mx = fx * f - fz * s, mz = fz * f + fx * s, ml = hypot(mx, mz), ox = me.p[0], oz = me.p[2];
-    if (ml > 0) { me.p[0] += mx / ml * spd * dt; me.p[2] += mz / ml * spd * dt; MP().collide(me.p, .3); }
+    const cp = !!crk && !me.ck0; me.ck0 = !!crk; if (!crk) me.slk = 0; me.slc = max(0, (me.slc || 0) - dt); // G1 슬라이딩: C · Ctrl 새로 누름
+    const fx = sin(me.yaw), fz = cos(me.yaw), mx = fx * f - fz * s, mz = fz * f + fx * s, ml = hypot(mx, mz), ox = me.p[0], oz = me.p[2], air = me.j.y > 0 || !!me.j.v;
+    if (cp && me.run && !me.sl && me.slc <= 0 && !air && !S.dead && !V.nosprint && !(V.scope && a && a.inp.ads) && ml > 0) { me.sl = 1e-6; me.slD = [mx / ml, mz / ml]; me.slV = 5.4 * SL.k * (V.mv || 1); me.slB = 0; G.sfx && G.sfx.play('splash', { gain: .35, rate: .5 }); } // 달리다가 C → 슬라이딩
+    me.cr += ((crk && !me.slk || me.sl ? 1 : 0) - me.cr) * min(1, dt * 10);
+    const run = live && (K.ShiftLeft || K.ShiftRight) && f > 0 && !(a && a.inp.ads) && me.cr < .3 && !me.sl;
+    const spd = (run ? 5.4 : 3 * (1 - me.cr * .45) * (1 - (V.ads || 0) * .35)) * (V.mv || 1), vc = 3 * .55 * (V.mv || 1), slv = () => vc + (me.slV - vc) * (1 - min(1, me.sl / SL.t));
+    if (me.sj && !air) me.sj = null;
+    if (me.sl) { // 슬라이딩 SL.t 초: 달리기 × SL.k → 앉아 걷기 속도로 · 방향은 시작할 때 그대로 · 벽에 막히면 멈춤 (충돌 · 땅 높이는 원래 코드)
+      const v = slv(), dx = me.slD[0] * v * dt, dz = me.slD[1] * v * dt; me.p[0] += dx; me.p[2] += dz; MP().collide(me.p, .3);
+      me.slB = hypot(me.p[0] - ox, me.p[2] - oz) < hypot(dx, dz) * .3 ? me.slB + 1 : 0; me.sl += dt;
+      if (me.sl >= SL.t || me.slB > 1 || !live || S.dead) { me.sl = 0; me.slc = SL.cd; }
+    } else if (me.sj) { me.p[0] += me.sj[0] * dt; me.p[2] += me.sj[1] * dt; MP().collide(me.p, .3); } // 슬라이드 점프: 공중에서는 그 속도 그대로
+    else if (ml > 0) { me.p[0] += mx / ml * spd * dt; me.p[2] += mz / ml * spd * dt; MP().collide(me.p, .3); }
     me.mv = hypot(me.p[0] - ox, me.p[2] - oz) / max(dt, 1e-4); me.run = run ? 1 : 0;
-    const jy = PP().hop(me.j, dt, live && !crk && me.cr < .3, () => 1.2, () => { me.lt = S.t; });
-    me.bob += me.mv * dt * (run ? 1.5 : 1.9); me.bobA += ((me.mv > .3 ? min(1, me.mv / 4) : 0) - me.bobA) * min(1, dt * 8);
+    const jy = PP().hop(me.j, dt, live && (!crk && me.cr < .3 || me.sl > 0), () => 1.2, () => { me.lt = S.t; });
+    if (me.sl && !air && me.j.y > 0) { const v = min(5.4 * SL.j * (V.mv || 1), slv()); me.sj = [me.slD[0] * v, me.slD[1] * v]; me.sl = 0; me.slc = SL.cd; me.slk = 1; } // 슬라이딩 중 점프: 속도를 이어 감 (상한) · C 를 뗄 때까지 일어섬
+    me.bob += me.mv * dt * (run ? 1.5 : 1.9); me.bobA += ((me.mv > .3 && !me.sl ? min(1, me.mv / 4) : 0) - me.bobA) * min(1, dt * 8);
+    me.slR += ((me.sl ? SL.roll : 0) - me.slR) * min(1, dt * 8); const rl = me.slR + (V.roll || 0); // 슬라이딩 카메라 롤 · 반동 화면 롤 (mod_arms view.roll)
     // 카메라
     const dk = S.dead ? min(1, (S.t - S.dead) / 1.1) : 0, eh = 1.62 - .62 * me.cr - 1.1 * dk * dk + jy, b = me.bobA * (1 - (V.ads || 0) * .8);
     const eye = [me.p[0] + cos(me.yaw) * sin(me.bob) * .025 * b, me.p[1] + eh + abs(cos(me.bob)) * .04 * b, me.p[2] - sin(me.yaw) * sin(me.bob) * .025 * b];
     const d = fwd(me.yaw + dk * .5, (me.pit + (V.kick || 0)) * (1 - dk) + dk * .25);
-    const c = G.cam; c.pos = eye; c.target = V3.add(eye, d); c.up = dk ? V3.norm([cos(me.yaw) * dk * .9, 1, -sin(me.yaw) * dk * .9]) : [0, 1, 0]; c.near = .08; c.fov = (1.13 + (run ? .06 : 0)) * (V.fovK || 1);
+    if (V.push) for (let i = 0; i < 3; i++) eye[i] -= d[i] * V.push; // RPG 후폭풍 (TKW 에는 없음 — 같은 코드)
+    const c = G.cam; c.pos = eye; c.target = V3.add(eye, d); c.up = dk || rl ? V3.norm([cos(me.yaw) * (dk * .9 + rl), 1, -sin(me.yaw) * (dk * .9 + rl)]) : [0, 1, 0]; c.near = .08; c.fov = (1.13 + (run ? .06 : 0)) * (V.fovK || 1);
     G.shadowFocus = me.p.slice(); G.shadowRange = 60;
     const F = PP().fp; F.bob = me.bob; F.sway = me.sw; if (S.phase !== 'radio') F.on = S.dead || V.hide ? 0 : 1;
   }
@@ -672,7 +684,7 @@ html.touch #tbr small{display:none}html.touch #tbh{left:calc(72px + var(--sl));b
     self(r) { // 내 기록: f 1 쓰러짐 · 4 쏨 · 8 겨눔 · 16 달림 · 64 구간 안 · 128 앉음 / x = [체력, 손 (0 K5 권총 · 1 주먹 · 2 주사기 · 3 무전기 · 4 없음 · 5 K2 소총), 쏜 수, 뜀, 0, 0]
       const a = AR(), jy = me.j && me.j.y > 0 ? me.j.y : 0;
       r.p[0] = me.p[0]; r.p[1] = me.p[1] + jy; r.p[2] = me.p[2]; r.yaw = me.yaw; r.pit = me.pit;
-      r.f = (S.dead ? 1 : 0) | (S.t - S.lsT < .25 ? 4 : 0) | (a && a.inp && a.inp.ads ? 8 : 0) | (me.run ? 16 : 0) | 64 | (me.cr > .5 ? 128 : 0);
+      r.f = (S.dead ? 1 : 0) | (S.t - S.lsT < .25 ? 4 : 0) | (a && a.inp && a.inp.ads ? 8 : 0) | (me.run || me.sl ? 16 : 0) | 64 | (me.cr > .5 ? 128 : 0); // 슬라이딩 = 달림 16 + 앉음 128 (평소에는 함께 켜지지 않음 · 예전 친구는 앉음으로 봄)
       r.x[0] = Math.round(S.hp); r.x[1] = gunX(); r.x[2] = S.shots & 255; r.x[3] = jy > 0 ? 1 : 0; r.x[4] = r.x[5] = 0; r.sh = S.shots & 0xffff;
     },
     enc(v, o) { // 방장: 사진 (§5.5)

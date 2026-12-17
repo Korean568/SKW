@@ -13,6 +13,7 @@
       t.wrapS = t.wrapT = T3.RepeatWrapping; t.magFilter = T3.LinearFilter; t.minFilter = T3.LinearMipmapLinearFilter; t.generateMipmaps = true; t.colorSpace = T3.NoColorSpace; t.name = 'pmat3.ph'; t.needsUpdate = true; return t; };
     const hsh = (x, y) => { let h = (x * 374761393 + y * 668265263) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return (h ^ (h >>> 16)) & 255; }; // integer hash (no Math.random)
     const NT = texture(ptex(64, (d, o, x, y) => { d[o] = d[o + 1] = d[o + 2] = 128; d[o + 3] = hsh(x, y); })), WT = texture(ptex(4, (d, o) => { d[o] = d[o + 1] = 128; d[o + 2] = 255; d[o + 3] = 128; })); // noise: A white (n3) · R/G fBm · B Worley — weave: RGB normal · A thread height
+    const PX = texture(ptex(4, (d, o) => { d[o] = d[o + 1] = d[o + 2] = d[o + 3] = 0; })), PON = uniform(0); // 808 unit patch (TKW: tex/tkw/patch_808, the owner's wolf logo) · placeholder + switch until the asset lands (same shader, no recompile)
     const NI = uniform(1 / 64); // 1 / noise texture size (n3 cell = 1 texel, like the old 256² noiseTex)
     const U = G.U || {}, UT = U.tier || uniform(4), UL = U.level || uniform(1), UIN = U.indoor || uniform(0), USD = U.sunDir || uniform(new T3.Vector3(0, 1, 0)), USC = U.sunCol || uniform(new T3.Vector3(1, 1, 1)); // core3 shared uniforms (fallbacks for logic-only / Node runs)
     const I4 = new T3.Matrix4(), ou = k => uniform(new T3.Matrix4()).onObjectUpdate(({ object }) => object.userData && object.userData[k] || I4); // per-object rows of PAL (mod_people userData)
@@ -47,7 +48,7 @@
       const hw = select(dq.greaterThan(0), cameraPosition.add(rd.mul(bq.negate().sub(sqrt(dq.max(0))))), cw.add(normalize(oc.add(rd.mul(bq.negate()))).mul(r))), nw = normalize(hw.sub(cw));
       return { XE, q, sq, ex, e2, ey, lo2, up, sx, nw, M0, M1, M2 }; };
     N = { S, Fn, If, float, vec2, vec3, vec4, mix, select, max, min, abs, sign, fract, floor, sin, cos, exp, pow, sqrt, length, normalize, dot, cross, atan, step, fwidth, positionWorld, positionViewDirection, normalView, normalWorld, cameraPosition, cameraViewMatrix, transformDirection, Discard,
-      NT, WT, NI, UT, UL, UIN, USD, USC, UX, UY, UH, UN, MID, TOR, BP, C, V3, ss, gs, f1, n3, chain, hgt, bump, scf, vc, eye };
+      NT, WT, NI, PX, PON, UT, UL, UIN, USD, USC, UX, UY, UH, UN, MID, TOR, BP, C, V3, ss, gs, f1, n3, chain, hgt, bump, scf, vc, eye };
     P3.tex = { noise: NT, weave: WT, ni: NI };
     return N;
   };
@@ -55,7 +56,7 @@
   const vars = () => { const { float, vec3 } = N; return { al: vec3(.03).toVar('pmAl'), gl: float(.5).toVar('pmGl'), tc: vec3(0).toVar('pmTc'), ao: float(1).toVar('pmAo'), cf: float(0).toVar('pmCf'), mt: float(0).toVar('pmMt'), cc: float(0).toVar('pmCc'), ccr: float(.3).toVar('pmCcr'), tk: vec3(0).toVar('pmTk'), sh: vec3(0).toVar('pmSh') }; }; // material outputs: written once at the end of the colour Fn (top level), read by the other slots
   const shade = (kd, fp, nv3, V) => { // colour Fn: the old fs switch on the material id. kd = JS kind number (0–7) or 'prop' (weapons). fp = viewmodel. nv3 = new path (clearcoat / sheen / SSS values)
     const { Fn, If, float, vec2, vec3, vec4, mix, select, max, min, abs, fract, floor, sin, cos, sqrt, pow, atan, cross, length, normalize, dot, step, fwidth, positionWorld, normalWorld, cameraPosition, Discard,
-      UT, UL, UIN, USD, USC, UX, UY, UH, MID, TOR, BP, V3, ss, gs, f1, n3, chain, hgt, scf, vc, eye } = N, pr = kd === 'prop';
+      UT, UL, UIN, USD, USC, UX, UY, UH, MID, TOR, BP, V3, ss, gs, f1, n3, chain, hgt, scf, vc, eye, PX, PON } = N, pr = kd === 'prop';
     return Fn(() => {
       const m = MID, b = BP, h = b.sub(V3(0, YC, .012)), ax = abs(h.x), X = UX, Y = UY, X0 = X.element(0), X1 = X.element(1), X2 = X.element(2), X3 = X.element(3), Y1 = Y.element(1), Y2 = Y.element(2), sd = X0.y, fe = X3.x, qt = UT;
       const Nw = normalWorld.toVar('pmN'), E = normalize(cameraPosition.sub(positionWorld)), px = length(fwidth(b)).toVar('pmPx'), tor = TOR; // normal first (top level: its derivatives / implicit-LOD samples stay in uniform control flow) · tor = part bit 8192 (torso, max bone ≤ 4)
@@ -156,9 +157,10 @@
             chain().on(vr.greaterThan(.5).and(vr.lessThan(2.5)), () => { al.assign(select(jk, V3(.026, .034, .056), V3(.03, .031, .036))); gl.assign(.2); cf.assign(.6); If(jk.and(b.y.greaterThan(1.44)).and(b.z.greaterThan(.02)), () => { al.assign(V3(.02, .022, .03)); }); })
               .on(up, () => { If(b.y.greaterThan(1.385).and(abs(abs(b.x).sub(.088)).lessThan(.03)), () => { al.assign(V3(.03, .031, .034)); gl.assign(.36); cf.assign(.5); });
                 const u = vec2(b.z, b.y.sub(1.3));
-                If(abs(b.x).greaterThan(.2).and(abs(u.x).lessThan(.026)).and(abs(u.y).lessThan(float(.02).sub(u.y.negate().sub(.008).max(0).mul(.8).mul(step(0, b.x))))), () => { al.assign(V3(.075, .076, .078)); cf.assign(.4);
+                If(abs(b.x).greaterThan(.2).and(b.x.greaterThan(0).or(PON.lessThan(.5))).and(abs(u.x).lessThan(.026)).and(abs(u.y).lessThan(float(.02).sub(u.y.negate().sub(.008).max(0).mul(.8).mul(step(0, b.x))))), () => { al.assign(V3(.075, .076, .078)); cf.assign(.4);
                   If(b.x.lessThan(0), () => { If(length(u).lessThan(.0075), () => { al.assign(select(u.y.add(u.x.mul(.6)).greaterThan(0), V3(.15), V3(.03))); }); If(abs(abs(u.x).sub(.017)).lessThan(.004).and(abs(abs(u.y).sub(.011)).lessThan(.004)).and(fract(b.y.mul(500)).greaterThan(.4)), () => { al.assign(V3(.02)); }); })
                     .Else(() => { If(abs(u.x).lessThan(.003).and(abs(u.y).lessThan(.015)).or(abs(u.y.sub(.006)).lessThan(.003).and(abs(u.x).lessThan(float(.014).sub(abs(u.y.sub(.006)))))), () => { al.assign(V3(.17, .17, .16)); }); }); });
+                If(PON.greaterThan(.5).and(b.x.lessThan(-.2)).and(length(u).lessThan(.03)), () => { const pt = PX.sample(vec2(u.x.div(.06).add(.5), u.y.div(-.06).add(.5))); al.assign(mix(V3(.036, .037, .04), pt.rgb.mul(pt.rgb).mul(.55), pt.a)); gl.assign(.42); cf.assign(.3); }); // 808 wolf patch (left upper arm, 6 cm, subdued: the logo's greys darkened onto the suit · sewn edge = the logo's own ring)
                 If(vr.greaterThan(2.5).and(tor.not()).and(b.x.greaterThan(0)).and(abs(b.y.sub(1.225)).lessThan(.022)), () => { al.assign(V3(.46, .46, .43)); gl.assign(.12); cf.assign(.7); }); });
           } else if (kd < 2.5) { al.assign(V3(.125, .12, .068)); // nk KPA khaki: leather belt, cross strap, pouches, brass buckle, red collar tabs · cap red band + black visor
             chain().on(up, () => { const bt = step(abs(b.y.sub(1.045)), .024).mul(f1(tor)), st = step(abs(b.x.mul(.8).add(b.y.sub(1.25).mul(.6)).sub(.02)), .016).mul(step(1.07, b.y)).mul(step(b.y, 1.44)).mul(f1(tor)), lt = max(bt, st);
@@ -303,5 +305,6 @@
     G.pool.tex('weave', n).then(t => { if (t && N && g === sg) N.WT.value = t; }).catch(() => { }); };
   const pvx = () => { // WebGL2: flat varyings (mid, part) take the FIRST vertex like WebGPU (GL default = last) — where a loft changes mid between rings the band triangles have mixed mids, so the GL default striped necks / hems with the neighbour's material
     const be = G.R && G.R.backend, gl = be && be.isWebGLBackend && be.gl; if (!gl) return; const x = gl.getExtension('WEBGL_provoking_vertex'); P3.pv = x ? 1 : 0; if (x) x.provokingVertexWEBGL(x.FIRST_VERTEX_CONVENTION_WEBGL); };
-  if (G.register) G.register('pmat3', { init() { if (T3 && G.scene) { kit(); pvx(); swap(G.Q); } }, onQuality(Q) { pvx(); swap(Q); } }, 'story');
+  const patch = () => { if (!N || !G.assets || !G.assets.has('tkw/patch_808')) return; G.assets.load(['tkw/patch_808']).then(([t]) => { if (!t || !t.isTexture || !N) return; t.colorSpace = T3.NoColorSpace; t.generateMipmaps = true; t.minFilter = T3.LinearMipmapLinearFilter; t.needsUpdate = true; N.PX.value = t; N.PON.value = 1; }).catch(() => { }); }; // TKW only (the texture ships in the tkw build); SKW keeps the drawn patch
+  if (G.register) G.register('pmat3', { init() { if (T3 && G.scene) { kit(); pvx(); swap(G.Q); patch(); } }, onQuality(Q) { pvx(); swap(Q); } }, 'story');
 }

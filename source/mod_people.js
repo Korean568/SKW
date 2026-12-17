@@ -153,8 +153,8 @@
  };
  const T3=typeof THREE3!=='undefined'?THREE3:null; // 엔진 3 렌더 (three r187 IIFE 전역 THREE3 · P10a) — 없으면 CPU 절반만 (Node 시험 · 렌더러 없는 실행)
  const MORPH=['faceW','mouthW','smile','jaw','female','bulk','quilt','curl1','curl2','curl3','curlF1','curlF2','curlF3','capM','capF','breech','breechF','flare','flareF','neck','neckF','bulkC1','bulkC2','bulkC3','bulkCF1','bulkCF2','bulkCF3'],NM=MORPH.length,CK=[.2,.6,1]; // 모프 타깃 (상대값 · 가중 1 에서 예전 WGSL wp() 공식) · CK = 손가락 말기 키 (기본 .2 · 스토리 5 결말 .6 · 총 1, 사이는 선형)
- const PART={plate:1,skirt:2,bun:4,holster:8,rocket:16,dot:64,hc:128,steel:256,cap:512,hair:1024,ears:2048,head:4096,torso:8192,legs:16384}; // 정점 부품 비트 (1–64 = 예전 pm 비트) · 정점은 (part & ~mask) == 0 일 때만 그림
- const pbit=(m,mx)=>(m===5?1:m===15?2:m===14?4:m===16?8:m===26||m===34?16:m===38||m===39?64:m>5.5&&m<9.5?64<<(m-5):0)|(abs(m-.125)<.06?2048:0)|(m<.5?4096:0)|(mx<4.5?8192:mx>10.5&&mx<16.5?16384:0); // m 재질 · mx 바인드 최대 뼈 (원래 2가중치)
+ const PART={plate:1,skirt:2,bun:4,holster:8,rocket:16,dot:64,hc:128,steel:256,cap:512,hair:1024,ears:2048,head:4096,torso:8192,legs:16384,knee:32768}; // 정점 부품 비트 (1–64 = 예전 pm 비트) · 정점은 (part & ~mask) == 0 일 때만 그림
+ const pbit=(m,mx)=>(m===5?(mx>10.5&&mx<16.5?32768:1):m===15?2:m===14?4:m===16?8:m===26||m===34?16:m===38||m===39?64:m>5.5&&m<9.5?64<<(m-5):0)|(abs(m-.125)<.06?2048:0)|(m<.5?4096:0)|(mx<4.5?8192:mx>10.5&&mx<16.5?16384:0); // m 재질 · mx 바인드 최대 뼈 (원래 2가중치)
  const wpj=(o,A,i,Q)=>{ // 예전 WGSL wp() 의 바인드 공간 변형 JS 이식 (gx · 보임 · 스키닝 제외): A[i..i+9] = 위치 · 누적 법선 · 뼈 A · B · 가중 B · 재질. Q = {k 종류 · f 여성 · w 얼굴 폭 · mw 입 너비 · sm 미소 · ja 턱 · b 체격 · c 손가락 · x 1인칭}
   let x=A[i],y=A[i+1],z=A[i+2];const m=A[i+9],mx=Math.max(A[i+6],A[i+7]),kd=Q.k;
   if(Q.x>1.5&&m<2.5&&y>1.47&&mx<4.5){x*=.6;y=1.47;z*=.6;} // 1인칭 몸통: 목을 깃 높이로
@@ -198,7 +198,7 @@
  };
  const msk=s=>{ // 칸 s 의 보임 비트 (예전 WGSL hd 판정과 같음): pm 비트 · 머리쓰개 hg (1인칭 몸통이면 없음) · 귀 (여성 · 머릿수건이면 없음) · 1인칭 (몸통 깃발이면 머리 · 다리 없음, 아니면 몸통 · 머리 · 다리 없음)
   const x=(s*NB+18)*16,hg=Math.round(PAL[x+3]),fp=PAL[x+8],fb=fp>1.5;let k=30720|PAL[x+13]&127;
-  if(!fb&&hg>5&&hg<10)k|=64<<(hg-5);if(PAL[x+12]>.5||PAL[x+14]>.5)k&=~2048;if(fp>.5)k&=fb?~20480:~24576;return k;
+  if(!fb&&hg>5&&hg<10)k|=64<<(hg-5);if(PAL[x+12]>.5||PAL[x+14]>.5)k&=~2048;if(fp>.5)k&=fb?~20480:~24576;if(k&1)k|=32768;return k;
  };
  const smw=(i0,n,t0,t1,lam,SI,SW,o)=>{ // 정점 i0.. (n 개, V) · 면 I[t0..t1) → 4가중치 (원래 높이 2가중치에 Laplacian 1회: w' = (1−λ)w + λ·이웃 평균, 큰 4개 · 합 1; 치마 15 는 그대로 — 가운데 정점이 한쪽 다리로 끌림) → SI · SW [o*4..]
   const W=new Float32Array(n*18),S=new Float32Array(n*18),C=new Float32Array(n),q=[];
@@ -333,6 +333,11 @@
     S3(a,12,L(.05,.3,ka),y,(fw>0?.3:.1)*ka);S3(a,15,-L(.05,.26,ka),y,(fw>0?.2:-.08)*ka);
     S3(a,18,.16,0,-fw*.42*k);S3(a,21,-.13,0,-fw*.4*k);S3(a,24,.6,-.05,.7);
    }
+  }else if(ps==='slide'){ // G1 슬라이딩: 골반을 낮춰 뒤로 젖히고 왼발은 앞으로 뻗고 오른발은 접어 밑에 · 왼손은 바닥 짚음 · 오른손 총은 앞으로 (낮게)
+   const j=.01*sin(t*31+sd*9);
+   S3(a,0,0,.32+j*.3,-.08);a[3]=-.5;a[5]=.06;a[6]=.3;a[9]=.22;a[27]=0;a[28]=.45;
+   S3(a,18,.12,.03,.72);S3(a,21,-.15,0,.18);S3(a,12,.3,-.52,-.12);
+   if(g&&!rd&&!kn){S3(a,15,-.06,-.2,.32);S3(a,24,.05,.12,1);}else S3(a,15,-.12,-.4,.15);
   }
   const am=ps==='aim'||ps==='fire'||ps==='crouch';
   if(am){
@@ -404,8 +409,9 @@
   let A=f.ads;if(F.scope&&M&&M.pt.mount)A=[A[0],.147-(M.pt.mount[1]-.02),A[2]]; // T 조준경: 조준경 중심 = mount.y − .02 (가운데 정렬은 mod_guns fp.ads 주석)
   a.fill(0);a[1]=-.63;a[2]=.12;
   const jx=hp&&F.fire?(Math.random()-.5)*.008:0,jy=hp&&F.fire?(Math.random()-.5)*.008:0;
-  S3(a,15,L(f.hip[0],A[0],ad)+(cos(bb*.5)-1)*.004+.03*rl,L(f.hip[1],A[1],ad)+sin(bb)*.006-.07*rl+.01*kk-(sh?.08*rl:0),L(f.hip[2],A[2],ad)-.045*kk);
-  S3(a,24,sw[0]*.4+.22*rl*!sh+d[0]*(1-ad)+jx,sw[1]*.4+.05*kk+.3*rl*!sh+d[1]*(1-ad)-.35*lw-(sh?.25*rl:0)+jy,1);a[27]=1-rl*!sh;S3(a,12,-.2,-.2,.3);
+  const rk=F.rk,ky=rk?rk.z*.3+rk.p*.06:.01*kk,kz=rk?rk.z:.045*kk,kp=rk?rk.p:.05*kk,kx=rk?rk.y*.04:0; // G1 반동 스프링 (mod_arms view.rk: 뒤로 z · 들림 p · 좌우 y · 롤 r) — 없으면 예전 kick
+  S3(a,15,L(f.hip[0],A[0],ad)+(cos(bb*.5)-1)*.004+.03*rl+kx,L(f.hip[1],A[1],ad)+sin(bb)*.006-.07*rl+ky-(sh?.08*rl:0),L(f.hip[2],A[2],ad)-kz);
+  S3(a,24,sw[0]*.4+.22*rl*!sh+d[0]*(1-ad)+jx+(rk?rk.y:0),sw[1]*.4+kp+.3*rl*!sh+d[1]*(1-ad)-.35*lw-(sh?.25*rl:0)+jy,1);a[27]=1-rl*!sh;S3(a,12,-.2,-.2,.3);if(rk)a[43]=rk.r;
   if(F.gun==='akm'||F.gun==='ak')a[28]=.15;
   if(sh&&rl>0){a[27]=1-rl;S3(a,12,.05,-.05,.45);} // RPG 재장전: 관을 숙이고 왼손을 총구 쪽으로
   const cy=F.cyc||0;if(cy>0&&F.gun==='k14'){const w=sin(PI*ss(0,.9,cy));a[49]=w;S3(a,46,-.055,.06,.03);a[29]=.4*w;} // K14 노리쇠: 오른손이 손잡이로
@@ -597,8 +603,8 @@
  };
  const tsl=()=>{ // 위치 노드 (스키닝 · 모프 뒤): 가려진 부품 정점은 한 점으로 (part & ~mask) · 무기는 gx 움직이는 부품 (뼈 17 공간, 행렬 = PAL 17)
   if(PNH||!T3)return;const{Fn,uniform,attribute,positionLocal,normalLocal,positionPrevious,vec3,uint,select,cos,sin,sign,max,If,clamp}=T3.TSL;
-  const mu=uniform(0).onObjectUpdate(({object})=>object.userData.mask),on=uniform(0).onObjectUpdate(({object})=>object.userData.only||0),pa=attribute('part','float').toUint(),ou=on.toUint(); // on = 'only' (P10c): 0 = 모두 · 비트 1..16384 = 그 비트 가진 정점만 · 32768 = 로프트 무릎 보호대 뺌 (glb 몸 위)
-  const hid=pa.bitAnd(uint(32767).sub(mu.toUint())).notEqual(uint(0)).or(on.greaterThan(.5).and(pa.bitAnd(ou.bitAnd(uint(32767))).equal(uint(0)))).or(on.greaterThan(32767.5).and(pa.bitAnd(uint(1)).notEqual(uint(0))).and(attribute('bpos','vec3').y.lessThan(.7)));
+  const mu=uniform(0).onObjectUpdate(({object})=>object.userData.mask),on=uniform(0).onObjectUpdate(({object})=>object.userData.only||0),pa=attribute('part','float').toUint(); // on = 'only' (P10c): 0 = 모두 · 아니면 그 비트 (1..32768) 가진 정점만 (glb 몸 위 로프트 장비)
+  const hid=pa.bitAnd(uint(65535).sub(mu.toUint())).notEqual(uint(0)).or(on.greaterThan(.5).and(pa.bitAnd(on.toUint()).equal(uint(0))));
   const gu=uniform(new T3.Matrix4()).onObjectUpdate(({object})=>object.userData.gx),st=(a,b,x)=>{const t=clamp(x.sub(a).div(b-a),0,1);return t.mul(t).mul(t.mul(-2).add(3));};
   PNH=Fn(()=>select(hid,vec3(0,0,0),positionLocal))();
   PNW=Fn(B=>{const p=positionLocal,q=normalLocal,m=attribute('mid','float'),Y0=gu.element(0),Y1=gu.element(1),Y2=gu.element(2),r=p.toVar(),rn=q.toVar(); // rn = 법선도 같은 회전 (예전 gx(m, n, Y, 0): 축 이동 없이)
@@ -624,7 +630,7 @@
   m=G.pmat3&&G.pmat3.make&&G.pmat3.make(k,{fp,lod:lo})||fb3(k,fp);if(fp&&MC[k+0+lo]===m)m=m.clone();
   m.positionNode=G.people.posNode(k);if(fp){if(!m.vertexNode)m.vertexNode=fpN();m.side=T3.DoubleSide;}return MC[key]=m;
  };
- const ud=()=>({mask:32767,only:0,kd:0,X:new T3.Matrix4(),gx:new T3.Matrix4(),pal17:new T3.Matrix4(),head:new T3.Matrix4(),P:null,slot:-1}); // 사람 · 무기 메시의 userData (프레임마다 값만 바꿈)
+ const ud=()=>({mask:65535,only:0,kd:0,X:new T3.Matrix4(),gx:new T3.Matrix4(),pal17:new T3.Matrix4(),head:new T3.Matrix4(),P:null,slot:-1}); // 사람 · 무기 메시의 userData (프레임마다 값만 바꿈)
  const warm3=()=>{ // 미리 컴파일할 숨은 한 벌 (G.warm): 종류 × 1인칭 × LOD 의 재질마다 (같은 재질이면 하나) — 모프 · 스킨 · 그림자 포함
   if(!rend)return;const wg=WG.find(Boolean)||PG[2],pm=G.pmat3&&G.pmat3.make||null;
   if(pm!==PM){PM=pm;for(const k in MC)delete MC[k];for(const w of WM.values())WF.push(w);WM.clear();} // pmat3 가 사람 init 뒤에 왔거나 바뀜 → 재질을 다시 만듦 (init · setQuality 때만) · 예전 예열 메시는 새 재질로 다시 씀
@@ -740,7 +746,7 @@
   const fe=r.fe,hg=Math.round(PAL[x+3]),pm=PAL[x+13]|0,sc=PAL[x+14]>.5,lo=fa||r.d>50,c=c3pick(r.P,kd,fe,vr,sc);
   let B=null;if(K){if(vr){const v=K.v[vr];B=v?lo&&v.l1||v.l0:null;}else if(fe)B=K.f?lo&&K.f1||K.f:K.fo?lo&&K.b1||K.b:null;else if(!K.fo)B=lo&&K.b1||K.b;}
   const HH=c.hd?C3.H[c.hd]:null,Hd=HH?(fa||r.hl===0)&&HH.l1||HH.l0:null;if(!B&&!Hd)return 0;
-  if(B&&Hd){const g=k&GEAR;if(g)u.only=g|32768;else r.mesh.visible=false;}else if(B)u.only=HEADB|GEAR|32768;else u.mask=k&~HEADB; // 로프트: 장비만 · 머리 + 장비 · 몸 + 장비
+  if(B&&Hd){const g=k&GEAR;if(g)u.only=g;else r.mesh.visible=false;}else if(B)u.only=HEADB|GEAR;else u.mask=k&~HEADB; // 로프트: 장비만 · 머리 + 장비 · 몸 + 장비
   let n=0;
   if(B){const W=C3.HI;W.fill(0);W[12]=cl(PAL[x+9]/.0072,-1,1);n=c3a(q,n,B,0,sh,W);if(pm&1)n=c3a(q,n,K.kp,0,sh,W);if(pm&8){n=c3a(q,n,K.hol,0,sh,W);n=c3a(q,n,K.ep,0,sh,W);}if(pm&2)n=c3a(q,n,K.sk,0,sh,W);}
   if(Hd){const W=C3.HI,Y=o+304,gx=PAL[x+5],gy=PAL[x+6];W[0]=cl(PAL[x+7],0,1);W[1]=cl(PAL[x+4],0,1);W[2]=PAL[Y+14];W[3]=PAL[Y+10];W[4]=PAL[Y+12];W[5]=PAL[Y+13];W[6]=PAL[Y+15];W[7]=(PAL[x+10]-.96)/.09;W[8]=gx>0?gx:0;W[9]=gx<0?-gx:0;W[10]=gy>0?gy:0;W[11]=gy<0?-gy:0;W[12]=0; // 머리 모프 ← X · Y 행

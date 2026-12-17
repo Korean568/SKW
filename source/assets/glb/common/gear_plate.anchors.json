@@ -1,0 +1,10 @@
+{
+ "note": "gear on bone 2 (chest): origin = J[2] (0,1.24,0) bind pose; no gameplay sockets",
+ "nodes": [
+  "gear_plate",
+  "body",
+  "gear_plate_lod0",
+  "gear_plate_lod1"
+ ],
+ "empties": {}
+}

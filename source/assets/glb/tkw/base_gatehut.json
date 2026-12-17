@@ -1,0 +1,36 @@
+{
+ "name": "tkw/base_gatehut",
+ "games": [
+  "tkw"
+ ],
+ "sha256": "49d855a945131003996d193287cd8b453d1c65805fc1aa54224b5ca00538662c",
+ "bytes": 196608,
+ "tris": 4232,
+ "maps": 1024,
+ "res": 1024,
+ "budget": {
+  "tris": 14000,
+  "mb": 0.4
+ },
+ "empties": {
+  "pt_guard": [-2.4, 0, -0.6],
+  "pt_lamp": [0, 2.5, 0]
+ },
+ "pivots": {},
+ "nodes": [
+  "base_gatehut",
+  "body",
+  "pt_guard",
+  "pt_lamp"
+ ],
+ "bbox": {
+  "min": [-2.77, -0.00008, -2.04998],
+  "max": [2.12, 3.50008, 1.86998]
+ },
+ "src": "source/assets/blender/tkw/base_gatehut.py",
+ "tools": {
+  "blender": "4.0.2",
+  "gltf-transform": "4.5.1",
+  "skw3": 1
+ }
+}
