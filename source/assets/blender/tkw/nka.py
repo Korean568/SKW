@@ -248,6 +248,7 @@ def paint(T):
 if __name__ == '__main__':
     A = Asset('nka', emissive=True, glass=dict(tint=(.04, .05, .06), alpha=.75, rough=.04), ao_dist=.8, ao_samples=16)
     A.glass_sids = {GLASS}
+    AK.DEN_BY_SID.update({HULL: 2.2, FAIR: 1.6, BLADE: 1.4})            # hull texels first (seen from outside only)
     A.extra_tex = [(lambda T: T.base, os.path.join(LIV, 'livery_nk.webp'), 80),
                    (lambda T: paint_livery(T, 'cn')[0], os.path.join(LIV, 'livery_cn.webp'), 80)]
     A.run(build, paint)

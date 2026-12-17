@@ -143,9 +143,11 @@ def build(A):
 def digital_camo(P, cols, px=.11, seed=5):
     """PLA-style pixel camo: floored 3-D noise on a px grid -> one of 3 colours"""
     q = np.floor(P / px) * px
-    v = fbm(q, .9, 3, seed=seed) + (cellhash(P, px * 2, seed) - .5) * .12
+    v = fbm(q, 1.6, 3, seed=seed) + (cellhash(P, px * 3, seed) - .5) * .08            # pixel clusters forming 30-60 cm blobs
+    w = fbm(q + 7.3, 2.4, 2, seed=seed + 1) + (cellhash(P, px * 2, seed + 1) - .5) * .06
     out = np.tile(cols[0], (len(P), 1))
-    out[v > .52] = cols[1]; out[v < .41] = cols[2]
+    out[v > .54] = cols[1]; out[v < .42] = cols[2]
+    if len(cols) > 3: out[(w > .6) & (v > .45)] = cols[3]                              # 4th colour: brown/black-green specks
     return out
 
 
@@ -154,7 +156,7 @@ def paint(T):
     nz = fbm(P, 5, 3, seed=3)
     base = np.zeros((n, 3), np.float32); rough = np.full(n, .6, np.float32); metal = np.zeros(n, np.float32); h = np.zeros(n, np.float32)
     ext = T.m(HULL, CAB, CAN)
-    cam = digital_camo(P, [hexc('59634a'), hexc('6e7556'), hexc('434c38')], px=.055, seed=7)          # PLA Type 07 woodland digital: ~5 cm pixels, low contrast
+    cam = digital_camo(P, [hexc('5a644a'), hexc('737a58'), hexc('3c4533'), hexc('4d4535')], px=.05, seed=7)          # PLA Type 07 woodland digital: ~5 cm pixels, low contrast
     cam = cam * (1 + (fbm(P, 1.2, 3) - .5)[:, None] * .14)
     base[ext] = cam[ext]; rough[ext] = .62 + .1 * nz[ext]
     tab = [(MDARK, hexc('23261f'), .62, .1), (MBARE, hexc('b7babc'), .18, 1.0), (RUBBER, hexc('141414'), .9, 0), (HUBC, hexc('4c5640'), .5, .1),
@@ -191,7 +193,7 @@ def paint(T):
         base = mix(base, hexc('b31b17'), t * .95)
     # canister: front cover yellow ring + "DANGER" style stencil and the stencil block on the side
     cn = T.m(CANEND); front = cn & (N @ np.array([0, math.sin(EL), math.cos(EL)], np.float32) > .7)
-    base[front] = mix(base[front], hexc('c79a1a'), .85)
+    base[front] = mix(base[front], hexc('8c7a3a'), .35)                       # frangible cover: olive with a faded yellow band (no toy yellow)
     can = T.m(CAN)
     for cx in CAN_X:
         for cy in CAN_Y:

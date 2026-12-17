@@ -145,8 +145,8 @@ def paint(T):
                 rr = np.hypot(au - cu, av - cv); h += np.clip(1 - (rr / .007) ** 2, 0, 1) * .0006 * bb
     h += rivet_rows(P, N, 2, [-1.6, -1.2, -.6, .55, 1.0], ang * .45, .012, .035, .0045, T.ts) * .0005 * bb
     side = bb & (x > .25); sideR = bb & (x < -.25)
-    txt = text_mask(-z, y, 'B83-1 MOD 0', -.15, .12, .07, ts=T.ts) * side + text_mask(-z, y, 'LOT 0471', -.15, .01, .05, ts=T.ts) * side
-    txt += text_mask(z, y, 'B83-1 MOD 0', .15, .12, .07, ts=T.ts) * sideR
+    txt = text_mask(-z, y, 'NX-7 MOD 0', -.15, .12, .07, ts=T.ts) * side + text_mask(-z, y, 'LOT 0471', -.15, .01, .05, ts=T.ts) * side
+    txt += text_mask(z, y, 'NX-7 MOD 0', .15, .12, .07, ts=T.ts) * sideR
     base = mix(base, white, np.clip(txt, 0, 1) * .92)
     fin = T.m(B_FIN); base[fin] = olive * (0.85 + 0.25 * nz[fin, None]); rough[fin] = .5
     met = T.m(B_METAL); base[met] = steel * (0.7 + 0.3 * nz[met, None]); metal[met] = .9; rough[met] = .35
@@ -166,7 +166,7 @@ def paint(T):
     for s in (1, -1):
         sel = T.m(M_BODY) & (np.sign(x) == s) & (np.abs(x) > .12)
         u = -z if s > 0 else z
-        t = text_mask(u, y, 'HQ-9A', 0, .02, .08, ts=T.ts) + text_mask(u, y, '6129', s * -.9, .02, .06, ts=T.ts)
+        t = text_mask(u, y, 'FT-7A', 0, .02, .08, ts=T.ts) + text_mask(u, y, '6129', s * -.9, .02, .06, ts=T.ts)
         base = mix(base, hexc('1d1f22'), np.clip(t, 0, 1) * sel * .9)
     noz = T.m(M_NOZ); base[noz] = hexc('2c2724') * (0.8 + .3 * nz2[noz, None]); rough[noz] = .55; metal[noz] = .6
     soot = sstep(-2.0, -2.6, z) * T.m(M_BODY, M_FIN) * (.6 + .4 * nz2); base = base * (1 - .45 * soot[:, None])

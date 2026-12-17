@@ -141,5 +141,21 @@ def _empties_dir(kit):
 
 
 K.empties = _empties_dir
+
+
+def _export_nt(kit, path, skins=False, anim=False):                  # skw3.export minus TANGENT (three derives the frame; A1 cap 4.0 MB)
+    import bpy
+    for im in bpy.data.images:                                        # ORM at half res (AO / roughness / metal are low-frequency; A1 cap 4.0 MB)
+        if 'orm' in im.name.lower() and im.size[0] >= 2048:
+            im.scale(im.size[0] // 2, im.size[1] // 2)
+            if im.filepath_raw: im.save()
+    for o in kit.scene.objects: o.select_set(False)
+    bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', use_selection=False, export_apply=True, export_yup=True,
+                              export_tangents=False, export_image_format='AUTO', export_cameras=False, export_lights=False,
+                              export_extras=True, export_animations=False)
+    return path
+
+
+K.export = _export_nt
 g.finish()
 K.run(g, bake_kw=dict(edge_r=.0015, cav_d=.006, ao_d=.06, orm_soften=3))
