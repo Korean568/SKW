@@ -606,7 +606,7 @@
  const mkKit=g=>{ // A4 궁 세트 (skw/palace_set): 태그 붙은 배치 (.k) 를 노드 메시의 InstancedMesh 로 바꿈 · 인스턴스 = 배치 인스턴스 · 노드 안 상대 행렬 · 없는 노드는 절차 그대로
   if (!g||!g.scene||!R3.ready||!R3.lit) return;
   g.scene.updateMatrixWorld(true);
-  const cache=new Map(),I=new T3.Matrix4(),W=new T3.Matrix4(); let nk=0,first=null;
+  const cache=new Map(),wm=new Set(),I=new T3.Matrix4(),W=new T3.Matrix4(); let nk=0;
   for (const b of R3.batches) { const nd=b.k&&g.nodes.get(b.k); if (!nd) continue;
    I.copy(nd.matrixWorld).invert(); const ms=[]; nd.traverse(o=>{ if (o.isMesh&&o.geometry) ms.push(o); }); if (!ms.length) continue;
    const dr=R3.doors.find(d=>d.m===b.m3),src=b.m3.instanceMatrix.array;
@@ -614,9 +614,9 @@
     for (let k=0; k<b.c; k++) W.fromArray(src,k*16).multiply(rel).toArray(ia,k*16);
     m.castShadow=!!(b.fl&1)&&!o.material.transparent; m.receiveShadow=true; m.matrixAutoUpdate=false; m.name='palace.kit.'+b.k;
     if (dr) { m.instanceMatrix.setUsage(T3.DynamicDrawUsage); m.frustumCulled=false; dr.kit.push({ m,rel }); } else m.computeBoundingSphere();
-    R3.root.add(m); if (!first) first=m; }
+    R3.root.add(m); if (!wm.has(m.material)) { wm.add(m.material); G.warm(m); } }
    b.m3.visible=false; nk++; }
-  R3.kit=nk; R3.kmats=[...cache.values()]; if (first) G.warm(first);
+  R3.kit=nk; R3.kmats=[...cache.values()];// 재질마다 한 번 워밍업 (위)
  };
  G.register('palace',{
   init() {
