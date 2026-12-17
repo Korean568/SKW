@@ -1,0 +1,19 @@
+{
+ "note": "no gameplay empties; node names used by mod_tkwmap.js (P12 trees) and mod_tkwair.js (P13): pine_<a|b>_<lod0|lod1|card>, foot of trunk at the node origin, height 8.4 m at scale 1",
+ "nodes": [
+  "pine",
+  "pine_a_lod0",
+  "pine_a_lod0_mesh",
+  "pine_a_lod1",
+  "pine_a_lod1_mesh",
+  "pine_a_card",
+  "pine_a_card_mesh",
+  "pine_b_lod0",
+  "pine_b_lod0_mesh",
+  "pine_b_lod1",
+  "pine_b_lod1_mesh",
+  "pine_b_card",
+  "pine_b_card_mesh"
+ ],
+ "empties": {}
+}
