@@ -342,16 +342,16 @@
  };
 
  const T3=typeof THREE3!=='undefined'?THREE3:null,NPF=30,UB=new Float32Array(100);// ENGINE 3 (P16): the old WGSL village shader ported to TSL (same colours, noise, patterns) on three PBR lighting · build() batches → one InstancedMesh each · doors = one InstancedMesh (CPU swing matrices) · C7: tileable detail (common/*_c), pool scatter of dry grass + paddy stubble, common/pine glb for the hill pines, chimney smoke plumes, low morning mist · THREE3 absent → CPU only · puffs per chimney · uniform block (update() fills it as before)
- const R3={ ready: 0,root: null,batches: [],door: null,mats: null,banner: null,pineB: null,pineM: null,pine: null,grass: null,plume: null,assets: {},veg: -1,scat: 0,mist: 0,mistV: .0045,mistH: 7 };// engine-3 objects (made once in init, never per frame)
+ const R3={ ready: 0,root: null,batches: [],door: null,mats: null,banner: null,pineB: null,pineM: null,pine: null,grass: null,plume: null,assets: {},kit: null,kitM: [],veg: -1,scat: 0,mist: 0,mistV: .0045,mistH: 7 };// engine-3 objects (made once in init, never per frame)
  VL.r3=R3;// diagnostics / tests (read only)
  const TMEAN={ plaster: [.534,.514,.456],wood: [.169,.071,.022],dirt: [.136,.077,.035] };// linear means of the common tileables (detail = luminance / mean luminance → the old palette stays) · only 3 + noise + banner: the fragment stage has 16 sampled textures in all (CSM · cloud map · PMREM · spot shadows share them)
- const TEXN=Object.keys(TMEAN).map(k=>'common/'+k+'_c'),PINE='common/pine';
+ const TEXN=Object.keys(TMEAN).map(k=>'common/'+k+'_c'),PINE='common/pine',KIT='skw/village_house';
  let U3=null,TX=null;
  const kit3=()=>{ // materials: village (all batches + doors), grass (scatter), smoke (chimney plumes)
-  const S=T3.TSL,{ Fn,If,float,vec2,vec3,vec4,uniform,uniformArray,attribute,varying,mix,select,max,min,abs,fract,floor,sin,cos,exp,pow,sqrt,length,normalize,dot,cross,step,fwidth,round,texture,output,positionWorld,positionGeometry,positionLocal,normalGeometry,normalViewGeometry,normalWorldGeometry,positionViewDirection,cameraPosition,cameraProjectionMatrix,cameraViewMatrix,inverseSqrt }=S;
+  const S=T3.TSL,{ Fn,If,float,vec2,vec3,vec4,uniform,uniformArray,attribute,varying,mix,select,max,min,abs,fract,floor,sin,cos,exp,pow,sqrt,length,normalize,dot,cross,step,fwidth,round,texture,output,positionWorld,positionGeometry,positionLocal,normalGeometry,normalViewGeometry,normalWorldGeometry,positionViewDirection,cameraPosition,cameraProjectionMatrix,cameraViewMatrix,inverseSqrt,materialColor,materialAO,materialRoughness,materialMetalness,normalMap }=S;
   const GU=G.U,TL=G.tsl||null,UT=GU.time,USD=GU.sunDir,USC=GU.sunCol;
   const v4s=n=>uniformArray([...Array(n)].map(()=>new T3.Vector4()),'vec4');
-  const U=U3={ d: v4s(12),f: v4s(12),s: uniform(new T3.Vector4()),ch: v4s(10),cs: uniform(new T3.Vector4(0,9,1,0)),kin: uniform(.55),gf: uniform(new T3.Vector2(55,95)),env: uniform(new T3.Vector4(.75,1.04,1,.94)),kg: uniform(.82),kp: uniform(.4) };// per house: door · burn / roof fire xyz · strength / fire · time · LOW / chimney tops / smoke: on · rise · drift · - / interior light gain / grass fade (m)
+  const U=U3={ d: v4s(12),f: v4s(12),s: uniform(new T3.Vector4()),ch: v4s(10),cs: uniform(new T3.Vector4(0,9,1,0)),kin: uniform(.55),gf: uniform(new T3.Vector2(55,95)),env: uniform(new T3.Vector4(.75,1.04,1,.94)),kg: uniform(.82),kp: uniform(.4),kt: uniform(1) };// per house: door · burn / roof fire xyz · strength / fire · time · LOW / chimney tops / smoke: on · rise · drift · - / interior light gain / grass fade (m) · env grey / ground gain / puddle sky gain / kit tin toning (0 = as authored)
   const nzd=new Uint8Array(65536),r7=G.rng(7); for (let i=0; i<262144; i++) { const v=r7()*256; if (!(i&3)) nzd[i>>2]=v; }// the old core.js noiseTex (G.rng(7) R channel, 256², repeat, linear)
   const nt=new T3.DataTexture(nzd,256,256,T3.RedFormat,T3.UnsignedByteType); nt.wrapS=nt.wrapT=T3.RepeatWrapping; nt.magFilter=nt.minFilter=T3.LinearFilter; nt.generateMipmaps=false; nt.colorSpace=T3.NoColorSpace; nt.name='village.noise'; nt.needsUpdate=true;
   const NT=texture(nt),nz=p=>NT.sample(p.mul(.0039)).level(0).x;// old nz(p)
@@ -373,6 +373,28 @@
   const mR=round(varying(attribute('mat','float'),'vViMat')),cA=varying(attribute('color','vec3'),'vViCol'),tA=varying(attribute('iext','vec4'),'vViExt');
   const HS=H.map(h=>[h.c[0],h.c[2],h.cs/h.s,h.sn/h.s]);// house centre xz · cos/s · sin/s
   const fireL=(P,N)=>{ let c=vec3(0); for (let k=0; k<12; k++) { const f=U.f.element(k),v=f.xyz.sub(P),d2=dot(v,v).add(1e-3); c=c.add(f.w.mul(max(dot(N,v.mul(inverseSqrt(d2))),0).mul(.75).add(.25)).div(d2.mul(.09).add(1))); } return c.mul(vec3(1,.4,.12)).mul(step(.001,U.s.x)); };// burning roofs: orange glow
+  const inDay=(o,Nl,dr)=>{ // interior daylight through the door (dr = its swing) and the 4 windows (house space o, normal Nl) → emissive fill colour
+   const sb=skyBase(vec3(0,.35,1)),day=mix(sb,vec3(1,.8,.56).mul(dot(sb,vec3(.33))),.7).mul(1.8).add(USC.mul(.15));
+   const e=vec3(.03).add(day.mul(.09)).toVar(),dor=dr.mul(.7).add(.3);
+   for (const [O,A] of [[[.6,1.2,2.75],4.6],[[-2.8,1.45,2.7],1.4],[[2.6,1.45,2.7],1.4],[[-.2,1.5,-2.7],1.2],[[-2.75,1.5,-2.7],1.2]]) {
+    const v=vec3(...O).sub(o),d=length(v),f2=max(v.z.mul(Math.sign(O[2])).div(d),0),Ak=A===4.6?dor.mul(A):float(A);
+    e.addAssign(day.mul(Ak).mul(max(dot(Nl,v.div(d)),0).mul(.8).add(.2)).mul(f2).div(d.mul(d).mul(.7).add(.5)));
+   }
+   If(o.y.lessThan(.4),()=>{ e.addAssign(day.mul(ss(.6,.3,abs(o.x.sub(.6))).mul(ss(.6,2.3,o.z)).mul(dor).mul(1.3).add(ss(.55,.3,abs(o.x.add(2.8))).add(ss(.55,.3,abs(o.x.sub(2.6)))).mul(ss(.45,.2,abs(o.z.sub(1.55)))).mul(.45)))); });// light patches on the floor
+   return e;
+  };
+  const roofBurn=(o,burn,kf,al,em,px)=>{ // burning roof (house space o, burn 0..1, house k): a ragged front spreads from a seed per house → dark char behind it, a glowing rim on the front, glowing cracks in the fresh char that cool off, scorch ahead of it
+   const on=step(.001,burn),sd=vec2(sin(kf.mul(2.3)).mul(2.6),cos(kf.mul(1.7)).mul(1.4)),q=o.xz;
+   const d=length(q.sub(sd)).add(vn(q.mul(.7).add(kf.mul(3.1))).mul(1.6)).add(vn(q.mul(2.3)).mul(.5)),r=burn.mul(9.5).sub(.4),f=r.sub(d);// f > 0 behind the front
+   const ch=ss(-.15,.5,f).mul(on),hot=ss(3.2,0,f).max(.3).mul(ch),rim=ss(.55,0,abs(f.sub(.1))).mul(on);
+   const n1=vn(q.mul(4.3).add(kf.mul(5.3))),n2=vn(q.mul(9.1).sub(kf)),br=ss(.48,.72,vn(q.mul(1.2).add(kf.mul(2.9)))),cr=mix(float(.05),ss(.045,.0,abs(n1.sub(.5)).add(n2.sub(.5).mul(.08))),fd(.22,px)).mul(br).add(mix(float(.02),ss(.03,.0,abs(n2.sub(.5))),fd(.11,px)).mul(.4).mul(br));// thin broken cracks (only in patches) · their mean glow far away
+   const eg=max(ss(4.45,4.95,abs(o.x)),ss(2.85,3.35,abs(o.z))).max(ss(.35,0,abs(o.z)).mul(ss(3.4,3.55,o.y))).mul(ch).mul(vn(q.mul(1.7).add(UT.mul(.2))).mul(1.2).add(.1));// eaves + ridge burn longest
+   const fl=sin(UT.mul(6.3).add(q.x.mul(2.1)).add(q.y.mul(1.3)).add(kf)).mul(.22).add(sin(UT.mul(13.7).add(q.y.mul(3.1))).mul(.12)).add(.78);
+   const cc=vec3(.032,.028,.025).mul(vn(q.mul(9)).mul(.5).add(.75)),ash=ss(.62,.8,vn(q.mul(1.4).add(7))).mul(ss(2.5,6,f)).mul(.55);
+   al.mulAssign(float(1).sub(ss(1.4,0,f.negate()).mul(on).mul(.5)));// scorch ahead of the front
+   al.assign(mix(al,mix(cc,vec3(.2,.19,.18),ash),ch));
+   em.addAssign(vec3(1,.36,.07).mul(rim.mul(2.2).add(cr.mul(hot).mul(1.9)).add(eg.mul(1.4)).add(hot.mul(.08))).mul(fl).mul(on));// rim + cracks glow · faint heat in the fresh char
+  };
   const ground=(P,N,px,wt,fq)=>{ // old ground(): plaza dirt, paths, ruts, puddles, straw, gravel, frost, dry grass, paddies, hills
    const r=length(P.xz),a=nz(P.xz.mul(.011)),b=nz(P.xz.mul(.043).add(a.mul(.3))).mul(.6).add(nz(P.xz.mul(.13)).mul(.4)),c=nz(P.xz.mul(.41)).mul(.6).add(nz(P.xz.mul(1.1)).mul(.4)),e=nz(P.xz.mul(2.3)).mul(.5).add(nz(P.xz.mul(5.7)).mul(.5));
    const hf=mix(float(.5),c,fd(1,px)).mul(.6).add(mix(float(.5),e,fd(.12,px)).mul(.4)).toVar('viHf');
@@ -463,8 +485,7 @@
      const rp=sin(along.mul(82)); al.assign(mix(vec3(.36,.2,.11),vec3(.44,.43,.41),ss(.35,.65,n.add(nz(o.xz.mul(4)).mul(.25)))).mul(rp.mul(.2).mul(fd(.076,px)).add(.85))); gl.assign(.12);
      al.mulAssign(float(1).sub(ln(fract(along.div(.9)).sub(.5),.01,px.div(.9)).mul(.4)));
     });
-    const ch=ss(0,.6,burn.mul(nz(o.xz.mul(.9)).mul(.5).add(1.2)).sub(.2)); al.assign(mix(al,vec3(.025,.022,.02),ch));// charred
-    em.addAssign(vec3(1,.3,.05).mul(ss(.58,.85,nz(o.xz.mul(2.1).add(UT.mul(.4))).mul(.6).add(nz(o.xz.mul(7.3).sub(UT.mul(.9))).mul(.4)))).mul(ch).mul(sin(UT.mul(9).add(o.x.mul(3))).mul(.5).add(1)).mul(1.4).mul(burn));// glowing embers in cracks of the charred roof
+    roofBurn(o,burn,t.z,al,em,px);
    }).ElseIf(m.equal(4),()=>{ al.mulAssign(nz(o.xz.mul(1.7).add(o.y)).mul(nz(o.xy.mul(.9).add(o.z))).mul(.45).add(.7).mul(det('plaster',o.xz.add(o.yy).mul(.5),.6))); al.assign(mix(al,vec3(.26,.27,.18),ss(.65,.8,nz(o.xz.mul(2))).mul(.4)));
    }).ElseIf(m.equal(5),()=>{ // floor: yellow varnished paper + seams, glossy
     const q=o.xz.div(.9),c=fract(q.add(vec2(.5,0)));
@@ -519,13 +540,7 @@
     If(wt.greaterThan(.001),()=>{ const Rf=S.reflect(E.negate(),N),sk=skyBase(vec3(Rf.x,abs(Rf.y),Rf.z)),nv=max(dot(N,E),0); em.addAssign(mix(sk,vec3(dot(sk,vec3(.3,.5,.2))),.8).mul(.62).mul(wt).mul(pow(float(1).sub(nv),3).mul(.45).add(.45)).mul(GU.indoor.mul(-.88).add(1)).mul(U.kp)); });// puddles mirror the grey sky (old shader)
    });
    If(inn,()=>{ // interior: daylight through the door and windows (house space) — the old main light inside, now an emissive fill; ambient env light is cut by the AO
-    const Nl=select(bk,qn.negate(),qn),sb=skyBase(vec3(0,.35,1)),day=mix(sb,vec3(1,.8,.56).mul(dot(sb,vec3(.33))),.7).mul(1.8).add(USC.mul(.15));
-    const e=vec3(.03).add(day.mul(.09)).toVar('viE'),dor=Dh.x.mul(.7).add(.3);
-    for (const [O,A] of [[[.6,1.2,2.75],4.6],[[-2.8,1.45,2.7],1.4],[[2.6,1.45,2.7],1.4],[[-.2,1.5,-2.7],1.2],[[-2.75,1.5,-2.7],1.2]]) {
-     const v=vec3(...O).sub(o),d=length(v),f2=max(v.z.mul(Math.sign(O[2])).div(d),0),Ak=A===4.6?dor.mul(A):float(A);
-     e.addAssign(day.mul(Ak).mul(max(dot(Nl,v.div(d)),0).mul(.8).add(.2)).mul(f2).div(d.mul(d).mul(.7).add(.5)));
-    }
-    If(o.y.lessThan(.4),()=>{ e.addAssign(day.mul(ss(.6,.3,abs(o.x.sub(.6))).mul(ss(.6,2.3,o.z)).mul(dor).mul(1.3).add(ss(.55,.3,abs(o.x.add(2.8))).add(ss(.55,.3,abs(o.x.sub(2.6)))).mul(ss(.45,.2,abs(o.z.sub(1.55)))).mul(.45)))); });// light patches on the floor
+    const e=inDay(o,select(bk,qn.negate(),qn),Dh.x);
     em.addAssign(al.mul(e).mul(ao).mul(U.kin)); em.addAssign(al.mul(fireL(P,N)).mul(.25)); ao.mulAssign(.3);
    }).Else(()=>{ em.addAssign(al.mul(fireL(P,N))); });
    V.al.assign(al); V.gl.assign(gl); V.ao.assign(ao); V.em.assign(em);
@@ -551,19 +566,42 @@
   }
   const smoke=new T3.MeshBasicNodeMaterial(); smoke.name='village.smoke';
   smoke.blending=T3.CustomBlending; smoke.blendEquation=smoke.blendEquationAlpha=T3.AddEquation; smoke.blendSrc=smoke.blendSrcAlpha=T3.OneFactor; smoke.blendDst=smoke.blendDstAlpha=T3.OneMinusSrcAlphaFactor; smoke.premultipliedAlpha=false; smoke.transparent=true; smoke.depthWrite=false; smoke.fog=false; smoke.lights=false; smoke.side=T3.DoubleSide;
-  { const pk=attribute('pk','vec2'),k=pk.x.toInt(),j=pk.y,B=U.ch.element(k),Q=U.cs,h=h33(vec3(j,pk.x,5.3)),per=float(14),ph=fract(j.div(NPF).add(UT.div(per)).add(h.x.mul(.3).div(NPF)));
-   const y=Q.y.mul(pow(ph,.75)),wd=pow(ph,.8).mul(1.5).add(.2),dr=vec3(GU.wind.x,0,GU.wind.y).mul(y.mul(Q.z).mul(.55)),c=B.xyz.add(dr).add(vec3(h.y.sub(.5).mul(wd).mul(.7),y,h.z.sub(.5).mul(wd).mul(.7)));
-   const sz=pow(ph,.7).mul(1.4).add(.18).mul(h.y.mul(.4).add(.8)),f=normalize(cameraPosition.sub(c)),rr=normalize(cross(vec3(0,1,0),f)),up=cross(f,rr);
+  { const pk=attribute('pk','vec2'),k=pk.x.toInt(),j=pk.y,B=U.ch.element(k),Q=U.cs,h=h33(vec3(j,pk.x,5.3)),bk=U.d.element(k).y,bn=step(.02,bk).mul(step(.5,B.w)),per=mix(float(14),float(8),bn),ph=fract(j.div(NPF).add(UT.div(per)).add(h.x.mul(.3).div(NPF)));// bn: the house burns → its puffs leave the roof (fire xyz) as flames → thick dark smoke
+   const F=U.f.element(k),y=mix(Q.y,float(15),bn).mul(pow(ph,.75)),wd=pow(ph,.8).mul(1.5).add(.2).add(bn.mul(pow(float(1).sub(ph),2).mul(6))),dr=vec3(GU.wind.x,0,GU.wind.y).mul(y.mul(Q.z).mul(.55)),c=mix(B.xyz,F.xyz.add(vec3(0,-.35,0)),bn).add(dr).add(vec3(h.y.sub(.5).mul(wd).mul(.7),y,h.z.sub(.5).mul(wd).mul(.7)));
+   const sz=pow(ph,.7).mul(1.4).add(.18).mul(h.y.mul(.4).add(.8)).mul(bn.mul(1.5).add(1)),f=normalize(cameraPosition.sub(c)),rr=normalize(cross(vec3(0,1,0),f)),up=cross(f,rr);
    const q0=positionGeometry.xy,an=h.z.mul(6.28).add(UT.mul(.05).mul(h.x.sub(.5))),q=vec2(q0.x.mul(cos(an)).sub(q0.y.mul(sin(an))),q0.x.mul(sin(an)).add(q0.y.mul(cos(an))));
-   const live=B.w.greaterThan(.5).and(Q.x.greaterThan(.01)),w=c.add(rr.mul(q.x).add(up.mul(q.y)).mul(sz)),al=ss(0,.06,ph).mul(float(1).sub(ss(.35,1,ph))).mul(Q.x);
+   const live=B.w.greaterThan(.5).and(Q.x.greaterThan(.01).or(bn.greaterThan(.5))),w=c.add(rr.mul(q.x).add(up.mul(q.y)).mul(sz)),al=ss(0,.06,ph).mul(float(1).sub(ss(.35,1,ph))).mul(mix(Q.x,bk.mul(1.6).min(1),bn)),vF=varying(vec2(bn,ss(.3,.03,ph).mul(bk.mul(2).min(1)).mul(bn)),'vViPf');
    smoke.vertexNode=select(live,cameraProjectionMatrix.mul(cameraViewMatrix).mul(vec4(w,1)),vec4(0,0,2,1));// stateless puffs (instance id + time) · chimneys without a house off screen
    const vU=varying(q0,'vViPu'),vW=varying(w,'vViPw'),vB=varying(vec3(al,ph,h.x),'vViPb'),vR=varying(rr,'vViPr'),vUp=varying(up,'vViPup');
    smoke.outputNode=Fn(()=>{ const d=length(vU),n=fbm4(vU.mul(1.5).add(vB.z.mul(17))),a=ss(1,.2,d.add(n.sub(.5).mul(.9))).mul(vB.x).mul(.42).mul(step(d,1));
     const Nn=normalize(vR.mul(vU.x).add(vUp.mul(vU.y)).add(normalize(cameraPosition.sub(vW)).mul(sqrt(max(float(1).sub(d.mul(d)),0)))));
     const sh=mix(float(.55),float(.7),ss(0,.6,vB.y)).mul(n.mul(.4).add(.8)),c0=vec3(sh).mul(vec3(.92,.94,1)).mul(ambAt(Nn).mul(1.3).add(USC.mul(max(dot(Nn,USD),0).mul(.6).add(.3)).mul(.5)));
-    return vec4(fogAt(c0,vW).mul(a),a); })(); }
+    const fa=vF.y.mul(ss(1,.1,d.add(n.sub(.5).mul(.7)))),c1=mix(c0.mul(mix(float(1),float(.32),vF.x)),vec3(1,.42,.1).mul(n.mul(2.4).add(1.8)),fa);// flame core at the roof · dark smoke above
+    return vec4(fogAt(c1,vW).mul(a.add(fa.mul(.5)).min(1)),a.mul(float(1).sub(fa.mul(.6)))); })(); }
+  const kitMat=(src,kind)=>{ // skw/village_house (A4: one atlas base · normal · ORM) → house (walls · interior · door · jar = part 1/2/3 in iext.x: burn · interior daylight like the procedural) · roof (A tiles / B tin by the house's iext.y, the procedural rule; tin toned down: less saturated rust, matte, flatter corrugation from afar) · bulb
+   const m=new T3.MeshStandardNodeMaterial({ roughness: 1,metalness: 0 }); m.name='village.kit.'+kind;
+   if (TL) { m.fog=false; m.outputNode=haze; }
+   if (kind==='bulb') { m.color.setRGB(.95,.93,.85); m.roughness=.12; m.emissive.setRGB(.45,.38,.25); return m; }
+   for (const k of ['map','roughnessMap','metalnessMap','aoMap']) m[k]=src[k]||null;
+   m.color.copy(src.color); m.roughness=src.roughness; m.metalness=src.metalness; m.aoMapIntensity=src.aoMapIntensity;
+   const ex=varying(attribute('iext','vec4'),'vVkExt'),rf=kind==='roof',tin=rf?step(.45,ex.y).mul(U.kt):float(0),KV={ em: vec3(0).toVar('vkEm'),ao: float(1).toVar('vkAo') };
+   m.colorNode=Fn(()=>{
+    const o=positionGeometry,P=positionWorld,pt=round(ex.x),Dh=U.d.element(round(ex.z).toInt()),burn=select(pt.equal(1),Dh.y,float(0)),px=length(fwidth(P)).add(1e-4),N=normalWorldGeometry;
+    const al=materialColor.rgb.toVar(),em=vec3(0).toVar(),ao=materialAO.toVar();
+    if (rf) { al.mulAssign(1.2); al.assign(mix(al,mix(vec3(lum(al)),al,.7).mul(.9),tin)); roofBurn(o,burn,ex.z,al,em,px); em.addAssign(al.mul(fireL(P,N))); }// roof: a touch lighter (reads black under the grey sky) · tin: rust patches less saturated
+    else { const inn=pt.equal(1).and(abs(o.x).lessThan(HW-.07)).and(abs(o.z).lessThan(HD-.07)).and(o.y.lessThan(2.41)).and(o.y.greaterThan(.25));
+     If(inn,()=>{ em.addAssign(al.mul(inDay(o,normalGeometry,Dh.x)).mul(ao).mul(U.kin)); em.addAssign(al.mul(fireL(P,N)).mul(.25)); ao.mulAssign(.3); })
+     .Else(()=>{ al.mulAssign(float(1).sub(burn.mul(ss(1.2,2.6,o.y.add(nz(vec2(o.x.add(o.z.mul(.83)),o.y).mul(.8)).mul(.5)))).mul(.7))); em.addAssign(al.mul(fireL(P,N))); }); }
+    KV.em.assign(em); KV.ao.assign(ao);
+    return vec4(al,1);
+   })();
+   m.emissiveNode=KV.em; m.aoNode=KV.ao;
+   if (src.normalMap) m.normalNode=normalMap(texture(src.normalMap),vec2(src.normalScale.x,src.normalScale.y).mul(rf?mix(float(1),ss(70,15,length(positionWorld.sub(cameraPosition))).mul(.5).add(.1),tin):float(1)));
+   if (rf) { m.metalnessNode=materialMetalness.mul(tin.mul(-.55).add(1)); m.roughnessNode=max(materialRoughness,tin.mul(.48)); }
+   return m;
+  };
   const envOf=src=>Fn(()=>{ const c=src,g=lum(c),k=U.env.x.mul(ss(.6,1.2,GU.cloud)); return mix(c,vec3(g).mul(U.env.yzw),k); })();// overcast: the sky light turns grey (old shader: ambient mixed to its grey · warm tint); the PMREM context (uv · level) passes through to the scene's pmremTexture
-  return { main,grass,smoke,envOf };
+  return { main,grass,smoke,envOf,kitMat };
  };
  const banner=()=>{ // slogan board text (invented generic slogan) → canvas texture
   const cv=document.createElement('canvas'); cv.width=1024; cv.height=164; const x=cv.getContext('2d');
@@ -574,7 +612,7 @@
   x.fillText('위대한 령도자를 따라 앞으로!',512,86,960);
   return cv;
  };
- const DOOR=1,PINEB=-2;// build() batch order: [0] houses · [1] doors · … · [len−2] hill pines · [len−1] ground
+ const DOOR=1,JARB=8,PINEB=-2;// build() batch order: [0] houses · [1] doors · … · [len−2] hill pines · [len−1] ground
  const mk3=()=>{ // draw objects: one InstancedMesh per build() batch (same build() · rnd() order → same batches) · doors = one InstancedMesh with CPU swing matrices
   try { const t=R3.banner=new T3.CanvasTexture(banner()); t.flipY=false; t.colorSpace=T3.SRGBColorSpace; t.generateMipmaps=false; t.minFilter=t.magFilter=T3.LinearFilter; t.name='village.banner'; } catch (e) { G.err('village banner '+e); R3.banner=new T3.DataTexture(new Uint8Array(4),1,1); R3.banner.needsUpdate=true; }
   const M=R3.mats=kit3(); R3.U=U3; const VF=new Float32Array(V),IB=new T3.InterleavedBuffer(VF,10);
@@ -601,6 +639,29 @@
   G.scene.add(root);
   G.warm(B[0].m3); G.warm(pl);// one variant each (warm-up zoo)
   R3.ready=1;
+ };
+ const mkKit=g=>{ // skw/village_house (A4) in place of the procedural houses · doors · soy jars: same instance matrices and iext (house k · variant) → walls + roof_a | roof_b + interior per house, the door node on the door swing matrices (shared attribute), the jar on the 장독대 matrices · the procedural batches only hide (fallback = no kit / ?noassets=1)
+  if (!g||!g.nodes||!R3.ready||R3.kit) return;
+  const hb=R3.batches[0].m3,db=R3.door.m,jb=R3.batches[JARB].m3,hx=hb.geometry.attributes.iext,IV=new T3.Matrix4(),L=new T3.Matrix4(),M=R3.mats,mm={},out=[];
+  const mat=(src,kind)=>{ const k=src&&/bulb|glass/i.test(src.name||'')?'bulb':kind; if (!mm[k]) { mm[k]=M.kitMat(src,k); R3.kitM.push(mm[k]); } return mm[k]; };
+  const fgeo=(o,nd)=>{ const s=o.geometry,gq=new T3.BufferGeometry(); // float copy (the glb is quantized) baked into the node's frame (house space · hinge space for the door)
+   for (const k of ['position','normal','tangent','uv']) { const a=s.attributes[k]; if (!a) continue; const f=new Float32Array(a.count*a.itemSize); for (let i=0; i<a.count; i++) for (let c=0; c<a.itemSize; c++) f[i*a.itemSize+c]=a.getComponent(i,c); gq.setAttribute(k,new T3.BufferAttribute(f,a.itemSize)); }
+   if (s.index) gq.setIndex(s.index); L.multiplyMatrices(IV.copy(nd.matrixWorld).invert(),o.matrixWorld); gq.applyMatrix4(L); return gq; };
+  const put=(name,kind,src,pick)=>{ const nd=g.nodes.get(name); if (!nd) return 0; nd.updateMatrixWorld(true);
+   const ids=[]; for (let k=0; k<src.count; k++) if (!pick||pick(k)) ids.push(k); if (!ids.length) return 1;
+   const sx=src.geometry.attributes.iext,ex=new Float32Array(ids.length*4); ids.forEach((k,i)=>{ for (let j=0; j<4; j++) ex[i*4+j]=sx.array[k*4+j]; });
+   const xa=new T3.InstancedBufferAttribute(ex,4); let n=0;
+   nd.traverse(o=>{ if (!o.isMesh) return; const gq=fgeo(o,nd); gq.setAttribute('iext',xa);
+    const m=new T3.InstancedMesh(gq,mat(o.material,kind),ids.length); if (src===db) m.instanceMatrix=db.instanceMatrix; else ids.forEach((k,i)=>{ for (let j=0; j<16; j++) m.instanceMatrix.array[i*16+j]=src.instanceMatrix.array[k*16+j]; });
+    m.computeBoundingSphere(); if (src===db) m.boundingSphere.radius+=1.5; m.castShadow=name!=='interior'; m.receiveShadow=true; m.matrixAutoUpdate=false; m.name='village.kit.'+name+'#'+n++; out.push(m); });
+   return n; };
+  const tin=k=>hx.array[k*4+1]>=.45;
+  const ok=put('walls','house',hb)&&put('roof_a','roof',hb,k=>!tin(k))&&put('roof_b','roof',hb,tin)&&put('interior','house',hb)&&put('door','house',db)&&put('jar','house',jb);
+  if (!ok) { for (const m of out) m.geometry.dispose(); G.err('[3D] village kit: node missing'); return; }
+  const kg=new T3.Group(); kg.name='village.kit'; kg.matrixAutoUpdate=false; for (const m of out) kg.add(m); R3.root.add(kg);
+  hb.visible=db.visible=jb.visible=false;
+  const pc=g.empties&&g.empties.pt_chimney; if (pc) H.forEach((h,k)=>{ const p=hw(h,pc.p); U3.ch.array[k].set(p[0],p[1],p[2],1); });// smoke from the kit's chimney top
+  R3.kit=kg; if (R3.envSrc) { const e=M.envOf(R3.envSrc); for (const m of R3.kitM) m.envNode=e; } for (const m of out) G.warm(m);
  };
  const mkPine=g=>{ // common/pine (A2): pine_<a|b>_<lod1|card> under the procedural pines' own matrices (foot at the node origin, 8.4 m at scale 1 ≈ the procedural 8 m) · lod1 within 300 m of the plaza, cards beyond
   if (!g||!g.scene||!R3.ready) return;
@@ -682,7 +743,7 @@
   if (veg>0) scatter();
   envSet();
  };
- const envSet=()=>{ if (!R3.mats||!G.envNode||R3.envSrc===G.envNode) return; R3.envSrc=G.envNode; const e=R3.mats.envOf(G.envNode); for (const k of ['main','grass']) { R3.mats[k].envNode=e; R3.mats[k].needsUpdate=true; } };// sky3 sets its environment node once (async init) → my materials wrap it (tier switch / boot only)
+ const envSet=()=>{ if (!R3.mats||!G.envNode||R3.envSrc===G.envNode) return; R3.envSrc=G.envNode; const e=R3.mats.envOf(G.envNode); for (const m of [R3.mats.main,R3.mats.grass,...R3.kitM]) { m.envNode=e; m.needsUpdate=true; } };// sky3 sets its environment node once (async init) → my materials wrap it (tier switch / boot only)
  const sync3=()=>{ // prepare: CPU state → Three (no new objects · no renderer calls)
   const on=!!VL.on; R3.root.visible=on; if (G.envNode!==R3.envSrc) envSet();
   if (on) { G.env.mist=R3.mistV; G.env.mistH=R3.mistH; R3.mist=1; } else if (R3.mist) { G.env.mist=0; R3.mist=0; }// low morning mist over the fields (sky3 ground mist) only while the village is shown
@@ -704,8 +765,8 @@
    if (T3&&G.scene) {
     try { mk3(); } catch (e) { G.err('[3D] village '+(e.stack||e)); }
     if (R3.ready&&G.assets&&G.assets.has) { // tileables + pine glb (missing / ?noassets=1 → procedural look, unchanged)
-     const want=[...TEXN,PINE].filter(n=>G.assets.has(n));
-     if (want.length) try { G.assets.load(want).then(r=>{ want.forEach((n,i)=>{ const x=r&&r[i]; R3.assets[n]=!!x; if (!x) return; try { if (n===PINE) mkPine(x); else TX[n.slice(7,-2)].value=x; } catch (e) { G.err('[3D] village '+n+' '+(e.stack||e)); } }); }); } catch (e) { G.err('[3D] village assets '+e); }
+     const want=[...TEXN,PINE,KIT].filter(n=>G.assets.has(n));
+     if (want.length) try { G.assets.load(want).then(r=>{ want.forEach((n,i)=>{ const x=r&&r[i]; R3.assets[n]=!!x; if (!x) return; try { if (n===PINE) mkPine(x); else if (n===KIT) mkKit(x); else TX[n.slice(7,-2)].value=x; } catch (e) { G.err('[3D] village '+n+' '+(e.stack||e)); } }); }); } catch (e) { G.err('[3D] village assets '+e); }
     }
    }
    V=X=IN=0;
