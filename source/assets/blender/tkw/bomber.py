@@ -239,7 +239,7 @@ def paint(T):
     LEv = 10 - .66 * ax; TEv = np.array([te(v) for v in np.linspace(0, 26, 261)], np.float32)[np.clip((ax * 10).astype(int), 0, 260)]
     u = (LEv - z) / np.maximum(LEv - TEv, .1)
     # base: dark blue-grey RAM coat with large tonal patches (re-coated panels), slightly lighter top, worn LE
-    col = hexc('33373b'); col2 = hexc('2c3034'); col3 = hexc('3b4044')                 # B-2-like RAM grey (dark, low sheen)
+    col = hexc('262a2e'); col2 = hexc('212428'); col3 = hexc('2d3135')                 # B-2-like RAM charcoal (dark, low sheen)
     c = np.tile(col, (n, 1))
     pat = cellhash(P * np.array([1, 0, 1], np.float32) + np.stack([u * 7, 0 * u, ax * .3], 1).astype(np.float32), 1.6, 3)
     c = mix(c, np.tile(col2, (n, 1)), sstep(.6, .62, pat) * .9)
@@ -271,7 +271,7 @@ def paint(T):
     e, ins = saw(1.15, 1.65, 1.15, 2.95); sl += e * (y < 0)
     sl = np.clip(sl, 0, 1)
     h -= sl * .0011 * sk
-    base[sk] = base[sk] * (1 - .25 * sl[sk, None])
+    base[sk] = base[sk] * (1 - .4 * sl[sk, None]) + (sl[sk, None] * .012)          # seams: tape/sealant lines read lighter-darker at distance
     # RAM tape / edge treatment: darker band on LE and TE
     led = sstep(.06, .0, u) + sstep(.95, 1.0, u)
     base = mix(base, base * .82, led * sk * .8); rough = mix(rough, np.full(n, .65, np.float32), led * sk)

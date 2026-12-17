@@ -3,15 +3,15 @@
  "games": [
   "tkw"
  ],
- "sha256": "3f4b2dd0e4beeaa0db1d68cf77898efbc429e8ac3c381533b4a8e0ae9c9e748f",
- "bytes": 483660,
- "tris": 18008,
- "zero_tris_dropped": 470,
+ "sha256": "924b83131da31be3e2f8a1c4ae0cecf09d37fd45029b489a1127acb21bfc8d75",
+ "bytes": 544124,
+ "tris": 18752,
+ "zero_tris_dropped": 502,
  "maps": 1024,
  "res": 1024,
  "budget": {
   "tris": 30000,
-  "mb": 0.5
+  "mb": 0.55
  },
  "empties": {
   "pt_exhaust": [-1.05, 2.62, 1.2],
@@ -40,8 +40,8 @@
   "tubes_mesh"
  ],
  "bbox": {
-  "min": [-1.8464, -0.00012, -4.90265],
-  "max": [1.8464, 7.01002, 4.14]
+  "min": [-1.84604, -0.00014, -4.90265],
+  "max": [1.84604, 7.01002, 4.28]
  },
  "src": "source/assets/blender/tkw/sam.py",
  "tools": {

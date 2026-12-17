@@ -198,4 +198,5 @@ from heli_808 import cu_shot as AK_cu
 
 if __name__ == '__main__':
     A = Asset('ordnance', ao_dist=.35, ao_samples=16, tt_spp=12)
+    A.ao_keep = set()                                                  # exterior: AO lives in baseColor cavity grime + GTAO (WebP bytes)
     A.run(build, paint, extra_shots=AK_cu((1.4, 0.7, 1.6), (0, 0, 0.3), 40))

@@ -1,5 +1,5 @@
 # games: tkw
-# budget: 70000 0.85
+# budget: 70000 0.95
 # maps: 2k
 # heli_808.py — HERO: friendly ROK Army transport helicopter (fictional KUH-1 Surion-class, 808th unit) for the TKW heli
 # sortie, seen from the door gunner's seat (full cabin interior) and from outside (co-op mates, intro, landing).

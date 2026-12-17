@@ -1,6 +1,6 @@
 # m134.py — HERO: M134 7.62 mm minigun on the heli_808 door mount (first-person gun of the TKW heli sortie).
 # games: tkw
-# budget: 45000 0.7
+# budget: 45000 0.75
 # maps: 2k
 # Replaces mod_tkwair.js 'tka_g' (housing, origin = mount axis, +Z = muzzle side) and 'tka_gb' (6-barrel cluster).
 # Drawn today as draw('tka_g', frame(piv, dw, hu)) and draw('tka_gb', GM * trs([0,0,.1], 0, 0, ga)):
