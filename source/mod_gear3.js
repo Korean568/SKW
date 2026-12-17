@@ -15,10 +15,10 @@
 
  const conv = (s, fp) => { // glTF material → Standard / Physical node material (cached per source · fp = viewmodel: depth squeeze vertexNode, DoubleSide, ambient fill × FPO.fill) · transmission → plain alpha (no transmission pass at any tier: no per-tier variants)
   const C = CV[fp ? 1 : 0]; let m = C.get(s); if (m) return m;
-  const ph = s.isMeshPhysicalMaterial && (s.clearcoat > 0 || s.sheen > 0), tr = s.transmission > 0;
+  const tr = s.transmission > 0, ph = s.isMeshPhysicalMaterial && (s.clearcoat > 0 || s.sheen > 0 || tr), liq = tr && /amber|liquid/i.test(s.name || '');
   m = ph ? new T3.MeshPhysicalNodeMaterial() : new T3.MeshStandardNodeMaterial();
   for (const k of ph ? KEYS.concat(PHYS) : KEYS) { const v = s[k]; if (v === undefined || m[k] === undefined) continue; if (v && (v.isColor || v.isVector2) && m[k] && m[k].copy) m[k].copy(v); else m[k] = v; }
-  if (tr) { m.transparent = true; m.opacity = Math.min(1, .28 + (1 - s.transmission) * .7); m.depthWrite = false; m.roughness = Math.min(m.roughness, .15); } // glass / amber
+  if (tr) { const { normalView, positionViewDirection, dot, abs, pow, float, clamp, materialColor } = T3.TSL, f = pow(float(1).sub(abs(dot(normalView, positionViewDirection))), 2.5); m.metalness = 0; m.ior = 1.5; m.specularIntensity = 1; m.clearcoat = 1; m.clearcoatRoughness = .03; m.roughness = Math.min(m.roughness, liq ? .12 : .04); if (liq) { m.emissiveNode = materialColor.rgb.mul(f.oneMinus().mul(.22).add(.04)); } else { m.transparent = true; m.depthWrite = false; m.opacityNode = clamp(float(.08 + (1 - s.transmission) * .6).add(f.mul(.8)), 0, .93); } } // fake glass, no transmission pass: glass = clear in the middle, reflective and denser at grazing angles (Fresnel), clearcoat highlight · amber liquid = opaque (drawn before the glass, no sort fight), warm light glowing through
   if (fp) { const { materialAO, float } = T3.TSL; m.vertexNode = G.people.fpNode; m.side = T3.DoubleSide; m.aoNode = (s.aoMap ? materialAO : float(1)).mul(UF); }
   m.name = (s.name || 'gear3') + (fp ? ':fp' : ''); C.set(s, m); return m;
  };
