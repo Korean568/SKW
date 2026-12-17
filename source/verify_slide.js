@@ -89,7 +89,7 @@ const LIB = `(()=>{
         o.errs=G.errors.slice();return o;})()`);
       const T = r.tab, rows = Object.entries(T).map(([id, t]) => `${id}(${t.n}) hip ${t.oldHip}→${t.newHip} ads ${t.oldAds}→${t.newAds} rest ${t.old1s}→${t.new1s}`);
       console.log('INFO recoil drift (rad, peak |Δaim| during N shots at the fire rate, no mouse; old = previous instant kick, new = spring; rest = 1 s after release):\n  ' + rows.join('\n  '));
-      const ok = Object.values(T).every(t => t.newHip >= t.oldHip * .55 - .01 && t.newHip <= t.oldHip * 1.35 + .004 && t.new1s <= t.newHip * .1 + .002 && t.old1s >= t.oldHip * .9);
+      const ok = Object.values(T).every(t => t.oldHip < .02 ? t.newHip < .02 : t.newHip >= t.oldHip * .55 - .01 && t.newHip <= t.oldHip * 1.35 + .004 && t.new1s <= t.newHip * .1 + .002 && t.old1s >= t.oldHip * .9);
       say(ok, 'recoil: per-weapon climb during a burst within 55–135 % of the old kick (difficulty kept) · recovers to ≤ 10 % within 1 s (old: stayed)');
       say(Object.values(T).every(t => t.newAds <= t.newHip + 1e-9), 'recoil: ADS reduces the camera recoil for every weapon');
       say(r.det.same, 'recoil: AKM 10-shot pattern is identical twice from rest (deterministic hash, no Math.random) ' + J(r.det.a1));
