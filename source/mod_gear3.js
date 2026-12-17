@@ -4,10 +4,10 @@
  const DEF = { k2: 'common/k2', k5: 'common/k5', akm: 'common/akm', syr: 'common/syr', radio: 'common/radio', k7: 'common/k7', k14: 'common/k14', k2c1: 'common/k2c1', rpg7: 'common/rpg7', rpg7r: 'common/rpg7r' }; // asset per gun id when G.gunModels[id].glb is absent (syr: mod_tkwbase · radio: not a gunModels id)
  const GEAR = { hc: 'common/gear_helmet_hc', steel: 'common/gear_helmet_steel', plate: 'common/gear_plate', cap: 'common/gear_cap' }; // A3 gear (origin = bind joint J[i]: head 4 · chest 2)
  const AL = { ak: 'akm', rifle: 'k2c1', pistol: 'k5' }, BOLT = { k2: .09, k2c1: .09, akm: .11, k7: .06 }, FOLD = { k7: 1 }, SGN = { k7: 1 }; // NPC aliases (mod_people gid) · bolt travel m · props with a folded stock by default (loft: K7 only) · stock fold sign (k2 family −π, K7 +π: same end pose)
- const ANIM = new Set(['bolt', 'mag', 'stock', 'slide', 'trigger', 'hammer', 'bipod', 'bipod_l', 'bipod_r', 'barrels', 'plunger', 'liquid', 'nvg']), TAG = new Set(['nvg', 'peaked', 'soft', 'rocket', 'fins']), SMALL = /^(trigger|selector|hammer|knob|ptt)/; // animated EMPTY nodes · visibility tags · parts skipped beyond 6 m (and never cast shadows)
+ const ANIM = new Set(['bolt', 'mag', 'stock', 'slide', 'trigger', 'hammer', 'bipod', 'bipod_l', 'bipod_r', 'barrels', 'plunger', 'liquid', 'nvg', 'charging_handle', 'bolt_catch', 'fwd_assist', 'mag_release', 'selector', 'dust_cover', 'slide_stop', 'safety']), TAG = new Set(['nvg', 'peaked', 'soft', 'rocket', 'fins']), SMALL = /^(trigger|selector|hammer|knob|ptt|bolt_catch|mag_release|safety|slide_stop)/; // animated nodes (QUALITY §7 controls: a pivot step each, identity until G.gear3.dx / P11b drives them — a missing node is simply absent) · visibility tags · parts skipped beyond 6 m (and never cast shadows)
  const KEYS = 'name color map roughness metalness roughnessMap metalnessMap normalMap normalMapType normalScale aoMap aoMapIntensity emissive emissiveMap emissiveIntensity alphaMap alphaTest transparent opacity side envMapIntensity vertexColors depthWrite depthTest'.split(' ');
  const PHYS = 'clearcoat clearcoatMap clearcoatRoughness clearcoatRoughnessMap clearcoatNormalMap clearcoatNormalScale ior specularIntensity specularIntensityMap specularColor specularColorMap sheen sheenColor sheenColorMap sheenRoughness sheenRoughnessMap'.split(' ');
- const MOD = {}, CV = [new Map(), new Map()], H = [], GQ = [], AT = [], FPO = { glb: 1, fill: 1.6, nvg: -1 }, S = {}, gxW = new WeakMap(); // MOD asset → model · CV material caches (third person / viewmodel) · H holders per people mesh set (ms) · GQ gear choice per ms · AT attach list · FPO setFp options · S per-frame part state · gxW loft geometry → [x0, x1]
+ const DX = {}, MOD = {}, CV = [new Map(), new Map()], H = [], GQ = [], AT = [], FPO = { glb: 1, fill: 1.6, nvg: -1 }, S = {}, gxW = new WeakMap(); // MOD asset → model · CV material caches (third person / viewmodel) · H holders per people mesh set (ms) · GQ gear choice per ms · AT attach list · FPO setFp options · S per-frame part state · gxW loft geometry → [x0, x1]
  let rend = null, fc = 0, K = 0, grp = null, UF = null, GLM = null, ld = null, nDraw = 0, nGear = 0, TM = null, DM = null, BM = null, AM = null, V = null, FPB = null;
  const nm = o => o.userData && o.userData.name || o.name;
  const assetOf = id => { const g = G.gunModels && G.gunModels[id]; return g && g.glb || DEF[id] || null; }; // G.gunModels[id].glb (mod_guns) or the default
@@ -72,7 +72,8 @@
   return ld = G.track ? G.track(p) : p;
  };
 
- const delta = (a, out) => { // Δ for an animated node in its own frame (origin = pivot)
+ const delta = (a, out) => { // Δ for an animated node in its own frame (origin = pivot) · G.gear3.dx[name](S, out) overrides (S = part state of the gun being drawn: S.id · S.fp · S.r slot record)
+  const f = DX[a]; if (f) return f(S, out) || out.identity();
   switch (a) {
    case 'bolt': return S.lift ? out.makeRotationZ(-1.05 * S.lift).setPosition(0, 0, -S.bolt) : out.makeTranslation(0, 0, -S.bolt);
    case 'slide': return out.makeTranslation(0, 0, -S.slide);
@@ -100,7 +101,7 @@
  const sst = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
  const gunState = (r, id) => { // moving parts from the person / prop / fp fields (same sources as mod_people gpar + mod_arms outView)
   const F = G.people.fp, fp = r.fp, Q = fp ? F : r.P, pr = r.kind === 'prop';
-  S.lift = 0; S.bolt = 0; S.slide = 0; S.mag = 0; S.magOut = 0; S.trig = 0; S.bip = +(Q.bip || 0); S.spin = +(Q.spin || 0); S.nvg = -1; S.cap = 0;
+  S.id = id; S.fp = !!fp; S.r = r; S.lift = 0; S.bolt = 0; S.slide = 0; S.mag = 0; S.magOut = 0; S.trig = 0; S.bip = +(Q.bip || 0); S.spin = +(Q.spin || 0); S.nvg = -1; S.cap = 0;
   S.fold = Q.fold != null ? +Q.fold : pr && FOLD[id] ? 1 : 0; S.sg = SGN[id] || -1; S.rkt = !(Q.loaded === 0 || Q.loaded === false);
   S.plg = S.rkt ? 0 : .09; S.liq = S.rkt ? 1 : .02;
   if (id === 'k14') { const c = +(Q.cyc || 0); S.lift = sst(0, .22, c) * (1 - sst(.78, 1, c)); S.bolt = .08 * sst(.22, .4, c) * (1 - sst(.6, .78, c)); } // mod_people gx 36 (bolt-action cycle)
@@ -151,7 +152,7 @@
    obj.matrixAutoUpdate = false; obj.matrixWorldAutoUpdate = false; obj.updateMatrix(); if (!obj.parent && grp) grp.add(obj); obj.visible = false; AT.push(a); return a;
   },
   setFp(o) { if (o) { if (o.glb != null) FPO.glb = o.glb ? 1 : 0; if (o.fill != null) { FPO.fill = +o.fill; if (UF) UF.value = FPO.fill; } if (o.nvg != null) FPO.nvg = +o.nvg; } return { ...FPO }; }, // viewmodel options: glb (Blender gun in first person, default 1) · fill (ambient ×, default 1.6) · nvg (hc helmets: −1 auto = stowed at night, hidden by day · 0 stowed · 1 flipped down)
-  models: MOD, assetOf, modelOf, gunFn, maskFn,
+  models: MOD, assetOf, modelOf, gunFn, maskFn, dx: DX, // dx[nodeName] = (S, out Matrix4) → out: per-node animation hook (P11b · node pivot frame · called inside prepare, no allocation)
   get loading() { return ld; }, get fpBase() { return FPB; }, // fpBase = the weapon frame the viewmodel glb was drawn on last (test hook: ADS check vs G.people.rend.bone(fp, 17))
   stats: () => ({ guns: Object.keys(MOD).filter(n => MOD[n].ok && MOD[n].gun), gear: Object.keys(MOD).filter(n => MOD[n].ok && !MOD[n].gun), K, drawn: nDraw, gear3: nGear, attach: AT.length }),
  };
