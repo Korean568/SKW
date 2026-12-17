@@ -4,8 +4,8 @@
   "tkw",
   "skw"
  ],
- "sha256": "0be59ec6ee728e5859441591ca5022116d16e365cb42d3137ef05224eb962809",
- "bytes": 819624,
+ "sha256": "77ca7c836faeec87b97275b40e76f07621d38efc58ee14570a1d2e33f78d180e",
+ "bytes": 796840,
  "tris": 26960,
  "tris_lod1": 1738,
  "zero_tris_dropped": 1408,
@@ -17,6 +17,7 @@
  },
  "empties": {
   "pt_butt": [0, 0.05, -0.3],
+  "pt_ej": [-0.0215, 0.0935, 0.053],
   "pt_eye_front": [0, 0.143, 0.5],
   "pt_eye_rear": [0, 0.143, 0],
   "pt_gl": [0, 0.118, 0.06],
@@ -53,6 +54,7 @@
   "mag_release",
   "mag_release_mesh",
   "pt_butt",
+  "pt_ej",
   "pt_eye_front",
   "pt_eye_rear",
   "pt_gl",
