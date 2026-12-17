@@ -1,0 +1,80 @@
+{
+ "note": "ED.cna (mod_tkwair.js:901): own airframe (Z-10-class), draw at scale 1. hub / th / gun / rk + damage smoke. 'hub' spins about +Y (children blade0..4, R 6.5), 'tailrotor' about +X (rotor on the +X side of the fin), 'turret' (chin cannon) may yaw about +Y. Same node / empty contract as nka.",
+ "nodes": [
+  "cna",
+  "body",
+  "hub",
+  "hub_mesh",
+  "blade0",
+  "blade0_mesh",
+  "blade1",
+  "blade1_mesh",
+  "blade2",
+  "blade2_mesh",
+  "blade3",
+  "blade3_mesh",
+  "blade4",
+  "blade4_mesh",
+  "tailrotor",
+  "tailrotor_mesh",
+  "turret",
+  "turret_mesh"
+ ],
+ "empties": {
+  "pt_hub": {
+   "v": [
+    0,
+    2.28,
+    0.3
+   ],
+   "src": "source/mod_tkwair.js:901 ED.cna.hub"
+  },
+  "pt_th": {
+   "v": [
+    0.18,
+    2.4,
+    -8.8
+   ],
+   "src": "source/mod_tkwair.js:901 ED.cna.th"
+  },
+  "pt_gun": {
+   "v": [
+    0,
+    -0.03,
+    6.4
+   ],
+   "src": "source/mod_tkwair.js:901 ED.cna.gun"
+  },
+  "pt_rk_l": {
+   "v": [
+    2,
+    0.05,
+    1.4
+   ],
+   "src": "source/mod_tkwair.js:901 ED.cna.rk[0]"
+  },
+  "pt_rk_r": {
+   "v": [
+    -2,
+    0.05,
+    1.4
+   ],
+   "src": "source/mod_tkwair.js:901 ED.cna.rk[1]"
+  },
+  "pt_smoke": {
+   "v": [
+    0,
+    1.6,
+    -1.6
+   ],
+   "src": "cna.py SMOKE (engine bay, behind the mast)"
+  }
+ },
+ "extra": [
+  "pt_exh_l",
+  "pt_exh_r",
+  "pt_nav_l",
+  "pt_nav_r",
+  "pt_nav_tail"
+ ]
+}

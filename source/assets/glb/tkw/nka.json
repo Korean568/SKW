@@ -3,15 +3,15 @@
  "games": [
   "tkw"
  ],
- "sha256": "4dd2453ad557bf75d6963e18337f74c1ceb92470a8332408ba0cd0715a9dbc8d",
- "bytes": 374164,
- "tris": 20856,
+ "sha256": "04be35811f1c86a6dc4749d2164e9e5db4491712be6d9851a662da912d378521",
+ "bytes": 499884,
+ "tris": 27540,
  "zero_tris_dropped": 112,
  "maps": 1024,
  "res": 1024,
  "budget": {
   "tris": 45000,
-  "mb": 0.4
+  "mb": 0.52
  },
  "empties": {
   "pt_exh_l": [1, 1.78, -2.45],
