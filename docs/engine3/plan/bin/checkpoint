@@ -1,7 +1,7 @@
 #!/bin/bash
 # lead checkpoint: session branch follows e3/int, plan/notes copied in, WIP branches bundled, pushed
 set -e
-S=/tmp/claude-0/s/018716158753/scratchpad/three; cd /home/user/SKW
+S=/tmp/claude-0/s/018716158753/scratchpad/three; cd /home/user/wt/sess
 git merge --no-edit -q e3/int
 mkdir -p docs/engine3/plan/notes docs/engine3/workflows
 cp -r $S/notes/. docs/engine3/plan/notes/; cp $S/packages.json $S/DESIGN.md docs/engine3/plan/; cp $S/bin/* docs/engine3/plan/bin/; cp $S/workflows/*.js docs/engine3/workflows/
