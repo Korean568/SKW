@@ -153,8 +153,8 @@
  };
  const T3=typeof THREE3!=='undefined'?THREE3:null; // 엔진 3 렌더 (three r187 IIFE 전역 THREE3 · P10a) — 없으면 CPU 절반만 (Node 시험 · 렌더러 없는 실행)
  const MORPH=['faceW','mouthW','smile','jaw','female','bulk','quilt','curl1','curl2','curl3','curlF1','curlF2','curlF3','capM','capF','breech','breechF','flare','flareF','neck','neckF','bulkC1','bulkC2','bulkC3','bulkCF1','bulkCF2','bulkCF3'],NM=MORPH.length,CK=[.2,.6,1]; // 모프 타깃 (상대값 · 가중 1 에서 예전 WGSL wp() 공식) · CK = 손가락 말기 키 (기본 .2 · 스토리 5 결말 .6 · 총 1, 사이는 선형)
- const PART={plate:1,skirt:2,bun:4,holster:8,rocket:16,dot:64,hc:128,steel:256,cap:512,hair:1024,ears:2048,head:4096,torso:8192,legs:16384}; // 정점 부품 비트 (1–64 = 예전 pm 비트) · 정점은 (part & ~mask) == 0 일 때만 그림
- const pbit=(m,mx)=>(m===5?1:m===15?2:m===14?4:m===16?8:m===26||m===34?16:m===38||m===39?64:m>5.5&&m<9.5?64<<(m-5):0)|(abs(m-.125)<.06?2048:0)|(m<.5?4096:0)|(mx<4.5?8192:mx>10.5&&mx<16.5?16384:0); // m 재질 · mx 바인드 최대 뼈 (원래 2가중치)
+ const PART={plate:1,skirt:2,bun:4,holster:8,rocket:16,dot:64,hc:128,steel:256,cap:512,hair:1024,ears:2048,head:4096,torso:8192,legs:16384,knee:32768}; // 정점 부품 비트 (1–64 = 예전 pm 비트) · 정점은 (part & ~mask) == 0 일 때만 그림
+ const pbit=(m,mx)=>(m===5?(mx>10.5&&mx<16.5?32768:1):m===15?2:m===14?4:m===16?8:m===26||m===34?16:m===38||m===39?64:m>5.5&&m<9.5?64<<(m-5):0)|(abs(m-.125)<.06?2048:0)|(m<.5?4096:0)|(mx<4.5?8192:mx>10.5&&mx<16.5?16384:0); // m 재질 · mx 바인드 최대 뼈 (원래 2가중치)
  const wpj=(o,A,i,Q)=>{ // 예전 WGSL wp() 의 바인드 공간 변형 JS 이식 (gx · 보임 · 스키닝 제외): A[i..i+9] = 위치 · 누적 법선 · 뼈 A · B · 가중 B · 재질. Q = {k 종류 · f 여성 · w 얼굴 폭 · mw 입 너비 · sm 미소 · ja 턱 · b 체격 · c 손가락 · x 1인칭}
   let x=A[i],y=A[i+1],z=A[i+2];const m=A[i+9],mx=Math.max(A[i+6],A[i+7]),kd=Q.k;
   if(Q.x>1.5&&m<2.5&&y>1.47&&mx<4.5){x*=.6;y=1.47;z*=.6;} // 1인칭 몸통: 목을 깃 높이로
@@ -198,7 +198,7 @@
  };
  const msk=s=>{ // 칸 s 의 보임 비트 (예전 WGSL hd 판정과 같음): pm 비트 · 머리쓰개 hg (1인칭 몸통이면 없음) · 귀 (여성 · 머릿수건이면 없음) · 1인칭 (몸통 깃발이면 머리 · 다리 없음, 아니면 몸통 · 머리 · 다리 없음)
   const x=(s*NB+18)*16,hg=Math.round(PAL[x+3]),fp=PAL[x+8],fb=fp>1.5;let k=30720|PAL[x+13]&127;
-  if(!fb&&hg>5&&hg<10)k|=64<<(hg-5);if(PAL[x+12]>.5||PAL[x+14]>.5)k&=~2048;if(fp>.5)k&=fb?~20480:~24576;return k;
+  if(!fb&&hg>5&&hg<10)k|=64<<(hg-5);if(PAL[x+12]>.5||PAL[x+14]>.5)k&=~2048;if(fp>.5)k&=fb?~20480:~24576;if(k&1)k|=32768;return k;
  };
  const smw=(i0,n,t0,t1,lam,SI,SW,o)=>{ // 정점 i0.. (n 개, V) · 면 I[t0..t1) → 4가중치 (원래 높이 2가중치에 Laplacian 1회: w' = (1−λ)w + λ·이웃 평균, 큰 4개 · 합 1; 치마 15 는 그대로 — 가운데 정점이 한쪽 다리로 끌림) → SI · SW [o*4..]
   const W=new Float32Array(n*18),S=new Float32Array(n*18),C=new Float32Array(n),q=[];
@@ -597,7 +597,7 @@
  };
  const tsl=()=>{ // 위치 노드 (스키닝 · 모프 뒤): 가려진 부품 정점은 한 점으로 (part & ~mask) · 무기는 gx 움직이는 부품 (뼈 17 공간, 행렬 = PAL 17)
   if(PNH||!T3)return;const{Fn,uniform,attribute,positionLocal,normalLocal,positionPrevious,vec3,uint,select,cos,sin,sign,max,If,clamp}=T3.TSL;
-  const mu=uniform(0).onObjectUpdate(({object})=>object.userData.mask),hid=attribute('part','float').toUint().bitAnd(uint(32767).sub(mu.toUint())).notEqual(uint(0));
+  const mu=uniform(0).onObjectUpdate(({object})=>object.userData.mask),hid=attribute('part','float').toUint().bitAnd(uint(65535).sub(mu.toUint())).notEqual(uint(0));
   const gu=uniform(new T3.Matrix4()).onObjectUpdate(({object})=>object.userData.gx),st=(a,b,x)=>{const t=clamp(x.sub(a).div(b-a),0,1);return t.mul(t).mul(t.mul(-2).add(3));};
   PNH=Fn(()=>select(hid,vec3(0,0,0),positionLocal))();
   PNW=Fn(B=>{const p=positionLocal,q=normalLocal,m=attribute('mid','float'),Y0=gu.element(0),Y1=gu.element(1),Y2=gu.element(2),r=p.toVar(),rn=q.toVar(); // rn = 법선도 같은 회전 (예전 gx(m, n, Y, 0): 축 이동 없이)
@@ -623,7 +623,7 @@
   m=G.pmat3&&G.pmat3.make&&G.pmat3.make(k,{fp,lod:lo})||fb3(k,fp);if(fp&&MC[k+0+lo]===m)m=m.clone();
   m.positionNode=G.people.posNode(k);if(fp){if(!m.vertexNode)m.vertexNode=fpN();m.side=T3.DoubleSide;}return MC[key]=m;
  };
- const ud=()=>({mask:32767,kd:0,X:new T3.Matrix4(),gx:new T3.Matrix4(),pal17:new T3.Matrix4(),head:new T3.Matrix4(),P:null,slot:-1}); // 사람 · 무기 메시의 userData (프레임마다 값만 바꿈)
+ const ud=()=>({mask:65535,kd:0,X:new T3.Matrix4(),gx:new T3.Matrix4(),pal17:new T3.Matrix4(),head:new T3.Matrix4(),P:null,slot:-1}); // 사람 · 무기 메시의 userData (프레임마다 값만 바꿈)
  const warm3=()=>{ // 미리 컴파일할 숨은 한 벌 (G.warm): 종류 × 1인칭 × LOD 의 재질마다 (같은 재질이면 하나) — 모프 · 스킨 · 그림자 포함
   if(!rend)return;const wg=WG.find(Boolean)||PG[2],pm=G.pmat3&&G.pmat3.make||null;
   if(pm!==PM){PM=pm;for(const k in MC)delete MC[k];for(const w of WM.values())WF.push(w);WM.clear();} // pmat3 가 사람 init 뒤에 왔거나 바뀜 → 재질을 다시 만듦 (init · setQuality 때만) · 예전 예열 메시는 새 재질로 다시 씀

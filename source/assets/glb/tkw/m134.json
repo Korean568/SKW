@@ -1,0 +1,50 @@
+{
+ "name": "tkw/m134",
+ "games": [
+  "tkw"
+ ],
+ "sha256": "813e379f9a762136874e4e9da0a8ed569fead287526499abf2aa4e4419ed13bd",
+ "bytes": 764656,
+ "tris": 32832,
+ "maps": 2048,
+ "res": 2048,
+ "budget": {
+  "tris": 45000,
+  "mb": 0.7
+ },
+ "empties": {
+  "pt_ej": [-0.02, -0.108, -0.03],
+  "pt_ej_link": [0.11, -0.06, -0.02],
+  "pt_eye": [0, 0.36, -0.66],
+  "pt_feed": [0.2, -0.3, -0.16],
+  "pt_grip_l": [0.1, 0.02, -0.34],
+  "pt_grip_r": [-0.1, 0.02, -0.34],
+  "pt_mz": [0, 0, 0.74]
+ },
+ "pivots": {
+  "barrels": [0, 0, 0.1]
+ },
+ "nodes": [
+  "barrels",
+  "barrels_mesh",
+  "body",
+  "m134",
+  "pt_ej",
+  "pt_ej_link",
+  "pt_eye",
+  "pt_feed",
+  "pt_grip_l",
+  "pt_grip_r",
+  "pt_mz"
+ ],
+ "bbox": {
+  "min": [-0.15483, -0.31495, -0.36299],
+  "max": [0.22743, 0.1862, 0.7215]
+ },
+ "src": "source/assets/blender/tkw/m134.py",
+ "tools": {
+  "blender": "4.0.2",
+  "gltf-transform": "4.5.1",
+  "skw3": 1
+ }
+}
