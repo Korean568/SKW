@@ -728,7 +728,7 @@
     if(K.b||K.f)C3.K[kd]=K;return;}
    for(const nm of g.nodes.keys()){let m=/^head_([a-z0-9]+)$/.exec(nm);if(m&&!HD[m[1]]){const l0=c3n(g,nm);if(l0)HD[m[1]]={l0,l1:c3n(g,nm+'_lod1')};continue;}
     m=/^hair_(short_cap|[a-z]+\d*)$/.exec(nm);if(m&&!HR[m[1]]){const L=c3n(g,nm);if(L)HR[m[1]]=L;}}});
-  const nk3=L=>{if(L)for(const q of L){const A=q.g.attributes,P=A.position,C=A.c3c,cx=J[9],cz=J[11];for(let v=0;v<P.count;v++){if(C.getX(v)<6.5)continue;const y=P.getY(v),k=1-.1*cl((1.505-y)/.05,0,1);if(k<1){P.setX(v,cx+(P.getX(v)-cx)*k);P.setZ(v,cz+(P.getZ(v)-cz)*k);}}q.g.computeBoundingSphere();}return L;}; // 목 피부를 깃 안으로 조금 (y 1.505 → 1.455 에서 −10 %): 깃 위로 보이던 살색 띠 (A5 알려진 문제)
+  const nk3=L=>{if(L)for(const q of L){const P=q.g.attributes.position,C=q.g.attributes.c3c,cx=J[9],cz=J[11];for(let v=0;v<P.count;v++){if(C.getX(v)<6.5)continue;const k=1+.12*cl((1.465-P.getY(v))/.035,0,1);if(k>1){P.setX(v,cx+(P.getX(v)-cx)*k);P.setZ(v,cz+(P.getZ(v)-cz)*k);}}q.g.computeBoundingSphere();}return L;}; // 깃 안쪽 목 밑동을 조금 굵게 (y 1.465 → 1.43 에서 +12 %): 옆에서 보이던 목과 깃 사이 어두운 틈을 메움 (깃 위 목은 그대로)
   for(const id in HD){const h=HD[id];C3.H[id]={l0:nk3(mrg3([[h.l0,0]],'head_'+id)),l1:h.l1?nk3(mrg3([[h.l1,0]],'head_'+id+'_lod1')):null,hr:id==='maskcol'?null:mrg3([[HR[id],HB3.own],[HR.short_cap,HB3.cap],[HR.bun,HB3.bun]],'hair_'+id)};} // 머리마다: 머리 (피부 · 눈 · 속눈썹 한 번) · 머리카락 (자기 것 · 모자 밑 짧은 것 · 쪽머리 한 번, 비트로 고름)
   C3.GM=Object.keys(C3.H).filter(k=>/^m\d+$/.test(k)).sort();C3.GF=Object.keys(C3.H).filter(k=>/^f\d+$/.test(k)).sort();
   let nb=0,nh=0,nr=0;const sum=L=>L?L.length:0;
