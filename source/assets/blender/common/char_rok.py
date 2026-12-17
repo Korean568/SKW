@@ -28,7 +28,7 @@ RECIPES = [
          pockets=[dict(c=(.19, .64, 0), hs=(.058, .078), axis='x', flap=.028), dict(c=(-.19, .64, 0), hs=(.058, .078), axis='x', flap=.028),
                   dict(c=(.085, .88, -.05), hs=(.05, .05), zs=-1, flap=.02), dict(c=(-.085, .88, -.05), hs=(.05, .05), zs=-1, flap=.02),
                   dict(c=(.09, .5, .05), hs=(.055, .08), flap=0), dict(c=(-.09, .5, .05), hs=(.055, .08), flap=0)]),
-    dict(name='boots', out='leather_boots_gloves', kind='leather', col=(.018, .018, .02), rough=.42, wear=.35, mud=.7, dust=.4, creases=[(.13, .02, .8)],
+    dict(name='boots', out='leather_boots_gloves', kind='leather', col=(.018, .018, .02), rough=.42, wear=.3, mud=.35, dust=.2, creases=[(.13, .02, .8)],
          laces=(.09, .07, .2), sole=.028),
     dict(name='gloves', out='leather_boots_gloves', kind='leather', col=(.03, .03, .033), rough=.5, wear=.25, mud=0, dust=.1),
     dict(name='web', out='cloth_rok', kind='web', col=(.03, .031, .034), rough=.72),
@@ -44,17 +44,17 @@ def build():
     R = C.regions(b)
     c = R['c']
     y = c[:, 1]
-    foot = (y < .15) & ~R['arm'] & ~R['hand']
+    foot = (y < .115) & ~R['arm'] & ~R['hand']
     shirt = ~R['head'] & ~R['hand'] & ~foot & (y > .93) & ~(R['leg'] & (y < .98))
     trous = ~R['head'] & ~foot & (y < 1.04) & R['leg']
     ss = C.smoothstep
     arm = lambda Wv: Wv[:, [5, 6, 7, 8, 9, 10]].sum(1)
     # combat shirt ≈ size L on a 1.75 m / 70 kg man: 2–3 cm ease on the torso, 1.5–2 cm on the sleeves, bloused above the belt
-    sh_off = lambda X, Wv: (.026 + .006 * ss(1.1, 1.35, X[:, 1]) + .012 * C.gauss(X[:, 1], 1.06, .035)) * (1 - arm(Wv)) + (.018 + .004 * C.gauss(X[:, 1], 1.13, .05)) * arm(Wv)
-    sh_min = lambda X, Wv: (.019 + .004 * ss(1.05, 1.3, X[:, 1]) + .01 * C.gauss(X[:, 1], 1.065, .03)) * (1 - arm(Wv)) + (.012 + .003 * C.gauss(X[:, 1], 1.13, .05)) * arm(Wv)  # tension smoothing settles on these
+    sh_off = lambda X, Wv: (.026 + .006 * ss(1.1, 1.35, X[:, 1]) + .012 * C.gauss(X[:, 1], 1.06, .035)) * (1 - arm(Wv)) + (.018 + .004 * C.gauss(X[:, 1], 1.13, .05) - .012 * ss(.99, .93, X[:, 1])) * arm(Wv)
+    sh_min = lambda X, Wv: (.019 + .004 * ss(1.05, 1.3, X[:, 1]) + .01 * C.gauss(X[:, 1], 1.065, .03)) * (1 - arm(Wv)) + (.012 + .003 * C.gauss(X[:, 1], 1.13, .05) - .008 * ss(.99, .93, X[:, 1])) * arm(Wv)  # tension smoothing settles on these
     # cargo trousers: roomy seat and thighs, tapered knee, bloused over the boot tops (y .17–.27)
-    tr_off = lambda X, Wv: .028 + .012 * C.gauss(X[:, 1], .78, .16) + .008 * C.gauss(X[:, 1], .5, .05) + .005 * C.gauss(X[:, 1], .27, .04)
-    tr_min = lambda X, Wv: .017 + .01 * C.gauss(X[:, 1], .76, .14) + .004 * C.gauss(X[:, 1], .5, .05) + .004 * C.gauss(X[:, 1], .27, .04) - .007 * ss(.22, .17, X[:, 1])
+    tr_off = lambda X, Wv: .028 + .012 * C.gauss(X[:, 1], .78, .16) + .008 * C.gauss(X[:, 1], .5, .05) + .014 * ss(.32, .15, X[:, 1])
+    tr_min = lambda X, Wv: .017 + .01 * C.gauss(X[:, 1], .76, .14) + .004 * C.gauss(X[:, 1], .5, .05) + .012 * ss(.32, .15, X[:, 1])
     parts = []
     p, svid, SX = C.shell(P, N, F, shirt, sh_off, W, smooth=90, min_off=sh_min, mat=M['shirt'], name='shirt', proxy=40); parts += p
     sv, sf = C.submesh(F, shirt)
@@ -81,11 +81,6 @@ def build():
     # belt (4.5 cm rigger's belt) + buckle · pocket volumes (outlines, flaps and stitching are in the normal map: RECIPES pockets)
     zc = C.axis_of(TX, np.abs(TX[:, 1] - 1.0) < .04)(1.0)[1]
     parts.append(C.ring_band(TX, [.976, .999, 1.022], .006, (0, zc), M['web'], P, W, 'belt', sel=np.abs(TX[:, 1] - 1.0) < .05, thick=.006))
-    for sx in (1, -1):
-        cs = (SX[:, 1] < 1.0) & (np.sign(SX[:, 0]) == sx) & (np.abs(SX[:, 0]) > .1)
-        yb = SX[cs][:, 1].min()
-        cc = C.axis_of(SX, cs)(yb + .02)
-        parts.append(C.ring_band(SX, [yb + .003, yb + .018, yb + .04], .003, cc, M['shirt'], P, W, 'cuff', sel=cs, thick=.004, nth=24))
     TN = C.vnormals(TX, tf)
     for sx in (1, -1):
         TX = C.bulge(TX, TN, (sx * .19, .64, 0), 'x', .06, .08, .011)
@@ -119,4 +114,9 @@ def box(c, hs, mat):
 
 
 if __name__ == '__main__':
-    C.run_body('char_rok', build, RECIPES, lod0=16500)
+    NAVY, NAVY_T = (.026, .034, .056), (.03, .031, .036)  # mod_pmat3 vr 1 / 2: 국정원 plainclothes (김민수)
+    ARMBAND = [dict(shape='plane', pl=(0, 1, 0, 1.225), hs=(.022, 0), xgate=.14, col=(.46, .46, .43), rough=.85, **{'raise': .3})]  # vr 3: SDT white armband, left arm
+    shirt = next(r for r in RECIPES if r['name'] == 'shirt')
+    C.run_body('char_rok', build, RECIPES, lod0=16500, variants={
+        1: dict(shirt=dict(col=NAVY, decals=[], dirt=.12, dust=.1), trousers=dict(col=NAVY_T, dirt=.25, dust=.12)),
+        3: dict(shirt=dict(decals=shirt['decals'] + ARMBAND))})

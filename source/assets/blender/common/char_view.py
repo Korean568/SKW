@@ -68,6 +68,10 @@ SETS = {'full': ['front', 'q34', 'side', 'back'], 'face': ['face', 'face34', 'fa
 
 
 def shoot(sc, cam, view, path):
+    if view.startswith('c_'):  # c_<name>=dx,dy,dz,tx,ty,tz,lens,dist (engine frame: x left, y up, z forward)
+        q = [float(v) for v in view.split('=')[1].split(',')]
+        VIEWS[view] = ((q[0], -q[2], q[1]), (q[3], -q[5], q[4]), q[6], q[7])
+        path = path.replace(view, view.split('=')[0])
     d, t, lens, dist = VIEWS[view]
     d = Vector(d).normalized(); t = Vector(t)
     cam.data.lens = lens

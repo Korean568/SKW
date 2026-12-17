@@ -499,6 +499,15 @@ def shell(P, N, F, fmask, off, W, smooth=8, min_off=.002, hem=.0025, mat=1, name
         return Y
     if smooth:
         X = laplace(X, Fs, it=smooth, pin=pin, lam=lam, mu=mu)
+    for lp in boundary(Fs):  # level openings (cuffs, hems): the loop's ragged triangle edge becomes one clean cut
+        lp = np.array(lp)
+        if np.ptp(X[lp, 1]) < .07 and len(lp) > 6:
+            yl = np.median(X[lp, 1])
+            X[lp, 1] = yl
+            ring = np.unique(Fs[np.isin(Fs, lp).any(1)].ravel())
+            ring = ring[~np.isin(ring, lp)]
+            up = 1 if X[ring, 1].mean() > yl else -1
+            X[ring, 1] = up * np.maximum(up * X[ring, 1], up * yl + .006)  # first row stays clear of the cut (no folded slivers)
     parts = [Part(X, Fs, W[vids], mat, name)]
     if hem:
         Xn = vnormals(X, Fs)
@@ -647,8 +656,8 @@ def tri_count(ob):
     return sum(len(p.vertices) - 2 for p in ob.data.polygons)
 
 
-def decimate(ob, target):
-    """collapse decimation to ~target triangles (keeps UVs, vertex groups, material borders)"""
+def decimate(ob, target, keep=True):
+    """collapse decimation to ~target triangles (keeps UVs, vertex groups, material borders); keep: protect the hands"""
     import bpy
     n = tri_count(ob)
     if n <= target:
@@ -658,10 +667,21 @@ def decimate(ob, target):
     m.use_collapse_triangulate = True
     m.use_symmetry = True
     m.symmetry_axis = 'X'
+    hv = [ob.vertex_groups.get(g) for g in ('b07_l_wrist', 'b10_r_wrist')]
+    if keep and all(hv) and 'keep' not in ob.vertex_groups:  # hands / fingers keep their detail (gloves, grip)
+        kg = ob.vertex_groups.new(name='keep')
+        for v in ob.data.vertices:
+            w = sum(g.weight for g in v.groups if g.group in (hv[0].index, hv[1].index))
+            if w > .3:
+                kg.add([v.index], 1.0, 'REPLACE')
+    if 'keep' in ob.vertex_groups:
+        m.vertex_group = 'keep'; m.invert_vertex_group = True; m.vertex_group_factor = 8.0
     bpy.context.view_layer.objects.active = ob
     for o in bpy.context.scene.objects:
         o.select_set(o == ob)
     bpy.ops.object.modifier_apply(modifier='dec')
+    if 'keep' in ob.vertex_groups:
+        ob.vertex_groups.remove(ob.vertex_groups['keep'])
     return ob
 
 
@@ -772,8 +792,8 @@ def recipe(nb, R):
         col = nb.mixc(dust, col, nb.rgb((.32, .29, .25)))
         rough = nb.add(nb.add(R.get('rough', .82), nb.mul(nb.sub(n_mid, .5), .12)), nb.mul(dirt, .1))
     elif k == 'leather':
-        cr = nb.voronoi(co, 900, 'F1', 1.0)
-        h = nb.add(nb.mul(cr, .25), nb.mul(n_mid, .5))
+        cr = nb.voronoi(co, 380, 'F1', 1.0)
+        h = nb.add(nb.mul(cr, .12), nb.mul(n_mid, .35))
         for (jy, w, amp) in R.get('creases', []):
             band = nb.math('SINE', nb.add(nb.mul(ey, 2 * math.pi / .009), nb.mul(n_mid, 6.0)))
             env = nb.math('EXPONENT', nb.mul(nb.math('POWER', nb.mul(nb.sub(ey, jy), 1 / w), 2.0), -1.0))
@@ -917,6 +937,14 @@ def decal(nb, dc, ex, ey, ez):
     elif s == 'circle':
         r = nb.math('SQRT', nb.add(nb.mul(u, u), nb.mul(v, v)))
         m = nb.smooth(r, dc['hs'][0] + .0008, dc['hs'][0])
+    elif s == 'plane':  # strap / band: |a·x + b·y + c·z − d| < w (no side gating)
+        a_, b_, c_, d_ = dc['pl']
+        q = nb.math('ABSOLUTE', nb.sub(nb.add(nb.add(nb.mul(ex, a_), nb.mul(ey, b_)), nb.mul(ez, c_)), d_))
+        m = nb.smooth(q, dc['hs'][0] + .0008, dc['hs'][0])
+        if 'xgate' in dc:  # only beyond |x| > xgate on that side (an arm)
+            g = dc['xgate']
+            m = nb.mul(m, nb.smooth(nb.mul(ex, 1.0 if g > 0 else -1.0), abs(g) - .005, abs(g)))
+        return m
     else:
         m = nb.mul(nb.smooth(nb.math('ABSOLUTE', v), dc['hs'][1] + .0008, dc['hs'][1]), 1.0)
     # side gating
@@ -1188,11 +1216,15 @@ def smoothstep(a, b, x):
     return t * t * (3 - 2 * t)
 
 
-def boot_part(b, R, mat, top=.235, name='boots', ease=.011, welt=.005, sole=.024):
+def boot_part(b, R, mat, top=.235, name='boots', ease=.009, welt=.005, sole=.024):
     """combat boots (both feet): data-driven loft — per station along the foot (z) the body foot's centre / half-width /
     height + ease, as a superellipse with a flat sole at y = 0, a 5 mm welt below `sole`, a rounded toe box; plus the
     shaft (ellipse around the ankle/shin up to `top`) with a padded collar. Toes / ankles of the body vanish. → (parts, X)"""
     P, W = b['P'], b['W']
+    T = tris(b['F'])
+    bw = np.array([[1, 0, 0], [0, 1, 0], [0, 0, 1], [1 / 3, 1 / 3, 1 / 3], [.5, .5, 0], [0, .5, .5], [.5, 0, .5], [.7, .15, .15], [.15, .7, .15], [.15, .15, .7]])
+    lowT = T[P[T].mean(1)[:, 1] < top + .05]
+    Pd = (P[lowT][:, None, :, :] * bw[None, :, :, None]).sum(2).reshape(-1, 3)  # dense surface samples (the shin has few vertices)
     out, allX = [], []
     for sx in (1, -1):
         ft = (P[:, 1] < .11) & (np.sign(P[:, 0]) == sx) & (np.abs(P[:, 0]) > .02)
@@ -1235,13 +1267,12 @@ def boot_part(b, R, mat, top=.235, name='boots', ease=.011, welt=.005, sole=.024
             T += [f] if len(f) == 3 else [[f[0], f[1], f[2]], [f[0], f[2], f[3]]]
         foot = Part(V, np.array(T), nearest_weights(V, P, W), mat, name)
         # shaft: ellipses around the leg from the ankle to `top` (+ padded collar)
-        ys = np.linspace(.07, top, 9)
+        ys = np.linspace(.1, top, 8)
         Vs = []
         for yv in ys:
-            L = P[(np.abs(P[:, 1] - yv) < .012) & (np.sign(P[:, 0]) == sx) & (np.abs(P[:, 0]) > .02) & (P[:, 2] < .09)]
+            L = Pd[(np.abs(Pd[:, 1] - max(yv, .15)) < .008) & (np.abs(Pd[:, 0] - sx * J[13][0]) < .07) & (np.abs(Pd[:, 2]) < .09)]
             cxs, czs = (L[:, 0].max() + L[:, 0].min()) / 2, (L[:, 2].max() + L[:, 2].min()) / 2
-            rx, rz = (L[:, 0].max() - L[:, 0].min()) / 2 + ease + .002, (L[:, 2].max() - L[:, 2].min()) / 2 + ease + .002
-            rx += .004 * (yv > top - .02); rz += .004 * (yv > top - .02)
+            rx, rz = (L[:, 0].max() - L[:, 0].min()) / 2 + ease, (L[:, 2].max() - L[:, 2].min()) / 2 + ease
             for j in range(na):
                 a = 2 * np.pi * j / na
                 Vs.append([cxs + rx * np.cos(a), yv, czs + rz * np.sin(a)])
@@ -1458,6 +1489,27 @@ def bridge(X, sel, front=True, depth=.03, wx=.11):
     return X
 
 
+def rbox(center, hs, mat, P, W, name='box', n=6.0, seg=16, ring=10, bone=None):
+    """rounded box (superellipsoid, exponent n): pouches, holsters, buckles — skinned like the nearest body vertices"""
+    V, F = [], []
+    for i in range(ring + 1):
+        th = math.pi * i / ring
+        for j in range(seg):
+            ph = 2 * math.pi * j / seg
+            d = np.array([math.sin(th) * math.cos(ph), math.cos(th), math.sin(th) * math.sin(ph)])
+            r = (np.abs(d) ** n).sum() ** (-1 / n)
+            V.append(np.asarray(center) + d * r * np.asarray(hs))
+    for i in range(ring):
+        for j in range(seg):
+            F.append([i * seg + j, i * seg + (j + 1) % seg, (i + 1) * seg + (j + 1) % seg, (i + 1) * seg + j])
+    V = np.array(V)
+    if bone is None:
+        Wv = nearest_weights(V, P, W)
+    else:
+        Wv = np.zeros((len(V), 18), np.float32); Wv[:, bone] = 1
+    return compact(Part(V, tris(np.array(F)), Wv, mat, name))
+
+
 def fold_disp(X, Nx, specs):
     """geometric folds along the normal: specs = [(axis_center y, width, period, amp, x_sel(fn X→0..1) or None, phase)]"""
     d = np.zeros(len(X))
@@ -1494,7 +1546,7 @@ def keep_faces(ob, fn):
     return ob
 
 
-def run_body(name, build, recipes, lod0=16000, res=None, nodes_extra=()):
+def run_body(name, build, recipes, lod0=16000, res=None, nodes_extra=(), variants=None):
     """build(C) → dict(node → Part) with 'body' (+ 'body_f', part nodes). Material ids index `recipes` (list of dicts with
     'name'). Writes <out>/<name>.glb + stats line. Bake skipped with --nobake (flat colours, pipeline test)."""
     import bpy
@@ -1518,16 +1570,34 @@ def run_body(name, build, recipes, lod0=16000, res=None, nodes_extra=()):
         decimate(ob, tgt)
     bodies = [n for n in ('body', 'body_f') if n in objs]
     smart_uv(list(objs.values()))
+    vimgs = {}
     if not A['nobake']:
-        gm, imgs = bake_atlas(list(objs.values()), {r['name']: r for r in recipes}, res, name, spp=1 if A['fast'] else 4, ao_spp=4 if A['fast'] else 16)
+        RD = {r['name']: r for r in recipes}
+        imgs = bake_set(list(objs.values()), RD, res, name, spp=1 if A['fast'] else 4, ao_spp=4 if A['fast'] else 16)
+        for vr, ov in (variants or {}).items():  # look variants (P.vr): same geometry and ORM / normal, own base colour
+            RV = {k: dict(r, **ov.get(k, {})) for k, r in RD.items()}
+            vimgs[vr] = bake_set([objs[n] for n in bodies], RV, res, '%s_v%d' % (name, vr), passes=('base',), ao=imgs['ao'], spp=1 if A['fast'] else 4)
+        assign_finals(list(objs.values()), RD, imgs)
     for n in bodies:
         l1 = dup(objs[n], n + '_lod1')
-        decimate(l1, int(tri_count(objs[n]) * .35))
+        decimate(l1, int(tri_count(objs[n]) * .33), keep=False)
         objs[n + '_lod1'] = l1
     if 'body' in objs:
         fp = dup(objs['body'], 'arms_fp')
         keep_faces(fp, lambda c, dom: dom in ARM or (abs(c[0]) > .13 and c[1] > 1.3))
         objs['arms_fp'] = fp
+    for vr, vi in vimgs.items():  # body_v<vr> (+ _lod1, arms_fp_v<vr>): duplicates whose vertex data gltf-transform dedups into the body's
+        for n in ['body', 'body_lod1', 'arms_fp']:
+            if n not in objs:
+                continue
+            nv = n.replace('body', 'body_v%d' % vr) if n.startswith('body') else 'arms_fp_v%d' % vr
+            o2 = dup(objs[n], nv)
+            for slot in o2.material_slots:
+                m0 = slot.material
+                mn = m0.name + '_v%d' % vr
+                mv = bpy.data.materials.get(mn) or final_material(mn, dict(base=vi['base'], orm=imgs['orm'], normal=imgs['normal']))
+                slot.material = mv
+            objs[nv] = o2
     for ob in objs.values():
         ob.parent = ar
     glb = os.path.join(out, name + '.glb')
@@ -1904,7 +1974,7 @@ def hair_mask(V, Fs, lm, style):
         tb = np.array(S['hl'])
         return ey + np.interp(az, tb[:, 0], tb[:, 1])
     dv = V[:, 1] - hl(V)
-    m = c[:, 1] > hl(c)
+    m = c[:, 1] > hl(c) - .012  # shell reaches 1.2 cm past the hairline: the alpha iso-line (not the triangle edge) draws it
     if not S.get('ear'):  # short men's cuts: ears stay free
         ear = (abs(c[:, 0]) > .066) & (c[:, 2] > -.035) & (c[:, 2] < .025) & (c[:, 1] < ey + .012)
         m &= ~ear
@@ -1932,7 +2002,7 @@ def hair_build(V, Fs, nskin, lm, style, name='hair'):
     if S.get('flare'):
         th += S['flare'] * np.clip((ey - .02 - X[:, 1]), 0, None)
     # hairline distance (graph-free: height above the line, scaled) → edge factor; thickness fades to ~1 mm at the edge
-    e = np.clip(dv[vids] / .012, 0, 1)
+    e = np.clip((dv[vids] + .002) / .014, 0, 1)
     th = .0012 + (th - .0012) * (e ** .6)
     H = X + N * th[:, None]
     if S.get('curl'):
@@ -2019,7 +2089,7 @@ def hair_layers(nb, R, co, ex, ey, ez, n_mid, n_fine):
 
 HEAD_REC = ['face', 'eye', 'teeth', 'tongue', 'lash', 'brow', 'knit']  # Part mat ids of a head
 HEAD_OUT = {'face': 'skin_head', 'eye': 'eye', 'teeth': 'eye', 'tongue': 'eye', 'lash': 'lash', 'brow': 'lash', 'knit': 'cloth_balaclava'}
-CELLS = {'skin': (0, 0, .86, 1.0), 'eye': (.86, .86, .14, .14), 'mouth': (.86, .72, .14, .14), 'lash': (.86, .58, .14, .14), 'brow': (.86, .44, .14, .14)}
+CELLS = {'skin': (0, 0, .86, 1.0), 'skin_face': (.0, .0, .6, .6), 'skin_l': (.0, .61, .39, .39), 'skin_r': (.4, .61, .39, .39), 'eye': (.86, .86, .14, .14), 'mouth': (.86, .72, .14, .14), 'lash': (.86, .58, .14, .14), 'brow': (.86, .44, .14, .14)}
 TONE = (.44, .305, .23)  # mid Korean skin tone (P10c tints per person from X[0].z)
 
 
@@ -2068,10 +2138,13 @@ def head_uv(ob, part, lm, extra_uv, cache=True):
     import bpy
     me = ob.data
     nF = len(part.F)
-    key = os.path.join(CACHE, 'headuv_v2_%d.npz' % nF)
+    key = os.path.join(CACHE, 'headuv_v8_%d.npz' % nF)
     if cache and os.path.exists(key):
         return np.load(key)['uv']
-    groups = [((0,), 'skin', False), ((2, 3), 'mouth', True), ((4,), 'lash', True)]
+    mat = part.mat
+    cF = part.V[part.F].mean(1)
+    front = (mat == 0) & (cF[:, 2] > .015) & (cF[:, 1] > 1.49) & (cF[:, 1] < 1.76) & (np.abs(cF[:, 0]) < .062)  # the face gets ~45 % of the skin texels
+    groups = [(front, 'skin_face', True), ((mat == 0) & ~front & (cF[:, 0] > 0), 'skin_l', True), ((mat == 0) & ~front & (cF[:, 0] <= 0), 'skin_r', True), ((2, 3), 'mouth', True), ((4,), 'lash', True)]
     if not me.uv_layers:
         me.uv_layers.new(name='UVMap')
     UV = np.zeros((nF, 3, 2))
@@ -2080,14 +2153,14 @@ def head_uv(ob, part, lm, extra_uv, cache=True):
     for o in bpy.context.scene.objects:
         o.select_set(o == ob)
     for mids, cell, uni in groups:
-        sel = np.isin(mat, mids)
+        sel = mids if isinstance(mids, np.ndarray) else np.isin(mat, mids)
         if not sel.any():
             continue
         bpy.ops.object.mode_set(mode='OBJECT')
         me.polygons.foreach_set('select', sel)
         bpy.ops.object.mode_set(mode='EDIT')
         bpy.ops.mesh.select_mode(type='FACE')
-        bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=.004, area_weight=0.0, correct_aspect=True, scale_to_bounds=False)
+        bpy.ops.uv.smart_project(angle_limit=math.radians(88 if cell == 'skin_face' else 66), island_margin=.004, area_weight=0.0, correct_aspect=True, scale_to_bounds=False)
         bpy.ops.object.mode_set(mode='OBJECT')
         a = np.zeros(len(me.loops) * 2); me.uv_layers[0].data.foreach_get('uv', a)
         g = a.reshape(nF, 3, 2)[sel]
