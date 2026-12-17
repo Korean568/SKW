@@ -1,5 +1,0 @@
-#!/bin/bash
-# ensure the PeerJS signalling folder for SKW_SIG exists (outside the repo)
-D=${SKW_SIG:-/tmp/claude-0/-home-user-SKW/7742648a-7a7c-5efd-b5e7-4c312f4bed53/scratchpad/three/sig}
-L=/tmp/claude-0/-home-user-SKW/7742648a-7a7c-5efd-b5e7-4c312f4bed53/scratchpad/three/locks; mkdir -p $L $D
-exec flock $L/sig.lock bash -c "[ -d $D/node_modules/peer ] && [ -d $D/node_modules/express ] || (cd $D && npm init -y >/dev/null && npm i --no-audit --no-fund peer@1.0.2 express >/dev/null); echo $D"
