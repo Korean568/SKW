@@ -496,13 +496,13 @@
       const dom = float(1).sub(length(vec3(q.x, y.sub(u.cy).sub(u.rc.mul(.3)).mul(1.6), q.z)).div(u.Rc.mul(.85)));
       const wd = mix(u.st, u.st.mul(.6), saturate(y.div(max(u.cy, 1)))), stm = float(1).sub(rh.div(wd)).mul(smoothstep(0, 140, y)).mul(smoothstep(u.cy, u.cy.sub(u.rc), y));
       return max(max(tor, dom), stm); };
-    const m = new T3.MeshBasicNodeMaterial(); m.name = 'tkwair.mush'; premul(m); m.side = T3.FrontSide;
+    const m = new T3.MeshBasicNodeMaterial(); m.name = 'tkwair.mush'; premul(m); m.side = T3.BackSide; // 뒷면: 카메라가 상자 안에 있어도 그려짐 (ta 는 0 부터)
     m.outputNode = Fn(() => {
       const k = tsl(), ro = cameraPosition, rd = normalize(positionWorld.sub(ro)), iv = vec3(1).div(rd.add(vec3(1e-6, 1e-6, 1e-6)));
       const t0 = u.b0.sub(ro).mul(iv), t1 = u.b1.sub(ro).mul(iv), tn = min(t0, t1), tf = max(t0, t1);
       const ta = max(max(max(tn.x, tn.y), tn.z), 0), tb = min(min(tf.x, tf.y), tf.z), NS = 32, ds = max(tb.sub(ta), 0).div(NS);
       const jt = fract(sin(dot(screenCoordinate.xy, vec2(12.9898, 78.233))).mul(43758.5453).add(U.time.mul(7.31)));
-      const amb = k.skyBase(vec3(0, 1, 0)).mul(.55), alb = vec3(.42, .38, .36), em0 = vec3(5.5, 2.2, .5).mul(u.warm).add(vec3(30, 18, 8).mul(u.hot));
+      const amb = k.skyBase(vec3(0, 1, 0)).mul(.55), alb = vec3(.42, .38, .36), em0 = vec3(4.2, 2.3, .85).mul(u.warm).add(vec3(14, 10, 6.5).mul(u.hot));
       const T = float(1).toVar(), C = vec3(0, 0, 0).toVar(), tt = ta.add(ds.mul(jt)).toVar();
       Loop(NS, () => {
         const p = ro.add(rd.mul(tt)), b = shape(p);
@@ -552,7 +552,7 @@
       const k = ED.cna.R / ED.nka.R, hub = ED.nka.hub, th = ED.nka.th, off = [ED.cna.hub[0] - hub[0] * k, ED.cna.hub[1] - hub[1] * k, ED.cna.hub[2] - hub[2] * k]; // 중국 공격 헬기: 같은 모델 × (6.5 / 8.6), 허브를 cna 허브에 맞춤 · 중국 무늬
       const lv = got['tkw/livery_cn']; if (lv && lv.isTexture) { lv.colorSpace = T3.SRGBColorSpace; lv.flipY = false; lv.needsUpdate = true; }
       const body = without('tkw/nka', ['hub', 'tailrotor']); if (body && lv && lv.isTexture) livery(body, lv);
-      if (body) { use('tka_cna', wrap(body, k, off)); use('tka_cnar', wrap(pivot(node(a, 'hub'), [0, 0, 0]), k, [0, 0, 0])); use('tka_cnat', wrap(pivot(node(a, 'tailrotor'), [0, 0, 0]), k, [0, 0, 0])); EDR.cna = Object.assign({}, ED.cna, { th: [th[0] * k + off[0], th[1] * k + off[1], th[2] * k + off[2]] }); }
+      if (body) { use('tka_cna', wrap(body, k, off)); const hb = node(a, 'hub'), tr = node(a, 'tailrotor'); if (hb) use('tka_cnar', wrap(pivot(hb, [0, 0, 0]), k, [0, 0, 0])); if (tr) use('tka_cnat', wrap(pivot(tr, [0, 0, 0]), k, [0, 0, 0])); EDR.cna = Object.assign({}, ED.cna, { th: [th[0] * k + off[0], th[1] * k + off[1], th[2] * k + off[2]] }); }
     }
     a = g('tkw/ordnance'); if (a) for (const [pn, n] of [['tka_msl', 'missile_mesh'], ['tka_rk', 'rocket_mesh'], ['tka_fl', 'flare_mesh'], ['tka_bomb', 'bomb_mesh']]) use(pn, node(a, n));
     a = g('tkw/bomber'); if (a) { use('tka_bmb', without('tkw/bomber', ['bay_l', 'bay_r'])); use('tka_bdl', node(a, 'bay_l')); use('tka_bdr', node(a, 'bay_r')); R3.navB = a.empties || null; }
@@ -632,7 +632,7 @@
     }
     for (let i = 0; i < n; i++) { const t = TPs[i]; pos[i * 4] = t[0]; pos[i * 4 + 1] = t[1] + t[4] * .72; pos[i * 4 + 2] = t[2]; pos[i * 4 + 3] = t[4] * .85; tr.set(t[0], t[1], t[2]); q.setFromAxisAngle(yA, (t[0] * 12.9898 + t[2] * 78.233) % (2 * PI)); sc.set(t[3] * hN * 1.3, t[4] * 1.45, t[3] * hN * 1.3); m4.compose(tr, q, sc); m4.toArray(MT, i * 16); tint[i] = t[5]; }
     const L = sets.map((set, l) => { const im = new T3.InstancedBufferAttribute(new Float32Array(n * 16), 16), ta = new T3.InstancedBufferAttribute(new Float32Array(n), 1); im.setUsage(T3.DynamicDrawUsage); ta.setUsage(T3.DynamicDrawUsage);
-      const ms = set.map(({ g, mat }) => { g.setAttribute('tt', ta); const k = new T3.InstancedMesh(g, mat, n); k.instanceMatrix = im; k.count = 0; k.frustumCulled = false; k.castShadow = l === 0; k.receiveShadow = true; k.name = 'tkwair.tree' + l; grp.add(k); G.warm && G.warm(k); return k; });
+      const ms = set.map(({ g, mat }) => { g.setAttribute('tt', ta); const k = new T3.InstancedMesh(g, mat, n); k.instanceMatrix = im; k.count = 0; k.frustumCulled = false; k.castShadow = l === 0; k.receiveShadow = true; k.name = 'tkwair.tree' + l; grp.add(k); G.warm && G.warm(k); G.warm && G.warm(k); return k; });
       return { im, ta, ms }; });
     G.scene.add(grp);
     return { grp, L, pos, MT, tint, n, vis: 0, lod: sets.length > 2 ? [300, 1400] : [320], tag: -1 };
@@ -669,7 +669,7 @@
     const wg = new T3.BufferGeometry(); wg.setAttribute('position', new T3.Float32BufferAttribute(rp, 3)); wg.setAttribute('normal', new T3.Float32BufferAttribute(new Float32Array(rp.length).map((_, i) => i % 3 === 1 ? 1 : 0), 3)); wg.setAttribute('dep', new T3.Float32BufferAttribute(rd, 1)); wg.setIndex(ri); wg.computeBoundingSphere();
     const wm = new T3.Mesh(wg, mkWater(nn, nz)); wm.name = 'tkwair.river'; wm.receiveShadow = true; wm.frustumCulled = false; grp.add(wm);
     G.scene.add(grp); G.warm && (G.warm(lm), G.warm(wm));
-    R3.land = { grp, verts: n, ao: G.pool && G.pool.run ? 'pool' : 'inline', ok: 1 };
+    R3.land = { grp, verts: n, ao: G.pool && G.pool.run ? 'pool' : 'inline', ok: 0 };
     if (TP) { const r = G.rng(78), nv = Math.round(2 * (G.Q && G.Q.veg || 0)), TX = TP.slice(); // 숲 덩어리: 품질 veg 만큼 나무 곁에 더 심음 (보이기만 · G.rng 따로)
       for (const t of TP) for (let k = 0; k < nv; k++) { const a = r() * 2 * PI, d = 6 + r() * 22, x = t[0] + cos(a) * d, z = t[2] + sin(a) * d, f = .75 + r() * .4, g = t[5] * (.9 + r() * .2); if (abs(x - rx(z)) < 90 || FZ.some(q => hypot(x - q[0], z - q[1]) < q[2] + 15)) continue; TX.push([x, gh(x, z) - .5, z, t[3] * f, t[4] * f, g]); }
       R3.trees = mkTrees(TX, pine); }
@@ -697,8 +697,8 @@
       const got = applyModels(want, res || []), t = n => { const v = got[n]; return v && v.isTexture ? v : null; };
       if (seg === 'heli') await land3({ grass: t('common/grass_c'), dirt: t('common/dirt_c'), rock: t('common/rock_c'), gorm: t('common/grass_orm'), dorm: t('common/dirt_orm'), rorm: t('common/rock_orm') }, nz, nn, got['common/pine'] && got['common/pine'].scene ? got['common/pine'] : null);
       else nland3(nz);
-      R3.ready[seg] = 1; show(); if (G.warmAsync) G.warmAsync();
-    }).catch(e => { R3.err = String(e && e.message || e); G.err('[tkwair] seg3 ' + R3.err); });
+      if (G.warmAsync) await G.warmAsync(); if (R3.land) R3.land.ok = 1; R3.ready[seg] = 1; R3.busy[seg] = 0; show(); // 데우기 (컴파일) 가 끝난 뒤에 보이게 — 플레이 중 컴파일 없음
+    }).catch(e => { R3.busy[seg] = 0; R3.err = String(e && e.message || e); G.err('[tkwair] seg3 ' + R3.err); }); // 실패하면 다음 구간 시작 때 다시
     G.track ? G.track(p) : p;
   };
   const cabin3 = M => { // 객실 붉은 전술등 (빛 풀의 한 자리 · 해가 있어도 그늘 속 실내가 붉게)
@@ -706,7 +706,7 @@
   };
   const XD = [[.45, .2, -1], [-.45, .2, -1]], XB = [0, .05, -1], XC = [.3, .29, .27]; // 배기 열기: 방향 (몸 기준) · 색
   const exhaust = (M, pts, dirs, sc, a0, sd) => { // 엔진 배기 열기 (t ≥ 3): 노즐 뒤로 흘러가며 커지고 옅어지는 덩이 넷 — 뜨거운 공기 아지랑이 · 그을음 기운
-    if (!T3 || (G.Q.tier || 0) < 3) return; const t = G.time || 0;
+    const hq = G.Q.heat || 0; if (!T3 || !hq && (G.Q.tier || 0) < 3) return; const t = G.time || 0; a0 *= hq ? 1.3 : 1; // Q.heat (t ≥ 8) 진하게 · t3–7 옅게
     for (let j = 0; j < pts.length; j++) { const p = M4.point(M, pts[j]), d = nrm(rot(M, dirs[j] || dirs[0]));
       for (let i = 0; i < 4; i++) { const f = (t * 1.3 + i / 4 + j * .37) % 1, l = (.3 + f * 5) * sc; puff([p[0] + d[0] * l, p[1] + d[1] * l - f * .8 * sc, p[2] + d[2] * l], (.35 + f * 1.9) * sc, 0, XC, a0 * (1 - f) * min(1, f * 6), null, 0, null, null, sd + i + j * 7); } }
   };
