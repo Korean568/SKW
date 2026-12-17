@@ -403,7 +403,7 @@
 
   const T3 = typeof THREE3 !== 'undefined' && G.scene ? THREE3 : null, TS = T3 ? T3.TSL : null; // 엔진 3 (Three.js r187) — 없으면 그리기만 건너뜀 (게임 진행 · 시험 훅은 그대로)
   const AH = ['tkw/heli_808', 'tkw/m134', 'tkw/nka', 'tkw/livery_cn', 'tkw/ordnance', 'common/pine', 'common/grass_c', 'common/grass_orm', 'common/dirt_c', 'common/dirt_orm', 'common/rock_c', 'common/rock_orm'], AN = ['tkw/bomber', 'tkw/ordnance', 'tkw/sam']; // 구간별 자산 (카드 뒤에서 읽음 · 없으면 손으로 만든 모양 그대로)
-  const R3 = G.tkwair = { seg: '', puffs: 0, models: {}, ready: {}, busy: {}, land: null, nland: null, trees: null, mush: null, puff: null, vol: 0, cabin: 0, err: null, // G.tkwair: 엔진 3 그리기 상태 (G-VIS · 시험이 읽음) — models[이름] = 'glb' (없으면 손으로 만든 모양) · land / nland {verts, ao} · trees {n, vis, lod} · vol 버섯구름 부피 사용 중
+  const R3 = G.tkwair = { seg: '', puffs: 0, models: {}, ready: {}, busy: {}, land: null, nland: null, trees: null, mush: null, puff: null, vol: 0, cabin: 0, god: 0, err: null, // G.tkwair: 엔진 3 그리기 상태 (G-VIS · 시험이 읽음) — models[이름] = 'glb' (없으면 손으로 만든 모양) · land / nland {verts, ao} · trees {n, vis, lod} · vol 버섯구름 부피 사용 중
     CL: { pos: [0, 0, 0], rgb: [1, .16, .08], intensity: .22, radius: 5, life: 1, max: 1 }, LC: [0, 1.56, 0], EDR: {}, nav: null };
   const EDR = R3.EDR; // 그리기 전용 허브 · 꼬리 허브 (중국 공격 헬기에 북한 공격 헬기 모델을 줄여 쓸 때) — 게임 값 ED 는 그대로
   const vd = k => EDR[k] || ED[k];
@@ -690,7 +690,7 @@
     if (R3.mush && s !== 'nuke') R3.mush.mesh.visible = false;
   };
   const seg3 = seg => { // 구간 시작 (카드 뒤): 자산 · 풀 그림 · 지형 (G.pending 에 들어감 → G.ready · G.test.run 이 기다림) → 모델 교체 · 데우기
-    if (!T3 || !G.R) return; R3.seg = seg; show();
+    if (!T3 || !G.R) return; R3.seg = seg; show(); if (G.post && G.post.mood) G.post.mood(seg === 'heli' ? 'day' : 'dawn', .85); // 구간 색감 LUT (값만 바꿈)
     if (R3.ready[seg] || R3.busy[seg]) return; R3.busy[seg] = 1;
     const want = (seg === 'heli' ? AH : AN).filter(n => G.assets && G.assets.has(n));
     const p = Promise.all([want.length ? G.assets.load(want) : Promise.resolve([]), poolTex('noise'), poolTex('normal')]).then(async ([res, nz, nn]) => {
@@ -704,6 +704,13 @@
   const cabin3 = M => { // 객실 붉은 전술등 (빛 풀의 한 자리 · 해가 있어도 그늘 속 실내가 붉게)
     if (!T3) return; const L = R3.CL, p = M4.point(M, R3.LC); L.pos[0] = p[0]; L.pos[1] = p[1]; L.pos[2] = p[2]; L.life = L.max = 1; if (G.lights.indexOf(L) < 0) G.lights.push(L); R3.cabin = 1;
   };
+  const XD = [[.45, .2, -1], [-.45, .2, -1]], XB = [0, .05, -1], XC = [.3, .29, .27]; // 배기 열기: 방향 (몸 기준) · 색
+  const exhaust = (M, pts, dirs, sc, a0, sd) => { // 엔진 배기 열기 (t ≥ 3): 노즐 뒤로 흘러가며 커지고 옅어지는 덩이 넷 — 뜨거운 공기 아지랑이 · 그을음 기운
+    if (!T3 || (G.Q.tier || 0) < 3) return; const t = G.time || 0;
+    for (let j = 0; j < pts.length; j++) { const p = M4.point(M, pts[j]), d = nrm(rot(M, dirs[j] || dirs[0]));
+      for (let i = 0; i < 4; i++) { const f = (t * 1.3 + i / 4 + j * .37) % 1, l = (.3 + f * 5) * sc; puff([p[0] + d[0] * l, p[1] + d[1] * l - f * .8 * sc, p[2] + d[2] * l], (.35 + f * 1.9) * sc, 0, XC, a0 * (1 - f) * min(1, f * 6), null, 0, null, null, sd + i + j * 7); } }
+  };
+  const exE = (EM, k) => { const v = vd(k), w = v.R * .11; exhaust(EM, [[w, v.hub[1] - .75, v.hub[2] - 2.9], [-w, v.hub[1] - .75, v.hub[2] - 2.9]], XD, v.R / 8.6, .12, 60); }; // 적 헬기 배기 (허브 기준 · 반경으로 크기)
   const navGlow = (M, list) => { for (const [p, col, a] of list) puff(M4.point(M, p), a[0], 1, col, a[1]); }; // 항법등 · 충돌방지등 빛무리 (가산 · 블룸)
 
   /* ════ 상태 ════ */
@@ -879,7 +886,7 @@ html.touch #tkap small{display:none}
     E.length = PJ.length = FL.length = 0; PFn = PN = 0; rmUI();
     if (SV) { G.setEnv(SV.env); for (const k of ['cloudBase', 'cloudTop']) if (!(k in SV.env)) delete G.env[k]; Object.assign(G.cam, { fov: SV.fov, near: SV.near, up: SV.up }); if (SV.hasFar) G.cam.far = SV.far; else delete G.cam.far; G.shadowFocus = SV.sf; G.shadowRange = SV.sr; SV = null; }
     S = null; NW = null;
-    if (T3) { const i = G.lights.indexOf(R3.CL); if (i >= 0) G.lights.splice(i, 1); R3.cabin = 0; R3.seg = ''; R3.puffs = 0; show(); if (R3.puff) { R3.puff.geo.instanceCount = 0; R3.puff.mesh.visible = false; } } // 엔진 3 물체 숨김 · 객실등 끔
+    if (T3) { const i = G.lights.indexOf(R3.CL); if (i >= 0) G.lights.splice(i, 1); R3.cabin = 0; R3.seg = ''; R3.puffs = 0; show(); if (G.post && G.post.mood) G.post.mood(''); if (R3.puff) { R3.puff.geo.instanceCount = 0; R3.puff.mesh.visible = false; } } // 엔진 3 물체 숨김 · 객실등 끔
   }
   const finish = () => { if (!S || S.done) return; S.done = 1; try { O.onDone(); } catch (e) { G.err('[tkwair] onDone ' + (e.stack || e)); } };
   const setObj = t => { try { O.obj(t); } catch (e) { G.err('[tkwair] obj ' + e); } };
@@ -1031,7 +1038,7 @@ html.touch #tkap small{display:none}
     s.rot += dt * 2 * PI * 2.6; s.trot += dt * 2 * PI * 9;
     draw(R3.land && R3.land.ok ? 'tka_lands' : 'tka_land', ID); // 엔진 3: 땅 · 강 · 나무는 land3 (R3.land)
     if (!s.dn) { // 멀티플레이 격추 중에는 내 헬기를 그리지 않음
-      draw('tka_kh', M); cabin3(M); if (s.ph === 'intro' && R3.nav) navGlow(M, [[R3.nav.pt_beacon ? R3.nav.pt_beacon.p : [0, 3.18, -9.85], [6, .4, .25], [.9, (s.t * 1.1 % 1) < .12 ? 1 : 0]], [R3.nav.pt_nav_l ? R3.nav.pt_nav_l.p : [1.58, -.2, .9], [4, .25, .15], [.35, .8]], [R3.nav.pt_nav_r ? R3.nav.pt_nav_r.p : [-1.58, -.2, .9], [.2, 3.5, .8], [.35, .8]]]); s.ph === 'intro' && draw('tka_kr', M4.mul(M, M4.trs(HUB, s.rot))); draw('tka_ktr', M4.mul(M, M4.trs(TRH, 0, s.trot)));
+      draw('tka_kh', M); cabin3(M); if (s.ph === 'intro' && R3.nav) navGlow(M, [[R3.nav.pt_beacon ? R3.nav.pt_beacon.p : [0, 3.18, -9.85], [6, .4, .25], [.9, (s.t * 1.1 % 1) < .12 ? 1 : 0]], [R3.nav.pt_nav_l ? R3.nav.pt_nav_l.p : [1.58, -.2, .9], [4, .25, .15], [.35, .8]], [R3.nav.pt_nav_r ? R3.nav.pt_nav_r.p : [-1.58, -.2, .9], [.2, 3.5, .8], [.35, .8]]]); s.ph === 'intro' && draw('tka_kr', M4.mul(M, M4.trs(HUB, s.rot))); if (s.ph === 'intro') exhaust(M, [R3.nav && R3.nav.pt_exh_l ? R3.nav.pt_exh_l.p : [.76, 2.06, -2.62], R3.nav && R3.nav.pt_exh_r ? R3.nav.pt_exh_r.p : [-.76, 2.06, -2.62]], XD, 1, .14, 50); draw('tka_ktr', M4.mul(M, M4.trs(TRH, 0, s.trot)));
       const GM = frame(piv, dw, hu); draw('tka_g', GM); s.ga = (s.ga || 0) + s.spin * dt * 70; draw('tka_gb', M4.mul(GM, M4.trs([0, 0, .1], 0, 0, s.ga)));
       const rx0 = rot(M, [1, 0, 0]), rz0 = rot(M, [0, 0, 1]);
       puff(M4.point(M, add(HUB, [0, .06, 0])), 7.8, 3, [.05, .05, .05], .22, null, 0, rx0, rz0, rsd(4, s.rot));
@@ -1128,7 +1135,7 @@ html.touch #tkap small{display:none}
     if (e.st === 'gone' || e.st === 'boom') return;
     const EM = M4.trs(e.p, e.yaw, e.pit, e.roll), ht = [1 + e.hit * .6, 1 + e.hit * .4, 1 + e.hit * .3, e.st === 'wreck' ? .55 : e.st === 'down' ? .35 : 0];
     draw(d.m, EM, ht);
-    if (e.st !== 'wreck') { draw(d.r, M4.mul(EM, M4.trs(d.hub, e.rot)), ht); draw(d.t, M4.mul(EM, M4.trs(vd(e.k).th, 0, e.trot)), ht); if (dst(e.p, G.cam.pos) < 1400) puff(M4.point(EM, d.hub), d.R, 3, [.05, .05, .05], .2, null, 0, rot(EM, [1, 0, 0]), rot(EM, [0, 0, 1]), rsd(5, e.rot)); }
+    if (e.st !== 'wreck') { draw(d.r, M4.mul(EM, M4.trs(d.hub, e.rot)), ht); draw(d.t, M4.mul(EM, M4.trs(vd(e.k).th, 0, e.trot)), ht); if (dst(e.p, G.cam.pos) < 700) exE(EM, e.k); if (dst(e.p, G.cam.pos) < 1400) puff(M4.point(EM, d.hub), d.R, 3, [.05, .05, .05], .2, null, 0, rot(EM, [1, 0, 0]), rot(EM, [0, 0, 1]), rsd(5, e.rot)); }
   }
   const acosC = x => Math.acos(cl(x, -1, 1));
   function rocketsUpd(dt, s) {
@@ -1316,7 +1323,7 @@ html.touch #tkap small{display:none}
     // 그리기
     draw('tka_base', ID);
     if (!s.dn) { // 멀티플레이 격추 중에는 내 폭격기를 그리지 않음
-      draw('tka_bmb', BM); if (T3) { const nb = R3.navB, st = (s.t * .9 % 1) < .07 ? 1.2 : 0; navGlow(BM, [[nb && nb.pt_nav_l ? nb.pt_nav_l.p : [25.85, .025, -8.1], [5, .3, .2], [1.6, .9]], [nb && nb.pt_nav_r ? nb.pt_nav_r.p : [-25.85, .025, -8.1], [.2, 4, 1], [1.6, .9]], [nb && nb.pt_beacon_top ? nb.pt_beacon_top.p : [0, 2.9, -1], [6, 6, 6], [1.8, st]]]); } const ph = s.bay * 1.6; // 날개 끝 항법등 · 흰 섬광등 (빛무리) draw('tka_bdl', M4.mul(BM, M4.trs([2.3, -1.25, 0], 0, 0, ph))); draw('tka_bdr', M4.mul(BM, M4.trs([-2.3, -1.25, 0], 0, 0, -ph)));
+      draw('tka_bmb', BM); if (T3) { const nb = R3.navB, st = (s.t * .9 % 1) < .07 ? 1.2 : 0; navGlow(BM, [[nb && nb.pt_nav_l ? nb.pt_nav_l.p : [25.85, .025, -8.1], [5, .3, .2], [1.6, .9]], [nb && nb.pt_nav_r ? nb.pt_nav_r.p : [-25.85, .025, -8.1], [.2, 4, 1], [1.6, .9]], [nb && nb.pt_beacon_top ? nb.pt_beacon_top.p : [0, 2.9, -1], [6, 6, 6], [1.8, st]]]); } const ph = s.bay * 1.6; if (T3) { const nb = R3.navB, q = k => nb && nb[k] ? nb[k].p : null; exhaust(BM, [q('pt_exh_l0') || [3.5, .17, -6.79], q('pt_exh_l1') || [5.6, .12, -5.4], q('pt_exh_r0') || [-3.5, .17, -6.79], q('pt_exh_r1') || [-5.6, .12, -5.4]], [XB], 1.4, .09, 70); } draw('tka_bdl', M4.mul(BM, M4.trs([2.3, -1.25, 0], 0, 0, ph))); draw('tka_bdr', M4.mul(BM, M4.trs([-2.3, -1.25, 0], 0, 0, -ph))); // 날개 끝 항법등 · 흰 섬광등 (빛무리) · 폭탄창 문
       if (!s.bomb || s.bomb.by != null && s.bomb.by !== MY()) draw('tka_bomb', M4.mul(BM, M4.trs(BAY))); // 친구가 떨군 폭탄이면 내 폭탄은 그대로
     }
     if (s.bomb && s.ph === 'drop') draw('tka_bomb', M4.fromDir(s.bomb.p, nrm(s.bomb.v)));
@@ -1579,7 +1586,7 @@ html.touch #tkap small{display:none}
     else if (e.st === 'wreck' && e.t < (G.Q.level ? 6 : 3)) G.fx && G.fx.trail(e.p, [0, 1, 0], 'fire', dt);
     const ht = [1 + e.hit * .6, 1 + e.hit * .4, 1 + e.hit * .3, e.st === 'wreck' ? .55 : e.st === 'down' ? .35 : 0];
     draw(d.m, EM, ht);
-    if (e.st !== 'wreck') { draw(d.r, M4.mul(EM, M4.trs(d.hub, e.rot)), ht); draw(d.t, M4.mul(EM, M4.trs(vd(e.k).th, 0, e.trot)), ht); if (dst(e.p, G.cam.pos) < 1400) puff(M4.point(EM, d.hub), d.R, 3, [.05, .05, .05], .2, null, 0, rot(EM, [1, 0, 0]), rot(EM, [0, 0, 1]), rsd(5, e.rot)); }
+    if (e.st !== 'wreck') { draw(d.r, M4.mul(EM, M4.trs(d.hub, e.rot)), ht); draw(d.t, M4.mul(EM, M4.trs(vd(e.k).th, 0, e.trot)), ht); if (dst(e.p, G.cam.pos) < 700) exE(EM, e.k); if (dst(e.p, G.cam.pos) < 1400) puff(M4.point(EM, d.hub), d.R, 3, [.05, .05, .05], .2, null, 0, rot(EM, [1, 0, 0]), rot(EM, [0, 0, 1]), rsd(5, e.rot)); }
   }
   function gRockets(dt, s) { // 손님: 사진대로 날아가는 로켓 (사진에서 사라지면 폭발 · 피해는 방장이 tdm 으로)
     for (let i = PJ.length - 1; i >= 0; i--) {
@@ -1887,7 +1894,7 @@ html.touch #tkap small{display:none}
     prepare() {
       if (A.on && G.paused !== pzd) { pzd = !!G.paused; IN.dx = IN.dy = 0; if (pzd) { for (const n of [...LP]) loop(n, 0); rotorSet(0); IN.fire = IN.tf = IN.zoom = 0; if (S) S.ambT = 0; } } // 일시정지 동안 소리 끔 · 풀리면 update 가 다시 켬
       if (!T3) { PN = 0; return; }
-      puffUp(); treesUp(); // 그리기 준비만 (renderer 호출 없음 · 로직만 STEP 에서도 돎)
+      puffUp(); treesUp(); const pg = G.mods && G.mods.post && G.mods.post.graph; R3.god = pg ? pg.god || 0 : 0; // 그리기 준비만 (renderer 호출 없음 · 로직만 STEP 에서도 돎)
     },
   });
 }
