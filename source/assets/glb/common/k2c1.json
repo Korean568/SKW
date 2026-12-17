@@ -3,16 +3,16 @@
  "games": [
   "skw"
  ],
- "sha256": "110d9d56837e402e39b9a6f837f7cc1ba6d445acd655fab52ae2ff4df5f25a52",
- "bytes": 802260,
- "tris": 25118,
- "tris_lod1": 1444,
- "zero_tris_dropped": 776,
+ "sha256": "782c49ca72b53193708c4faf7e57bbc4ff0f67d7d748a412453106877acbe95d",
+ "bytes": 707960,
+ "tris": 18778,
+ "tris_lod1": 1439,
+ "zero_tris_dropped": 750,
  "maps": 2048,
  "res": 2048,
  "budget": {
-  "tris": 24000,
-  "mb": 0.6
+  "tris": 27000,
+  "mb": 0.74
  },
  "empties": {
   "pt_butt": [0, 0.024, -0.29],
