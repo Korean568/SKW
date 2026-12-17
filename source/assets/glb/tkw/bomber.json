@@ -1,0 +1,82 @@
+{
+ "name": "tkw/bomber",
+ "games": [
+  "tkw"
+ ],
+ "sha256": "75ca06253b58ae81f477097e15d88309bfc9f898c75fe1eb6a6704d34c055733",
+ "bytes": 286812,
+ "tris": 28770,
+ "zero_tris_dropped": 36,
+ "maps": 1024,
+ "res": 1024,
+ "budget": {
+  "tris": 40000,
+  "mb": 0.3
+ },
+ "empties": {
+  "pt_bay": [0, -0.85, 1.6],
+  "pt_beacon_low": [0, -0.56994, -6],
+  "pt_beacon_top": [0, 1.98806, -0.6],
+  "pt_exh_l0": [3.5, 0.16612, -6.7875],
+  "pt_exh_l1": [5.6, 0.12249, -5.4],
+  "pt_exh_r0": [-3.5, 0.16612, -6.7875],
+  "pt_exh_r1": [-5.6, 0.12249, -5.4],
+  "pt_eye": [0.45, 2.40447, 7.4],
+  "pt_fire": [3, 0, -6],
+  "pt_flare0": [-5.5, -1.2, -7],
+  "pt_flare1": [-3.3, -1.2, -7],
+  "pt_flare2": [-1.1, -1.2, -7],
+  "pt_flare3": [1.1, -1.2, -7],
+  "pt_flare4": [3.3, -1.2, -7],
+  "pt_flare5": [5.5, -1.2, -7],
+  "pt_hinge_l": [2.3, -1.25, 0],
+  "pt_hinge_r": [-2.3, -1.25, 0],
+  "pt_nav_l": [25.85, 0.025, -8.1],
+  "pt_nav_r": [-25.85, 0.025, -8.1],
+  "pt_smoke": [-6, 0.4, -5],
+  "pt_tag": [0, 9, 0]
+ },
+ "pivots": {
+  "bay_l": [2.3, -1.25, 0],
+  "bay_r": [-2.3, -1.25, 0]
+ },
+ "nodes": [
+  "bay_l",
+  "bay_l_mesh",
+  "bay_r",
+  "bay_r_mesh",
+  "body",
+  "bomber",
+  "pt_bay",
+  "pt_beacon_low",
+  "pt_beacon_top",
+  "pt_exh_l0",
+  "pt_exh_l1",
+  "pt_exh_r0",
+  "pt_exh_r1",
+  "pt_eye",
+  "pt_fire",
+  "pt_flare0",
+  "pt_flare1",
+  "pt_flare2",
+  "pt_flare3",
+  "pt_flare4",
+  "pt_flare5",
+  "pt_hinge_l",
+  "pt_hinge_r",
+  "pt_nav_l",
+  "pt_nav_r",
+  "pt_smoke",
+  "pt_tag"
+ ],
+ "bbox": {
+  "min": [-26.1, -1.28508, -9.90109],
+  "max": [26.1, 2.99018, 10.00109]
+ },
+ "src": "source/assets/blender/tkw/bomber.py",
+ "tools": {
+  "blender": "4.0.2",
+  "gltf-transform": "4.5.1",
+  "skw3": 1
+ }
+}

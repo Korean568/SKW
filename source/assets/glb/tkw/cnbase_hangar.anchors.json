@@ -1,0 +1,49 @@
+{
+ "note": "mod_tkwair.js:286 vault(x, z, yw, R=17, l=18): origin = ground centre, +Z = door end. Static (body only).",
+ "nodes": [
+  "cnbase_hangar",
+  "body"
+ ],
+ "empties": {
+  "pt_door": {
+   "v": [
+    0,
+    0,
+    20.5
+   ],
+   "src": "cnbase_hangar.py door centre at the ground"
+  },
+  "pt_roof": {
+   "v": [
+    0,
+    17.0,
+    0
+   ],
+   "src": "cnbase_hangar.py arch crown (code vault R 17)"
+  },
+  "pt_exhaust": {
+   "v": [
+    0,
+    2.8,
+    -19.6
+   ],
+   "src": "cnbase_hangar.py rear louvre"
+  },
+  "pt_light_l": {
+   "v": [
+    6.0,
+    14.3,
+    20.95
+   ],
+   "src": "cnbase_hangar.py flood lamp"
+  },
+  "pt_light_r": {
+   "v": [
+    -6.0,
+    14.3,
+    20.95
+   ],
+   "src": "cnbase_hangar.py flood lamp"
+  }
+ }
+}
