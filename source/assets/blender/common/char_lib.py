@@ -1627,7 +1627,6 @@ def run_body(name, build, recipes, lod0=16000, res=None, nodes_extra=(), variant
         for vr, ov in (variants or {}).items():  # look variants (P.vr): same geometry and ORM / normal, own base colour
             RV = {k: dict(r, **ov.get(k, {})) for k, r in RD.items()}
             vimgs[vr] = bake_set([objs[n] for n in bodies], RV, res, '%s_v%d' % (name, vr), passes=('base',), ao=imgs['ao'], spp=1 if A['fast'] else 4)
-        imgs['orm'].scale(res // 2, res // 2)  # AO + roughness are soft: half resolution (bytes)
         assign_finals(list(objs.values()), RD, imgs)
     for n in bodies:
         l1 = dup(objs[n], n + '_lod1')

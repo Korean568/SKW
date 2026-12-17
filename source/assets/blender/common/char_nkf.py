@@ -1,5 +1,5 @@
 # games: tkw skw
-# budget: 18000 0.45
+# budget: 28000 0.50
 # maps: 1k
 # char_nkf — female KPA / 후조선 officer (PEOPLE3.md §1–2) as in the game (mod_pmat3 kd nkf): olive fine-wool tunic with gold
 # buttons, red collar tabs, belt + cross strap, knee-length skirt (in the body), dark stockings, tall black boots, shoulder

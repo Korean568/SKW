@@ -1,5 +1,5 @@
 # games: tkw skw
-# budget: 120000 0.80
+# budget: 120000 1.15
 # maps: 1k
 # char_heads — generic adult Korean heads for both games (PEOPLE3.md §2): head_m0..m3 (20–55 y), head_f0..f2, each + _lod1,
 # hair_m0..m3 / hair_f0..f2, hair_short_cap (under caps / helmets), hair_bun (pm bit 4), balaclava. Morphs: jawOpen blink

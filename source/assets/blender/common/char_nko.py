@@ -1,6 +1,6 @@
 # games: tkw skw
 # budget: 18000 0.45
-# maps: 1k
+# maps: 512
 # char_nko — KPA / 후조선 officer body (PEOPLE3.md §1–2) as in the game (mod_pmat3 kd nko): olive fine-wool tunic with gold
 # buttons and red collar tabs, Sam Browne belt with cross strap and brass buckle, breeches into tall glossy black boots,
 # gold-edged shoulder boards. Nodes: body · body_lod1 · holster + epaulets (pm bit 8). Skinned to the 18-bone rig.

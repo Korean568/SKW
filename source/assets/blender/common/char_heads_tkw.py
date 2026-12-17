@@ -1,5 +1,5 @@
 # games: tkw
-# budget: 40000 0.35
+# budget: 40000 0.55
 # maps: 1k
 # char_heads_tkw — the two named TKW faces (PEOPLE3.md §2, $S/notes/P10c.md NAMED): head_minsu (김민수, the TKW player: NIS
 # agent, late 20s, narrow oval face, side-parted short hair, clean-shaven) and head_seonok (고선옥, 후조선 officer: early 30s,

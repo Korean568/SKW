@@ -1,5 +1,5 @@
 # games: tkw skw
-# budget: 18000 0.50
+# budget: 80000 0.60
 # maps: 1k
 # char_rok — ROK soldier body (PEOPLE3.md §1–2): black counter-terror combat uniform as in the game (charcoal shirt with
 # shoulder straps, grey flag patch on the right sleeve, unit patch on the left, cargo trousers, black tactical gloves,

@@ -1,6 +1,6 @@
 # games: tkw skw
 # budget: 18000 0.45
-# maps: 1k
+# maps: 512
 # char_suit — 후조선 party cadre (PEOPLE3.md §1–2, mod_pmat3 kd suit): dark Mao suit (closed tunic, five buttons, four patch
 # pockets with flaps, turn-down collar with a white liner, ribbon bar on the left chest), straight trousers over black
 # leather shoes. Nodes: body · body_lod1 · holster (pm bit 8). Skinned to the 18-bone rig.
