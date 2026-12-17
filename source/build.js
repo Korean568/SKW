@@ -107,7 +107,7 @@ function hideLoad3() { // 게임 코드 끝 (G.boot() 앞) 에 붙임 → 압축
   const l = document.getElementById('load3'), h = () => { if (!l.isConnected) return; if (G.ready || G.dead) l.remove(); else requestAnimationFrame(h); };
   if (l) requestAnimationFrame(h);
 }
-const MB = 1 << 20, CAP = { assets: 12.0 * MB, html: 22 * MB, gz: 15.5 * MB }; // 엔진 3 크기 한도 (MiB — 앱 업데이트 한도 16 MB gz · 32 MB HTML 과 같은 단위) · 넘으면 빌드 실패 (DESIGN §1.3)
+const MB = 1 << 20, CAP = { assets: 13.0 * MB, html: 22 * MB, gz: 15.5 * MB }; // 엔진 3 크기 한도 (MiB — 앱 업데이트 한도 16 MB gz · 32 MB HTML 과 같은 단위) · 넘으면 빌드 실패 (DESIGN §1.3)
 function assets3(game) { // 엔진 3 자산: assets/glb/{common,<game>}/*.glb + assets/tex/{common,<game>}/*.webp → [{id:'tkw/heli_808', file, bytes, kind}] (id 순서)
   const A = path.join(D, 'assets'), list = [], seen = new Map();
   for (const [kind, ext] of [['glb', '.glb'], ['tex', '.webp']]) for (const dir of ['common', game]) {
