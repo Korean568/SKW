@@ -37,7 +37,7 @@ function truncPositions(doc, bits) { // float positions / morph deltas: keep `bi
 }
 
 async function optimizeChar(raw, out, maps) { // like make.js optimize, but positions and morph targets stay float (quantising them would put a dequantisation transform into the IBMs = no longer T(−J))
-  const mid = raw.replace(/\.glb$/, '') + '.opt.glb';
+  const mid = raw.replace(/\.glb$/, '') + '.opt.glb'; tagMaterials(raw); // materials keep their class names through dedup (P10c keys skin / leather / rubber … on them)
   const r = spawnSync(gltfTransform(), ['optimize', raw, mid, '--compress', 'false', '--texture-compress', 'webp', '--texture-size', String(maps), '--simplify', 'false', '--join', 'false', '--flatten', 'false', '--instance', 'false', '--palette', 'false', '--prune', 'false', '--weld', 'false'], { encoding: 'utf8' });
   if (r.status !== 0) throw new Error('gltf-transform optimize: ' + (r.stderr || r.stdout).slice(-600));
   const { io, MeshoptEncoder } = await MK.gtIO(), F = lib('@gltf-transform/functions'), { Logger } = lib('@gltf-transform/core'), E = lib('@gltf-transform/extensions');
@@ -50,6 +50,8 @@ async function optimizeChar(raw, out, maps) { // like make.js optimize, but posi
   await io.write(out, doc); fs.rmSync(mid, { force: true });
   await expPositions(out, 13);
 }
+
+function tagMaterials(file) { const b = fs.readFileSync(file), jl = b.readUInt32LE(12), j = JSON.parse(b.slice(20, 20 + jl).toString()); for (const m of j.materials || []) m.extras = Object.assign({}, m.extras, { cls: m.name }); let js = Buffer.from(JSON.stringify(j)); js = Buffer.concat([js, Buffer.alloc((4 - js.length % 4) % 4, 32)]); const rest = b.slice(20 + jl), hdr = Buffer.alloc(20); hdr.writeUInt32LE(0x46546c67, 0); hdr.writeUInt32LE(2, 4); hdr.writeUInt32LE(20 + js.length + rest.length, 8); hdr.writeUInt32LE(js.length, 12); hdr.writeUInt32LE(0x4e4f534a, 16); fs.writeFileSync(file, Buffer.concat([hdr, js, rest])); }
 
 function shareArms(doc) { // arms_fp = faces of body: point its primitives at the body's vertex accessors (own index buffer only)
   const root = doc.getRoot(), byName = n => root.listNodes().find(x => x.getName() === n && x.getMesh());

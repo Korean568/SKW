@@ -478,7 +478,11 @@ def shell(P, N, F, fmask, off, W, smooth=8, min_off=.002, hem=.0025, mat=1, name
     vids, Fs = submesh(F, fmask)
     base = P[vids]
     if proxy:
-        base = laplace(base, Fs, it=proxy, lam=.5, mu=-.53, movable=None)
+        lp0 = boundary(Fs)
+        mv0 = np.ones(len(vids), bool)
+        if lp0:
+            mv0[np.unique(np.concatenate([np.array(l) for l in lp0]))] = False  # openings stay where the mask put them
+        base = laplace(base, Fs, it=proxy, lam=.5, mu=-.53, movable=mv0)
     nb = vnormals(base, Fs)
     o = off(P[vids], W[vids]) if callable(off) else np.full(len(vids), off)
     mo = min_off(P[vids], W[vids]) if callable(min_off) else np.full(len(vids), min_off)
@@ -522,7 +526,12 @@ def compact(p):
 # ───────────────────────── bodies ─────────────────────────
 MALE = dict(gender=1.0, age=30, muscle=.62, weight=.5, height=.5)  # one base per sex so every head fits every body
 FEMALE = dict(gender=0.0, age=28, muscle=.5, weight=.48, height=.5, breast=.45)
-NECK_CUT = 1.448  # head/body seam: y - .25 z > NECK_CUT is head (base of the neck, under every collar)
+NECK_CUT = 1.448  # head/body seam: neck_k(p) > NECK_CUT is head (base of the neck, under every collar)
+
+
+def neck_k(Q):
+    """seam level: y − .25 z, rising fast beside the neck (|x| > 5.5 cm) so the shoulders stay body"""
+    return Q[..., 1] - .25 * Q[..., 2] - 1.2 * np.maximum(np.abs(Q[..., 0]) - .055, 0)
 _BODY = {}
 
 
@@ -849,6 +858,19 @@ def recipe(nb, R):
     elif k == 'rubber':
         h = nb.mul(n_mid, .4)
         rough = R.get('rough', .8)
+    # pockets: raised panel + flap + stitched outline in the normal map (geometry volume comes from bulge())
+    for pk in R.get('pockets', []):
+        hs0, hs1 = pk['hs']; fh = pk.get('flap', .02); cc = pk['c']
+        dc = dict(shape='rect', c=cc, hs=(hs0, hs1), axis=pk.get('axis', 'z'), zs=pk.get('zs', 1), zmin=pk.get('zmin', .0))
+        m = decal(nb, dc, ex, ey, ez)
+        inner = decal(nb, dict(dc, hs=(hs0 - .004, hs1 - .004)), ex, ey, ez)
+        fl = decal(nb, dict(dc, c=(cc[0], cc[1] + hs1 - fh / 2 + .004, cc[2]), hs=(hs0 + .004, fh / 2)), ex, ey, ez) if fh else 0.0
+        h = nb.add(h, nb.mul(m, .7))
+        h = nb.sub(h, nb.mul(nb.sub(m, inner), .45))
+        col = nb.mixc(nb.mul(nb.sub(m, inner), .35), col, nb.rgb([q * .55 for q in base]))
+        if fh:
+            h = nb.add(h, nb.mul(fl, .8))
+            col = nb.mixc(nb.mul(fl, .12), col, nb.rgb([q * 1.15 for q in base]))
     # decals (patches, tabs, insignia): list of masks → colour
     for dc in R.get('decals', []):
         m = decal(nb, dc, ex, ey, ez)
@@ -1114,7 +1136,7 @@ def regions(b):
     P, F, W = b['P'], b['F'], b['W']
     c, dom = face_info(P, F, W)
     R = dict(c=c, dom=dom)
-    R['head'] = c[:, 1] - .25 * c[:, 2] > NECK_CUT
+    R['head'] = neck_k(c) > NECK_CUT
     R['hand'] = np.isin(dom, [7, 10]) & (c[:, 1] < .92)
     R['arm'] = np.isin(dom, list(ARM)) & ~R['hand']
     R['leg'] = ~R['head'] & ~R['arm'] & ~R['hand']
@@ -1159,6 +1181,291 @@ def band(Vs, Fs, Ws, y0, y1, off, mat, name='band', xmax=None):
     if xmax is not None:
         m &= abs(c[:, 0]) < xmax
     return patch(Vs, None, Fs, m, Ws, raise_=off, mat=mat, smooth=6, name=name)
+
+
+def smoothstep(a, b, x):
+    t = np.clip((x - a) / (b - a), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+def boot_part(b, R, mat, top=.235, name='boots', ease=.011, welt=.005, sole=.024):
+    """combat boots (both feet): data-driven loft — per station along the foot (z) the body foot's centre / half-width /
+    height + ease, as a superellipse with a flat sole at y = 0, a 5 mm welt below `sole`, a rounded toe box; plus the
+    shaft (ellipse around the ankle/shin up to `top`) with a padded collar. Toes / ankles of the body vanish. → (parts, X)"""
+    P, W = b['P'], b['W']
+    out, allX = [], []
+    for sx in (1, -1):
+        ft = (P[:, 1] < .11) & (np.sign(P[:, 0]) == sx) & (np.abs(P[:, 0]) > .02)
+        Q = P[ft]
+        z0, z1 = Q[:, 2].min() - .014, Q[:, 2].max() + .028
+        ns, na = 26, 28
+        zs = np.linspace(z0, z1, ns)
+        cx, hw, ht = np.zeros(ns), np.zeros(ns), np.zeros(ns)
+        for i, z in enumerate(zs):
+            sl = Q[np.abs(Q[:, 2] - z) < .02]
+            if len(sl) < 3:
+                sl = Q[np.argsort(np.abs(Q[:, 2] - z))[:12]]
+            cx[i] = (sl[:, 0].max() + sl[:, 0].min()) / 2
+            hw[i] = (sl[:, 0].max() - sl[:, 0].min()) / 2 + ease
+            ht[i] = sl[:, 1].max() + ease
+        k = np.array([1, 2, 3, 2, 1.0]); k /= k.sum()
+        for arr in (cx, hw, ht):
+            arr[:] = np.convolve(np.pad(arr, 2, mode='edge'), k, mode='valid')
+        t = (zs - z0) / (z1 - z0)
+        ht = np.minimum(ht, .055 + .09 * smoothstep(.95, .45, t))  # toe box ~5.5 cm, instep rising to the ankle
+        hw *= np.sqrt(np.clip(1 - ((t - .5) / .5) ** 8, .02, 1))  # rounded heel / toe in plan view
+        V = []
+        for i in range(ns):
+            for j in range(na):
+                a = 2 * np.pi * j / na
+                ca, sa = np.cos(a), np.sin(a)
+                e = 2.6 if sa > 0 else 6.0  # rounder upper, boxy sole
+                r = (abs(ca) ** e + abs(sa) ** e) ** (-1 / e)
+                xx, yy = r * ca, r * sa  # unit superellipse
+                yv = ht[i] / 2 + yy * ht[i] / 2
+                w = hw[i] + (welt if yv < sole else 0)
+                V.append([cx[i] + xx * w, max(yv, 0.0), zs[i] + (-.004 if i == 0 else .004 if i == ns - 1 else 0)])
+        V = np.array(V)
+        F = [[i * na + j, i * na + (j + 1) % na, (i + 1) * na + (j + 1) % na, (i + 1) * na + j] for i in range(ns - 1) for j in range(na)]
+        c0, c1 = V[:na].mean(0), V[-na:].mean(0)
+        o = len(V); V = np.vstack([V, c0, c1])
+        F += [[o, (j + 1) % na, j] for j in range(na)] + [[o + 1, (ns - 1) * na + j, (ns - 1) * na + (j + 1) % na] for j in range(na)]
+        T = []
+        for f in F:
+            T += [f] if len(f) == 3 else [[f[0], f[1], f[2]], [f[0], f[2], f[3]]]
+        foot = Part(V, np.array(T), nearest_weights(V, P, W), mat, name)
+        # shaft: ellipses around the leg from the ankle to `top` (+ padded collar)
+        ys = np.linspace(.07, top, 9)
+        Vs = []
+        for yv in ys:
+            L = P[(np.abs(P[:, 1] - yv) < .012) & (np.sign(P[:, 0]) == sx) & (np.abs(P[:, 0]) > .02) & (P[:, 2] < .09)]
+            cxs, czs = (L[:, 0].max() + L[:, 0].min()) / 2, (L[:, 2].max() + L[:, 2].min()) / 2
+            rx, rz = (L[:, 0].max() - L[:, 0].min()) / 2 + ease + .002, (L[:, 2].max() - L[:, 2].min()) / 2 + ease + .002
+            rx += .004 * (yv > top - .02); rz += .004 * (yv > top - .02)
+            for j in range(na):
+                a = 2 * np.pi * j / na
+                Vs.append([cxs + rx * np.cos(a), yv, czs + rz * np.sin(a)])
+        Vs = np.array(Vs)
+        nr = len(ys)
+        Fs = []
+        for i in range(nr - 1):
+            for j in range(na):
+                q = [i * na + j, (i + 1) * na + j, (i + 1) * na + (j + 1) % na, i * na + (j + 1) % na]
+                Fs += [[q[0], q[1], q[2]], [q[0], q[2], q[3]]]
+        o = len(Vs); Vs = np.vstack([Vs, Vs[-na:] * [1, 1, 1] - np.array([0, .012, 0])])  # inner lip of the collar
+        for j in range(na):
+            q = [(nr - 1) * na + j, o + j, o + (j + 1) % na, (nr - 1) * na + (j + 1) % na]
+            Fs += [[q[0], q[1], q[2]], [q[0], q[2], q[3]]]
+        Vs[o:, 0] = Vs[(nr - 1) * na:(nr - 1) * na + na, 0] * .94 + (Vs[o:, 0].mean()) * .06
+        out += [foot, Part(Vs, np.array(Fs), nearest_weights(Vs, P, W), mat, name + '_shaft')]
+        allX.append(V)
+    return out, None, np.vstack(allX)
+
+
+def collar_part(b, R, mat, h=.038, off=.011, name='collar', below=.014, flare=.004):
+    """stand-up collar over the head/body seam (hides the neck edge of every head): clean ring around the neck"""
+    P, W = b['P'], b['W']
+    k = P[:, 1] - .25 * P[:, 2]
+    sel = (k > NECK_CUT - below - .02) & (k < NECK_CUT + h + .01) & (np.abs(P[:, 0]) < .1)
+    zc = (P[sel][:, 2].max() + P[sel][:, 2].min()) / 2
+    lv = np.linspace(NECK_CUT - below, NECK_CUT + h, 5)
+    return [ring_band(P, lv, off, (0, zc), mat, P, W, name, tilt=.25, flare=np.linspace(flare, 0, 5), sel=sel, thick=.005)]
+
+
+def _collar_old(b, R, mat, h=.04, off=.009, name='collar', below=.022):
+    P, F, N, W = b['P'], b['F'], b['N'], b['W']
+    c = R['c']
+    k = c[:, 1] - .25 * c[:, 2]
+    m = (k > NECK_CUT - below) & (k < NECK_CUT + h - .25 * np.clip(c[:, 2] / .06, 0, 1) * .015) & ~R['arm'] & ~R['hand']
+    o = lambda X, Wv: off + .004 * smoothstep(NECK_CUT - below, NECK_CUT - below + .02, X[:, 1] - .25 * X[:, 2])
+    parts, vids, X = shell(P, N, F, m, o, W, smooth=10, min_off=off * .8, mat=mat, name=name, proxy=10, hem=.003)
+    return parts
+
+
+def bulge(X, Nx, center, axis, hu, hv, amp, soft=.012):
+    """smooth rectangular bulge along the normal (pocket volume without jagged mesh edges; the crisp outline is in the normal map)"""
+    c = np.asarray(center, float)
+    u = (X[:, 2] - c[2]) if axis == 'x' else (X[:, 0] - c[0])
+    v = X[:, 1] - c[1]
+    side = (np.sign(c[0]) * X[:, 0] > abs(c[0]) - .05) if axis == 'x' else ((X[:, 2] - c[2]) * (1 if c[2] >= 0 else -1) > 0)
+    m = smoothstep(hu + soft, hu - soft * .3, np.abs(u)) * smoothstep(hv + soft, hv - soft * .3, np.abs(v)) * side
+    return X + Nx * (amp * m)[:, None]
+
+
+def cap_part(center, size, normal, mat, P, W, name='pad', seg=14, ring=7, bone=None):
+    """hard shell cap (knee / elbow pad): an ellipsoid segment centred at `center` bulging along `normal`; skinned like the
+    nearest body vertices (or 100 % to `bone`)"""
+    nrm = np.asarray(normal, float); nrm /= np.linalg.norm(nrm)
+    up = np.array([0, 1, 0.0]); t1 = np.cross(up, nrm); t1 /= np.linalg.norm(t1); t2 = np.cross(nrm, t1)
+    V, F = [], []
+    for i in range(ring + 1):
+        a = (math.pi / 2) * i / ring
+        for j in range(seg):
+            ph = 2 * math.pi * j / seg
+            r = math.sin(a)
+            V.append(np.asarray(center) + t1 * size[0] * r * math.cos(ph) + t2 * size[1] * r * math.sin(ph) + nrm * size[2] * (math.cos(a) - .15))
+    for i in range(ring):
+        for j in range(seg):
+            F.append([i * seg + j, (i + 1) * seg + j, (i + 1) * seg + (j + 1) % seg, i * seg + (j + 1) % seg])
+    o = len(V)  # rim turned in (thickness)
+    for j in range(seg):
+        V.append(V[ring * seg + j] - nrm * .006)
+        F.append([ring * seg + j, o + j, o + (j + 1) % seg, ring * seg + (j + 1) % seg])
+    V = np.array(V)
+    if bone is None:
+        Wv = nearest_weights(V, P, W)
+    else:
+        Wv = np.zeros((len(V), 18), np.float32); Wv[:, bone] = 1
+    return Part(V, tris(np.array(F)), Wv, mat, name)
+
+
+def drape(X, sel, cx, k=.25, y0=None, nth=40, dy=.01):
+    """gravity drape: cloth hangs from the widest point above instead of following the body in — around a vertical axis
+    (cx = (x, z) or fn(y) → (x, z)), for the vertices `sel`: radius ≥ (radius higher up) − k·(drop). → new X"""
+    X = X.copy()
+    idx = np.nonzero(sel)[0]
+    if not len(idx):
+        return X
+    Q = X[idx]
+    c = np.array([cx(v) for v in Q[:, 1]]) if callable(cx) else np.tile(np.asarray(cx, float), (len(Q), 1))
+    dxz = Q[:, [0, 2]] - c
+    rho = np.linalg.norm(dxz, axis=1) + 1e-9
+    th = ((np.arctan2(dxz[:, 1], dxz[:, 0]) + np.pi) / (2 * np.pi) * nth).astype(int) % nth
+    ytop = Q[:, 1].max() if y0 is None else y0
+    yb = np.clip(((ytop - Q[:, 1]) / dy).astype(int), 0, None)
+    ny = yb.max() + 1
+    M = np.zeros((nth, ny))
+    np.maximum.at(M, (th, yb), rho)
+    T = M.copy()
+    for j in range(1, ny):
+        T[:, j] = np.maximum(T[:, j], T[:, j - 1] - k * dy)
+    for _ in range(2):  # neighbouring directions share the hang (no stripes)
+        T = np.maximum(T, (np.roll(T, 1, 0) + np.roll(T, -1, 0)) / 2 * .995)
+    r2 = np.maximum(rho, T[th, yb])
+    X[idx, 0] = c[:, 0] + dxz[:, 0] / rho * r2
+    X[idx, 2] = c[:, 1] + dxz[:, 1] / rho * r2
+    return X
+
+
+def axis_of(X, sel, dy=.02):
+    """vertical axis through the selected vertices: fn(y) → (x, z) centroid of their slab (interpolated)"""
+    Q = X[sel]
+    ys = np.arange(Q[:, 1].min(), Q[:, 1].max() + dy, dy)
+    cs = []
+    for y in ys:
+        sl = Q[np.abs(Q[:, 1] - y) < dy]
+        cs.append(((sl[:, 0].max() + sl[:, 0].min()) / 2, (sl[:, 2].max() + sl[:, 2].min()) / 2) if len(sl) > 3 else (np.nan, np.nan))
+    cs = np.array(cs)
+    ok = ~np.isnan(cs[:, 0])
+    ys, cs = ys[ok], cs[ok]
+    k = np.ones(5) / 5
+    cs = np.stack([np.convolve(np.pad(cs[:, i], 2, mode='edge'), k, mode='valid') for i in (0, 1)], 1)
+    return lambda y: (np.interp(y, ys, cs[:, 0]), np.interp(y, ys, cs[:, 1]))
+
+
+def drape_garment(X, F, Wv, parts_spec, it=4):
+    """drape() for torso / sleeves / legs by bone weights, then a light Taubin pass (openings fixed)"""
+    for (bones, ylo, yhi, side, k) in parts_spec:
+        sel = (Wv[:, bones].sum(1) > .5) & (X[:, 1] > ylo) & (X[:, 1] < yhi)
+        if side:
+            sel &= np.sign(X[:, 0]) == side
+        if sel.sum() < 10:
+            continue
+        X = drape(X, sel, axis_of(X, sel), k=k)
+    lp = boundary(F)
+    mv = np.ones(len(X), bool)
+    if lp:
+        mv[np.unique(np.concatenate([np.array(l) for l in lp]))] = False
+    return laplace(X, F, movable=mv, it=it, lam=.5, mu=-.53)
+
+
+def ring_band(Q, levels, off, center, mat, P, W, name='band', tilt=0.0, nth=48, thick=.004, flare=None, dk=.008, sel=None):
+    """clean closed band around a body part (belt, collar, cuff): for each level k (y − tilt·z) the outermost radius of the
+    surface points Q per direction + off (+ flare[i]); top and bottom lips turned in by `thick`. center = (x, z)."""
+    Q = Q if sel is None else Q[sel]
+    c = np.asarray(center, float)
+    kq = Q[:, 1] - tilt * Q[:, 2]
+    d = Q[:, [0, 2]] - c
+    rho = np.linalg.norm(d, axis=1)
+    th = np.arctan2(d[:, 1], d[:, 0])
+    A = np.linspace(-np.pi, np.pi, nth, endpoint=False)
+    rows = []
+    for i, kv in enumerate(levels):
+        m = np.abs(kq - kv) < dk
+        r = np.full(nth, np.nan)
+        for j, a in enumerate(A):
+            da = np.abs((th[m] - a + np.pi) % (2 * np.pi) - np.pi)
+            mm = da < (2 * np.pi / nth) * 1.5
+            if mm.any():
+                r[j] = rho[m][mm].max()
+        ok = ~np.isnan(r)
+        if ok.sum() < 3:
+            rows.append(rows[-1] if rows else np.full(nth, .05))
+            continue
+        r = np.interp(np.arange(nth), np.nonzero(ok)[0], r[ok], period=nth)
+        r = np.convolve(np.pad(r, 2, mode='wrap'), np.ones(5) / 5, mode='valid')
+        r = r + off + (flare[i] if flare is not None else 0)
+        rows.append(r)
+    rows = np.array(rows)
+    rows = np.maximum(rows, rows.mean(0) * 0 + rows)  # (kept explicit: no inward kinks)
+    V = []
+    for i, kv in enumerate(levels):
+        for j, a in enumerate(A):
+            x, z = c[0] + rows[i, j] * np.cos(a), c[1] + rows[i, j] * np.sin(a)
+            V.append([x, kv + tilt * z, z])
+    n = len(levels)
+    for i in (0, n - 1):  # lips
+        for j, a in enumerate(A):
+            r = rows[i, j] - thick
+            x, z = c[0] + r * np.cos(a), c[1] + r * np.sin(a)
+            V.append([x, levels[i] + tilt * z, z])
+    V = np.array(V)
+    T = []
+    def quad(a, b_, c_, d_):
+        T.extend([[a, b_, c_], [a, c_, d_]])
+    for i in range(n - 1):
+        for j in range(nth):
+            j2 = (j + 1) % nth
+            quad(i * nth + j, i * nth + j2, (i + 1) * nth + j2, (i + 1) * nth + j)
+    b0, b1 = n * nth, (n + 1) * nth
+    for j in range(nth):
+        j2 = (j + 1) % nth
+        quad(b0 + j, b0 + j2, j2, j)  # bottom lip
+        quad((n - 1) * nth + j, (n - 1) * nth + j2, b1 + j2, b1 + j)  # top lip
+    T = np.array(T)
+    if levels[-1] > levels[0]:
+        T = T[:, ::-1]  # outward winding
+    return Part(V, T, nearest_weights(V, P, W), mat, name)
+
+
+def bridge(X, sel, front=True, depth=.03, wx=.11):
+    """flatten the crotch / seat valley: points of the garment in `sel` are pushed out to a smooth panel spanning the
+    front-most (or back-most) points of each height slab within |x| < wx"""
+    X = X.copy()
+    idx = np.nonzero(sel)[0]
+    for y in np.unique(np.round(X[idx, 1] / .01)):
+        sl = idx[np.abs(X[idx, 1] / .01 - y) < .6]
+        if len(sl) < 4:
+            continue
+        sx = X[sl]
+        side = np.abs(sx[:, 0]) > .05
+        if not side.any():
+            continue
+        lim = sx[side, 2].max() if front else sx[side, 2].min()
+        tgt = lim - (1 if front else -1) * depth * (sx[:, 0] / wx) ** 2
+        mid = np.abs(sx[:, 0]) < .05  # the fly panel lies flat over the bump
+        X[sl, 2] = np.where(mid, tgt, np.maximum(sx[:, 2], tgt) if front else np.minimum(sx[:, 2], tgt))
+    return X
+
+
+def fold_disp(X, Nx, specs):
+    """geometric folds along the normal: specs = [(axis_center y, width, period, amp, x_sel(fn X→0..1) or None, phase)]"""
+    d = np.zeros(len(X))
+    for (cy, w, per, amp, sel, ph) in specs:
+        env = np.exp(-((X[:, 1] - cy) / w) ** 2)
+        s = sel(X) if sel is not None else 1.0
+        d += amp * env * s * (np.sin(X[:, 1] * 2 * np.pi / per + ph + 9 * X[:, 0] + 5 * X[:, 2]) * .7 + .3)
+    return X + Nx * d[:, None]
 
 
 def finish_parts(parts):
@@ -1238,7 +1545,7 @@ HEAD_MAT = ['skin', 'eye', 'teeth', 'tongue', 'lash', 'brow']  # material ids of
 
 def head_region(P, F):
     c = P[F].mean(1)
-    return c[:, 1] - .25 * c[:, 2] > NECK_CUT - .012  # 1.2 cm under the collar line: the head's neck overlaps the body seam
+    return neck_k(c) > NECK_CUT - .012  # 1.2 cm under the collar line: the head's neck overlaps the body seam
 
 
 def eyeball(center, r, seg=18, ring=12):
@@ -1363,7 +1670,7 @@ def head_proxy(target_tris=6000):
     """our reduced head topology (computed once in Blender, cached): decimate the MH head skin with the face protected, then
     map every kept vertex to a triangle of the MH mesh (barycentric, like a MakeHuman proxy) so identity + expression
     targets transfer: V_proxy = Σ w_k · V_mh[i_k] + offset · normal. → dict(F (m,3), idx (n,3), w (n,3), off (n,))"""
-    p = os.path.join(CACHE, 'headproxy_v1_%d.npz' % target_tris)
+    p = os.path.join(CACHE, 'headproxy_v2_%d.npz' % target_tris)
     if os.path.exists(p):
         d = np.load(p)
         return {k: d[k] for k in d.files}
@@ -1670,7 +1977,7 @@ def balaclava_build(V, Fs, nskin, lm, off=.0035, name='balaclava'):
     ex = np.mean([abs(e[0][0]) for e in lm['eyes']])
     c = Vs[Fs].mean(1)
     hole = (c[:, 2] > .03) & (abs(c[:, 0]) < ex + .03) & (abs(c[:, 1] - ey) < .017)
-    m = ~hole & (c[:, 1] - .25 * c[:, 2] > NECK_CUT - .01)
+    m = ~hole & (neck_k(c) > NECK_CUT - .01)
     vids, F = submesh(Fs, m)
     X = Vs[vids]
     N = vnormals(Vs, Fs)[vids]
@@ -1742,7 +2049,7 @@ def head_full(spec, lod=0):
         c = part.V[Fs].mean(1)
         ey = np.mean([e[0][1] for e in lm['eyes']]); ex = np.mean([abs(e[0][0]) for e in lm['eyes']])
         hole = (c[:, 2] > .03) & (abs(c[:, 0]) < ex + .03) & (abs(c[:, 1] - ey) < .017)
-        cover = ~hole & (c[:, 1] - .25 * c[:, 2] > NECK_CUT - .01)
+        cover = ~hole & (neck_k(c) > NECK_CUT - .01)
         vids, _ = submesh(Fs, cover)
         o = len(part.V)
         keepF = np.ones(len(part.F), bool); keepF[:nF] = ~cover  # skin under the knit is dropped (no poke-through, fewer tris)
@@ -1761,7 +2068,7 @@ def head_uv(ob, part, lm, extra_uv, cache=True):
     import bpy
     me = ob.data
     nF = len(part.F)
-    key = os.path.join(CACHE, 'headuv_v1_%d.npz' % nF)
+    key = os.path.join(CACHE, 'headuv_v2_%d.npz' % nF)
     if cache and os.path.exists(key):
         return np.load(key)['uv']
     groups = [((0,), 'skin', False), ((2, 3), 'mouth', True), ((4,), 'lash', True)]
@@ -1881,6 +2188,7 @@ def run_heads(fname, heads, extras=(), hair_res=1024):
     A = args()
     out = A['out'] or os.path.join(os.environ.get('S', '/tmp'), 'tmp', 'a5')
     os.makedirs(out, exist_ok=True)
+    head_proxy(6000); head_proxy(2400)  # both proxies before the scene exists (a first-time proxy build resets the scene)
     clear_scene()
     root = root_empty(fname)
     ar = rig()

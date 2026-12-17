@@ -16,6 +16,7 @@ RECIPES = [
          bends=[(1.13, .05, .13, .9, .02), (1.37, .04, .13, .5, .03), (.99, .03, 0, .6, .018)],
          seams=[('y', 1.395), ('ang', .172, 0, 90, .9, 1.42), ('ang', -.172, 0, -90, .9, 1.42), ('ang', 0, 0, 90, .95, 1.4), ('ang', 0, 0, -90, .95, 1.4), ('y', .905, .12)],
          dirt_spots=[(1.12, .05)],
+         pockets=[dict(c=(.085, 1.31, .05), hs=(.05, .055), flap=.022), dict(c=(-.085, 1.31, .05), hs=(.05, .055), flap=.022)],
          decals=[dict(shape='rect', c=(-.215, 1.3, 0), hs=(.026, .02), axis='x', col=(.075, .076, .078), raise_=0),
                  dict(shape='circle', c=(-.215, 1.3, 0), hs=(.0075, 0), axis='x', col=(.15, .15, .15)),
                  dict(shape='rect', c=(.215, 1.3, 0), hs=(.022, .026), axis='x', col=(.07, .07, .072)),
@@ -23,7 +24,10 @@ RECIPES = [
     dict(name='trousers', out='cloth_rok', kind='cloth', col=(.038, .04, .046), rough=.84, var=.3, fold=1.3, dirt=.55, dust=.22,
          bends=[(.5, .06, 0, 1.0, .024), (.26, .05, 0, 1.2, .02), (.86, .03, 0, .5, .02)],
          seams=[('ang', .09, 0, 90, .2, 1.0), ('ang', -.09, 0, -90, .2, 1.0), ('ang', .09, 0, -90, .2, .85), ('ang', -.09, 0, 90, .2, .85), ('y', 1.0)],
-         dirt_spots=[(.5, .06)]),
+         dirt_spots=[(.5, .06)],
+         pockets=[dict(c=(.19, .64, 0), hs=(.058, .078), axis='x', flap=.028), dict(c=(-.19, .64, 0), hs=(.058, .078), axis='x', flap=.028),
+                  dict(c=(.085, .88, -.05), hs=(.05, .05), zs=-1, flap=.02), dict(c=(-.085, .88, -.05), hs=(.05, .05), zs=-1, flap=.02),
+                  dict(c=(.09, .5, .05), hs=(.055, .08), flap=0), dict(c=(-.09, .5, .05), hs=(.055, .08), flap=0)]),
     dict(name='boots', out='leather_boots_gloves', kind='leather', col=(.018, .018, .02), rough=.42, wear=.35, mud=.7, dust=.4, creases=[(.13, .02, .8)],
          laces=(.09, .07, .2), sole=.028),
     dict(name='gloves', out='leather_boots_gloves', kind='leather', col=(.03, .03, .033), rough=.5, wear=.25, mud=0, dust=.1),
@@ -40,48 +44,69 @@ def build():
     R = C.regions(b)
     c = R['c']
     y = c[:, 1]
-    foot = (y < .2) & ~R['arm'] & ~R['hand']
+    foot = (y < .15) & ~R['arm'] & ~R['hand']
     shirt = ~R['head'] & ~R['hand'] & ~foot & (y > .93) & ~(R['leg'] & (y < .98))
     trous = ~R['head'] & ~foot & (y < 1.04) & R['leg']
-    boot = (y < .235) & R['leg']
-    sh_off = lambda X, Wv: .016 + .006 * np.clip((X[:, 1] - 1.0) / .3, 0, 1) + .004 * (Wv[:, [5, 8]].sum(1))  # loose combat shirt (≈ size L)
-    sh_min = lambda X, Wv: .008 + .006 * np.clip((X[:, 1] - 1.05) / .25, 0, 1) - .003 * Wv[:, [6, 9]].sum(1)
-    tr_off = lambda X, Wv: .022 + .012 * C.gauss(X[:, 1], .72, .14)
-    tr_min = lambda X, Wv: .010 + .012 * C.gauss(X[:, 1], .72, .12) + .006 * C.gauss(X[:, 1], .3, .06)  # cargo cut, bloused over the boots
+    ss = C.smoothstep
+    arm = lambda Wv: Wv[:, [5, 6, 7, 8, 9, 10]].sum(1)
+    # combat shirt ≈ size L on a 1.75 m / 70 kg man: 2–3 cm ease on the torso, 1.5–2 cm on the sleeves, bloused above the belt
+    sh_off = lambda X, Wv: (.026 + .006 * ss(1.1, 1.35, X[:, 1]) + .012 * C.gauss(X[:, 1], 1.06, .035)) * (1 - arm(Wv)) + (.018 + .004 * C.gauss(X[:, 1], 1.13, .05)) * arm(Wv)
+    sh_min = lambda X, Wv: (.019 + .004 * ss(1.05, 1.3, X[:, 1]) + .01 * C.gauss(X[:, 1], 1.065, .03)) * (1 - arm(Wv)) + (.012 + .003 * C.gauss(X[:, 1], 1.13, .05)) * arm(Wv)  # tension smoothing settles on these
+    # cargo trousers: roomy seat and thighs, tapered knee, bloused over the boot tops (y .17–.27)
+    tr_off = lambda X, Wv: .028 + .012 * C.gauss(X[:, 1], .78, .16) + .008 * C.gauss(X[:, 1], .5, .05) + .005 * C.gauss(X[:, 1], .27, .04)
+    tr_min = lambda X, Wv: .017 + .01 * C.gauss(X[:, 1], .76, .14) + .004 * C.gauss(X[:, 1], .5, .05) + .004 * C.gauss(X[:, 1], .27, .04) - .007 * ss(.22, .17, X[:, 1])
     parts = []
-    p, svid, SX = C.shell(P, N, F, shirt, sh_off, W, smooth=30, min_off=sh_min, mat=M['shirt'], name='shirt'); parts += p
-    p, tvid, TX = C.shell(P, N, F, trous, tr_off, W, smooth=30, min_off=tr_min, mat=M['trousers'], name='trousers'); parts += p
-    p, _, _ = C.shell(P, N, F, boot, .009, W, smooth=14, min_off=.007, mat=M['boots'], name='boots', hem=.004); parts += p
-    p, _, _ = C.shell(P, N, F, R['hand'], .0018, W, smooth=2, min_off=.0012, mat=M['gloves'], name='gloves', proxy=2); parts += p
-    # belt + buckle, cargo pockets, shoulder (sleeve) pockets
-    tv, tf = C.submesh(F, trous)
-    TXs = TX
-    Wt = W[tv]
-    parts += C.band(TXs, tf, Wt, .975, 1.025, .006, M['web'], 'belt')
-    for sx in (1, -1):
-        m = C.surface_rect(TXs, tf, (sx * .175, .64, 0), 'x', .055, .075)
-        parts += C.patch(TXs, None, tf, m, Wt, .011, M['trousers'], 6, 'cargo')
-        m = C.surface_rect(TXs, tf, (sx * .175, .705, 0), 'x', .058, .018)
-        parts += C.patch(TXs, None, tf, m, Wt, .016, M['trousers'], 3, 'flap')
+    p, svid, SX = C.shell(P, N, F, shirt, sh_off, W, smooth=90, min_off=sh_min, mat=M['shirt'], name='shirt', proxy=40); parts += p
     sv, sf = C.submesh(F, shirt)
     Ws = W[sv]
+    SX = C.drape_garment(SX, sf, Ws, [([0, 1, 2, 3], .95, 1.43, 0, .15), ([5, 6, 7], .88, 1.4, 1, .09), ([8, 9, 10], .88, 1.4, -1, .09)])
+    SN = C.vnormals(SX, sf)
+    elbow_in = lambda X: ss(.12, .16, np.abs(X[:, 0])) * ss(-.01, .03, X[:, 2])
+    SX = C.fold_disp(SX, SN, [(1.13, .05, .028, .004, elbow_in, 0), (1.065, .03, .03, .004, lambda X: ss(.16, .1, np.abs(X[:, 0])), 1.3), (.9, .03, .022, .002, lambda X: ss(.13, .16, np.abs(X[:, 0])), .4)])
+    parts[0] = C.Part(SX, parts[0].F, parts[0].W, M['shirt'], 'shirt')
+    p, tvid, TX = C.shell(P, N, F, trous, tr_off, W, smooth=90, min_off=tr_min, mat=M['trousers'], name='trousers', proxy=40); parts += p
+    tv, tf = C.submesh(F, trous)
+    Wt = W[tv]
+    TX = C.bridge(TX, (np.abs(TX[:, 0]) < .11) & (TX[:, 1] > .76) & (TX[:, 1] < .98) & (TX[:, 2] > 0), True, .02)
+    TX = C.bridge(TX, (np.abs(TX[:, 0]) < .11) & (TX[:, 1] > .74) & (TX[:, 1] < .9) & (TX[:, 2] < 0), False, .035)
+    TX = C.drape_garment(TX, tf, Wt, [([11, 12, 13], .3, .86, 1, .06), ([14, 15, 16], .3, .86, -1, .06)])
+    TN = C.vnormals(TX, tf)
+    knee_back = lambda X: ss(.0, -.04, X[:, 2])
+    TX = C.fold_disp(TX, TN, [(.47, .045, .03, .005, knee_back, 0), (.25, .04, .024, .006, None, .7), (.9, .04, .035, .003, lambda X: ss(.03, .07, X[:, 2]) * ss(.02, .06, np.abs(X[:, 0])), 2.0)])
+    k = next(i for i, q in enumerate(parts) if q.name == 'trousers')
+    parts[k] = C.Part(TX, parts[k].F, parts[k].W, M['trousers'], 'trousers')
+    p, _, _ = C.boot_part(b, R, M['boots']); parts += p
+    p, _, _ = C.shell(P, N, F, R['hand'], .0022, W, smooth=2, min_off=.0015, mat=M['gloves'], name='gloves', proxy=2); parts += p
+    parts += C.collar_part(b, R, M['shirt'])
+    # belt (4.5 cm rigger's belt) + buckle · pocket volumes (outlines, flaps and stitching are in the normal map: RECIPES pockets)
+    zc = C.axis_of(TX, np.abs(TX[:, 1] - 1.0) < .04)(1.0)[1]
+    parts.append(C.ring_band(TX, [.976, .999, 1.022], .006, (0, zc), M['web'], P, W, 'belt', sel=np.abs(TX[:, 1] - 1.0) < .05, thick=.006))
     for sx in (1, -1):
-        m = C.surface_rect(SX, sf, (sx * .2, 1.3, 0), 'x', .032, .035)
-        parts += C.patch(SX, None, sf, m, Ws, .006, M['shirt'], 3, 'sleevepocket')
+        cs = (SX[:, 1] < 1.0) & (np.sign(SX[:, 0]) == sx) & (np.abs(SX[:, 0]) > .1)
+        yb = SX[cs][:, 1].min()
+        cc = C.axis_of(SX, cs)(yb + .02)
+        parts.append(C.ring_band(SX, [yb + .003, yb + .018, yb + .04], .003, cc, M['shirt'], P, W, 'cuff', sel=cs, thick=.004, nth=24))
+    TN = C.vnormals(TX, tf)
+    for sx in (1, -1):
+        TX = C.bulge(TX, TN, (sx * .19, .64, 0), 'x', .06, .08, .011)
+        TX = C.bulge(TX, TN, (sx * .09, .5, .0), 'z', .055, .08, .003)
+    parts[k] = C.Part(TX, parts[k].F, parts[k].W, M['trousers'], 'trousers')
+    SN = C.vnormals(SX, sf)
+    for sx in (1, -1):
+        SX = C.bulge(SX, SN, (sx * .085, 1.31, 0), 'z', .05, .055, .004)
+        SX = C.bulge(SX, SN, (sx * .205, 1.3, 0), 'x', .03, .035, .003)
+    parts[0] = C.Part(SX, parts[0].F, parts[0].W, M['shirt'], 'shirt')
     body = C.finish_parts(parts)
-    # buckle (box) at the belt front
-    bz = TXs[(abs(TXs[:, 0]) < .02) & (abs(TXs[:, 1] - 1.0) < .02)][:, 2].max() + .006
-    bx = box((0, 1.0, bz + .004), (.03, .022, .005), M['metal'])
-    bxw = C.nearest_weights(bx.V, P, W)
-    body = C.finish_parts([body, C.Part(bx.V, bx.F, bxw, bx.mat)])
-    # kneepads (pm bit 1) — hard caps over the trouser knees
+    bz = TX[(abs(TX[:, 0]) < .02) & (abs(TX[:, 1] - 1.0) < .02)][:, 2].max() + .007
+    bx = box((0, 1.0, bz + .004), (.032, .022, .006), M['metal'])
+    body = C.finish_parts([body, C.Part(bx.V, bx.F, C.nearest_weights(bx.V, P, W), bx.mat)])
     kp = []
     for sx in (1, -1):
-        m = C.surface_rect(TXs, tf, (sx * .09, .5, 0), 'z', .055, .07)
-        kp += C.patch(TXs, None, tf, m, Wt, .016, M['pads'], 8, 'kneepad')
+        sel = (abs(TX[:, 0] - sx * .09) < .03) & (abs(TX[:, 1] - .5) < .03)
+        kz = TX[sel][:, 2].max()
+        kp.append(C.cap_part((sx * .09, .5, kz - .004), (.05, .068, .026), (0, .05, 1), M['pads'], P, W, 'kneepad'))
     out = dict(body=body, kneepads=C.finish_parts(kp))
-    # holster (pm bit 8): right thigh drop holster
-    hb = box((-.205, .86, .01), (.022, .075, .05), M['web'])
+    hb = box((-.215, .84, .01), (.024, .08, .052), M['web'])
     out['holster'] = C.Part(hb.V, hb.F, C.nearest_weights(hb.V, P, W), hb.mat)
     return out
 
@@ -94,4 +119,4 @@ def box(c, hs, mat):
 
 
 if __name__ == '__main__':
-    C.run_body('char_rok', build, RECIPES, lod0=12000)
+    C.run_body('char_rok', build, RECIPES, lod0=16500)
