@@ -4,10 +4,10 @@
   "tkw",
   "skw"
  ],
- "sha256": "dcf2cf02cadc5de72ef44f348051c623d3e4778bb0bd93fe0845f3858e0acbf2",
- "bytes": 582984,
- "tris": 76353,
- "tris_lod1": 16335,
+ "sha256": "47d947f505fa354877e68057c91081668f322e9d26abe3ce1dcca076b150f189",
+ "bytes": 581832,
+ "tris": 76341,
+ "tris_lod1": 16332,
  "maps": 1024,
  "res": 1024,
  "budget": {
@@ -71,7 +71,7 @@
  ],
  "bbox": {
   "min": [-0.23462, 0, -0.12524],
-  "max": [0.23462, 1.54785, 0.23804]
+  "max": [0.23462, 1.50342, 0.23804]
  },
  "src": "source/assets/blender/common/char_rok.py",
  "tools": {
@@ -84,13 +84,13 @@
   "body": 16500,
   "kneepads": 448,
   "holster": 320,
-  "body_lod1": 5445,
-  "arms_fp": 8695,
+  "body_lod1": 5444,
+  "arms_fp": 8691,
   "body_v1": 16500,
-  "body_v1_lod1": 5445,
-  "arms_fp_v1": 8695,
+  "body_v1_lod1": 5444,
+  "arms_fp_v1": 8691,
   "body_v3": 16500,
-  "body_v3_lod1": 5445,
-  "arms_fp_v3": 8695
+  "body_v3_lod1": 5444,
+  "arms_fp_v3": 8691
  }
 }
