@@ -37,3 +37,8 @@
 M3-8 f51dc7c e3/P11b (gear control nodes: bolt catch hold-open, fwd_assist when node exists, dust cover, mag, selector; pooled casings 16/32/64; verify_gear3b) gates PASS 2026-12-17T16:43:27Z
 M3-9 e3acca9 e3/G1 (recoil spring + slide; verify_slide) + 194d811 verify_slide m134 abs bound; gates PASS, verify_slide ALL PASS, verify_gear3b ALL PASS 2026-12-17T16:52:36Z
 M3-10 02189c1 e3/P18 (story5 grounds engine3, pines, TSL mats) gates PASS 2026-12-17T18:49:56Z
+M3-11 5884ae7 e3/A4 (skw airliner_cabin village_house palace_set) 2026-12-17T20:42:05Z
+M3-12 d892986 e3/P16 (story2 village engine3) gates PASS 2026-12-17T20:42:20Z
+M3-13 8b5b2cb e3/A5 (people glbs) + caps assets 15 / A5 3.65 2026-12-17T20:54:23Z
+M3-14 26a3ba0 e3/P17 (palace engine3 + palace_set) gates PASS 2026-12-17T21:10:58Z
+M3-15 ea16ea1 e3/P16 follow-up (village_house kit, burn) 2026-12-17T21:29:40Z
