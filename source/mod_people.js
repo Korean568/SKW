@@ -695,7 +695,7 @@
   g.name='char3:'+(o.name||'part');g.computeBoundingSphere();st.parts++;
   const src=Array.isArray(o.material)?o.material[0]:o.material;return{g,src,mi,nmc:mp.length,nm:o.name||'',mt:null,mf:null,cs:!/eye|cornea|lash/i.test(src&&src.name||'')};
  };
- const CI={cloth:0,leather:1,metal:2,rubber:3,skin:4,eye:5,hair:6},KB=32768,HB3={own:1024,cap:64,bun:4},GD3=new Float32Array(MAXP),GS3=new Int16Array(MAXP); // CI 재질 갈래 (정점 속성 c3c) · KB 무릎 보호대 · HB3 머리카락 비트 (자기 머리 · 모자 밑 짧은 머리 · 쪽머리) · GD3/GS3 glb 고르기 (할당 없음)
+ const CI={cloth:0,leather:1,metal:2,rubber:3,skin:4,eye:5,hair:6},KB=32768,HB3={own:1024,cap:64,bun:4},GD3=new Float32Array(MAXP),GS3=new Int16Array(MAXP); // CI 재질 갈래 (정점 속성 c3c · 얼굴 피부 = 7) · KB 무릎 보호대 · HB3 머리카락 비트 (자기 머리 · 모자 밑 짧은 머리 · 쪽머리) · GD3/GS3 glb 고르기 (할당 없음)
  const cls3=n=>G.pmat3&&G.pmat3.cls?G.pmat3.cls(n):/skin|face|head|hand|neck/i.test(n)?'skin':/eye|cornea|iris/i.test(n)?'eye':/hair|brow|lash|beard|scarf/i.test(n)?'hair':/leather|boot|glove|belt|holster|strap/i.test(n)?'leather':/rubber|sole/i.test(n)?'rubber':/metal|buckle|badge|button|star|brass/i.test(n)?'metal':'cloth';
  const c3n=(g,nm)=>{const o=g.nodes.get(nm);if(!o)return null;const L=[];o.traverse(x=>{if(x.isSkinnedMesh){const p=nrm3(x,C3.st);if(p)L.push(p);}else if(x.isMesh)C3.st.skip.push(nm+'/'+x.name+' (not skinned)');});C3.st.nodes[g.name+':'+nm]=L.length;return L.length?L:null;}; // 노드 (한 메시 또는 프리미티브 여러 개의 Group) → 날 부품 목록
  const tk3=s=>s?[s.map,s.normalMap,s.roughnessMap].map(t=>t?t.uuid:'-').join():'-'; // 텍스처 묶음 열쇠 (A5: 몸 · 머리마다 지도 한 벌)
@@ -704,18 +704,18 @@
   const out=[];for(const L of GR.values()){let nv=0,ni=0;for(const[p]of L){const c=p.g.attributes.position.count;nv+=c;ni+=p.g.index?p.g.index.count:c;}
    const hT=L.every(([p])=>p.g.attributes.tangent),hU=L.every(([p])=>p.g.attributes.uv),Pp=new Float32Array(nv*3),Nn=new Float32Array(nv*3),UV=hU?new Float32Array(nv*2):null,TG=hT?new Float32Array(nv*4):null,SI=new Uint16Array(nv*4),SW=new Float32Array(nv*4),CC=new Float32Array(nv),CF=new Float32Array(nv*2),PB=new Float32Array(nv),IX=new Uint32Array(ni);
    const mi=new Int8Array(NHM).fill(-1),MP=[],MN=[];for(let k=0;k<NHM;k++)if(L.some(([p])=>p.mi[k]>=0)){mi[k]=MP.length;const x=new T3.BufferAttribute(new Float32Array(nv*3),3),y=new T3.BufferAttribute(new Float32Array(nv*3),3);x.name=y.name=HM[k];MP.push(x);MN.push(y);}
-   let v0=0,i0=0,bits=0,base=0,cs=0,al=0,fp=0;
-   for(const[p,b]of L){const A=p.g.attributes,c=A.position.count,sr=p.src||{},ci=CI[cls3(sr.name||'')]||0,rf=sr.roughness??1,mf=sr.metalness??0,ix=p.g.index,MA=p.g.morphAttributes;bits|=b;if(!b)base=1;if(p.cs)cs=1;if(ci===6)al=1;if(p.fp)fp=1;
+   let v0=0,i0=0,bits=0,base=0,cs=0,al=0,fp=0,hd=0;
+   for(const[p,b]of L){const A=p.g.attributes,c=A.position.count,sr=p.src||{},ci=(CI[cls3(sr.name||'')]||0)+(/skin_head|face/i.test(sr.name||'')?3:0),rf=sr.roughness??1,mf=sr.metalness??0,ix=p.g.index,MA=p.g.morphAttributes;bits|=b;if(!b)base=1;if(p.cs)cs=1;if(ci===6)al=1;if(ci===5||ci===7)hd=1;if(p.fp)fp=1;
     Pp.set(A.position.array,v0*3);if(A.normal)Nn.set(A.normal.array,v0*3);if(UV)UV.set(A.uv.array,v0*2);if(TG)TG.set(A.tangent.array,v0*4);SI.set(A.skinIndex.array,v0*4);SW.set(A.skinWeight.array,v0*4);CC.fill(ci,v0,v0+c);PB.fill(b,v0,v0+c);for(let v=v0;v<v0+c;v++){CF[v*2]=rf;CF[v*2+1]=mf;}
     if(ix)for(let i=0;i<ix.count;i++)IX[i0+i]=ix.getX(i)+v0;else for(let i=0;i<c;i++)IX[i0+i]=v0+i;i0+=ix?ix.count:c;
     for(let k=0;k<NHM;k++){const j=p.mi[k];if(j<0)continue;MP[mi[k]].array.set(MA.position[j].array,v0*3);if(MA.normal&&MA.normal[j])MN[mi[k]].array.set(MA.normal[j].array,v0*3);}v0+=c;}
    const g=new T3.BufferGeometry(),ba=(k,a,n)=>g.setAttribute(k,new T3.BufferAttribute(a,n));ba('position',Pp,3);ba('normal',Nn,3);if(UV)ba('uv',UV,2);if(TG)ba('tangent',TG,4);ba('skinIndex',SI,4);ba('skinWeight',SW,4);ba('c3c',CC,1);ba('c3f',CF,2);ba('part',PB,1);g.setIndex(new T3.BufferAttribute(IX,1));
    if(MP.length){g.morphAttributes.position=MP;g.morphAttributes.normal=MN;g.morphTargetsRelative=true;}g.name='char3:'+nm+(out.length?'_'+out.length:'');g.computeBoundingSphere();
-   const q={g,src:L[0][0].src,mi,nmc:MP.length,nm,mt:null,mf:null,cs:!!cs,bits,base,al,fp};out.push(q);C3.parts.push(q);}
+   const q={g,src:L[0][0].src,mi,nmc:MP.length,nm,mt:null,mf:null,cs:!!cs,bits,base,al,hd,fp};out.push(q);C3.parts.push(q);}
   return out.length?out:null;};
  const c3mat=()=>{ // 부품 재질 (불러온 뒤 · onQuality: pmat3 가 늦게 오거나 바뀌면) + 재질마다 숨은 예열 메시 한 벌 (G.warm) · 위치 노드 = 사람 posNode (선택 부품 비트 숨김)
   const pg=G.pmat3&&G.pmat3.glb,CF=c3mat.cf||(c3mat.cf=new Map()),pn=G.people.posNode('rok');
-  const mk=(p,fp)=>{let m=pg&&pg(p.src,{fp,u:1,a:p.al})||null;if(!m){const k=p.src.uuid+fp+p.al;m=CF.get(k);if(!m){m=cv3(p.src,fp);if(p.al)m.alphaTest=.5;CF.set(k,m);}}m.positionNode=pn;if(fp&&!m.vertexNode){m.vertexNode=fpN();m.side=T3.DoubleSide;}return m;};
+  const mk=(p,fp)=>{let m=pg&&pg(p.src,{fp,u:1,a:p.al,h:p.hd})||null;if(!m){const k=p.src.uuid+fp+p.al;m=CF.get(k);if(!m){m=cv3(p.src,fp);if(p.al)m.alphaTest=.5;CF.set(k,m);}}m.positionNode=pn;if(fp&&!m.vertexNode){m.vertexNode=fpN();m.side=T3.DoubleSide;}return m;};
   for(const p of C3.parts){p.mt=p.fp?null:mk(p,0);if(p.fp)p.mf=mk(p,1);
    for(const[m,fp]of[[p.mt,0],[p.mf,1]]){if(!m||C3.W.has(m))continue;const w=new T3.SkinnedMesh(p.g,m);w.bindMode='detached';w.bind(WSK,new T3.Matrix4());if(p.nmc)w.morphTargetInfluences[0]=.01;w.frustumCulled=false;w.receiveShadow=true;w.castShadow=!fp&&p.cs;w.userData=ud();w.name='people:c3warm:'+p.nm+(fp?':fp':'');C3.W.set(m,w);if(G.warm)G.warm(w);}}
  };
