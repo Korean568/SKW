@@ -4,7 +4,7 @@ const REPO = path.join(__dirname, '..'), SRC = path.join(REPO, 'source');
 const { ALL3, TKW3, assets3, CAP } = require(path.join(SRC, 'build.js')); // 같은 자산 규칙 (공용 = 곁 파일 games) · 같은 한도
 const MB = 1 << 20, UPD = { html: 32 * MB, gz: 16 * MB }; // 설치된 Android · iOS 앱의 업데이트 한도 (Updater.java · Updater.swift: 16 << 20 gz · 32 << 20 HTML)
 const PKG = [ // 꾸러미별 자산 이름 (DESIGN §3.3) · 한도 MiB — 위에서부터 처음 맞는 것
-  ['P04', 3.0, /^(glb\/common\/(k2|k5|akm|syr|radio|muzzle_cards)|tex\/common\/(?!gear_|mi8|pine).*)$/],
+  ['P04', 3.0, /^(glb\/common\/(k2|k5|akm|syr|radio|muzzle_cards|casings)|tex\/common\/(?!gear_|mi8|pine).*)$/],
   ['A1', 4.0, /^(glb|tex)\/tkw\/(heli_808|m134|bomber|nka|cna|sam|aa_site|ordnance|cnbase_hangar)/],
   ['A2', 4.0, /^((glb|tex)\/tkw\/base_|(glb|tex)\/common\/(mi8|pine))/],
   ['A4', 3.0, /^(glb|tex)\/skw\/(airliner_cabin|village_house|palace_set)/],

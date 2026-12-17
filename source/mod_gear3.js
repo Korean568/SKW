@@ -141,7 +141,7 @@
   nGear++; return k;
  };
 
- const maskFn = (P, r, k) => { const g = gearOf(r, k); GQ[r.ms] = g ? g + (fc + 1) * 32 : 0; if (!g) return k; if (g & 1) k &= ~128; if (g & 2) k &= ~256; if (g & 12) k &= ~512; if (g & 16) k &= ~1; return k; }; // loft headgear / plate bits off where the glb draws (plate bit 1 also holds the loft knee pads: ISSUES P11-1)
+ const maskFn = (P, r, k) => { const g = gearOf(r, k); GQ[r.ms] = g ? g + (fc + 1) * 32 : 0; if (!g) return k; if (g & 1) k &= ~128; if (g & 2) k &= ~256; if (g & 12) k &= ~512; if (g & 16) k &= ~1; return k; }; // loft headgear / plate bits off where the glb draws (knee pads have their own bit 32768 and stay on)
  const gunId = r => { if (r.wb < 0 || !r.P) return null; const id = r.kind === 'prop' ? r.P.id : r.P.gun; return id ? AL[id] || id : null; };
  const gunFn = (P, r) => !(r.fp && !FPO.glb) && !!modelOf(gunId(r)); // true → mod_people hides its loft weapon mesh for this record
 
