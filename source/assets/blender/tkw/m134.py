@@ -120,5 +120,26 @@ g.anchor('eye', (0, .36, -.66))
 g.anchor('grip_l', (.1, .02, -.34))
 g.anchor('grip_r', (-.1, .02, -.34))
 g.anchor('feed', (.2, -.3, -.16))
+# QUALITY §8 casing ejection: spent 7.62x51 cases drop straight down out of the ejection chute under the receiver (slightly
+# forward with the bolt-head cam path); the delinking feeder strips the M13 links and throws them down-left beside the chute.
+# EMPTY local +Z = ejection direction (engine frame); extras: dir, case (node in common/casings.glb), v (m/s), spin (rad/s), rate.
+EJ = {'pt_ej': dict(p=(-.02, -.108, -.03), dir=(0, -1, .12), case='case_762x51', v=2.5, spin=18, rate=50),
+      'pt_ej_link': dict(p=(.11, -.06, -.02), dir=(.45, -1, .05), case='link_m134', v=1.8, spin=10, rate=50)}
+for nm, e in EJ.items(): g.empty(nm, e['p'])
+_empties0 = K.empties
+
+
+def _empties_dir(kit):
+    objs = _empties0(kit)
+    for e in objs:
+        ex = EJ.get(e.name)
+        if not ex: continue
+        dv = mathutils.Vector(ex['dir']).normalized()
+        e.rotation_mode = 'QUATERNION'; e.rotation_quaternion = mathutils.Vector(K.g2b(tuple(dv))).to_track_quat('-Y', 'Z')   # Blender -Y = engine +Z
+        e['dir'] = [round(c, 4) for c in dv]; e['case'] = ex['case']; e['v'] = ex['v']; e['spin'] = ex['spin']; e['rate'] = ex['rate']
+    return objs
+
+
+K.empties = _empties_dir
 g.finish()
-K.run(g, bake_kw=dict(edge_r=.0015, cav_d=.006, ao_d=.06, orm_soften=2))
+K.run(g, bake_kw=dict(edge_r=.0015, cav_d=.006, ao_d=.06, orm_soften=3))

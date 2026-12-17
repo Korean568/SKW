@@ -283,21 +283,20 @@ def paint(T):
     # refuelling receptacle markings, low-vis insignia, stencils
     for s in (1, -1):
         uu, vv = (z - 0.0), (x * s)
-        # low-vis star-and-bar: top port wing, bottom starboard wing
+        # invented low-vis marking (QUALITY §3: no real insignia): ring + swept delta + bar, top port wing, bottom starboard wing
         side = (y > 0) if s > 0 else (y < 0)
         cu, cv = -2.2, 15.0
         du, dv = x * s - cv, z - cu
-        sd = star_sd(du, dv, 1.0)
-        bar = (np.abs(dv) < .3) & (np.abs(du) < 2.0)
-        bar_o = (np.abs(dv) < .36) & (np.abs(du) < 2.08)
-        circ = np.hypot(du, dv) < 1.08
-        ring_ = np.clip((bar_o | circ).astype(np.float32) - ((bar & ~circ) | (np.hypot(du, dv) < 1.0)).astype(np.float32), 0, 1)
+        rr_ = np.hypot(du, dv)
+        ring_ = ((rr_ > .92) & (rr_ < 1.08)).astype(np.float32)
+        delta = (dv < .55) & (dv > -.45) & (np.abs(du) < (.55 - dv) * .62)
+        bar = (np.abs(dv + .75) < .1) & (np.abs(du) > 1.15) & (np.abs(du) < 2.1)
         m = sk & side & (x * s > 0)
-        base[m & (sd < 0)] = base[m & (sd < 0)] * .7 + hexc('5a5f64') * .3
         base[m & (ring_ > 0)] = base[m & (ring_ > 0)] * .75
-        base[m & bar & ~circ] = base[m & bar & ~circ] * .82 + hexc('50555a') * .18
+        base[m & delta] = base[m & delta] * .7 + hexc('5a5f64') * .3
+        base[m & bar] = base[m & bar] * .82 + hexc('50555a') * .18
     # tiny stencils near gear doors and the bay (underside, read u along x)
-    t = text_mask(x, z, 'AF 93-1107', 0.0, -2.6, .16, .14, T.ts) * sk * (y < 0) * (ax < 1.5)        # below, nose up: right = +X
+    t = text_mask(x, z, 'CX 07-1107', 0.0, -2.6, .16, .14, T.ts) * sk * (y < 0) * (ax < 1.5)        # below, nose up: right = +X
     base = mix(base, np.tile(hexc('6c7176'), (n, 1)), t * .8)
     t = text_mask(-x, z, 'NO STEP', 3.6, 5.2, .1, .14, T.ts) * sk * (y > 0)                        # above, nose up: right = -X
     t += text_mask(-x, z, 'NO STEP', -3.6, 5.2, .1, .14, T.ts) * sk * (y > 0)

@@ -284,8 +284,12 @@ def tris_of(ob):
 
 
 # ───────────── UV atlas ─────────────
+NORMAL_GAIN = 2.5                                                  # height (m) -> tangent normal gain for every air asset (1.0 left the maps almost flat)
+DEN_BY_SID = {}                                                    # per-asset texel-area multiplier by surface id (heli: hull x3, cabin x.55)
+
+
 def uv_atlas(objs, margin=0.004):
-    """one atlas over all objects: smart project, islands scaled to constant texel density x per-face 'den', packed"""
+    """one atlas over all objects: smart project, islands scaled to constant texel density x per-face 'den' (x DEN_BY_SID[sid]), packed"""
     for ob in objs:
         if not ob.data.uv_layers: ob.data.uv_layers.new(name='UVMap')
     bpy.ops.object.select_all(action='DESELECT')
@@ -295,7 +299,7 @@ def uv_atlas(objs, margin=0.004):
     bpy.ops.uv.smart_project(angle_limit=math.radians(62), island_margin=0.0, area_weight=0.0, correct_aspect=True, scale_to_bounds=False)
     bpy.ops.object.mode_set(mode='OBJECT')
     for ob in objs:
-        me = ob.data; uv = me.uv_layers.active.data; den = me.attributes['den'].data
+        me = ob.data; uv = me.uv_layers.active.data; den = me.attributes['den'].data; sidl = me.attributes['sid'].data
         mw = ob.matrix_world.to_3x3(); co = [mw @ v.co for v in me.vertices]; wa = ua = 0.0
         for p in me.polygons:
             li = list(p.loop_indices); vi = list(p.vertices)
@@ -306,7 +310,7 @@ def uv_atlas(objs, margin=0.004):
                 ua += abs((B.x - A.x) * (C.y - A.y) - (C.x - A.x) * (B.y - A.y)) / 2
         base = math.sqrt(wa / ua) if ua > 0 else 1.0
         for p in me.polygons:
-            s = base * math.sqrt(den[p.index].value)
+            s = base * math.sqrt(den[p.index].value * DEN_BY_SID.get(sidl[p.index].value, 1.0))
             for li in p.loop_indices: uv[li].uv = uv[li].uv * s
     bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.select_all(action='SELECT')
     try:
@@ -757,14 +761,14 @@ class Asset:
         D = bake_data(objs, self.res, bmin, bmax, self.ao_dist, self.ao_samples, self.edge_r, displaced=disp)
         self.T['bake_s'] = round(time.time() - t, 1)
         t = time.time(); Pt = Paint(D); log('atlas coverage %.1f%%' % (100 * D['cov'].mean())); paint(Pt)
-        nrm = height_to_normal(D, Pt, self.normal_strength)
+        nrm = height_to_normal(D, Pt, self.normal_strength * NORMAL_GAIN)
         r = self.res; cov = D['cov']; out = K.ARGS['out'] or os.path.join(os.getcwd(), 'out'); os.makedirs(out, exist_ok=True)
 
         def full(a, fill):
             o = np.empty((r * r, a.shape[1]), np.float32); o[:] = fill; o[Pt.idx] = a; return dilate(o, cov)
         base = full(Pt.base, (.2, .2, .2))
         orm = full(np.stack([np.clip(getattr(Pt, 'ao_final', Pt.ao), 0, 1), np.clip(Pt.rough, .03, 1), np.clip(Pt.metal, 0, 1)], 1), (1, .6, 0))
-        orm = soften(orm, cov, r, max(1, r // 1024))                    # [1 2 1] passes (like skw3 orm_soften): texel noise -> fewer WebP bytes
+        orm = soften(orm, cov, r, max(2, r // 512))                     # [1 2 1] passes (like skw3 orm_soften): texel noise -> fewer WebP bytes (A1 cap 4.0 MB)
         imgs = {'base': save_png(self.name + '_basecolor', base, r, os.path.join(out, self.name + '_basecolor.png'), srgb=True),
                 'orm': save_png(self.name + '_orm', orm, r, os.path.join(out, self.name + '_orm.png')),
                 'nrm': save_png(self.name + '_normal', nrm, r, os.path.join(out, self.name + '_normal.png'))}
@@ -805,7 +809,7 @@ class Asset:
         return st
 
 
-def shot(A, path, campos, target, fov=60, size=(640, 360), spp=None, sun=(35, 140), env=1.0):
+def shot(A, path, campos, target, fov=60, size=(640, 360), spp=None, sun=(35, 140), env=1.0, fills=()):
     """extra review render (e.g. the door gunner's view) with a sky + sun, engine-frame camera"""
     sc = A.kit.scene; K._cycles(sc)
     sc.cycles.samples = spp or (6 if FAST else 16); sc.cycles.use_adaptive_sampling = True; sc.cycles.adaptive_threshold = .03
@@ -821,6 +825,9 @@ def shot(A, path, campos, target, fov=60, size=(640, 360), spp=None, sun=(35, 14
     added = []
     ld = bpy.data.lights.new('__sun', 'SUN'); ld.energy = 3.0; ld.angle = math.radians(1.5)
     so = bpy.data.objects.new('__sun', ld); sc.collection.objects.link(so); so.rotation_euler = (math.radians(90 - sun[0]), 0, math.radians(sun[1] + 90)); added.append(so)
+    for k, (fp, fe, fc, fr) in enumerate(fills):                                # review-only fill lights (e.g. inside the cabin)
+        lf = bpy.data.lights.new('__fill%d' % k, 'POINT'); lf.energy = fe; lf.color = fc; lf.shadow_soft_size = fr
+        of = bpy.data.objects.new('__fill%d' % k, lf); sc.collection.objects.link(of); of.location = E2B @ Vector(fp); added.append(of)
     cd = bpy.data.cameras.new('__cam'); cd.angle = math.radians(fov); cd.clip_start = .02; cd.clip_end = 2000
     cam = bpy.data.objects.new('__cam', cd); sc.collection.objects.link(cam); sc.camera = cam; added.append(cam)
     cam.location = E2B @ Vector(campos); d = E2B @ Vector(target) - cam.location; cam.rotation_euler = d.to_track_quat('-Z', 'Y').to_euler()
@@ -1266,6 +1273,25 @@ def build_heli(A):
                 y = kf(HK, z)[2]; w = kf(HK, z)[0]
                 b.box(*((w - .01, y - .03, z - .3, w + .005, y + .03, z) if s > 0 else (-w - .005, y - .03, z - .3, -w + .01, y + .03, z)))
 
+    # ---- rescue hoist over the door (port), belly cargo hook, boom whip antennas ----
+    with b.S(MDARK, 1.4):
+        b.tube([(.78, 1.79, 1.66), (1.05, 1.86, 1.66), (1.33, 1.86, 1.66)], .045, 10, True)          # hoist boom (≈0.6 m)
+        b.tube([(.8, 1.79, 1.42), (1.05, 1.84, 1.55), (1.3, 1.85, 1.64)], .025, 8, True)             # brace
+        b.cyl((1.4, 1.84, 1.48), (1.4, 1.84, 1.86), .11, .11, 20)                                     # hoist drum housing (Ø 0.22)
+        b.cyl((1.4, 1.84, 1.86), (1.4, 1.84, 1.9), .085, .07, 16)                                     # motor end cap
+        b.box(1.36, 1.68, 1.62, 1.46, 1.74, 1.72)                                                     # cable guide
+    with b.S(MBARE, 1.4):
+        b.cyl((1.41, 1.68, 1.67), (1.41, 1.5, 1.67), .006, .006, 6)                                   # cable
+        b.box(1.385, 1.42, 1.645, 1.435, 1.5, 1.695)                                                  # hook block
+        b.tube([(1.41, 1.42, 1.67), (1.41, 1.37, 1.67), (1.41, 1.36, 1.72), (1.41, 1.4, 1.74)], .008, 6, True)   # hook
+    with b.S(MDARK, 1.2):
+        b.box(-.16, -.47, .12, .16, -.38, .5)                                                         # cargo hook fairing
+    with b.S(MBARE, 1.2):
+        b.box(-.05, -.53, .26, .05, -.47, .36); b.tube([(0, -.53, .31), (0, -.6, .31), (0, -.6, .38), (0, -.56, .4)], .012, 6, True)
+        for z in (-3.3, -5.0):
+            yb = kf(HK, z)[2] - kf(HK, z)[1]
+            b.cyl((0, yb + .01, z), (0, yb - .38, z - .32), .006, .004, 6)                           # belly whip antennas
+        b.cyl((.0, 1.9, -.9), (.0, 1.93, -.9), .05, .045, 12)                                          # GPS puck
     # ══ moving parts ══
     hub = main_rotor(A, HUB, 4, 7.8, .52, MDARK, BLADE, hub_r=.3, droop=.012, den=.33)
     with hub.S(MDARK, .8):
@@ -1353,7 +1379,7 @@ def paint_heli(T):
     camo = sstep(.55, .62, fbm(P * np.array([1, .8, .45], np.float32), .55, 3, seed=11))
     c = mix(np.tile(od, (n, 1)), np.tile(od2, (n, 1)), camo * .85)
     c = mix(c, np.tile(belly, (n, 1)), sstep(.0, -.35, y) * .6)
-    panel_tone = cellhash(P + np.array([.13, .07, .31], np.float32), .9, 2) * .12 - .06
+    panel_tone = cellhash(P + np.array([.13, .07, .31], np.float32), .9, 2) * .16 - .08
     c = c * (1 + panel_tone[:, None] + (nz1[:, None] - .5) * .18)
     fade = np.clip(N[:, 1], 0, 1) ** 2 * sstep(.3, .7, fbm(P, 2.2, 3, seed=9)) * .22
     c = mix(c, c * 1.35 + .012, fade)
@@ -1368,7 +1394,8 @@ def paint_heli(T):
     ang = np.arctan2(y - .75, x)
     riv = rivet_rows(P, N, 2, [p for p in ZP if p < -2.4 or p > 2.3], ang, .012, .038, .0048, T.ts) + rivet_rows(P, N, 1, [-.25, 1.75], z, .012, .04, .0048, T.ts)
     riv = np.clip(riv, 0, 1) * ext
-    h -= seams * .0012; h += riv * .0006
+    h -= seams * .0025; h += riv * .0012
+    base = base * (1 - (.32 * seams + .12 * riv)[:, None]); rough = rough + .08 * seams           # grime-filled seams read at distance (sub-texel grooves)
     hatch = np.zeros(n, np.float32)
 
     def side_rect(s, z0, z1, y0, y1, r=.03, fast=True):
@@ -1383,8 +1410,12 @@ def paint_heli(T):
         hatch += side_rect(s, 2.45, 3.45, -.2, 1.62, .08); hatch += side_rect(s, 3.6, 4.15, .05, .45, .03)
         hatch += side_rect(s, -1.8, -.55, 1.72, 2.2, .03); hatch += side_rect(s, -.45, 1.3, 1.72, 2.25, .03)
         hatch += side_rect(s, -3.9, -3.3, .5, .95, .03)
+        for (z0, y0) in ((2.05, .15), (2.12, .62), (2.18, 1.1)):                     # spring-loaded kick-in steps up to the engine deck
+            hatch += side_rect(s, z0, z0 + .16, y0, y0 + .09, .015, False)
+        hatch += side_rect(s, -2.35, -1.95, -.15, .35, .02)                          # fuel panel / SPR access
+        hatch += side_rect(s, -4.6, -4.2, .9, 1.25, .02)                             # avionics bay
     hatch += side_rect(-1, -.62, 1.55, -.02, 1.62, .05, False)
-    h -= np.clip(hatch, 0, 1) * ext * .0014
+    h -= np.clip(hatch, 0, 1) * ext * .0028; base = base * (1 - .28 * (np.clip(hatch, 0, 1) * ext)[:, None])
     walk = ext & (N[:, 1] > .7) & (np.abs(x) > .45) & (np.abs(x) < .95) & (z > -1.8) & (z < 1.6)
     base[walk] = hexc('26292a') * (.85 + .3 * nzf[walk, None]); rough[walk] = .85; h += walk * nzf * .0004
     # ---- markings (u = reader's right on each side) ----
@@ -1392,12 +1423,13 @@ def paint_heli(T):
     for s in (1, -1):
         sel = ext & (np.sign(x) == s) & (np.abs(N[:, 0]) > .4)
         u, v = side_uv(P, s); zu = lambda zz: -zz if s > 0 else zz            # engine z -> u on this side
-        cu, cv, R = zu(-6.2), 1.33, .24                                         # taegeuk roundel on the boom
-        du, dv = u - cu, v - cv; rr = np.hypot(du, dv)
-        # taegeuk: red over blue, S-curve by two half discs; mirrored so the red half stays on top on both sides
-        tg = np.where(dv > 0, 1, 0); tg = np.where(np.hypot(du + R / 2, dv) < R / 2, 1, tg); tg = np.where(np.hypot(du - R / 2, dv) < R / 2, 0, tg)
-        cc = np.where((rr < R)[:, None], np.where(tg[:, None] == 1, red, blue), white)
-        a = sel * np.clip(.5 + (R * 1.12 - rr) / np.maximum(T.ts, 1e-4), 0, 1)
+        cu, cv, R = zu(-6.2), 1.33, .24                                         # invented low-vis unit badge on the boom (no real insignia, QUALITY §3)
+        du, dv = u - cu, v - cv; rr = np.hypot(du, dv); pale = hexc('a9a68c')
+        chev = (np.abs(dv - (.28 * R - np.abs(du) * .75)) < .11 * R) & (np.abs(du) < .62 * R)          # inverted chevron (wing)
+        bars = (np.abs(dv + .42 * R) < .05 * R) & (np.abs(du) < .36 * R)                                  # rank bar under it
+        ring = (rr > .86 * R) & (rr < R)
+        cc = np.where((chev | bars | ring)[:, None], pale, hexc('23271d'))
+        a = sel * np.clip(.5 + (R - rr) / np.maximum(T.ts, 1e-4), 0, 1) * .92
         base = blend_marking(base, cc, a)
         for txt, uu, vv, hh, cl in (('육군', zu(-3.05), .55, .26, white), ('808', zu(3.95), .8, .2, white), ('ROK ARMY', zu(-5.05), 1.36, .12, black),
                                     ('10-808', zu(-9.55), 2.35, .15, black)):
@@ -1416,7 +1448,7 @@ def paint_heli(T):
     for sid_, colr, rg, mt in ((MDARK, hexc('1f2120'), .45, .5), (MBARE, hexc('7b7f80'), .35, .85), (RUBBER, hexc('111111'), .9, 0), (FLIR, hexc('2c2f2c'), .45, .2),
                                (EXH, hexc('2a2622'), .55, .7), (SCREENMESH, hexc('0d0d0d'), .7, .6), (BLADE, hexc('262926'), .68, .0), (TAILBLADE, hexc('262926'), .62, 0),
                                (AMMO, hexc('3a4129'), .6, 0), (NET, hexc('3f4532'), .9, 0), (IFRAME, hexc('7d807c'), .52, .55), (IPANEL, hexc('7d8477'), .62, 0),
-                               (IWALL, hexc('939a8d'), .85, 0), (IFLOOR, hexc('46484a'), .78, 0), (FABRIC, hexc('7a2621'), .9, 0), (COCK, hexc('1c1e1f'), .7, 0),
+                               (IWALL, hexc('7c8377'), .85, 0), (IFLOOR, hexc('46484a'), .78, 0), (FABRIC, hexc('5a2a22'), .9, 0), (COCK, hexc('1c1e1f'), .7, 0),
                                (PSEAT, hexc('2a2c2b'), .75, 0), (KIT, hexc('3a4130'), .7, 0), (STRAP, hexc('2f3424'), .88, 0), (BUCKLE, hexc('9a9c9e'), .3, .9),
                                (NAVR, hexc('ff2a20'), .2, 0), (NAVG, hexc('30ff60'), .2, 0), (NAVW, hexc('ffffff'), .2, 0), (BEACON, hexc('ff2020'), .2, 0),
                                (LRED, hexc('ff3020'), .3, 0), (SCREEN, hexc('050806'), .15, 0), (GLASS, hexc('0a0d0f'), .05, 0)):
@@ -1457,6 +1489,16 @@ def paint_heli(T):
         h[ii] += (w1 * w2) * .0002
         stc = T.m(FABRIC)[ii] & (np.abs(((z[ii] + .21) % .42) - .21) > .19)    # seat edge stitching
         base[ii[stc]] *= .75
+    iw2 = T.m(IWALL, IPANEL)
+    if iw2.any():                                                              # boot scuffs + grime toward the floor, hand grime around the door, water stains
+        ii = np.nonzero(iw2)[0]; low = sstep(.55, .0, y[ii]) * (.6 + .6 * fbm(P[ii], 3, 3, seed=81))
+        st_ = sstep(.62, .78, fbm(P[ii] * np.array([6, .5, 6], np.float32), 1, 3, seed=82)) * .5
+        hand = np.exp(-((z[ii] - 1.55) / .25) ** 2 - ((z[ii] + .62) / .25) ** 2 * 0) * (x[ii] > .6) * .5
+        g_ = np.clip(low * .55 + st_ * .4 + hand, 0, .75)
+        base[ii] = mix(base[ii], base[ii] * .55 + hexc('3a3428') * .2, g_); rough[ii] = rough[ii] + .05 * g_
+    fb2 = T.m(FABRIC)
+    if fb2.any():                                                              # sun-faded / sweat-darkened seat nylon
+        ii = np.nonzero(fb2)[0]; base[ii] *= (.8 + .35 * fbm(P[ii], 6, 3, seed=83))[:, None]
     ip = T.m(IPANEL, KIT)
     if ip.any():                                                               # placards on the bulkheads
         ii = np.nonzero(ip)[0]; fr = (z[ii] > 2.1) & (z[ii] < 2.25); re = (z[ii] < -2.4)
@@ -1494,6 +1536,8 @@ def paint_heli(T):
         emit[ii] = col_ * 1.2; base[ii] = hexc('050505'); rough[ii] = .12
     for sid_, e in ((NAVR, (4, .2, .1)), (NAVG, (.2, 4, .6)), (NAVW, (4, 4, 4)), (BEACON, (5, .2, .1)), (LRED, (3.5, .25, .12))):
         emit[T.m(sid_)] = e
+    slime = T.m(NAVG) & ((z < -4.0) | (y > 2.2))                              # formation strip lights: dim electroluminescent green, not nav-light bright
+    emit[slime] = (.05, .55, .18); base[slime] = hexc('4f6a4a'); rough[slime] = .35
     # ---- weathering ----
     for s in (1, -1):
         ex0 = np.array([s * .76, 2.06, -2.62], np.float32); dz = np.clip(ex0[2] - z, 0, 6)
@@ -1524,13 +1568,18 @@ def paint_heli(T):
 def heli_shots(A, d):
     """door gunner's views (first person) for the review"""
     out = []
-    for suf, cam, tgt, fov, env in (('cabin', (.46, 1.16, .55), (-1.0, .75, .1), 84, 4.0), ('door_ext', (4.2, 1.6, 2.6), (.4, .7, .1), 50, 1.0),
-                                    ('side_port', (6.5, 1.6, -4.5), (0, 1.3, -5.6), 45, 1.0), ('side_stbd', (-6.5, 1.6, -4.5), (0, 1.3, -5.6), 45, 1.0)):
-        out.append(shot(A, os.path.join(d, '%s_%s.png' % (A.name, suf)), cam, tgt, fov, env=env))
+    cabin_fill = (((0, 1.4, 0), 25, (1, .35, .25), .3), ((.2, 1.3, -1.6), 18, (1, .95, .88), .4), ((.2, 1.3, 1.5), 14, (1, .95, .88), .4))
+    for suf, cam, tgt, fov, env, spp, fl in (('cabin', (.46, 1.16, .55), (-1.0, .75, .1), 84, 2.0, 160, cabin_fill),
+                                             ('door_ext', (4.2, 1.6, 2.6), (.4, .7, .1), 50, 1.0, 64, cabin_fill[1:]),
+                                             ('cu', (4.6, 1.5, 6.4), (.5, .9, 2.3), 42, 1.0, 64, ()),
+                                             ('side_port', (6.5, 1.6, -4.5), (0, 1.3, -5.6), 45, 1.0, 48, ())):
+        out.append(shot(A, os.path.join(d, '%s_%s.png' % (A.name, suf)), cam, tgt, fov, spp=spp, env=env, fills=fl))
     return out
 
 
 if __name__ == '__main__':
-    A = Asset('heli_808', emissive=True, glass=dict(tint=(.03, .04, .045), alpha=.32, rough=.03), ao_dist=.7, ao_samples=12)
+    A = Asset('heli_808', emissive=True, glass=dict(tint=(.03, .04, .045), alpha=.32, rough=.03), ao_dist=.7, ao_samples=12, tt_spp=40)
     A.glass_sids = {GLASS}
+    DEN_BY_SID.update({HULL: 3.0, RADOME: 3.0, BLADE: 1.6, TAILBLADE: 1.4, IWALL: .55, IFLOOR: .6, FABRIC: .6, STRAP: .5, BUCKLE: .5, IFRAME: .55,
+                       IPANEL: .6, KIT: .6, NET: .4, AMMO: .6, PSEAT: .8, COCK: .8})
     A.run(build_heli, paint_heli, after_build=gun_arc_check, extra_shots=heli_shots)

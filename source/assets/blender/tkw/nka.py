@@ -5,9 +5,9 @@
 # ATGM rails, chin gun turret) for the TKW heli waves. Replaces mod_tkwair.js buildEnemies() 'tka_nka' + rotor 'tka_nkar'
 # (5 x R8.6) + tail rotor 'tka_nkat' (3 x R1.6). Ported from the scratch asset pass ($S/assets/air/src/tka_nka.py).
 # ONE mesh, TWO liveries in the same UV layout (DESIGN §3.3 A1: 'cna' = same mesh + CN livery texture):
-#   embedded baseColor = NK (KPAF olive / brown blotches, light-blue belly, red-star roundels, tactical '57')
+#   embedded baseColor = NK (KPAF olive / brown blotches, light-blue belly, invented red-rhombus roundels, tactical '57')
 #   tex/tkw/livery_nk.webp = the same NK baseColor · tex/tkw/livery_cn.webp = PLA Army Aviation digital camo,
-#   八一 star with red/yellow bars, '035' — swap material.map; ORM / normal stay shared.
+#   invented triangle marking with red/yellow bars, '035' — swap material.map; ORM / normal stay shared.
 # Anchors = ED.nka (mod_tkwair.js:631): hub [0,2.78,.5] (node 'hub' spins about +Y, child blades 'blade0..4'),
 #   th [-.22,2.7,-10.1] (node 'tailrotor' spins about +X), gun [0,-.08,8] (pt_gun, at the chin turret muzzle),
 #   rk [+-2.2,-.02,1.6] (pt_rk_l / pt_rk_r = rocket pod fronts), damage smoke [0,1.8,-2] (pt_smoke, mod_tkwair.js:845 area).
@@ -147,24 +147,24 @@ def digital_camo(P, cols, px=.11, seed=5):
 
 
 def nk_roundel(u, v, cu, cv, R, ts):
-    """KPAF roundel: red star on white disc, blue ring, thin red outer ring -> (rgb, alpha)"""
+    """invented enemy-air-arm roundel (QUALITY §3: no real insignia): red rhombus on a white disc, dark-red ring -> (rgb, alpha)"""
     du, dv = u - cu, v - cv; rr = np.hypot(du, dv)
-    red, blue, white = hexc('b2161b'), hexc('1c3a86'), hexc('dddcd2')
-    col = np.where((rr < R * .72)[:, None], white, np.where((rr < R * .9)[:, None], blue, red))
-    col = np.where((star_sd(du, dv, R * .66) < 0)[:, None], red, col)
+    red, ring, white = hexc('b2161b'), hexc('5a1416'), hexc('dddcd2')
+    col = np.where((rr < R * .78)[:, None], white, ring)
+    rh = np.abs(du) / (R * .42) + np.abs(dv) / (R * .62)
+    col = np.where((rh < 1)[:, None], red, col)
+    col = np.where(((np.abs(dv) < R * .06) & (np.abs(du) < R * .7) & (rh >= 1))[:, None], red, col)
     return col, np.clip(.5 + (R - rr) / np.maximum(ts, 1e-4), 0, 1)
 
 
 def cn_insignia(u, v, cu, cv, R, ts):
-    """PLA star with yellow edge + 八一 + red/yellow side bars"""
+    """invented second-faction marking (QUALITY §3: no real insignia): yellow-edged red triangle + red/yellow side bars"""
     du, dv = u - cu, v - cv; red, yel = hexc('b8141a'), hexc('e3b21f')
-    sd = star_sd(du, dv, R)
+    sd = np.maximum(np.abs(du) * .87 + dv * .5, -dv) - R * .45                    # equilateral triangle, apex up
     bar = (np.abs(dv) < R * .26) & (np.abs(du) < R * 1.9); bar_in = (np.abs(dv) < R * .17) & (np.abs(du) < R * 1.82)
     col = np.where(bar_in[:, None], red, yel); a = bar.astype(np.float32)
     col = np.where((sd < 0)[:, None], yel, col); a = np.maximum(a, (sd < 0).astype(np.float32))
     col = np.where((sd < -R * .08)[:, None], red, col)
-    t = text_mask(du, dv, '八一', 0, -R * .05, R * .42, .16, ts)
-    col = mix(col, np.tile(yel, (len(du), 1)), t * (sd < -R * .08))
     return col, a
 
 
