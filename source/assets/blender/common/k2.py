@@ -209,9 +209,9 @@ def recipe(mat, R, mask_img, uvname='UVMap', scale=1.0):
     hs = .45
     # ---- finish micro texture (normal map) by kind
     if kind == 'wood':
-        gr = nb.noise(nb.coord((1.0, .05, 1.0)), 70 * S, 4, .55, dist=3.0)
-        rings = nb.wave(nb.coord((1, .07, 1)), 85 * S, 'X', dist=10.0, prof='SIN', det=2.0)
-        pores = nb.noise(nb.coord((1.0, .12, 1.0)), 900 * S, 2, .5)
+        gr = nb.noise(nb.coord((1.0, .35, .04)), 70 * S, 4, .55, dist=3.0)   # grain runs along the stock / handguard (+Z)
+        rings = nb.wave(nb.coord((1, .5, .06)), 85 * S, 'X', dist=10.0, prof='SIN', det=2.0)
+        pores = nb.noise(nb.coord((1.0, 1.0, .1)), 900 * S, 2, .5)
         g2 = nb.add(nb.mul(gr, .55), nb.mul(rings, .45))
         c0 = R['c']
         col = nb.mixc(nb.smooth(g2, .3, .8), col, nb.rgb((c0[0] * .42, c0[1] * .34, c0[2] * .3)))

@@ -25,7 +25,7 @@ import k2 as RZ
 from skw3 import fillet, bez, arc, rrect, resample, PI
 
 g = K.Kit('k5', detail=1.0)
-g.define('slide', 'slide', c=(.042, .043, .047), r=.4, m=1.0, wc=(.5, .5, .52), wr=.22, wm=1.0, wa=.55, g=.6, mb=.08, kind='brushed', pw=.75, oil=.5)   # black oxide; serrations keep the edge wear lower
+g.define('slide', 'slide', c=(.042, .043, .047), r=.4, m=1.0, wc=(.4, .4, .42), wr=.22, wm=1.0, wa=.55, g=.6, mb=.08, kind='brushed', pw=.22, var=.07, oil=.5)   # black oxide; holster wear stays on edges / muzzle end (no clouds)
 g.define('blued', 'blued', c=(.045, .046, .05), r=.4, m=1.0, wc=(.5, .5, .52), wr=.22, wm=1.0, wa=.7, g=.6, kind='brushed', oil=.5)
 g.define('anodized', 'anodized', c=(.022, .023, .026), r=.44, m=0.0, wc=(.58, .58, .6), wr=.3, wm=1.0, wa=.8, g=.6, mb=.08, kind='brushed', pc=(.07, .071, .075), pr=.42)
 g.define('checker', 'checker', c=(.024, .024, .026), r=.66, m=0.0, wc=(.07, .07, .07), wr=.5, wm=0.0, wa=.45, g=.7, kind='checker', pp=.55)
@@ -158,9 +158,9 @@ RZ.setup(g, fp=dict(eye=(.07, .14, -.32), at=(-.005, .035, .25), fov=64.7),
          closeups=[dict(eye=(.13, .06, .07), at=(.01, .045, .06), fov=34, w=640, h=480),
                    dict(eye=(-.1, .1, .02), at=(-.005, .05, .04), fov=36, w=640, h=480),
                    dict(eye=(.03, .1, -.17), at=(0, .06, -.02), fov=30, w=640, h=480)])
-RZ.polish((0, .052, -.04), (0, .052, .16), .03, .55)              # holster wear along the whole slide
+RZ.polish((0, .052, -.04), (0, .052, .16), .03, .3)               # holster wear along the whole slide
 RZ.polish((0, .045, .16), (0, .045, .16), .02, .9)                # muzzle end (holster mouth)
-RZ.polish((0, .062, -.048), (0, .062, -.03), .014, .8)            # rear serrations / sights (racking)
+RZ.polish((0, .062, -.048), (0, .062, -.03), .014, .5)            # rear serrations / sights (racking)
 RZ.polish((0, -.02, .0), (0, -.07, -.02), .022, .7)               # grip
 RZ.polish((.012, .033, -.028), (.012, .033, -.028), .01, 1.0)      # safety lever
 RZ.polish((.012, .032, .03), (.012, .032, .03), .008, .9)         # slide stop pad
