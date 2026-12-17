@@ -686,8 +686,8 @@
     const dia=(w,t,x=0)=>[[x + w,0],[x,t],[x - w,0],[x,-t]];
     const ring=(rx,ry,n=8)=>Array.from({length:n},(_,i)=>[cos(i/n*2*PI)*rx,sin(i/n*2*PI)*ry]);
     const bw=z=>z<.1?.0135 - z*.012:(.0123)*Math.sqrt(mx(0,1 - (z - .1)/.078)) + .0004,BZ=[0,.03,.07,.1,.125,.145,.16,.17,.176];
-    loft(BZ.map(z=>{const w=bw(z);return[z,dia(w,.0006 + w*.2)];}),[.74,.76,.8]);// 칼날
-    loft([[-.006,ring(.026,.007)],[.004,ring(.024,.006)]],[.16,.16,.17]);// 가드
+    loft(BZ.map(z=>{const w=bw(z);return[z,dia(w,.0006 + w*.2)];}),[.74,.76,.8],1);// 칼날 (엔진 3 mesh3: 재질 1 = 광택 강철)
+    loft([[-.006,ring(.026,.007)],[.004,ring(.024,.006)]],[.16,.16,.17],.6);// 가드 (반광)
     loft([-.11,-.1,-.07,-.04,-.012,-.006].map((z,i)=>[z,ring(i?.0108 + .001*sin(i*1.3):.008,i?.0078:.006)]),[.06,.052,.045]);// 손잡이
     O.k=new Float32Array(V);V=[];
     for(const sg of [1,-1]) loft(BZ.slice(0,-1).map(z=>{const x=sg*(bw(z) + .0012);return[z,dia(.0022,.0011,x),x];}),[.85,.9,.95],2);// 벼린 날 (발광)
