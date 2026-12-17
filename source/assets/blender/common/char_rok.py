@@ -91,7 +91,7 @@ def build():
     for sx in (1, -1):
         SX = C.bulge(SX, SN, (sx * .085, 1.31, 0), 'z', .05, .055, .004)
         SX = C.bulge(SX, SN, (sx * .205, 1.3, 0), 'x', .03, .035, .003)
-    parts[0] = C.Part(SX, parts[0].F, parts[0].W, M['shirt'], 'shirt')
+    parts[0] = C.Part(SX, parts[0].F, C.torso_weights(SX, parts[0].W), M['shirt'], 'shirt')
     body = C.finish_parts(parts)
     bz = TX[(abs(TX[:, 0]) < .02) & (abs(TX[:, 1] - 1.0) < .02)][:, 2].max() + .007
     bx = box((0, 1.0, bz + .004), (.032, .022, .006), M['metal'])

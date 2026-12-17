@@ -1571,6 +1571,18 @@ def finish_parts(parts):
     return compact(join(sync_hems(parts)))
 
 
+def torso_weights(X, Wp):
+    """garment torso below the armpit follows the chest / waist only: arm-bone weight there drags a long thin fold up the
+    side seam when the arm is raised (hands up, salute) → fade it out from the armpit (y 1.3) to 1.2"""
+    W = np.array(Wp, dtype=float, copy=True)
+    a = W[:, 5:11].sum(1)
+    k = np.where(a < .5, smoothstep(1.2, 1.31, X[:, 1]), 1.0)
+    cut = W[:, 5:11] * (1 - k)[:, None]
+    W[:, 5:11] -= cut
+    W[:, 2] += cut.sum(1)
+    return W
+
+
 def sync_hems(parts):
     """a shell's '<name>_hem' strips were made from the shell as it left shell(): re-seat them on the garment's final shape
     (drape · folds · collar gather moved the openings since) → no stray hem lines floating where the opening used to be"""
@@ -1585,7 +1597,8 @@ def sync_hems(parts):
             V[:n0] = m.V
             Xn = vnormals(m.V, m.F)
             V[q.F[:, 2]] = m.V[q.F[:, 1]] - Xn[q.F[:, 1]] * hem
-            q = Part(V, q.F, q.W, q.mat, q.name)
+            Wq = np.array(q.W, copy=True); Wq[:n0] = m.W; Wq[q.F[:, 2]] = m.W[q.F[:, 1]]
+            q = Part(V, q.F, Wq, q.mat, q.name)
         out.append(q)
     return out
 

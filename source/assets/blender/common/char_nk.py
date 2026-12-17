@@ -89,7 +89,7 @@ def build(recipes=None, female=False, boot_top=.3, pouches=True, skirt=False, ep
     p, _, _ = C.boot_part(b, R, M['boots'], top=boot_top, ease=.012 if not skirt else .007); parts += p
     p, _, _ = C.shell(P, N, F, R['hand'], .0012, W, smooth=2, min_off=.0008, mat=M['skin'], name='hands', proxy=0, hem=0); parts += p
     cp, SX = C.collar_on(b, SX, M['collar'], h=.036); parts += cp
-    parts[0] = C.Part(SX, parts[0].F, parts[0].W, M['tunic'], 'tunic')
+    parts[0] = C.Part(SX, parts[0].F, C.torso_weights(SX, parts[0].W), M['tunic'], 'tunic')
     sel = (np.abs(SX[:, 1] - 1.045) < .05) & (arm(Ws) < .2)  # the torso only (the hanging sleeves pass the belt line)
     zc = C.axis_of(SX, sel & (np.abs(SX[:, 1] - 1.045) < .04))(1.045)[1]
     if belt:
