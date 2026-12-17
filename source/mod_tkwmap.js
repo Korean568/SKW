@@ -651,17 +651,17 @@
 
     const cvC = new Map(), MK = ['color', 'map', 'emissive', 'emissiveMap', 'emissiveIntensity', 'roughness', 'metalness', 'roughnessMap', 'metalnessMap', 'aoMap', 'aoMapIntensity', 'normalMap', 'normalScale', 'normalMapType', 'alphaMap', 'opacity', 'transparent', 'side', 'vertexColors', 'flatShading']; // ── 자산 부품 (A2): 같은 노드는 InstancedMesh 하나 · 재질 = glTF → 노드 재질 + 등 빛 ──
     const conv = (s, blend) => { // glTF 재질 → MeshStandardNodeMaterial (+ 옛 등 빛 항) · blend (철망 부품): alphaTest → 덮임 비율로 섞기 · 그 밖 (솔잎 등): alphaTest 오려내기 그대로
-      let m = cvC.get(s); if (m) return m;
+      const ck = s.uuid + (blend ? 'b' : ''); let m = cvC.get(ck); if (m) return m;
       m = new T3.MeshStandardNodeMaterial(); for (const k of MK) { const v = s[k]; if (v === undefined || m[k] === undefined) continue; if (v && (v.isColor || v.isVector2) && m[k] && m[k].copy) m[k].copy(v); else m[k] = v; }
       if (s.alphaTest > 0 && blend) { AM.push(m); alphaMode(m); } else if (s.alphaTest > 0) { m.alphaTest = s.alphaTest; m.alphaToCoverage = true; } m.name = 'tkwmap:' + (s.name || 'glb');
       const P = positionWorld, Nw = normalize(normalWorld), wet = /metal|steel|glass|lens/i.test(s.name || '') ? .3 : .05;
       m.emissiveNode = materialEmissive.add(lampTerm(P, Nw, materialColor.rgb, float(wet), float(40), float(m.transparent ? 0 : .35)));
-      cvC.set(s, m); return m;
+      cvC.set(ck, m); return m;
     };
     const tmpM = new T3.Matrix4(), tmpQ = new T3.Quaternion(), tmpS = new T3.Vector3(), tmpP = new T3.Vector3(), Yax = new T3.Vector3(0, 1, 0);
     const inst = (key, list, o = {}) => { // list: [{x, y, z, yaw, s}] → node meshes instanced
       const [an, nn] = KIT[key], g = GL(an), node = g && g.nodes.get(nn); if (!node || !list.length) return [];
-      node.updateMatrixWorld(true); const inv = new T3.Matrix4().copy(node.matrixWorld).invert(), out = [];
+      node.updateMatrixWorld(true); const inv = node.parent ? node.parent.matrixWorld.clone().invert() : new T3.Matrix4(), out = []; // 부모 기준: 메시 노드 자체 변환 (양자화 복원 T·S) 유지
       node.traverse(x => {
         if (!x.isMesh || !x.geometry) return;
         const rel = new T3.Matrix4().multiplyMatrices(inv, x.matrixWorld), mats = [].concat(x.material).map(q => conv(q, o.blend)), alpha = mats.some(mm => AM.includes(mm));
@@ -699,7 +699,7 @@
         const sc = {}; for (const sp of ['a', 'b']) { const nd = gp.nodes.get('pine_' + sp + '_lod0') || gp.nodes.get('pine_' + sp + '_lod1'); const bb = nd ? new T3.Box3().setFromObject(nd) : null; sc[sp] = bb && bb.max.y - bb.min.y > 1 ? 8.4 / (bb.max.y - bb.min.y) : 1; }
         for (const sp of ['a', 'b']) for (const lod of [0, 1]) { const n = 'pine_' + sp + '_lod' + lod; if (gp.nodes.get(n)) KIT['pine' + sp + lod] = ['common/pine', n]; }
         const L = { a0: [], a1: [], b0: [], b1: [], a1n: [], b1n: [] };
-        T.forEach((t, i) => { const sp = i % 2 ? 'b' : 'a', q = { x: t[0], y: gh(t[0], t[1]), z: t[1], yaw: (i * 2.399) % (2 * PI), s: t[2] * sc[sp] }; if (hypot(t[0], t[1]) < 105 && KIT['pine' + sp + '0']) { L[sp + '0'].push(q); L[sp + '1n'].push(q); } else L[sp + '1'].push(q); });
+        T.forEach((t, i) => { const sp = i % 2 && KIT.pineb1 ? 'b' : 'a', q = { x: t[0], y: gh(t[0], t[1]), z: t[1], yaw: (i * 2.399) % (2 * PI), s: t[2] * sc[sp] }; if (hypot(t[0], t[1]) < 105 && KIT['pine' + sp + '0']) { L[sp + '0'].push(q); L[sp + '1n'].push(q); } else L[sp + '1'].push(q); });
         for (const sp of ['a', 'b']) { if (!KIT['pine' + sp + '1']) continue; inst('pine' + sp + '1', L[sp + '1']); pines.near.push(...inst('pine' + sp + '0', L[sp + '0'])); pines.far.push(...inst('pine' + sp + '1', L[sp + '1n'])); }
         RS.pieces.pine = 'glb';
       }
