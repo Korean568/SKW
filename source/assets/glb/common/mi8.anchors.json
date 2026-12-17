@@ -1,0 +1,86 @@
+{
+ "note": "mod_ruins.js: const HUB=[0,4.58,.15],TR=[.42,4.3,-14.45] (rotor axes); door slides -Z 1.45 m (glbPose); light empties are picked by name (nav/beacon) in mkGlb",
+ "nodes": [
+  "mi8",
+  "body",
+  "door",
+  "door_mesh",
+  "hub",
+  "hub_mesh",
+  "blade0",
+  "blade0_mesh",
+  "blade1",
+  "blade2",
+  "blade3",
+  "blade4",
+  "tailrotor",
+  "tailrotor_mesh"
+ ],
+ "empties": {
+  "pt_hub": {
+   "v": [
+    0,
+    4.58,
+    0.15
+   ],
+   "src": "source/mod_ruins.js HUB"
+  },
+  "pt_tr": {
+   "v": [
+    0.42,
+    4.3,
+    -14.45
+   ],
+   "src": "source/mod_ruins.js TR"
+  },
+  "pt_nav_port": {
+   "v": [
+    1.76,
+    2.55,
+    -12.45
+   ]
+  },
+  "pt_nav_stbd": {
+   "v": [
+    -1.76,
+    2.55,
+    -12.45
+   ]
+  },
+  "pt_nav_tail": {
+   "v": [
+    0,
+    2.82,
+    -14.12
+   ]
+  },
+  "pt_beacon_top": {
+   "v": [
+    0,
+    3.12,
+    -6.6
+   ]
+  },
+  "pt_beacon_bot": {
+   "v": [
+    0,
+    0.74,
+    1.6
+   ]
+  },
+  "pt_land": {
+   "v": [
+    0,
+    0.95,
+    7.55
+   ]
+  },
+  "pt_door": {
+   "v": [
+    1.35,
+    0.9,
+    4.25
+   ]
+  }
+ }
+}

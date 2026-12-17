@@ -1,28 +1,75 @@
 {
- "note": "G.gunModels.k5.pt (NPC alias pistol); no mount",
+ "note": "G.gunModels.k5.pt (NPC alias pistol); no mount · P04b: + slide_stop safety mag_release, pt_ej",
  "code": {
   "src": "source/mod_guns.js:249",
   "find": "R.k5 = D("
  },
- "nodes": ["k5", "body", "slide", "slide_mesh", "mag", "mag_mesh", "hammer", "hammer_mesh", "trigger", "trigger_mesh", "k5_lod0", "k5_lod1"],
+ "nodes": [
+  "k5",
+  "body",
+  "slide",
+  "slide_mesh",
+  "mag",
+  "mag_mesh",
+  "hammer",
+  "hammer_mesh",
+  "trigger",
+  "trigger_mesh",
+  "k5_lod0",
+  "k5_lod1",
+  "slide_stop",
+  "slide_stop_mesh",
+  "safety",
+  "safety_mesh",
+  "mag_release",
+  "mag_release_mesh"
+ ],
  "empties": {
   "pt_mz": {
-   "v": [0, 0.045, 0.16]
+   "v": [
+    0,
+    0.045,
+    0.16
+   ]
   },
   "pt_h2": {
-   "v": [0.03, -0.025, 0.02]
+   "v": [
+    0.03,
+    -0.025,
+    0.02
+   ]
   },
   "pt_eye_rear": {
-   "v": [0, 0.07, -0.04]
+   "v": [
+    0,
+    0.07,
+    -0.04
+   ]
   },
   "pt_eye_front": {
-   "v": [0, 0.07, 0.14]
+   "v": [
+    0,
+    0.07,
+    0.14
+   ]
   },
   "pt_gl": {
-   "v": [0, 0.06, 0.05]
+   "v": [
+    0,
+    0.06,
+    0.05
+   ]
   },
   "pt_butt": {
    "z": -0.05
+  },
+  "pt_ej": {
+   "v": [
+    -0.006,
+    0.0622,
+    0.036
+   ],
+   "src": "P04b (QUALITY §8): ejection-port centre, local +Z = ejection direction; extras dir/case/v/spin"
   }
  }
 }

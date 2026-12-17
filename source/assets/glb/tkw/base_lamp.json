@@ -1,0 +1,42 @@
+{
+ "name": "tkw/base_lamp",
+ "games": [
+  "tkw"
+ ],
+ "sha256": "ec6eac4c781d87a4b19c9aa0512c61abcf8ccf44c3fbcf55267d15a49816e5d2",
+ "bytes": 76540,
+ "tris": 3536,
+ "maps": 512,
+ "res": 512,
+ "budget": {
+  "tris": 6000,
+  "mb": 0.3
+ },
+ "empties": {
+  "pt_light4": [0.46, 3.7, 0],
+  "pt_light6": [0.46, 5.7, 0]
+ },
+ "pivots": {
+  "lamp4": [0, 0, 0],
+  "lamp6": [0, 0, 0]
+ },
+ "nodes": [
+  "base_lamp",
+  "lamp4",
+  "lamp4_mesh",
+  "lamp6",
+  "lamp6_mesh",
+  "pt_light4",
+  "pt_light6"
+ ],
+ "bbox": {
+  "min": [-0.19998, -0.05, -0.20008],
+  "max": [0.63998, 6.05788, 0.20008]
+ },
+ "src": "source/assets/blender/tkw/base_lamp.py",
+ "tools": {
+  "blender": "4.0.2",
+  "gltf-transform": "4.5.1",
+  "skw3": 1
+ }
+}
