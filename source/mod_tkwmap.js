@@ -775,7 +775,7 @@
         const tA = ee.sub(bb.mul(dd)).div(den).max(0), sV = bb.mul(ee).sub(dd).div(den).max(0), q = C.add(v.mul(sV)).sub(a.xyz.add(D.mul(tA))), dAx = length(q), tn = sqrt(max(a.w.mul(a.w).oneMinus(), 0)).div(max(a.w, .01)), rad = tA.mul(tn).add(.08);
         const ch = sqrt(max(dAx.div(rad).mul(dAx.div(rad)).oneMinus(), 0)), L = uBL.element(int(sid)), along = clamp(tA.div(max(L, 1)), 0, 1);
         const mpos = a.xyz.add(D.mul(tA)), n3 = NOI3 ? texture3D(NOI3, mpos.mul(.045).add(vec3(U.time.mul(.012), U.time.mul(-.006), U.time.mul(.009)))).r : nz(mpos.xz.mul(3).add(mpos.y)), dust = n3.mul(.9).add(.35);
-        const k = pow(along.oneMinus(), 1.4).mul(.8).add(.08).mul(ch).mul(dust).mul(abs(b.w)).mul(.0065).mul(tA.mul(.25).min(1));
+        const k = pow(along.oneMinus(), 1.4).mul(.8).add(.08).mul(ch.mul(ch.sqrt())).mul(dust).mul(abs(b.w)).mul(.0065).mul(tA.mul(.25).min(1)).mul(ss(1, .72, along)); // 끝 28 % 는 서서히 사라짐 (땅에 안 닿는 빛기둥 · 원뿔 안에서 본 끝이 하늘에 곧은 경계로 보였음) · 옆 가장자리도 부드럽게 (ch^1.5)
         return vec4(V3n(.55, .62, .75).mul(k), 1);
       })();
       return mt;
