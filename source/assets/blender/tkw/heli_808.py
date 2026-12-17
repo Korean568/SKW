@@ -1,5 +1,5 @@
 # games: tkw
-# budget: 70000 0.95
+# budget: 70000 1.15
 # maps: 2k
 # heli_808.py — HERO: friendly ROK Army transport helicopter (fictional KUH-1 Surion-class, 808th unit) for the TKW heli
 # sortie, seen from the door gunner's seat (full cabin interior) and from outside (co-op mates, intro, landing).
@@ -883,6 +883,67 @@ def main_rotor(A, hub, nb, R, chord, sid_hub, sid_blade, hub_r=.32, droop=.012, 
     return r
 
 
+def canopy_hull(b, Kk, zs, cz0, cz1, sill_k, top_k, nb=36, nt=10, ec=1.5, glass_sid=None, inner=None, sc=.94):
+    """fuselage lathe (Kk sections) whose top arc between cz0..cz1 is a canopy: above the sill line sill_k [(z, y)..] up to the
+    canopy crest top_k [(z, y)..] (exponent ec: low = faceted / boxy). Faces of the canopy arc get glass_sid. inner=(sid_wall,
+    sid_ledge): cockpit tub = the hull's own lower arc scaled by sc (exact to the sill) + sill ledges + end bulkheads.
+    Returns arc(z, t, off) -> point on the canopy (t 0 = +X sill .. PI = -X sill), for frames."""
+    ip = lambda kk, z: float(np.interp(z, [k[0] for k in kk], [k[1] for k in kk]))
+    def ring(z, g):
+        w, h, yc, e = kf(Kk, z)[:4]
+        if g:
+            t = max(-.97, min(.97, (ip(sill_k, z) - yc) / h)); a_s = math.asin(math.copysign(abs(t) ** (e / 2), t)); yt, E = ip(top_k, z), ec
+        else: a_s, yt, E = 0.0, yc + h, e
+        xb, yb = w * sq(math.cos(a_s), e), yc + h * sq(math.sin(a_s), e)
+        top = [Vector((xb * sq(math.cos(k / nt * PI), E), yb + (yt - yb) * sq(math.sin(k / nt * PI), E), z)) for k in range(nt + 1)]
+        bot = [Vector((w * sq(math.cos(a), e), yc + h * sq(math.sin(a), e), z)) for a in (PI - a_s + (PI + 2 * a_s) * m / nb for m in range(1, nb))]
+        return top + bot, (xb, yb, yt, E, yc)
+    G = [1 if cz0 - 1e-6 <= z <= cz1 + 1e-6 else 0 for z in zs]
+    R = [ring(z, g) for z, g in zip(zs, G)]; P = [r[0] for r in R]; nj = len(P[0])
+    V, F, _ = b.grid(P, wrap=True, cap=True)
+    if glass_sid is not None:
+        for i in range(len(zs) - 1):
+            if G[i] and G[i + 1]:
+                for j in range(nt):
+                    f = F[i * nj + j]
+                    if f is not None: f[b.L_sid] = glass_sid
+    if inner:
+        ci = [i for i, g in enumerate(G) if g]; i0, i1 = ci[0], ci[-1]
+        def shrink(p, yc): return Vector((p.x * sc, yc + (p.y - yc) * sc, p.z))
+        Q = [[P[i][nt]] + P[i][nt + 1:] + [P[i][0]] for i in range(i0, i1 + 1)]            # -X sill, lower arc, +X sill
+        Qi = [[shrink(p, R[i0 + k][1][4]) for p in q] for k, q in enumerate(Q)]
+        with b.S(inner[0], 2.0, nobev=1):
+            Vi, _, _ = b.grid(Qi, wrap=False, flip=True)
+            for k, zz in ((0, 1), (len(Qi) - 1, -1)):                                     # end bulkheads face into the tub
+                f = b.f(Vi[k] if zz < 0 else Vi[k][::-1])
+                if f is not None:
+                    f.normal_update()
+                    if f.normal.z * zz < 0: f.normal_flip()
+        with b.S(inner[1], 2.0, nobev=1):
+            for side in (0, -1):
+                for k in range(len(Q) - 1):
+                    q = [V[i0 + k][nt if side == 0 else 0], V[i0 + k + 1][nt if side == 0 else 0], Vi[k + 1][side], Vi[k][side]]
+                    f = b.f(q)
+                    if f is not None:
+                        f.normal_update()
+                        if f.normal.y < 0: f.normal_flip()
+    def arc(z, t, off=0.0):
+        g = 1
+        (pts, (xb, yb, yt, E, yc)) = ring(z, g)
+        p = Vector((xb * sq(math.cos(t), E), yb + (yt - yb) * sq(math.sin(t), E), z))
+        if off:
+            d = .002; q = Vector((xb * sq(math.cos(t + d), E), yb + (yt - yb) * sq(math.sin(t + d), E), z)) - p
+            nrm = Vector((q.y, -q.x, 0)).normalized(); p = p + nrm * off
+        return p
+    return arc
+
+
+def canopy_frames(b, arc, zf, zl, tl, r=.02, rl=.016, nseg=14):
+    """frame hoops at zf (z list), longitudinal rails at canopy params tl between zl=(z0, z1), sill rails"""
+    for z in zf: b.tube([arc(z, t, r * .6) for t in np.linspace(0, PI, nseg)], r, 6, True)
+    for t in tl: b.tube([arc(z, t, rl * .6) for z in np.linspace(zl[0], zl[1], 18)], rl, 6, True)
+
+
 def tail_rotor(A, th, nb, R, chord, sid_hub, sid_blade, side=-1, den=.7):
     """node 'tailrotor' at th, spins about +X (engine: trs(th, 0, trot)); blades in the YZ plane on side x = side"""
     t = A.part('tailrotor', pivot=th, bevel=.003, seg=1, angle=40, model=False)
@@ -968,6 +1029,41 @@ def blend_marking(base, col, a):
     a = np.clip(a, 0, 1)[:, None]; return base * (1 - a) + np.asarray(col, np.float32) * a
 
 
+LOGO_808 = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'ref', '808_logo.png')   # owner's own unit art, used as-is
+
+
+def load_logo(path=LOGO_808, down=4):
+    """RGBA image -> (h, w, 4) float array, top row first, premultiplied box-downsampled (the fur strokes would alias at texel size)"""
+    img = bpy.data.images.load(path, check_existing=False)
+    w, h = img.size; px = np.empty(w * h * 4, np.float32); img.pixels.foreach_get(px); bpy.data.images.remove(img)
+    px = px.reshape(h, w, 4)[::-1]; hh, ww = h // down, w // down; px = px[:hh * down, :ww * down]
+    a = px[..., 3:4]; rgb = (px[..., :3] * a).reshape(hh, down, ww, down, 3).mean((1, 3)); a = a.reshape(hh, down, ww, down, 1).mean((1, 3))
+    return np.concatenate([rgb / np.maximum(a, 1e-4), a], 2).astype(np.float32)
+
+
+def sample_img(L, iu, iv):
+    """bilinear sample of L (h, w, c) at iu (0 = left .. 1) / iv (0 = top .. 1); outside -> 0"""
+    h, w = L.shape[:2]; fx = iu * w - .5; fy = iv * h - .5
+    inside = (iu >= 0) & (iu <= 1) & (iv >= 0) & (iv <= 1)
+    x0 = np.clip(np.floor(fx).astype(int), 0, w - 2); y0 = np.clip(np.floor(fy).astype(int), 0, h - 2)
+    tx = np.clip(fx - x0, 0, 1)[:, None]; ty = np.clip(fy - y0, 0, 1)[:, None]
+    out = (L[y0, x0] * (1 - tx) + L[y0, x0 + 1] * tx) * (1 - ty) + (L[y0 + 1, x0] * (1 - tx) + L[y0 + 1, x0 + 1] * tx) * ty
+    return out * inside[:, None]
+
+
+def paint_logo(base, L, u, v, cu, cv, D, sel, wear, lo=.07, hi=.74, warm=(1.0, .985, .94), ts=None):
+    """stencil-paint image L centred at (cu, cv), diameter D, on texels sel (u = reader's right, v = up): the art's own tones,
+    compressed into a paint range (lo..hi sRGB, no pure black / white), alpha reduced where wear > 0 (thin / flaked paint)"""
+    ii = np.nonzero(sel)[0]
+    if not len(ii): return base
+    d = (ts[ii] * .5 / D) if ts is not None else 0.0                         # 4 taps across the texel footprint (thin rings alias otherwise)
+    s = sum(sample_img(L, (u[ii] - cu) / D + .5 + ox * d, (cv - v[ii]) / D + .5 + oy * d) for ox, oy in ((-1, -1), (1, -1), (-1, 1), (1, 1))) * .25
+    col = srgb2lin(np.clip(lo + (hi - lo) * s[:, :3], 0, 1) * np.array(warm, np.float32)).astype(np.float32)
+    a = np.clip(s[:, 3], 0, 1) * (1 - wear[ii]) * .96
+    base[ii] = base[ii] * (1 - a[:, None]) + col * a[:, None]
+    return base
+
+
 # ══════════════════════════════════════════ heli_808 asset ══════════════════════════════════════════
 # code constants (mod_tkwair.js:637, tkwnet name tag) — never change gameplay numbers
 HUB, TRH, PIV, EYE, DOOR = (0, 2.62, .3), (-.16, 2.55, -9.95), (1.1, .8, .5), (.46, 1.16, .4), (1.95, -1.12, .45)
@@ -989,14 +1085,27 @@ SC_IN = .93
 door = lambda c: c[0] > .45 and -.62 < c[2] < 1.55 and -.02 < c[1] < 1.62          # mod_tkwair door() cut-out
 rwin = lambda c: c[0] < -.8 and .82 < c[1] < 1.22 and (abs(c[2] - .1) < .32 or abs(c[2] - 1.15) < .3 or abs(c[2] + 1.1) < .3)
 lwin = lambda c: c[0] > .8 and .82 < c[1] < 1.22 and abs(c[2] + 1.7) < .3
-wscreen = lambda c: c[2] > 3.2 and c[1] > .8 and abs(c[0]) < .98
-cwin = lambda c: 2.45 < c[2] < 3.45 and .86 < c[1] < 1.5 and abs(c[0]) > .3
+wscreen = lambda c: c[2] > 3.2 and A_WS < sec_ang(c) < PI - A_WS                   # glass edges follow hull rows (no face staircase)
+cwin = lambda c: 2.45 < c[2] < 3.45 and (A82 < sec_ang(c) < A15 or PI - A15 < sec_ang(c) < PI - A82)
 glass = lambda c: wscreen(c) or cwin(c) or rwin(c) or lwin(c)
 
 
 def sec(z, s=1.0):
     w, h, yc, e = kf(HK, z)
     return [w * s, h * s, yc, e]
+
+
+def sec_ang(c):
+    """superellipse parameter angle of a point on (or inside, any scale) the hull section at c.z"""
+    w, h, yc, e = sec(c[2]); X, Y = c[0] / w, (c[1] - yc) / h; r = (abs(X) ** e + abs(Y) ** e) ** (1 / e) or 1.0
+    return math.atan2(math.copysign(abs(Y / r) ** (e / 2), Y), math.copysign(abs(X / r) ** (e / 2), X))
+
+
+def ang_y(z, y):
+    w, h, yc, e = sec(z); t = max(-1, min(1, (y - yc) / h)); return math.asin(math.copysign(abs(t) ** (e / 2), t))
+
+
+A_WS, A82, A15 = ang_y(4.0, .8), ang_y(0, .82), ang_y(2.95, 1.5)
 
 
 def angles(nj=60):
@@ -1056,6 +1165,21 @@ def build_heli(A):
             if glass(c): f[b.L_sid] = GLASS
             elif c.z > 4.32 and c.y < .78: f[b.L_sid] = RADOME
         F.append(b.f(Vo[-1])); F.append(b.f(Vo[0][::-1]))
+    # ---- windscreen frame: centre post + aft hoop (glass reads as panes in a frame, not a visor) ----
+    def skin(xx, zz, off=.016):
+        w, h, yc, e = sec(zz); t = min(abs(xx) / w, .999); yy = yc + h * (1 - t ** e) ** (1 / e)
+        nx = math.copysign(t ** (e - 1) / w, xx) if xx else 0.0; ny = ((yy - yc) / h) ** (e - 1) / h; nl = math.hypot(nx, ny)
+        return (xx + nx / nl * off, yy + ny / nl * off, zz)
+    with b.S(HULL, 2.0):
+        pts = [skin(0.0, zz, .012) for zz in span(3.2, 4.6, 15) if skin(0.0, zz, 0)[1] > .8]
+        b.tube(pts, .018, 6, True)
+        for zz in (3.21,):
+            w, h, yc, e = sec(zz)
+            pts = []
+            for k in range(25):
+                a = .02 + (PI - .04) * k / 24; xx = w * sq(math.cos(a), e)
+                if yc + h * sq(math.sin(a), e) > .8: pts.append(skin(xx, zz))
+            if len(pts) > 1: b.tube(pts, .02, 6, True)
     # ---- inner shell: cabin (z -2.5..2.2) + cockpit (2.2..3.9); openings skipped, jambs bridge to the outer skin ----
     i0, i1 = ZS.index(-2.5), ZS.index(3.9)
     Pin = [ring(z, SC_IN, AN) for z in ZS[i0:i1 + 1]]
@@ -1102,11 +1226,11 @@ def build_heli(A):
     for (sx, sy, sz) in SEAT:
         xb, xf = -1.04, -.6                                                    # back at the wall, front edge of the pan
         with b.S(FABRIC, 3.0):
-            NU, NV = 7, 9                                                       # nylon sling pan + back: sag 3 cm / bow 2.5 cm between the tubes
-            pan = lambda dy: [[(lerp(xb + .04, xf, i / NU), sy - .006 - .03 * math.sin(PI * i / NU) * math.sin(PI * j / NV) ** .6 + dy,
+            NU, NV = 7, 9                                                       # nylon sling pan + back: sag 7.5 cm / bow 5 cm between the tubes
+            pan = lambda dy: [[(lerp(xb + .04, xf, i / NU), sy - .006 - .075 * math.sin(PI * i / NU) * math.sin(PI * j / NV) ** .6 + dy,
                                 lerp(sz - .21, sz + .21, j / NV)) for j in range(NV + 1)] for i in range(NU + 1)]
             b.grid(pan(.006), wrap=False); b.grid(pan(-.004), wrap=False, flip=True)                 # top faces up, underside down
-            bk = lambda dx: [[(xb + .03 - .025 * math.sin(PI * i / NU) * math.sin(PI * j / NV) ** .6 + dx, lerp(.56, 1.02, i / NU),
+            bk = lambda dx: [[(xb + .03 - .05 * math.sin(PI * i / NU) * math.sin(PI * j / NV) ** .6 + dx, lerp(.56, 1.02, i / NU),
                                lerp(sz - .2, sz + .2, j / NV)) for j in range(NV + 1)] for i in range(NU + 1)]
             b.grid(bk(.004), wrap=False, flip=True); b.grid(bk(-.004), wrap=False)                    # front faces +X (cabin), rear -X (wall)
             b.box(xb + .003, 1.04, sz - .1, xb + .03, 1.2, sz + .1)            # head pad
@@ -1232,8 +1356,20 @@ def build_heli(A):
         with b.S(HULL, 1.0):
             b.lathe(span(-1.3, 1.4, 10), lambda zz, s=s: [.3 * math.sqrt(max(.03, 1 - ((zz - .05) / 1.36) ** 4)), .22 * math.sqrt(max(.03, 1 - ((zz - .05) / 1.36) ** 4)) + .02,
                                                          -.22, 2.6, s * 1.28], 16, cap=True)
-            b.hexa([(s * 1.0, -.38, -1.0), (s * 1.3, -.4, -.95), (s * 1.0, .0, -1.05), (s * 1.3, -.05, -.98),
-                    (s * 1.0, -.38, 1.2), (s * 1.3, -.4, 1.15), (s * 1.0, .0, 1.25), (s * 1.3, -.05, 1.2)])
+            b.lathe(span(-1.18, 1.32, 10), lambda zz, s=s: [.2 * math.sqrt(max(.04, 1 - ((zz - .07) / 1.26) ** 4)), .19 * math.sqrt(max(.1, 1 - ((zz - .07) / 1.26) ** 6)),
+                                                          -.2, 2.4, s * 1.12], 14, cap=True)          # pylon fairing: hull skin -> sponson
+        spr = lambda zz: (.3 * math.sqrt(max(.03, 1 - ((zz - .05) / 1.36) ** 4)), .22 * math.sqrt(max(.03, 1 - ((zz - .05) / 1.36) ** 4)) + .02)
+        with b.S(MDARK, 2.4):
+            for z0 in (-.62, .72):                                              # tank straps + tensioner blocks
+                rx, ry = spr(z0)
+                b.lathe([z0 - .028, z0 + .028], lambda zz, rx=rx, ry=ry, s=s: [rx + .008, ry + .008, -.22, 2.6, s * 1.28], 16, cap=True)
+                b.box(s * 1.28 - .035, -.22 + ry, z0 - .04, s * 1.28 + .035, -.22 + ry + .03, z0 + .04)
+        with b.S(MBARE, 2.8):
+            rx, ry = spr(.98); yt = -.22 + ry
+            b.cyl((s * 1.34, yt - .02, .98), (s * 1.35, yt + .018, .98), .058, .058, 16)      # gravity filler: ring + cap + lanyard lug
+            b.cyl((s * 1.35, yt + .018, .98), (s * 1.35, yt + .03, .98), .045, .04, 16)
+            b.box(s * 1.35 - .008, yt + .03, .98 - .03, s * 1.35 + .008, yt + .045, .98 + .03)
+            b.cyl((s * 1.3, -.3, -1.22), (s * 1.31, -.36, -1.4), .012, .012, 8)            # vent / drain pipe at the tail
         with b.S(RUBBER, 1.2):
             b.cyl((s * 1.33, -.88, .15), (s * 1.55, -.88, .15), .33, .33, 24)
         with b.S(MBARE, 1.2):
@@ -1432,7 +1568,7 @@ def paint_heli(T):
                     rr = np.hypot(z - cz, y - cy); out = np.maximum(out, np.clip(1 - (rr / .008) ** 2, 0, 1) * sel * .7)
         return out
     for s in (1, -1):
-        hatch += side_rect(s, 2.45, 3.45, -.2, 1.62, .08); hatch += side_rect(s, 3.6, 4.15, .05, .45, .03)
+        hatch += side_rect(s, 2.45, 3.45, -.2, 1.62, .08); hatch += side_rect(s, 3.66, 4.18, .02, .34, .03)
         hatch += side_rect(s, -1.8, -.55, 1.72, 2.2, .03); hatch += side_rect(s, -.45, 1.3, 1.72, 2.25, .03)
         hatch += side_rect(s, -3.9, -3.3, .5, .95, .03)
         for (z0, y0) in ((2.05, .15), (2.12, .62), (2.18, 1.1)):                     # spring-loaded kick-in steps up to the engine deck
@@ -1444,11 +1580,12 @@ def paint_heli(T):
     walk = ext & (N[:, 1] > .7) & (np.abs(x) > .45) & (np.abs(x) < .95) & (z > -1.8) & (z < 1.6)
     base[walk] = hexc('26292a') * (.85 + .3 * nzf[walk, None]); rough[walk] = .85; h += walk * nzf * .0004
     # ---- markings (u = reader's right on each side) ----
+    LOGO = load_logo()
     white = hexc('c9c9bf'); black = hexc('141514'); red = hexc('a1161c'); blue = hexc('0d2a6b'); yellow = hexc('c9a020')
     for s in (1, -1):
         sel = ext & (np.sign(x) == s) & (np.abs(N[:, 0]) > .4)
         u, v = side_uv(P, s); zu = lambda zz: -zz if s > 0 else zz            # engine z -> u on this side
-        cu, cv, R = zu(-6.2), 1.33, .24                                         # invented low-vis unit badge on the boom (no real insignia, QUALITY §3)
+        cu, cv, R = zu(-7.35), 1.37, .2                                         # invented low-vis unit badge on the boom (no real insignia, QUALITY §3)
         du, dv = u - cu, v - cv; rr = np.hypot(du, dv); pale = hexc('a9a68c')
         chev = (np.abs(dv - (.28 * R - np.abs(du) * .75)) < .11 * R) & (np.abs(du) < .62 * R)          # inverted chevron (wing)
         bars = (np.abs(dv + .42 * R) < .05 * R) & (np.abs(du) < .36 * R)                                  # rank bar under it
@@ -1456,7 +1593,11 @@ def paint_heli(T):
         cc = np.where((chev | bars | ring)[:, None], pale, hexc('23271d'))
         a = sel * np.clip(.5 + (R - rr) / np.maximum(T.ts, 1e-4), 0, 1) * .92
         base = blend_marking(base, cc, a)
-        for txt, uu, vv, hh, cl in (('육군', zu(-3.05), .55, .26, white), ('808', zu(3.95), .8, .2, white), ('ROK ARMY', zu(-5.05), 1.36, .12, black),
+        lw = .35 * sstep(.66, .86, fbm(P, 22, 3, seed=91)) + .25 * sstep(.62, .8, fbm(P * np.array([1, 3, 1], np.float32), 9, 2, seed=92)) + .06
+        lsel = ext & (np.sign(x) == s) & (np.abs(N[:, 0]) > .3)
+        base = paint_logo(base, LOGO, u, v, zu(-6.05), 1.29, .52, lsel & (np.abs(z + 6.05) < .3), lw, ts=T.ts)    # 808 unit emblem (owner's art), boom
+        base = paint_logo(base, LOGO, u, v, zu(3.57), .53, .13, lsel & (np.abs(z - 3.57) < .08), lw * .6, ts=T.ts)  # small one by the nose number
+        for txt, uu, vv, hh, cl in (('육군', zu(-3.05), .55, .26, white), ('808', zu(3.96), .53, .2, white), ('ROK ARMY', zu(-5.05), 1.36, .12, black),
                                     ('10-808', zu(-9.55), 2.35, .15, black)):
             t = text_mask(u, v, txt, uu, vv, hh, .15, T.ts) * sel; base = blend_marking(base, cl, t * .93)
         if s < 0:
@@ -1473,13 +1614,31 @@ def paint_heli(T):
     for sid_, colr, rg, mt in ((MDARK, hexc('1f2120'), .45, .5), (MBARE, hexc('7b7f80'), .35, .85), (RUBBER, hexc('111111'), .9, 0), (FLIR, hexc('2c2f2c'), .45, .2),
                                (EXH, hexc('2a2622'), .55, .7), (SCREENMESH, hexc('0d0d0d'), .7, .6), (BLADE, hexc('262926'), .68, .0), (TAILBLADE, hexc('262926'), .62, 0),
                                (AMMO, hexc('3a4129'), .6, 0), (NET, hexc('3f4532'), .9, 0), (IFRAME, hexc('5d615b'), .45, .35), (IPANEL, hexc('7d8477'), .62, 0),
-                               (IWALL, hexc('6c7367'), .85, 0), (IFLOOR, hexc('46484a'), .78, 0), (FABRIC, hexc('5a2a22'), .9, 0), (COCK, hexc('1c1e1f'), .7, 0),
-                               (PSEAT, hexc('2a2c2b'), .75, 0), (KIT, hexc('3a4130'), .7, 0), (STRAP, hexc('2f3424'), .88, 0), (BUCKLE, hexc('9a9c9e'), .3, .9),
+                               (IWALL, hexc('6c7367'), .85, 0), (IFLOOR, hexc('46484a'), .78, 0), (FABRIC, hexc('4e5237'), .92, 0), (COCK, hexc('646a64'), .75, 0),
+                               (PSEAT, hexc('545840'), .85, 0), (KIT, hexc('3a4130'), .7, 0), (STRAP, hexc('2f3424'), .88, 0), (BUCKLE, hexc('9a9c9e'), .3, .9),
                                (NAVR, hexc('ff2a20'), .2, 0), (NAVG, hexc('30ff60'), .2, 0), (NAVW, hexc('ffffff'), .2, 0), (BEACON, hexc('ff2020'), .2, 0),
                                (LRED, hexc('ff3020'), .3, 0), (SCREEN, hexc('050806'), .15, 0), (GLASS, hexc('0a0d0f'), .05, 0)):
         m = T.m(sid_)
         if m.any():
             base[m] = colr * (0.88 + .24 * nz2[m, None]); rough[m] = rg + .1 * (nz2[m] - .5); metal[m] = mt
+    ck = T.m(COCK)
+    if ck.any():                                                               # cockpit: grey walls, matt black glare shield, dark panels with knobs / switches
+        ii = np.nonzero(ck)[0]; xx, yy, zz = x[ii], y[ii], z[ii]
+        gs = (zz > 3.46) & (yy > 1.085) & (np.abs(xx) < .85) & (zz < 4.06)
+        pn = ((zz > 3.5) & (zz < 3.84) & (yy < 1.12) & (np.abs(xx) < .82)) | ((np.abs(xx) < .18) & (zz > 2.7) & (yy < .72)) | ((yy > 1.55) & (np.abs(xx) < .41) & (zz < 3.12))
+        base[ii[pn]] = hexc('2a2d2c') * (.9 + .2 * nz2[ii[pn], None]); rough[ii[pn]] = .55
+        fu = np.where(np.abs(N[ii, 2]) > .5, xx, xx) / .048; fv = np.where(np.abs(N[ii, 2]) > .5, yy, zz) / .042
+        knob = pn & (np.hypot((fu % 1) - .5, (fv % 1) - .5) < .17) & ~((yy > .73) & (yy < 1.05) & (zz > 3.5))     # not on the MFD bezels
+        base[ii[knob]] = hexc('a3a59c'); rough[ii[knob]] = .4
+        base[ii[gs]] = hexc('121313'); rough[ii[gs]] = .95
+    ps = T.m(PSEAT)
+    if ps.any():                                                               # crew seats: olive cushions on a dark armoured bucket
+        ii = np.nonzero(ps)[0]; bucket = (y[ii] < .25) | (np.abs(np.abs(x[ii]) - .47) > .2)
+        base[ii[bucket]] = hexc('2e302c'); rough[ii[bucket]] = .6
+        qu = np.sin(np.where(N[ii, 1] > .5, z[ii], y[ii]) * 2 * PI / .11); h[ii] += (np.abs(qu) ** .5) * .002 * ~bucket
+    for s_ in (1, -1):                                                         # fuel filler: red-yellow ring stencil on the sponson top
+        rr_ = np.hypot(x - s_ * 1.345, z - .98); rg_ = ext & (N[:, 1] > .5) & (rr_ > .07) & (rr_ < .09)
+        base[rg_] = np.where(((np.arctan2(z - .98, x - s_ * 1.345)[rg_] * 4 / PI) % 2 < 1)[:, None], hexc('a1161c'), hexc('c9a020'))
     ex = T.m(EXH); base[ex] = mix(base[ex], np.tile(hexc('5a4630'), (ex.sum(), 1)), sstep(.4, .8, nz1[ex]) * .5)
     bl = T.m(BLADE)
     if bl.any():
@@ -1530,8 +1689,18 @@ def paint_heli(T):
         g_ = np.clip(low * .55 + st_ * .4 + hand, 0, .75)
         base[ii] = mix(base[ii], base[ii] * .55 + hexc('3a3428') * .2, g_); rough[ii] = rough[ii] + .05 * g_
     fb2 = T.m(FABRIC)
-    if fb2.any():                                                              # sun-faded / sweat-darkened seat nylon
+    if fb2.any():                                                              # sun-faded / sweat-darkened seat nylon, hems, tension creases
         ii = np.nonzero(fb2)[0]; base[ii] *= (.8 + .35 * fbm(P[ii], 6, 3, seed=83))[:, None]
+        sz_ = np.array([q[2] for q in SEAT], np.float32); k = np.argmin(np.abs(z[ii, None] - sz_[None]), 1); dz = z[ii] - sz_[k]
+        pan_ = y[ii] < .55; du = np.where(pan_, (x[ii] + .82) / .22, (y[ii] - .79) / .23)              # -1..1 across the pan / back
+        ed = np.minimum(.21 - np.abs(dz), .22 * (1 - np.abs(du)))
+        hem = ed < .022; base[ii[hem]] *= .72; h[ii] -= hem * .0015
+        crease = np.abs(np.sin((dz * 3 + np.abs(du) * .5) * 2 * PI / .07)) ** 6 * np.clip(1 - ed / .09, 0, 1) * (ed > .022)
+        h[ii] += crease * .0025; base[ii] *= (1 - .12 * crease)[:, None]
+        web = np.where(pan_, (x[ii] + 1.0) % .095, (y[ii] - .56) % .095) < .013                    # woven webbing bands (gaps between straps)
+        base[ii[web]] *= .5; h[ii] -= web * .0018
+        sw = sstep(.55, .8, fbm(P[ii], 9, 3, seed=84)) * np.clip(1 - np.abs(dz) / .15, 0, 1) * np.clip(1 - np.abs(du), 0, 1)
+        base[ii] *= (1 - .25 * sw)[:, None]
     ip = T.m(IPANEL, KIT)
     if ip.any():                                                               # placards on the bulkheads
         ii = np.nonzero(ip)[0]; fr = (z[ii] > 2.1) & (z[ii] < 2.25); re = (z[ii] < -2.4)
@@ -1607,15 +1776,16 @@ def heli_shots(A, d):
                                              ('cu', (4.6, 1.5, 6.4), (.5, .9, 2.3), 42, 1.0, 64, ()),
                                              ('side_port', (6.5, 1.6, -4.5), (0, 1.3, -5.6), 45, 1.0, 48, ())):
         out.append(shot(A, os.path.join(d, '%s_%s.png' % (A.name, suf)), cam, tgt, fov, spp=spp, env=env, fills=fl))
-    for suf, cam, tgt in (('beauty_fl', (9.0, 2.6, 11.0), (0, .9, -.8)), ('beauty_rr', (-11.0, 3.4, -8.5), (0, 1.1, -2.6))):   # owner's pictures
-        out.append(shot(A, os.path.join(d, '%s_%s.png' % (A.name, suf)), cam, tgt, 40, size=(960, 540), spp=56, sun=(32, 120)))
+    for suf, cam, tgt, fov in (('beauty_fl', (9.0, 2.6, 11.0), (0, .9, -.8), 40), ('beauty_rr', (-11.0, 3.4, -8.5), (0, 1.1, -2.6), 40),
+                               ('cockpit', (2.6, 2.3, 7.4), (0, .9, 3.3), 34), ('emblem', (2.4, 1.55, -5.3), (.3, 1.29, -6.05), 26)):   # owner's pictures
+        out.append(shot(A, os.path.join(d, '%s_%s.png' % (A.name, suf)), cam, tgt, fov, size=(960, 540), spp=56, sun=(32, 120)))
     return out
 
 
 if __name__ == '__main__':
-    A = Asset('heli_808', emissive=True, glass=dict(tint=(.05, .06, .065), alpha=.2, rough=.03), ao_dist=.7, ao_samples=12, tt_spp=40)
+    A = Asset('heli_808', emissive=True, glass=dict(tint=(.08, .09, .095), alpha=.11, rough=.02), ao_dist=.7, ao_samples=12, tt_spp=40)
     A.glass_sids = {GLASS}
-    A.ao_keep = INTERIOR | {AMMO, MBARE}
+    A.ao_keep = (INTERIOR - {COCK, PSEAT, SCREEN}) | {AMMO, MBARE}         # cockpit seen through glass: no baked AO (reads black in-engine)
     DEN_BY_SID.update({HULL: 3.0, RADOME: 3.0, BLADE: 1.6, TAILBLADE: 1.4, IWALL: .55, IFLOOR: .6, FABRIC: .6, STRAP: .5, BUCKLE: .5, IFRAME: .55,
                        IPANEL: .6, KIT: .6, NET: .4, AMMO: .6, PSEAT: .8, COCK: .8})
     A.run(build_heli, paint_heli, after_build=gun_arc_check, extra_shots=heli_shots)

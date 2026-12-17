@@ -4,23 +4,24 @@
 # nka.py — HERO: enemy attack helicopter (Mi-24 'Hind'-class: stepped tandem canopies, anhedral stub wings, 2 rocket pods,
 # ATGM rails, chin gun turret) for the TKW heli waves. Replaces mod_tkwair.js buildEnemies() 'tka_nka' + rotor 'tka_nkar'
 # (5 x R8.6) + tail rotor 'tka_nkat' (3 x R1.6). Ported from the scratch asset pass ($S/assets/air/src/tka_nka.py).
-# ONE mesh, TWO liveries in the same UV layout (DESIGN §3.3 A1: 'cna' = same mesh + CN livery texture):
-#   embedded baseColor = NK (KPAF olive / brown blotches, light-blue belly, invented red-rhombus roundels, tactical '57')
-#   tex/tkw/livery_cn.webp = PLA Army Aviation digital camo (livery_nk.webp dropped: it duplicated the embedded baseColor),
-#   invented triangle marking with red/yellow bars, '035' — swap material.map; ORM / normal stay shared.
+# NK livery only (olive / brown blotches, light-blue belly, invented red-rhombus roundels, tactical '57'); the Chinese attack
+# helicopter is its own airframe now (tkw/cna, cna.py) — tex/tkw/livery_cn.webp is gone. Stepped tandem canopies are glass
+# arcs of the hull lathe (heli_808.canopy_hull) over real cockpits: tubs, seats, panels, sticks, gunner's sight.
 # Anchors = ED.nka (mod_tkwair.js:631): hub [0,2.78,.5] (node 'hub' spins about +Y, child blades 'blade0..4'),
 #   th [-.22,2.7,-10.1] (node 'tailrotor' spins about +X), gun [0,-.08,8] (pt_gun, at the chin turret muzzle),
 #   rk [+-2.2,-.02,1.6] (pt_rk_l / pt_rk_r = rocket pod fronts), damage smoke [0,1.8,-2] (pt_smoke, mod_tkwair.js:845 area).
-#   For ED.cna (hub [0,2.28,.3], R 6.5) draw this mesh with uniform scale ~.756 (R ratio) and the CN livery — the gun /
-#   rk / th constants of cna then differ by up to ~.4 m from the scaled sockets (P13: either scale the sockets or tune ED.cna).
 import os, sys, math
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import heli_808 as AK
 from heli_808 import Part, Asset, trs, span, kf, smooth, lerp, sq, np, PI, fbm, cellhash, sstep, mix, hexc, plane_lines, rivet_rows, \
-    rect_outline, text_mask, star_sd, side_uv, weather, basic_mats, main_rotor, tail_rotor, Vector, Matrix
+    rect_outline, text_mask, star_sd, side_uv, weather, basic_mats, main_rotor, tail_rotor, canopy_hull, canopy_frames, Vector, Matrix
 
-HULL, GLASS, MDARK, MBARE, RUBBER, BLADE, TBLADE, EXH, INTAKE, WEAP, WEAPB, LIGHTR, LIGHTG, LIGHTW, CABIN, FAIR, SENSOR = range(1, 18)
+HULL, GLASS, MDARK, MBARE, RUBBER, BLADE, TBLADE, EXH, INTAKE, WEAP, WEAPB, LIGHTR, LIGHTG, LIGHTW, CABIN, FAIR, SENSOR, COCK, SEAT, LEDGE, \
+    SCREEN = range(1, 22)
+CZ0, CZ1 = 3.9, 6.7                                                    # canopies: pilot (rear, high) + gunner (front, low, to the nose)
+SILL = [(3.9, 1.2), (5.1, 1.2), (5.3, .84), (6.7, .72)]
+CREST = [(3.9, 1.74), (4.25, 1.87), (4.8, 1.86), (5.25, 1.36), (5.35, 1.32), (6.05, 1.3), (6.55, 1.06), (6.7, .9)]
 HUB, TH, GUN, RK, SMOKE = (0, 2.78, .5), (-.22, 2.7, -10.1), (0, -.08, 8.0), (2.2, -.02, 1.6), (0, 1.8, -2)
 KS = [[-10.2, .12, .14, 1.5, 2], [-9.6, .2, .22, 1.48, 2], [-6, .34, .36, 1.3, 2], [-3, .6, .62, 1.05, 2.3], [-1.8, .98, 1, .85, 2.8], [1.2, 1.08, 1.12, .78, 3],
       [3.6, .96, 1.02, .72, 2.8], [4.9, .74, .8, .62, 2.5], [6.1, .55, .62, .45, 2.3], [7, .36, .42, .3, 2.2], [7.6, .08, .1, .22, 2]]
@@ -51,27 +52,53 @@ def rocket_pod(p, c, r, L):
     with p.S(WEAP, 1.2):
         p.lathe(span(z - L / 2, z + L / 2, 8), lambda zz: [r * (1 - .25 * smooth(z + L * .3, z + L / 2, zz)), r * (1 - .25 * smooth(z + L * .3, z + L / 2, zz)), y, 2, x], 16, cap=True)
         p.box(x - .03, y + r * .8, z - L * .3, x + .03, y + r + .12, z + L * .3)
-    with p.S(WEAPB, 1.2):
-        p.disc((x, y, z + L / 2 + .002), (0, 0, 1), r * .72, 16, .004)
+    with p.S(WEAP, 1.4):
+        for dz in (-.3, .25): p.lathe([z + L * dz - .02, z + L * dz + .02], lambda zz: [r + .007, r + .007, y, 2, x], 16, cap=True)   # pod bands
+        p.cyl((x, y + r * .6, z - L * .38), (x, y + r * .6, z - L * .25), .035, .035, 8)                                               # sway brace / plug
+    with p.S(WEAPB, 1.4):
+        rf = r * .75; p.disc((x, y, z + L / 2 - .004), (0, 0, 1), rf * .98, 16, .004)
+        for k in range(12):                                            # tube mouths in two rings
+            a = k * 2 * PI / 12; rr = rf * .72 if k % 2 == 0 else rf * .42
+            p.disc((x + rr * math.cos(a), y + rr * math.sin(a), z + L / 2 + .001), (0, 0, 1), .026, 8, .004)
+        p.disc((x, y, z + L / 2 + .001), (0, 0, 1), .026, 8, .004)
 
 
 def build(A):
     b = A.part('body', bevel=.01, seg=1, angle=34)
-    with b.S(HULL, 1.0, nobev=1):
-        fuselage(b, KS, -10.2, 7.6, 72, 56, glass_fn=lambda c: c.z > 6.75 and c.y > .25 and abs(c.x) < .3)
-    with b.S(GLASS, 1.2, nobev=1):                                     # stepped tandem canopies (gunner front, pilot higher behind)
-        b.ball((0, .88, 5.95), .5, 10, .82, 1.3)
-        b.ball((0, 1.42, 4.55), .56, 10, .74, 1.35)
-    with b.S(HULL, 1.2):                                               # canopy frames
-        for zc, yc, r, sz in ((5.95, .88, .5, 1.3), (4.55, 1.42, .56, 1.35)):
-            ky = .82 if zc > 5 else .74
-            for k in (-.45, .05, .5):
-                zz = zc + k * r * sz; rr = r * math.sqrt(max(0, 1 - (k * .95) ** 2))
-                b.tube([(math.cos(a) * rr * 1.01, yc + math.sin(a) * rr * ky * 1.01, zz) for a in np.linspace(.15, PI - .15, 9)], .02, 6, False)
-            b.tube([(0, yc + r * ky * 1.01, zc - r * sz * .9), (0, yc + r * ky * 1.02, zc), (0, yc + r * .5, zc + r * sz * .85)], .022, 6, False)
+    zs = sorted(set([round(z, 4) for z in span(-10.2, 3.85, 46) + span(CZ0, CZ1, 22) + span(6.75, 7.6, 5)]))
+    with b.S(HULL, 1.0, nobev=1):                                      # stepped tandem canopies = glass arcs of the hull lathe, cockpit tubs inside
+        arc = canopy_hull(b, KS, zs, CZ0, CZ1, SILL, CREST, nb=44, nt=10, ec=1.7, glass_sid=GLASS, inner=(COCK, LEDGE), sc=.93)
+    with b.S(HULL, 2.2):                                               # canopy frames, centre posts, sill rails
+        canopy_frames(b, arc, (3.92, 4.6, 5.24, 5.36, 6.0, 6.68), (CZ0, CZ1), (.32 * PI, .68 * PI), r=.022, rl=.016)
+        for z0, z1 in ((4.85, 5.24), (6.3, 6.68)): b.tube([arc(z, PI / 2, .016) for z in np.linspace(z0, z1, 6)], .02, 6, True)
+        for t in (0.0, PI): b.tube([arc(z, t, .022) for z in np.linspace(CZ0, CZ1, 24)], .03, 6, True)
+        for s in (1, -1):                                              # pilot's door hinge block
+            x0, x1 = sorted((s * .62, s * .66)); b.box(x0, 1.0, 4.1, x1, 1.06, 4.4)
+    with b.S(COCK, 2.0):                                               # cockpits: floors, panels + glare shields, consoles, gunner's sight
+        b.box(-.42, .6, 3.92, .42, .65, 5.2); b.box(-.32, .18, 5.3, .32, .23, 6.66)
+        b.box(-.42, .65, 5.02, .42, 1.18, 5.2)
+        b.hexa([(-.44, 1.12, 4.95), (.44, 1.12, 4.95), (-.44, 1.27, 5.02), (.44, 1.27, 5.02), (-.38, 1.12, 5.25), (.38, 1.12, 5.25), (-.38, 1.2, 5.25), (.38, 1.2, 5.25)])
+        b.box(-.3, .23, 6.36, .3, .64, 6.52)
+        for s in (1, -1):
+            x0, x1 = sorted((s * .25, s * .43)); b.box(x0, .65, 4.15, x1, .9, 4.95)
+            x0, x1 = sorted((s * .18, s * .3)); b.box(x0, .23, 5.6, x1, .5, 6.3)
+        b.box(-.13, .23, 6.0, .13, .7, 6.3); b.box(-.17, .7, 5.98, .17, .98, 6.34)                 # periscopic sight block + hood
+        b.cyl((0, .98, 6.14), (0, 1.02, 6.06), .07, .07, 10)
+        for s in (1, -1): b.cyl((s * .22, .78, 6.02), (s * .34, .72, 5.86), .02, .02, 8)                # sight handgrips
+    with b.S(SEAT, 2.4):
+        for (y0, z0, hb) in ((.65, 3.98, .8), (.23, 5.32, .7)):
+            b.box(-.24, y0 + .12, z0 + .1, .24, y0 + .24, z0 + .52); b.box(-.26, y0 + .12, z0, .26, y0 + .12 + hb, z0 + .1)
+            b.box(-.14, y0 + .12 + hb, z0 + .01, .14, y0 + .27 + hb, z0 + .09); b.box(-.18, y0, z0 + .15, .18, y0 + .12, z0 + .45)
+    with b.S(MBARE, 2.4):
+        b.cyl((0, .65, 4.7), (0, 1.15, 4.78), .017, .014, 8); b.cyl((0, 1.13, 4.77), (0, 1.24, 4.79), .03, .03, 8)
+        b.cyl((.33, .9, 4.35), (.33, 1.05, 4.55), .015, .015, 8)
+    with b.S(SCREEN, 2.0):
+        for x in (-.27, -.09, .09, .27):
+            b.cyl((x, .95, 5.0), (x, .95, 4.995), .075, .075, 14)                                          # round gauges
     for s in (1, -1):
         with b.S(HULL, 1.0):                                           # stub wings with anhedral + wingtip launcher rails
             b.airfoil(((s * .9, .62, 1.45), (0, 0, -1.95), (0, 1, 0), .12), ((s * 3.4, .27, .95), (0, 0, -.95), (-s * .15, 1, 0), .1), nchord=8)
+        with b.S(WEAP, 1.0):
             x0, x1 = sorted((s * 3.3, s * 3.42)); b.box(x0, -.25, -.1, x1, .55, 1.0)
         with b.S(WEAP, 1.0):
             for zz in (.05, .6):
@@ -173,10 +200,10 @@ def panel_detail(T, ext, ZP, YP=(), XP=(), riv_z=(), yc=.8, w=.0045):
     lz, _, _ = plane_lines(P, N, 2, ZP, w, T.ts); s = lz
     if YP: ly, _, _ = plane_lines(P, N, 1, YP, w, T.ts); s = s + ly
     if XP: lx, _, _ = plane_lines(P, N, 0, XP, w, T.ts); s = s + lx * (P[:, 1] > yc)
-    h -= np.clip(s, 0, 1) * ext * .0012
+    h -= np.clip(s, 0, 1) * ext * .0022
     if riv_z:
         ang = np.arctan2(P[:, 1] - yc, P[:, 0])
-        h += np.clip(rivet_rows(P, N, 2, riv_z, ang, .012, .04, .005, T.ts), 0, 1) * ext * .0006
+        h += np.clip(rivet_rows(P, N, 2, riv_z, ang, .012, .04, .005, T.ts), 0, 1) * ext * .0009
     return h
 
 
@@ -200,6 +227,25 @@ def paint_livery(T, liv):
         rough_e = .55 + .1 * nz
     base[ext] = cam[ext]; rough[ext] = rough_e[ext]
     base, rough, metal = basic_mats(T, base, rough, metal, STD(), nz)
+    lz = plane_lines(P, N, 2, [-9.3, -8.2, -7.0, -5.8, -4.6, -3.5, -2.6, -1.8, -.9, .4, 1.3, 2.4, 3.6, 3.92, 6.68, 7.1], .0045, T.ts)[0]
+    base = base * (1 - (.3 * np.clip(lz, 0, 1) * ext)[:, None])                # grime-filled seams read at distance
+    base, rough, metal = basic_mats(T, base, rough, metal, [(COCK, hexc('4d7f7a'), .75, 0), (LEDGE, hexc('2e3a38'), .7, 0), (SEAT, hexc('4a4636'), .85, 0),
+                                                            (SCREEN, hexc('0c0d0d'), .3, 0)], nz)
+    ck = T.m(COCK)
+    if ck.any():                                                               # Soviet-style blue-green cockpit, black glare shields, dark panels with dials
+        ii = np.nonzero(ck)[0]; xx, yy, zz = x[ii], y[ii], z[ii]
+        gs = ((zz > 4.94) & (zz < 5.26) & (yy > 1.11)) | ((zz > 5.97) & (zz < 6.35) & (yy > .69))
+        pn = ((zz > 5.01) & (zz < 5.21) & (yy > .65) & (yy < 1.19)) | ((zz > 6.35) & (zz < 6.53)) | ((np.abs(xx) > .17) & (np.abs(xx) < .44) & (yy < .91) & (N[ii, 1] > .5))
+        base[ii[pn]] = hexc('2a3534'); rough[ii[pn]] = .55
+        knob = pn & (np.hypot((xx / .05) % 1 - .5, (np.where(N[ii, 1] > .5, zz, yy) / .045) % 1 - .5) < .2)
+        base[ii[knob]] = hexc('101112'); base[ii[knob & (np.hypot((xx / .05) % 1 - .5, (np.where(N[ii, 1] > .5, zz, yy) / .045) % 1 - .5) > .14)]] = hexc('b9bbb2')
+        base[ii[gs]] = hexc('121313'); rough[ii[gs]] = .95
+    sc_ = T.m(SCREEN)
+    if sc_.any():                                                              # round dials: white rim + ticks + needle on black
+        ii = np.nonzero(sc_)[0]; cx = np.array([-.27, -.09, .09, .27], np.float32)[np.argmin(np.abs(x[ii, None] - np.array([-.27, -.09, .09, .27], np.float32)), 1)]
+        du, dv = x[ii] - cx, y[ii] - .95; rr = np.hypot(du, dv); an = np.arctan2(dv, du)
+        tick = (rr > .055) & (rr < .068) & ((an * 12 / PI) % 2 < .35); rim = rr > .068; ndl = (np.abs(du * np.sin(cx * 9) - dv * np.cos(cx * 9)) < .004) & (rr < .055)
+        base[ii[tick | rim | ndl]] = hexc('d8d6cc')
     if liv == 'cn':
         wp = T.m(WEAP); base[wp] = hexc('6d7268') * (0.9 + .2 * nz[wp, None]); rough[wp] = .5
     h = panel_detail(T, ext, [-9.3, -8.2, -7.0, -5.8, -4.6, -3.5, -2.6, -1.8, -.9, .4, 1.3, 2.4, 3.6, 4.9, 6.1], [.1, 1.75], [-.55, .55],
@@ -207,8 +253,8 @@ def paint_livery(T, liv):
     for s in (1, -1):
         sel = ext & (np.sign(x) == s) & (np.abs(N[:, 0]) > .4)
         u, v = side_uv(P, s); zu = (lambda zz: -zz) if s > 0 else (lambda zz: zz)
-        oc, _ = rect_outline(z, y, -.9, .9, -.05, 1.25, .005, T.ts, .06); h -= oc * sel * .0014          # cabin door
-        oc, _ = rect_outline(z, y, -1.0, 1.2, 1.55, 1.85, .005, T.ts, .04); h -= oc * sel * .001         # cowl doors
+        oc, _ = rect_outline(z, y, -.9, .9, -.05, 1.25, .005, T.ts, .06); h -= oc * sel * .0024; base *= (1 - .3 * oc * sel)[:, None]          # cabin door
+        oc, _ = rect_outline(z, y, -1.0, 1.2, 1.55, 1.85, .005, T.ts, .04); h -= oc * sel * .002; base *= (1 - .3 * oc * sel)[:, None]         # cowl doors
         for zc in (-.3, .4, 1.1):                                                                          # cabin windows
             w = sel & (np.abs(z - zc) < .16) & (np.abs(y - .75) < .14); base[w] = hexc('0b0e10'); rough[w] = .08; metal[w] = 0
             h -= (rect_outline(z, y, zc - .16, zc + .16, .61, .89, .006, T.ts, .03)[0] * sel) * .0012
@@ -236,6 +282,8 @@ def paint_livery(T, liv):
     base, rough, metal = weather(T, base, rough, metal, ext.astype(np.float32) * (1 if liv == 'nk' else .7),
                                  exhausts=[((1.0, 1.78, -2.45), (.38, -.12, -.9)), ((-1.0, 1.78, -2.45), (-.38, -.12, -.9))], oil_band=(.9, 2.0), chip_k=.9)
     base, rough, metal, h = AK.realism(T, base, rough, metal, h, ext.astype(np.float32), chip_k=.9, bleach=.08, mud_y=.7, ground=-1.04)
+    inner = T.m(COCK, SEAT, LEDGE).astype(np.float32)
+    base, rough, metal, h = AK.realism(T, base, rough, metal, h, inner, bleach=0, streak=.2, scratch=1.4, smudge=.8)
     gl = T.m(GLASS, CABIN); base[gl] = hexc('0b0f12'); rough[gl] = .05; metal[gl] = 0
     em = emit.sum(1) > 0; base[em] = np.maximum(base[em], emit[em] / 6)
     return base, rough, metal, h, emit
@@ -248,9 +296,13 @@ def paint(T):
 from heli_808 import cu_shot as AK_cu
 
 if __name__ == '__main__':
-    A = Asset('nka', emissive=True, glass=dict(tint=(.04, .05, .06), alpha=.75, rough=.04), ao_dist=.8, ao_samples=16)
+    A = Asset('nka', emissive=True, glass=dict(tint=(.06, .07, .072), alpha=.16, rough=.02), ao_dist=.8, ao_samples=16)
     A.glass_sids = {GLASS}
-    A.ao_keep = {CABIN}
-    AK.DEN_BY_SID.update({HULL: 2.2, FAIR: 1.6, BLADE: 1.4})            # hull texels first (seen from outside only)
-    A.extra_tex = [(lambda T: paint_livery(T, 'cn')[0], os.path.join(LIV, 'livery_cn.webp'), 80)]   # livery_nk dropped: = the embedded baseColor, unused (P13 loads livery_cn only)
-    A.run(build, paint, extra_shots=AK_cu((3.8, 1.3, 10.0), (0, 0.5, 5.8), 40))
+    A.ao_keep = {CABIN, COCK, SEAT, LEDGE}
+    AK.DEN_BY_SID.update({HULL: 2.2, FAIR: 1.6, BLADE: 1.4, COCK: .6, SEAT: .6, LEDGE: .5})            # hull texels first (seen from outside only)
+    def shots(A, d):
+        out = AK_cu((3.8, 1.9, 10.0), (0, .9, 5.4), 38)(A, d)
+        out.append(AK.shot(A, os.path.join(d, 'nka_beauty_fl.png'), (9.5, 2.6, 11.5), (0, 1.0, -.6), 40, size=(960, 540), spp=56, sun=(32, 120)))
+        out.append(AK.shot(A, os.path.join(d, 'nka_cockpit.png'), (1.8, 2.6, 7.6), (0, 1.0, 5.0), 34, size=(960, 540), spp=56, sun=(40, 120)))
+        return out
+    A.run(build, paint, extra_shots=shots)
