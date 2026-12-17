@@ -45,14 +45,24 @@ async function optimizeChar(raw, out, maps) { // like make.js optimize, but posi
   await fixSkin(doc);
   await doc.transform(F.reorder({ encoder: MeshoptEncoder, target: 'size' }), F.quantize({ pattern: /^(NORMAL|TEXCOORD|JOINTS|WEIGHTS)(_\d+)?$/, patternTargets: /^NORMAL$/, quantizeNormal: 8, quantizeTexcoord: 12, quantizeWeight: 8, normalizeWeights: true }));
   for (const a of doc.getRoot().listAccessors()) if (a.getSparse()) a.setSparse(false); // dense morphs compress far better under meshopt than raw sparse
-  shareArms(doc); shareMorphs(doc);
+  shareArms(doc); shareMorphs(doc); shareIndices(doc);
   doc.createExtension(E.EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: E.EXTMeshoptCompression.EncoderMethod.FILTER });
   await doc.transform(F.unpartition());
   await io.write(out, doc); fs.rmSync(mid, { force: true });
-  await expPositions(out, 13);
+  await expPositions(out, 12); // 12 bits ≈ 0.25 mm at 1–2 m
 }
 
 function tagMaterials(file) { const b = fs.readFileSync(file), jl = b.readUInt32LE(12), j = JSON.parse(b.slice(20, 20 + jl).toString()); for (const m of j.materials || []) m.extras = Object.assign({}, m.extras, { cls: m.name }); let js = Buffer.from(JSON.stringify(j)); js = Buffer.concat([js, Buffer.alloc((4 - js.length % 4) % 4, 32)]); const rest = b.slice(20 + jl), hdr = Buffer.alloc(20); hdr.writeUInt32LE(0x46546c67, 0); hdr.writeUInt32LE(2, 4); hdr.writeUInt32LE(20 + js.length + rest.length, 8); hdr.writeUInt32LE(js.length, 12); hdr.writeUInt32LE(0x4e4f534a, 16); fs.writeFileSync(file, Buffer.concat([hdr, js, rest])); }
+
+function shareIndices(doc) { // look variants (arms_fp_v1 / _v3 …) end up with byte-identical index buffers: keep one
+  const seen = new Map(); let n = 0;
+  for (const m of doc.getRoot().listMeshes()) for (const p of m.listPrimitives()) {
+    const a = p.getIndices(); if (!a) continue; const arr = a.getArray(), k = a.getComponentType() + ':' + crypto.createHash('sha1').update(Buffer.from(arr.buffer, arr.byteOffset, arr.byteLength)).digest('hex');
+    const s = seen.get(k); if (!s) { seen.set(k, a); continue; } if (s === a) continue;
+    p.setIndices(s); n++; if (!a.listParents().some(x => x.propertyType !== 'Root')) a.dispose();
+  }
+  if (n) console.log('  shareIndices: ' + n + ' index buffers shared');
+}
 
 function shareMorphs(doc) { // heads of one sex carry the same morph deltas (char_lib share_morphs): point them at one accessor each
   const ref = new Map(); let n = 0;

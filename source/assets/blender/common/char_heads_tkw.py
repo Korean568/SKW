@@ -22,4 +22,4 @@ HEADS = [
 ]
 
 if __name__ == '__main__':
-    C.run_heads('char_heads_tkw', HEADS, hair_res=512)
+    C.run_heads('char_heads_tkw', HEADS, hair_res=384)

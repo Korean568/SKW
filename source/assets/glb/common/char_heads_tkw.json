@@ -3,9 +3,9 @@
  "games": [
   "tkw"
  ],
- "sha256": "f267f3a2d527aa9d0ea589c48152972fe789a156a0d28a03a1ca11c2a9b56ad0",
- "bytes": 731104,
- "tris": 20432,
+ "sha256": "6a98c7cd86630c2f3ef925938945e8ef89788b8e85300dbba1be247362358505",
+ "bytes": 527440,
+ "tris": 20424,
  "tris_lod1": 5356,
  "maps": 1024,
  "res": 1024,
@@ -64,8 +64,8 @@
   "rig"
  ],
  "bbox": {
-  "min": [-0.1001, 1.41602, -0.07593],
-  "max": [0.10132, 1.76611, 0.16919]
+  "min": [-0.10303, 1.41699, -0.07812],
+  "max": [0.10596, 1.78027, 0.17188]
  },
  "src": "source/assets/blender/common/char_heads_tkw.py",
  "tools": {
@@ -80,6 +80,6 @@
   "head_minsu_lod1": 2678,
   "head_seonok_lod1": 2678,
   "hair_minsu": 1620,
-  "hair_seonok": 2944
+  "hair_seonok": 2936
  }
 }

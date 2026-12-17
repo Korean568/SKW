@@ -4,8 +4,8 @@
   "tkw",
   "skw"
  ],
- "sha256": "d13dbb29482432c92164db6df7aae0373a8b3da0e40475e15b6a74a6ddee101e",
- "bytes": 570520,
+ "sha256": "4108864aa286b0f98ecd4873a60fb1f2161e0bc6be9fd9f334e1211f686d8cf5",
+ "bytes": 473884,
  "tris": 76254,
  "tris_lod1": 16329,
  "maps": 1024,
@@ -70,8 +70,8 @@
   "rig"
  ],
  "bbox": {
-  "min": [-0.23218, 0, -0.13379],
-  "max": [0.23218, 1.49854, 0.23804]
+  "min": [-0.23242, 0, -0.13379],
+  "max": [0.23242, 1.49902, 0.23779]
  },
  "src": "source/assets/blender/common/char_rok.py",
  "tools": {

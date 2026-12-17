@@ -4,9 +4,9 @@
   "tkw",
   "skw"
  ],
- "sha256": "fa57aa8be90526c6c53be06397f5cbc6071fdd8029e4200600419966654dcecd",
- "bytes": 1156828,
- "tris": 69464,
+ "sha256": "4ee8d75dbe1b9d0a3f0f34e8b1b432d7e038087637069ca75f093f71050c05f8",
+ "bytes": 1015020,
+ "tris": 76830,
  "tris_lod1": 18746,
  "maps": 1024,
  "res": 1024,
@@ -83,8 +83,8 @@
   "rig"
  ],
  "bbox": {
-  "min": [-0.11206, 1.41504, -0.13965],
-  "max": [0.11255, 1.7627, 0.17285]
+  "min": [-0.11768, 1.41602, -0.13965],
+  "max": [0.12451, 1.77832, 0.17285]
  },
  "src": "source/assets/blender/common/char_heads.py",
  "tools": {
@@ -108,15 +108,15 @@
   "head_f0_lod1": 2678,
   "head_f1_lod1": 2678,
   "head_f2_lod1": 2678,
-  "hair_m0": 754,
+  "hair_m0": 1508,
   "hair_m1": 760,
-  "hair_m2": 832,
-  "hair_m3": 752,
-  "hair_f0": 1568,
-  "hair_f1": 1994,
-  "hair_f2": 1480,
+  "hair_m2": 1664,
+  "hair_m3": 1504,
+  "hair_f0": 3132,
+  "hair_f1": 3984,
+  "hair_f2": 2948,
   "hair_short_cap": 720,
   "hair_bun": 480,
-  "balaclava": 4586
+  "balaclava": 4592
  }
 }
