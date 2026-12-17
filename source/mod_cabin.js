@@ -234,7 +234,7 @@
  };
  const T3=typeof THREE3!=='undefined'?THREE3:null;// 엔진 3 (THREE3 없으면 CPU 만)
  const PLM=[[5.2,0,-1.8,26,2.2,40,9,.14],[20,0,-24,34,3,40,11,.1],[8,0,-36,22,2,32,8,.12]].map(q=>(q[1]=C.ground(q[0],q[2])+.3,q));// 연기 기둥: 바닥 x · y (땅 위) · z · 높이 / 폭 · 퍼프 수 · 주기 · 불빛 (구멍 옆 불 · 떨어진 날개 · 엔진)
- const R3={ ready: 0,root: null,plane: null,tail: null,world: null,meshes: [],mats: null,tv: null,U: null,pine: null,trees: null,ptree: [] };// 엔진 3 객체 (init 에서 한 번 · 매 프레임 새로 만들지 않음)
+ const R3={ ready: 0,root: null,plane: null,tail: null,world: null,meshes: [],mats: null,tv: null,U: null,pine: null,trees: null,ptree: [],bd: [],kit: null,mg: null,lod: [] };// 엔진 3 객체 (init 에서 한 번 · 매 프레임 새로 만들지 않음)
  C.r3=R3;// 진단 · 시험용 (읽기 전용)
  let h=0,mk=0,gt=0,pg=1,scv=null;
  const UB=new Float32Array(44);
@@ -242,7 +242,7 @@
  const kit3=()=>{ // 재질: 불투명 (옛 fs m 0~20 → TSL · three PBR 빛 + 옛 실내 조명 항) · 유리/투명 (옛 fsT) — 같은 정점 변형 (옛 tf)
   const S3=T3.TSL,{ Fn,If,float,vec2,vec3,vec4,mat4,uniform,uniformArray,attribute,varying,mix,select,max,min,abs,fract,floor,sin,cos,exp,pow,sqrt,length,normalize,dot,step,fwidth,atan,round,texture,reflect,cross,positionWorld,positionGeometry,normalGeometry,normalLocal,cameraPosition,modelWorldMatrix,cameraProjectionMatrix,cameraViewMatrix }=S3;
   const GU=G.U||{},TL=G.tsl||null,UT=GU.time||uniform(0),USD=GU.sunDir||uniform(new T3.Vector3(0,1,0)),USC=GU.sunCol||uniform(new T3.Vector3(1,1,1)),UIN=GU.indoor||uniform(0);
-  const U=R3.U={ s: uniform(new T3.Vector4(0,1,0,0)),t: uniform(new T3.Vector4(0,1e3,-99,0)),h: uniform(new T3.Vector4(...C.K.hole,1.15)),ls: uniform(new T3.Vector3(0,1,0)),sh: uniformArray(new Array(104).fill(0),'float'),k: uniform(new T3.Vector4(1,1,1,1)) };// s 구멍·전원·마스크·추락 · t TV·기어·파단 z · h 구멍 · ls 기체 좌표 해 방향 · sh 창 덮개 104
+  const U=R3.U={ s: uniform(new T3.Vector4(0,1,0,0)),t: uniform(new T3.Vector4(0,1e3,-99,0)),h: uniform(new T3.Vector4(...C.K.hole,1.15)),ls: uniform(new T3.Vector3(0,1,0)),sh: uniformArray(new Array(104).fill(0),'float'),k: uniform(new T3.Vector4(1,1,1,1)),a: uniform(new T3.Vector4(0,0,0,0)),im: uniform(new T3.Matrix4()) };// s 구멍·전원·마스크·추락 · t TV·기어·파단 z · h 구멍 · ls 기체 좌표 해 방향 · sh 창 덮개 104
   const nzd=new Uint8Array(65536),r7=G.rng(7); for (let i=0; i<262144; i++) { const v=r7()*256; if (!(i&3)) nzd[i>>2]=v; }// 옛 core.js noiseTex 와 같은 백색 잡음 (G.rng(7) 의 R 채널, 256² 반복 · 선형)
   const nt=new T3.DataTexture(nzd,256,256,T3.RedFormat,T3.UnsignedByteType); nt.wrapS=nt.wrapT=T3.RepeatWrapping; nt.magFilter=nt.minFilter=T3.LinearFilter; nt.generateMipmaps=false; nt.colorSpace=T3.NoColorSpace; nt.name='cabin.noise'; nt.needsUpdate=true;
   const NT=texture(nt),nz=p=>NT.sample(p).level(0).x;// 옛 nz(p) (uv 그대로)
@@ -274,7 +274,7 @@
   const lN=Fn(()=>{ const l=MI.mul(vec4(pN,1)).xyz.toVar('cbL0'); If(IT.z.equal(4),()=>{ l.subAssign(vec3(0,1,.7).mul(U.t.y)); }); return l; })();// 기체 좌표 (월드 인스턴스는 월드) · 착륙 장치 떨어짐
   const qN=normalize(MI.mul(vec4(normalGeometry,0)).xyz);
   const hide=Fn(()=>{ const f=IT.z,cr=U.s.w.greaterThan(.5),hl=U.s.x.greaterThan(.5);
-   return f.equal(1).and(hl).or(f.equal(2).and(hl.not())).or(f.equal(5).and(cr.not())).or(f.equal(6).and(cr)).or(f.equal(4).and(cr.or(U.t.y.greaterThan(300)))).or(f.equal(3).and(U.s.z.lessThan(.01))); })();// 옛 tf 의 숨김 규칙 (정점을 한 점으로)
+   return f.equal(1).and(hl).or(f.equal(2).and(hl.not())).or(f.equal(5).and(cr.not())).or(f.equal(6).and(cr)).or(f.equal(4).and(cr.or(U.t.y.greaterThan(300)))).or(f.equal(3).and(U.s.z.lessThan(.01))).or(f.equal(7).and(mV.notEqual(5))).or(f.equal(8).and(hl.or(mV.notEqual(5)))).or(f.equal(9).and(hl.not()).and(mV.notEqual(5))); })();// 옛 tf 의 숨김 규칙 (정점을 한 점으로)
   const posN=Fn(()=>{ normalLocal.assign(qN); return select(hide,vec3(0),lN); })();
   const vL=varying(lN,'vCbL'),vQ=varying(qN,'vCbQ'),vO=varying(pN,'vCbO'),vC=varying(select(IT.x.greaterThan(1.5),cA.mul(IT.y.mul(.9).add(.55)),cA),'vCbC'),vM=round(varying(mA,'vCbM'));
   const vDc=varying(skyBase(normalize(vec3(0,.5,.86))).mul(1.6).add(USC.mul(.06)),'vCbDc');// 창으로 드는 하늘빛 (옛 dc)
@@ -284,6 +284,7 @@
    const tear=abs(P.z.sub(U.t.z)).lessThan(nz(vec2(P.x.mul(.07).add(P.y.mul(.05)),.3)).mul(.5).add(.1)),door=fr.not().and(abs(abs(P.z).sub(14.45)).lessThan(.42)).and(abs(P.y.sub(.95)).lessThan(.95)).and(abs(P.x).greaterThan(1));// 꼬리 절단 찢김 · 열린 문
    const lst=m.equal(0).or(m.equal(6)).or(m.equal(8)).or(m.equal(3)).or(m.equal(10)).or(m.equal(20));
    If(sp,()=>{ r.assign(-1); })
+   .ElseIf(U.a.x.greaterThan(.5).and(m.equal(11)).and(P.z.lessThan(12.22)).and(P.z.greaterThan(-12.38)).and(P.x.lessThan(0).or(P.z.lessThan(1.02)).or(P.z.greaterThan(4.22))).or(U.a.y.greaterThan(.5).and(m.equal(14)).and(abs(abs(P.z).sub(13.17)).lessThan(.8))),()=>{ r.assign(-1); })// 자산 선반 · 갤리/화장실이 들어오면 절차 선반 (구멍 옆 두 칸 빼고) · 기념물 버림
    .ElseIf(m.equal(4),()=>{ r.assign(select(abs(c.x.sub(.5)).greaterThan(float(.5).sub(nz(vec2(c.y.mul(.05),c.z)).mul(.2)).sub(nz(vec2(c.y.mul(.11),c.z.add(.3))).mul(.08)).sub(c.y.mul(.08))).or(c.y.greaterThan(nz(vec2(c.x.mul(.04).add(c.z),.5)).mul(.45).add(.55))),float(-1),float(0))); })
    .ElseIf(m.equal(11).and(U.s.x.greaterThan(.5)).and(P.x.greaterThan(0)).and(P.x.lessThan(.44)).and(abs(P.z.sub(2.46)).lessThan(.4)).and(P.y.greaterThan(2.1)),()=>{ r.assign(-1); })
    .ElseIf(fr.not().and(lst.not()),()=>{ r.assign(0); })
@@ -377,6 +378,19 @@
   const NF=Fn(()=>{ const n=S3.normalViewGeometry; return select(dot(n,S3.positionViewDirection).lessThan(0),n.negate(),n); })();// 양면: 법선은 늘 카메라 쪽 (옛 셰이더처럼)
   const op=new T3.MeshStandardNodeMaterial({ roughness: .9,metalness: 0 }); op.name='cabin.op'; op.side=T3.DoubleSide;
   op.positionNode=posN; op.maskNode=cutN.greaterThanEqual(0); op.colorNode=opCol; op.roughnessNode=rough(GL).mul(RK).clamp(.05,1); op.metalnessNode=MT; op.emissiveNode=EM; op.normalNode=NF;
+  R3.am=(mm,pl)=>{ // A4 자산 재질 → 노드 재질 + 옛 실내 조명 항 (기체 좌표: U.im) · pl = 띠 조명/독서등 (전원 깜빡임 따름)
+   const q=new T3.MeshStandardNodeMaterial(); for (const k of ['name','color','map','roughness','metalness','roughnessMap','metalnessMap','normalMap','normalScale','aoMap','aoMapIntensity','emissive','emissiveMap','emissiveIntensity','alphaMap','alphaTest','side','transparent','opacity','depthWrite','vertexColors']) { const v=mm[k]; if (v===undefined||q[k]===undefined) continue; if (v&&(v.isColor||v.isVector2)) q[k].copy(v); else q[k]=v; }
+   q.emissiveNode=Fn(()=>{
+   const P=U.im.mul(vec4(positionWorld,1)).xyz,Q=normalize(U.im.mul(vec4(S3.normalWorld,0)).xyz),ax=abs(P.x),pw=U.s.y,dc=vDc,e=vec3(.03).toVar('cbKe');
+   for (const s of [-1,1]) {
+    const v1=vec2(float(s*.54).sub(P.x),float(2.1).sub(P.y)),d1=length(v1); e.addAssign(vec3(1,.96,.91).mul(pw).mul(max(dot(Q.xy,v1.div(d1)),0).mul(.8).add(.2)).div(d1.add(.3)).mul(.55));
+    const v2=vec2(float(s*1.8).sub(P.x),float(1.1).sub(P.y)),d2=length(v2); e.addAssign(dc.mul(max(dot(Q.xy,v2.div(d2)),0).mul(.85).add(.15)).div(d2.add(.5)).mul(.35));
+   }
+   const hv=U.h.xyz.sub(P),hd=length(hv); e.addAssign(dc.mul(U.s.x).mul(4).mul(max(dot(Q,hv.div(hd)),0).add(.2)).div(hd.mul(hd).add(1)));
+   const sun=USC.mul(max(dot(S3.normalWorld,USD),0)).mul(win(P,ax)).mul(UIN);
+   return S3.materialColor.rgb.mul(e.mul(U.k.x).add(sun.mul(U.k.y))).add(pl?S3.materialEmissive.mul(pw).mul(U.k.z):S3.materialEmissive);
+   })();
+   return q; };
   const gls=new T3.MeshBasicNodeMaterial(); gls.name='cabin.glass'; gls.side=T3.DoubleSide;// 창유리 · 투명 관 · 마스크 백 (곱해 둔 알파)
   gls.blending=T3.CustomBlending; gls.blendEquation=gls.blendEquationAlpha=T3.AddEquation; gls.blendSrc=gls.blendSrcAlpha=T3.OneFactor; gls.blendDst=gls.blendDstAlpha=T3.OneMinusSrcAlphaFactor; gls.premultipliedAlpha=false; gls.transparent=true; gls.depthWrite=false; gls.fog=false; gls.lights=false;
   gls.positionNode=posN; gls.maskNode=cutN.greaterThanEqual(0);
@@ -437,7 +451,7 @@
     const g=new T3.InstancedBufferGeometry(); for (const k in A) g.setAttribute(k,A[k]); g.setIndex(idx); g.instanceCount=L.length;
     const d=new Float32Array(L.length*20); L.forEach((s,i)=>{ for (let j=0; j<20; j++) d[i*20+j]=IN[s+j]; });
     if (bi===B.length-2&&wd) R3.trees={ d,n: L.length,mesh: null };// 나무 (common/pine 이 오면 바꿈)
-    const ib=new T3.InstancedInterleavedBuffer(d,20); for (const [n,o] of [['ia',0],['ib',4],['id',8],['ie',12],['it',16]]) g.setAttribute(n,new T3.InterleavedBufferAttribute(ib,4,o));
+    const ib=new T3.InstancedInterleavedBuffer(d,20); (R3.bd[bi]=R3.bd[bi]||[]).push({ d,ib }); for (const [n,o] of [['ia',0],['ib',4],['id',8],['ie',12],['it',16]]) g.setAttribute(n,new T3.InterleavedBufferAttribute(ib,4,o));
     g.boundingSphere=new T3.Sphere(new T3.Vector3(),1e4);
     for (const md of wd?[2]:[0,1]) {
      const m=new T3.Mesh(g,b.fl==2?M.glass:b.fl==4?M.ground:M.op); m.name='cabin#'+bi+'.'+md; m.userData.md=md; m.userData.fl=b.fl; m.frustumCulled=false; m.matrixAutoUpdate=false;
@@ -478,13 +492,49 @@
   });
   if (made.length) { T.mesh.userData.off=1; R3.pine=made; G.warm(made[0]); }
  };
- const ATX=['fabric','grass','dirt'].flatMap(k=>['common/'+k+'_c','common/'+k+'_orm']),APN='common/pine';
+ const mkKit=g=>{ // skw/airliner_cabin (A4 영웅 키트) → 좌석 열 · 선반 · 산소 마스크 · 창 칸 · 덮개 · 갤리 · 화장실 (A4 배치 규칙) · 바꾼 절차 인스턴스는 flag 7 (좌석 화면만 남김) · 없으면 절차 객실 그대로
+  if (!g||!g.scene||!R3.ready||!R3.am||R3.kit) return;
+  const root=g.scene; root.updateMatrixWorld(true); const cv=new Map(),made=[],bd=R3.bd;
+  const mt=mm=>{ let q=cv.get(mm); if (!q) { q=R3.am(mm,/cove_light|lens/.test(mm.name||'')); cv.set(mm,q); } return q; };
+  const f32=g2=>{ for (const k in g2.attributes) { const a=g2.attributes[k]; if (a.isInterleavedBufferAttribute||!(a.array instanceof Float32Array)) { const n=a.count,z=a.itemSize,d=new Float32Array(n*z),gt=[a.getX,a.getY,a.getZ,a.getW]; for (let i=0; i<n; i++) for (let j=0; j<z; j++) d[i*z+j]=gt[j].call(a,i); g2.setAttribute(k,new T3.BufferAttribute(d,z)); } } return g2; };// 양자화 (정규화 int16) → float32 (변환 뒤 범위 넘침 막기)
+  const geo=n=>{ const nd=root.getObjectByName(n); if (!nd) return null; const F=nd.matrixWorld.clone().invert(),out=[];
+   nd.traverse(o=>{ if (!o.isMesh||!o.geometry||/ife_screen/.test(o.material&&o.material.name||'')) return; const g2=f32(o.geometry.clone()); g2.applyMatrix4(F.clone().multiply(o.matrixWorld)); out.push([g2,mt(o.material)]); });// 좌석 화면은 절차 화면 (뉴스 TV) 을 씀
+   return out.length?out:null; };
+  const mx=(p,yaw)=>new T3.Matrix4().fromArray(M4.trs(p,yaw,0,0,1));
+  const put=(n,L,sub,lo)=>{ const P=geo(n),Q=lo?geo(lo):null; if (!P||!L.length) return 0;
+   const fr=L.filter(m=>m.elements[14]>=TZ),af=L.filter(m=>m.elements[14]<TZ);// 추락: 앞 동체 / 꼬리 (파단 z) 로 나눔 · 평소엔 모두 앞 그룹
+   for (const [gp2,arr,nc] of [[sub?sub[0]:R3.plane,fr,0],[sub?sub[0]:R3.plane,af,1],[sub?sub[1]:R3.tail,af,0]]) { if (!arr.length) continue;
+    const set=Q?{ arr,hi: [],lo: [],key: null }:null;
+    for (const [parts,w] of Q?[[P,'hi'],[Q,'lo']]:[[P,0]]) for (const [gm,mm] of parts) {
+     const m=new T3.InstancedMesh(gm,mm,arr.length); arr.forEach((M,i)=>m.setMatrixAt(i,M)); m.instanceMatrix.needsUpdate=true; m.computeBoundingSphere();
+     if (Q) m.frustumCulled=false; m.castShadow=!mm.transparent; m.receiveShadow=true; m.matrixAutoUpdate=false; m.name='cabin.kit.'+n+(w?'.'+w:''); m.userData.fl=1; if (nc) m.userData.nc=1;
+     gp2.add(m); R3.meshes.push(m); made.push(m); if (set) set[w].push(m);
+    }
+    if (set) R3.lod.push(set);
+   }
+   return 1; };
+  const mark=(bi,f)=>{ const L=[]; for (const r of bd[bi]||[]) { const n=r.d.length/20; for (let i=0; i<n; i++) { const o=i*20,v=f(r.d,o,i); if (v) { if (v!==2) L.push([r.d,o]); r.d[o+18]=7; } } r.ib.needsUpdate=true; } return L; };// f → 1 바꿈 (목록에) · 2 바꿈 (목록 없이)
+  const port=(d,o)=>d[o]>0,near=(d,o)=>port(d,o)&&abs(d[o+14]-C.K.hole[2])<2.4;// 구멍 옆 창 칸 (좌현 z 2.8 ± 2.4) 은 절차 그대로 (구멍 찢김 · 그을음)
+  const cl1=mark(0,(d,o)=>!near(d,o)),cells=cl1.map(([d,o])=>new T3.Matrix4().fromArray(d,o)); mark(1,(d,o)=>near(d,o)?0:2);
+  const sh=cl1.map(([d,o])=>{ const t=(1-d[o+19])*.4; return new T3.Matrix4().fromArray(d,o).multiply(new T3.Matrix4().makeTranslation(-.238*t,.971*t,0)); });// 덮개: 옛 w (0 열림 · 1 닫힘) → 레일 따라 올림
+  const rows=new Map(),hr=new Map(); mark(6,(d,o)=>{ const x=d[o+12],z=d[o+14],r=Math.round((Z1-z)/PZ),k=(x>0?1:-1)+':'+r,M=mx([(x>0?1:-1)*.98,0,z],0); if (x>0&&r>=10&&r<=12) { hr.set(k,M); d[o+18]=x>.9?8:9; return 0; } rows.set(k,M); return 2; });// 구멍 옆 좌현 10~12 열: 구멍 전엔 자산 좌석 · 구멍 뒤엔 절차 C 좌석만 (A·B 는 빨려 나감 · flag 8/9)
+  const mk2=mark(7,()=>1).map(([d,o])=>new T3.Matrix4().makeTranslation(d[o+12],d[o+13],d[o+14])); mark(8,()=>2);
+  const mg=R3.mg=[0,1].map(i=>{ const q=new T3.Group(); q.name='cabin.mask'+(i?'.t':''); q.matrixAutoUpdate=false; (i?R3.tail:R3.plane).add(q); return q; });
+  const bins=[]; for (let k=0; k<15; k++) { const z=Z1+.22-.4-1.6*k; bins.push(mx([0,0,z],PI)); if (k!==5&&k!==6) bins.push(mx([0,0,z],0)); }// 좌현 5·6 칸 (구멍 천장판) 은 절차 선반
+  let ok=0;
+  ok+=put('window_bezel',cells); ok+=put('window_shade',sh); ok+=put('seat_row',[...rows.values()],0,'seat_row_lod1'); const h0=made.length; put('seat_row',[...hr.values()]); for (let i=h0; i<made.length; i++) made[i].userData.hl=1; ok+=put('oxygen_mask',mk2,mg);
+  const bk=put('bin',bins),mn=put('galley',[mx([0,0,13.17],0),mx([0,0,-13.17],PI)])+put('lav',[mx([0,0,13.17],0),mx([0,0,-13.17],PI)]);
+  R3.U.a.value.set(bk?1:0,mn?1:0,0,0); R3.kit=made;
+  for (const q of new Set(made.map(m=>m.material))) { const o=made.find(m=>m.material===q); o&&G.warm(o); }
+ };
+ const ATX=['fabric','grass','dirt'].flatMap(k=>['common/'+k+'_c','common/'+k+'_orm']),APN='common/pine',AKT='skw/airliner_cabin';
  const load3=()=>{ // 공용 자산 (있을 때만): 타일 텍스처 → 자리 텍스처 교체 · 소나무
   if (!G.assets||!G.assets.has||!G.assets.load) return;
-  const tx=ATX.filter(n=>G.assets.has(n)),pn=G.assets.has(APN)?[APN]:[];
-  if (tx.length+pn.length) G.assets.load(tx.concat(pn)).then(r=>{
+  const tx=ATX.filter(n=>G.assets.has(n)),pn=G.assets.has(APN)?[APN]:[],ak=G.assets.has(AKT)?[AKT]:[];
+  if (tx.length+pn.length+ak.length) G.assets.load(tx.concat(pn,ak)).then(r=>{
    tx.forEach((n,i)=>{ const t=r[i],k=n.slice(7).replace(/_c$/,''); if (t&&t.isTexture&&R3.tx&&R3.tx[k]) R3.tx[k].value=t; });
    if (pn.length) try { mkPine(r[tx.length]); } catch (e) { G.err('[3D] cabin pine '+(e.stack||e)); }
+   if (ak.length) try { mkKit(r[tx.length+pn.length]); } catch (e) { G.err('[3D] cabin kit '+(e.stack||e)); }
   });
  };
  const TRm=T3?new T3.Matrix4().fromArray(TR):null;
@@ -492,7 +542,13 @@
   if (!R3.ready) return;
   const on=!!C.on,cr=!!S.crash; R3.root.visible=on; if (!on) return;
   R3.plane.matrix.fromArray(C.M); R3.tail.matrix.fromArray(C.M).multiply(TRm); R3.plane.matrixWorldNeedsUpdate=R3.tail.matrixWorldNeedsUpdate=true; R3.tail.visible=cr;
-  for (const m of R3.meshes) m.visible=!m.userData.off&&(m.userData.fl<4||cr);
+  for (const m of R3.meshes) m.visible=!m.userData.off&&(m.userData.fl<4||cr)&&!(cr&&m.userData.nc)&&!(m.userData.hl&&UB[32]>.5);
+  R3.U.im.value.fromArray(IM);
+  if (R3.mg) { const y=(1-UB[34])*.8,v=UB[34]>=.01; for (const q of R3.mg) { q.matrix.makeTranslation(0,y,0); q.matrixWorldNeedsUpdate=true; q.visible=v; } }// 산소 마스크: 내려옴 (옛 tf 와 같은 +Y .8 · 0 이면 숨김)
+  if (R3.lod.length&&G.cam) { const c=G.cam.pos,cz=IM[2]*c[0]+IM[6]*c[1]+IM[10]*c[2]+IM[14],key=Math.round(cz*2);// 좌석 LOD: 카메라 (기체 z) 6 m 안 = 원본 · 밖 = lod1 (열 단위 · 반 m 넘을 때만 다시 씀)
+   for (const st of R3.lod) { if (st.key===key) continue; st.key=key; let a=0,b=0;
+    for (const M of st.arr) { const near=abs(M.elements[14]-cz)<6; for (const m of near?st.hi:st.lo) m.setMatrixAt(near?a:b,M); near?a++:b++; }
+    for (const m of st.hi) { m.count=a; m.instanceMatrix.needsUpdate=true; } for (const m of st.lo) { m.count=b; m.instanceMatrix.needsUpdate=true; } } }
   const U=R3.U; U.s.value.fromArray(UB,32); U.t.value.fromArray(UB,36); U.h.value.fromArray(UB,40);
   const d=G.U&&G.U.sunDir?G.U.sunDir.value:null; if (d) U.ls.value.set(IM[0]*d.x+IM[4]*d.y+IM[8]*d.z,IM[1]*d.x+IM[5]*d.y+IM[9]*d.z,IM[2]*d.x+IM[6]*d.y+IM[10]*d.z).normalize();
  };
