@@ -114,7 +114,7 @@
     const DOWN = { // 누를 때
       fire() { firing = 1; key('ShiftLeft', 0); mev('mousedown', { button: 0, buttons: 1 }); },
       stab() { mev('mousedown', { button: 0, buttons: 1 }); mev('mouseup', { button: 0 }); },
-      aim() { setAim(!tog.aim); }, crouch() { setCrouch(!tog.crouch); },
+      aim() { setAim(!tog.aim); }, crouch() { if (held.ShiftLeft && !tog.crouch && (C.set === 'fps' || C.set === 'tk') && !(G.arms && G.arms.bound && G.arms.view.nosprint)) tap('KeyC'); else setCrouch(!tog.crouch); }, // G1: 조이스틱을 끝까지 밀어 달리는 중 = 슬라이딩 (C 를 잠깐 — 끝나면 계속 달림) · 아니면 앉기 켜고 끄기
       reload() { tap('KeyR'); }, use() { tap('KeyE'); }, act() { tap('KeyE'); }, grab() { tap('KeyE'); }, plate() { tap('KeyF'); }, scope() { tap('KeyT'); }, toss() { tap('KeyQ'); },
       mode() { tap('KeyB'); },
       jump() { G.foot && tap('Space'); }, // 지금 걸어서 조작 중일 때만 (아니면 Space 가 빨리 감기 · 건너뛰기가 됨 — 스토리 4)
