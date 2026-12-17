@@ -45,7 +45,8 @@
   const e = g && g.empties && g.empties[k]; if (!e && !dp) return null;
   const n = g && g.nodes && g.nodes.get && g.nodes.get(k), x = n && n.userData || {}, q = new T3.Quaternion();
   if (e && e.q) q.fromArray(e.q); else if (dd) q.setFromUnitVectors(new T3.Vector3(0, 0, 1), new T3.Vector3().fromArray(dd).normalize());
-  return { p: e ? e.p.slice() : dp, q, c: CN.indexOf(x.case), v: +x.v || dv || 0, spin: +x.spin || ds || 0, rate: +x.rate || 0 };
+  const d = new T3.Vector3(0, 0, 1).applyQuaternion(q);
+  return { p: e ? e.p.slice() : dp, q, d: [d.x, d.y, d.z], c: CN.indexOf(x.case), v: +x.v || dv || 0, spin: +x.spin || ds || 0, rate: +x.rate || 0 };
  };
  const xext = (md, fold, sg) => { // x extents of the rest pose (lod0 · stock folded when fold) in the gun frame → [x0, x1] incl. 0 (mod_people GX rule)
   const bb = new T3.Box3(), v = new T3.Vector3(), M = new T3.Matrix4(), D = new T3.Matrix4(); let x0 = 0, x1 = 0;
@@ -228,20 +229,25 @@
   }
  };
  const gnd = (x, y, z, f) => { const A = G.arms && G.arms.A; if (A && A.ground) { try { const g = A.ground(x, z, y); if (Number.isFinite(g) && g <= y + .05 && g > y - 8) return g; } catch (e) { } } return f; }; // floor under a point (mod_arms adapter) else the fallback
- const spawn = (ty, M, e, v, sp, ivx, ivy, ivz, gy, life, fp) => { // one casing from socket e of a gun drawn with matrix M (gun → world)
-  if (!CM[ty] || cCap <= 0) return 0;
-  C1.fromArray(e.p).applyMatrix4(M); const cp = G.cam && G.cam.pos;
-  if (!fp && !CO.npc) return 0;
-  if (!fp && cp && (C1.x - cp[0]) ** 2 + (C1.y - cp[1]) ** 2 + (C1.z - cp[2]) ** 2 > cR * cR) return 0;
+ const spawn = (ty, M, e, v, sp, ivx, ivy, ivz, gy, life, fp) => { // one casing from socket e of a gun drawn with matrix M (gun → world) · fp 1 viewmodel · 0 person · 2 door gun · plain-number math (no math-object stores)
+  if (!CM[ty] || cCap <= 0 || !fp && !CO.npc) return 0;
+  const m = M.elements, p = e.p, cp = G.cam && G.cam.pos, x = m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12], y = m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13], z = m[2] * p[0] + m[6] * p[1] + m[10] * p[2] + m[14];
+  if (fp !== 1 && cp && (x - cp[0]) ** 2 + (y - cp[1]) ** 2 + (z - cp[2]) ** 2 > cR * cR) return 0;
   let k = -1, oa = -1e9, old = 0; for (let i = 0; i < cCap; i++) { if (CTy[i] < 0) { k = i; break; } const r = CAg[i] - CL[i]; if (r > oa) { oa = r; old = i; } } if (k < 0) k = old; // free slot, else the one nearest its end
-  M.decompose(C2, CQa, C4); C3.set(0, 0, 1).applyQuaternion(e.q).applyQuaternion(CQa); // ejection direction (socket +Z) in world
-  const h1 = hsh(), s = v * (.85 + .3 * h1), o = k * 3; C3.x += (hsh() - .5) * .3; C3.y += (hsh() - .5) * .3; C3.z += (hsh() - .5) * .3; C3.normalize();
-  CP[o] = C1.x; CP[o + 1] = C1.y; CP[o + 2] = C1.z; CVL[o] = C3.x * s + ivx; CVL[o + 1] = C3.y * s + ivy; CVL[o + 2] = C3.z * s + ivz;
-  CQ[k * 4] = CQa.x; CQ[k * 4 + 1] = CQa.y; CQ[k * 4 + 2] = CQa.z; CQ[k * 4 + 3] = CQa.w; // case ∥ bore, mouth forward
-  C2.set(0, 0, 1).applyQuaternion(CQa); C4.crossVectors(C3, C2); if (C4.lengthSq() < 1e-6) C4.set(1, 0, 0); C4.normalize().multiplyScalar(sp * (.75 + .5 * hsh())).addScaledVector(C2, (hsh() - .5) * 40); // end over end about dir × bore + a little twist
-  CW[o] = C4.x; CW[o + 1] = C4.y; CW[o + 2] = C4.z;
-  if (gy !== gy) gy = gnd(C1.x + CVL[o] * .35, C1.y, C1.z + CVL[o + 2] * .35, fp ? C1.y - 1.35 : -1e9); // fp: the floor where it will land (one lookup per casing)
-  CAg[k] = 0; CL[k] = life; CG[k] = gy; CTy[k] = ty; CB[k] = 0; CR[k] = 0; CS.spawned++; if (fp) CS.fp++; return 1;
+  const sx = 1 / (Math.sqrt(m[0] * m[0] + m[1] * m[1] + m[2] * m[2]) || 1), sy = 1 / (Math.sqrt(m[4] * m[4] + m[5] * m[5] + m[6] * m[6]) || 1), sz = 1 / (Math.sqrt(m[8] * m[8] + m[9] * m[9] + m[10] * m[10]) || 1); // gun rotation R = M's 3×3 without scale
+  const r00 = m[0] * sx, r10 = m[1] * sx, r20 = m[2] * sx, r01 = m[4] * sy, r11 = m[5] * sy, r21 = m[6] * sy, r02 = m[8] * sz, r12 = m[9] * sz, r22 = m[10] * sz, d = e.d; // e.d = socket +Z in the gun frame
+  let dx = r00 * d[0] + r01 * d[1] + r02 * d[2] + (hsh() - .5) * .3, dy = r10 * d[0] + r11 * d[1] + r12 * d[2] + (hsh() - .5) * .3, dz = r20 * d[0] + r21 * d[1] + r22 * d[2] + (hsh() - .5) * .3; const dl = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1; dx /= dl; dy /= dl; dz /= dl; // ejection direction in world + spread
+  const s = v * (.85 + .3 * hsh()), o = k * 3, q = k * 4;
+  CP[o] = x; CP[o + 1] = y; CP[o + 2] = z; CVL[o] = dx * s + ivx; CVL[o + 1] = dy * s + ivy; CVL[o + 2] = dz * s + ivz;
+  const tr = r00 + r11 + r22; // case ∥ bore, mouth forward: quaternion of R (three's setFromRotationMatrix)
+  if (tr > 0) { const w = .5 / Math.sqrt(tr + 1); CQ[q + 3] = .25 / w; CQ[q] = (r21 - r12) * w; CQ[q + 1] = (r02 - r20) * w; CQ[q + 2] = (r10 - r01) * w; }
+  else if (r00 > r11 && r00 > r22) { const w = 2 * Math.sqrt(1 + r00 - r11 - r22); CQ[q + 3] = (r21 - r12) / w; CQ[q] = .25 * w; CQ[q + 1] = (r01 + r10) / w; CQ[q + 2] = (r02 + r20) / w; }
+  else if (r11 > r22) { const w = 2 * Math.sqrt(1 + r11 - r00 - r22); CQ[q + 3] = (r02 - r20) / w; CQ[q] = (r01 + r10) / w; CQ[q + 1] = .25 * w; CQ[q + 2] = (r12 + r21) / w; }
+  else { const w = 2 * Math.sqrt(1 + r22 - r00 - r11); CQ[q + 3] = (r10 - r01) / w; CQ[q] = (r02 + r20) / w; CQ[q + 1] = (r12 + r21) / w; CQ[q + 2] = .25 * w; }
+  let ax = dy * r22 - dz * r12, ay = dz * r02 - dx * r22, az = dx * r12 - dy * r02; const al = Math.sqrt(ax * ax + ay * ay + az * az); if (al < 1e-3) { ax = 1; ay = az = 0; } else { ax /= al; ay /= al; az /= al; } // end over end about dir × bore
+  const w = sp * (.75 + .5 * hsh()), tw = (hsh() - .5) * 40; CW[o] = ax * w + r02 * tw; CW[o + 1] = ay * w + r12 * tw; CW[o + 2] = az * w + r22 * tw; // + a little twist about the bore
+  if (gy !== gy) gy = gnd(x + CVL[o] * .35, y, z + CVL[o + 2] * .35, fp === 1 ? y - 1.35 : -1e9); // fp: the floor where it will land (one lookup per casing)
+  CAg[k] = 0; CL[k] = life; CG[k] = gy; CTy[k] = ty; CB[k] = 0; CR[k] = 0; CS.spawned++; if (fp === 1) CS.fp++; return 1;
  };
  const ejectGun = (md, id, M, n, ivx, ivy, ivz, gy, fp) => { const e = md.ej, d = CAS[id]; if (!e || !d && e.c < 0) return; for (let i = 0; i < n; i++) spawn(e.c >= 0 ? e.c : d[0], M, e, (e.v || d[1]) * (fp ? FPV : 1), e.spin || d[2], ivx, ivy, ivz, gy, 8, fp); }; // FPV: viewmodel ejection speed × (the viewmodel sits closer than a real gun: the case stays in view a few frames, like the real thing at arm's length)
  const csim = dt => { // ballistic flight · bounce (sound) · settle lying down · roll out · fade
@@ -293,7 +299,7 @@
   for (let i = 0; i < DG.length; i++) {
    const d = DG[i]; if (t - d.t > .15) continue; d.acc += dt * DOOR.rate; let n = 0;
    if (d.acc >= 1) { C3.set(d.dx, d.dy, d.dz); C1.set(C3.z, 0, -C3.x); if (C1.lengthSq() < 1e-6) C1.set(1, 0, 0); C1.normalize(); C2.crossVectors(C3, C1); CMx.makeBasis(C1, C2, C3).setPosition(d.x - C3.x * .74, d.y - C3.y * .74, d.z - C3.z * .74); }
-   while (d.acc >= 1 && n < 3) { d.acc -= 1; n++; CS.door += spawn(3, CMx, em, em.v || 3, em.spin || 40, d.vx, d.vy - 2, d.vz, -1e9, DOOR.life, 0); if (CM[4]) spawn(4, CMx, el, el.v || 2, el.spin || 30, d.vx, d.vy - 2, d.vz, -1e9, DOOR.life, 0); }
+   while (d.acc >= 1 && n < 3) { d.acc -= 1; n++; CS.door += spawn(3, CMx, em, em.v || 3, em.spin || 40, d.vx, d.vy - 2, d.vz, -1e9, DOOR.life, 2); if (CM[4]) CS.door += spawn(4, CMx, el, el.v || 2, el.spin || 30, d.vx, d.vy - 2, d.vz, -1e9, DOOR.life, 2); }
    if (d.acc > 1) d.acc = 1;
   }
  };
