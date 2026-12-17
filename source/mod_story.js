@@ -478,10 +478,9 @@
    }
     const k=S.sh*.022;C.place(pos,yaw,pitch + k*sin(t*29),roll + k*sin(t*23 + 1));
  }
-  const E=[0,0,0],T=[0,0,0];let dofW=-1;
+  const E=[0,0,0],T=[0,0,0];
   function camera(dt){
     const c=G.cam,t=G.time,sh=S.sh;
-    if(G.post&&G.post.dof){const d=S.cm==='title'?1:0;if(d!==dofW){dofW=d;G.post.dof(!!d,64);}}// 엔진 3: 처음 화면 = 배경 흐림 (t ≥ 6 · 궤도 반경 64 m 의 여객기에 초점) · 바뀔 때만
     if(S.cm==='fps') return;
     if(S.cm==='title'||S.cm==='ext'){
       S.et+=dt;const m=S.cm==='title'?'title':S.ex,ctr=C.w([0,1,2]);
