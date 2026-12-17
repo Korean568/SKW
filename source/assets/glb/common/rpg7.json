@@ -3,10 +3,10 @@
  "games": [
   "skw"
  ],
- "sha256": "9db1792a5c7ef5b05de8820b73ab36435aa43e27ef9cbf584e4a6273230ddfed",
- "bytes": 324156,
- "tris": 15562,
- "tris_lod1": 1259,
+ "sha256": "b4af9ecbbbda94f454f635f49800c7e6f0d03f378dfc457d992efc224e8ad310",
+ "bytes": 335400,
+ "tris": 16114,
+ "tris_lod1": 1256,
  "zero_tris_dropped": 20,
  "maps": 1024,
  "res": 1024,
@@ -25,11 +25,15 @@
   "pt_rkt": [0, 0.085, 0.21]
  },
  "pivots": {
+  "hammer": [0, 0.05, -0.035],
   "rocket": [0, 0.085, 0.21],
+  "safety": [0, 0.045, -0.012],
   "trigger": [0, 0.022, 0.03]
  },
  "nodes": [
   "body",
+  "hammer",
+  "hammer_mesh",
   "pt_butt",
   "pt_eye_front",
   "pt_eye_rear",
@@ -42,6 +46,8 @@
   "rpg7",
   "rpg7_lod0",
   "rpg7_lod1",
+  "safety",
+  "safety_mesh",
   "trigger",
   "trigger_mesh"
  ],
