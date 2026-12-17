@@ -4,9 +4,9 @@
   "tkw",
   "skw"
  ],
- "sha256": "cc8812a78264e6526a6cd8218087077017bbb2b4f065b1c08024fe86e3057e36",
- "bytes": 495500,
- "tris": 7054,
+ "sha256": "f9c5499ef9d2893d5f42b98165ed544a2a428181acdb673283ebf6dcac0fe958",
+ "bytes": 525736,
+ "tris": 7972,
  "tris_lod1": 728,
  "maps": 512,
  "res": 512,
@@ -37,8 +37,8 @@
   "pine_b_lod1_mesh"
  ],
  "bbox": {
-  "min": [-4.284, -0.14471, -3.86313],
-  "max": [4.284, 9.37288, 3.71031]
+  "min": [-4.284, -0.14471, -3.71031],
+  "max": [4.284, 9.08034, 3.71031]
  },
  "src": "source/assets/blender/common/pine.py",
  "tools": {

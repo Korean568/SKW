@@ -100,7 +100,7 @@ def build():
     bx(g, 'lampb', -.45, HH - .1, -.12, .45, HH - .04, .12, 'galv', bevel=.006)
     bx(g, 'lampt', -.42, HH - .105, -.09, .42, HH - .1, .09, 'lamp_tube', bevel=0)
     t1, a1 = A.text_img('hut_sign', ['초 소'], px=56, stencil=False)
-    A.decal(g, 'sign_wht', t1, (-HX - .2, 2.45, 0), (0, 0, 1), (0, 1, 0), .6, .6 / a1, col=(.05, .05, .05), depth=.04, wear=.4)
+    A.decal(g, 'sign_wht', t1, (-HX - .2, 2.56, 0), (0, 0, 1), (0, 1, 0), .5, .5 / a1, col=(.05, .05, .05), depth=.04, wear=.4)
     t2, a2 = A.text_img('stop', ['정지', 'STOP'], px=48, stencil=False)
     A.decal(g, 'sign_red', t2, (-2.45, 2.15, -1.885), (-1, 0, 0), (0, 1, 0), .42, .42 / a2, col=(.8, .78, .72), depth=.02, wear=.3)
     g.anchor('lamp', (0, 2.5, 0)); g.anchor('guard', (-2.4, 0, -.6))

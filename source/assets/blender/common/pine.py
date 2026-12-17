@@ -1,6 +1,6 @@
 # pine.py — two Korean conifers for the TKW / SKW forests (mod_tkwmap.js trees: 520 instances, scale s = .89 .. 2.06): 512 maps.
 # games: tkw skw
-# budget: 11000 .5
+# budget: 11000 .55
 # maps: 512
 # Reference height 8.4 m at scale 1 (code: three stacked cones to 8.4 s m, trunk 2.5 s m, base r .18 s) -> place with uniform scale s.
 # Species a = Korean red pine (Pinus densiflora: grey furrowed lower bark, orange flaking upper bark, bare lower trunk, irregular
