@@ -103,7 +103,7 @@ def build():
         kp.append(C.cap_part((sx * .09, .5, kz - .004), (.047, .064, .017), (0, .05, 1), M['pads'], P, W, 'kneepad'))
     out = dict(body=body, kneepads=C.finish_parts(kp))
     hx = TX[(TX[:, 0] < 0) & (np.abs(TX[:, 1] - .76) < .02)][:, 0].min()  # drop-leg holster on the outside of the right thigh
-    out['holster'] = C.rbox((hx - .018, .76, .01), (.02, .075, .048), M['web'], P, W, 'holster')
+    out['holster'] = C.rbox((hx - .018, .76, .01), (.02, .075, .048), M['web'], P, W, 'holster', bone=14)  # rigid on the right thigh (nearest-vertex weights caught the hanging hand)
     return out
 
 

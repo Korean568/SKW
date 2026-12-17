@@ -98,13 +98,13 @@ def build(recipes=None, female=False, boot_top=.3, pouches=True, skirt=False, ep
         parts.append(C.rbox((0, 1.045, bz + .003), (.03, .026, .005), M['brass'], P, W, 'buckle'))
     for sx in ((1, -1) if pouches else ()):
         pz = SX[sel & (np.abs(SX[:, 0] - sx * .1) < .02)][:, 2].max() + .004
-        parts.append(C.rbox((sx * .1, 1.02, pz + .02), (.042, .05, .022), M['pouch'], P, W, 'pouch'))
+        parts.append(C.rbox((sx * .1, 1.02, pz + .02), (.042, .05, .022), M['pouch'], P, W, 'pouch', bone=0))
     if skirt:
         parts.append(sk)
     body = C.finish_parts(parts)
     out = dict(body_f=body) if female and not skirt else dict(body=body)
     hx = SX[sel & (SX[:, 0] < 0)][:, 0].min()
-    out['holster'] = C.rbox((hx - .012, 1.0, .02), (.02, .065, .042), M['belt'], P, W, 'holster')
+    out['holster'] = C.rbox((hx - .012, 1.0, .02), (.02, .065, .042), M['belt'], P, W, 'holster', bone=0)  # rigid on the pelvis
     if epaulets:  # shoulder boards (pm bit 8 with the holster): gold-edged boards along the shoulder seam
         ep = []
         for sx in (1, -1):
