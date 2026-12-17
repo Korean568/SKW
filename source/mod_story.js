@@ -47,7 +47,7 @@
   const sit=(k,r,c,seed,pose='sit')=>PP.add(k,{p:seatP(r,c).slice(),yaw:0,pose,M:C.M,seed});
   const later=(s,f)=>wait.push([S.t + s,f]);
   const fpsOK=()=>G.fps&&typeof G.fps.start==='function';
-  const L=(p,rgb,I,r)=>G.addLight(p,rgb,I*4,r,2*Math.max(G.dt,1e-3));// 한 프레임 유지 점광 (수명 감쇠 보정 ×4)
+  const LK=typeof THREE3!=='undefined'?.2:1,L=(p,rgb,I,r)=>G.addLight(p,rgb,I*4*LK,r,2*Math.max(G.dt,1e-3));// 한 프레임 유지 점광 (수명 감쇠 보정 ×4) · 엔진 3: 물리 감쇠 (1/d², K_LIGHT) 는 가까이서 옛 (1−d/r)² 보다 훨씬 밝음 → ×.2
   function walk(P,pts,sp,done){P.wp=pts;P.sp=sp;P.done=done;P.pose=sp>2?'run':'walk';P.vis=true;}
 
   /* ── 뉴스 화면 (512×288 캔버스 → 좌석 모니터) ── */
