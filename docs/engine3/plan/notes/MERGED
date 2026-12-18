@@ -50,3 +50,6 @@ M3-20 fcc5402 e3/P10c polish 2026-12-18T01:47:47Z
 M3-21 9cec86d e3/V2 verification fixes (story5 endings tests, i18n load3/host line, touch logo css, arms_story ADS, voice backend drain, campaign aim/NODE_PATH) — gates PASS
 12-18 05:26 M3-22 e3/P19 merged (touch caps, pause DOF) d24ddbe; credits wording 86a1033. RELEASE prepared in wt/relmain rel/main d7d2851 = origin/main + e3/int 86a1033 + SKW 2.00 (3.0.0) + TKW 1.11 (1.1.1) builds; smoke OK; NOT pushed — waiting v3 re-verify
 12-18 05:58 RELEASED main d7d2851: SKW 2.00 (3.0.0) + TKW 1.11 (1.1.1)
+12-18 09:00 LEAD: owner '1편도 1.6m로, 4, 5편 달리기 1편과 똑같게, 장전 모션 제작' + kept new faces → G3 (slide 1.6 m all + s4/s5 sprint = s1) wt/G3, G4 (fp reload motion) wt/G4 launched
+12-18 09:13 M3-23 0c62710 e3/G3 slide 1.6 m all + s4/s5 sprint 5.6 — gates PASS (s3 resume escort/hall hp flake pre-existing)
+12-18 09:24 LEAD: owner '얼굴 더 리얼하게 해' → F1 (faces) wt/F1 launched
