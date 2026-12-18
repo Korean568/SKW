@@ -4,10 +4,10 @@
   "tkw",
   "skw"
  ],
- "sha256": "1b602b518e844bf30fcae95781664cddfc073f2ee770f0b3201d3be2eec0e654",
- "bytes": 393212,
- "tris": 25956,
- "tris_lod1": 8248,
+ "sha256": "0172ab451c037f86c25964eb5c8c32269dd200b9891f2845c33c2c1b7e23de1b",
+ "bytes": 405400,
+ "tris": 25958,
+ "tris_lod1": 8244,
  "maps": 1024,
  "res": 1024,
  "budget": {
@@ -76,11 +76,11 @@
   "char": 1
  },
  "node_tris": {
-  "body": 12498,
+  "body": 12499,
   "holster": 320,
   "epaulets": 640,
-  "body_lod1": 4124,
-  "body_v2": 12498,
-  "body_v2_lod1": 4124
+  "body_lod1": 4122,
+  "body_v2": 12499,
+  "body_v2_lod1": 4122
  }
 }

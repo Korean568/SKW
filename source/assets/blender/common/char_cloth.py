@@ -33,7 +33,7 @@ def setup(recipes, spec):
 
 
 # ───────────────────────── fold library (θ in degrees: limbs 0 front, +90 medial, ±180 back; torso 0 front centre, 90 side, 180 back centre) ─────────────────────────
-AK, WK = 1.7, 1.3  # global fold depth / width scale (tuned on the renders: depth ~5–10 mm, width 1–1.5 cm read at 2 m)
+AK, WK = 2.0, 1.3  # global fold depth / width scale (tuned on the renders: depth ~5–10 mm, width 1–1.5 cm read at 2 m)
 
 
 def F(pts, w, A, geo=.4, crease=False):
@@ -268,7 +268,7 @@ def eval_set(th, y, R, folds):
             e = np.sin(np.pi * np.clip(tb, 0, 1)) ** .6
             we = w * (.35 + .65 * e)
         u = best / we
-        h = f['A'] * e * (-np.exp(-4 * u * u) if f.get('crease') else np.exp(-2.2 * u * u))
+        h = f['A'] * e * (-np.exp(-4 * u * u) if f.get('crease') else np.exp(-2.2 * u * u) - .45 * np.exp(-9 * (u - 1.15) ** 2))  # rounded crest, sharper valleys either side
         H[idx] += h; Hg[idx] += f['geo'] * h
     return H, Hg
 
@@ -371,6 +371,11 @@ def geo(parts):
                     sel = Lw[:, k] > .9
                     if sel.sum() > 20:
                         cy = float(q.V[sel, 1].min()); g['cuff'] = cy; g['hems'].append((cy, 1))
+            if g['type'] == 'legs':  # crotch front: the shell still traced the anatomy (a bulge) → let the cloth bridge it
+                V = q.V
+                reg = (np.abs(V[:, 0]) < .065) & (V[:, 1] > .74) & (V[:, 1] < .93) & (V[:, 2] > .0)
+                if reg.sum() > 10:
+                    q = C.Part(C.laplace(V, q.F, movable=reg, it=25, lam=.6, mu=-.4), q.F, q.W, q.mat, q.name)
             _, Hg = field(nm, q.V, q.W)
             N = C.vnormals(q.V, q.F)
             q = C.Part(q.V + N * (Hg * SPEC[nm].get('geo', 1.0))[:, None], q.F, q.W, q.mat, q.name)

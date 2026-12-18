@@ -1683,12 +1683,13 @@ def run_body(name, build, recipes, lod0=16000, res=None, nodes_extra=(), variant
             if n not in objs:
                 continue
             nv = n.replace('body', 'body_v%d' % vr) if n.startswith('body') else 'arms_fp_v%d' % vr
-            o2 = dup(objs[n], nv)
+            o2 = objs[n].copy(); o2.name = nv  # C1: linked duplicate (shares the mesh → the exporter splits it identically → gltf-transform dedups every accessor), materials on the object
+            bpy.context.scene.collection.objects.link(o2)
             for slot in o2.material_slots:
                 m0 = slot.material
                 mn = m0.name + '_v%d' % vr
                 mv = bpy.data.materials.get(mn) or final_material(mn, dict(base=vi['base'], orm=imgs['orm'], normal=imgs['normal']))
-                slot.material = mv
+                slot.link = 'OBJECT'; slot.material = mv
             objs[nv] = o2
     for ob in objs.values():
         ob.parent = ar
