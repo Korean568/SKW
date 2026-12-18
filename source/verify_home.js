@@ -433,7 +433,7 @@ const TXT = `const txt=r=>{let s='';const w=document.createTreeWalker(r,5,{accep
       'cp: a stored checkpoint for the saved story → cpGet {beat, d} and 이어하기 line + \' · 체크포인트\' (another story number → null) · junk (bad JSON, v≠1, other story, empty / 41-char / non-string beat, array / string d) is dropped and removed from storage: ' + JSON.stringify({ boot: r.boot, bad: J }));
     const h = r.hook, c = r.camp;
     say(h.w === false && h.ls === null && h.mem && h.mem.beat === 'esc1' && h.mem.camp === false && h.get === null && h.bad.every(x => x === false)
-      && c.cpx === '· 체크포인트' && c.camp === 3 && c.s3 && c.save === 3 && c.w === true && c.ls && c.ls.v === 1 && c.ls.n === 3 && c.ls.beat === 'esc1' && c.ls.d.k === 5 && c.ls.d.kit && c.ls.d.kit.v === 1 && c.get.beat === 'esc1'
+      && c.cpx === '· 체크포인트' && c.camp === 3 && c.s3 && c.save === 3 && c.w === true && c.ls && c.ls.v === 1 && c.ls.n === 3 && c.ls.beat === 'esc1' && c.ls.d.k === 5 && c.ls.d.kit && c.ls.d.kit.v === 2 && c.get.beat === 'esc1'
       && c.w4 === false && c.ls4 === 3 && c.t0 && c.t1 && !c.t2,
       'cp: a test-hook run keeps checkpoints in memory only (storage untouched, bad n / beat refused) · 이어하기 = campaign run (camp 3) → cp() writes {v:1,n,beat,d} with the G.arms snapshot · another story number is refused · toast ≈1.6 s: ' + JSON.stringify({ hook: h, camp: { ...c, ls: c.ls && { n: c.ls.n, beat: c.ls.beat, k: c.ls.d.k } } }));
     const d = r.card, n = r.nw;
