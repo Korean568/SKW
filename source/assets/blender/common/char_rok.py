@@ -46,16 +46,15 @@ def build():
     y = c[:, 1]
     foot = (y < .115) & ~R['arm'] & ~R['hand']
     shirt = ~R['neckhole'] & ~R['hand'] & ~foot & (y > .93) & ~(R['leg'] & (y < .98))
-    trous = ~R['head'] & ~foot & (y < 1.04) & R['leg']
+    trous = ~R['head'] & ~foot & (y < 1.04) & R['leg'] & (y > .213)  # C1: bloused hem hangs over the boot shaft top (.235)
     ss = C.smoothstep
     arm = lambda Wv: Wv[:, [5, 6, 7, 8, 9, 10]].sum(1)
     # combat shirt ≈ size L on a 1.75 m / 70 kg man: 2–3 cm ease on the torso, 1.5–2 cm on the sleeves, bloused above the belt
     sh_off = lambda X, Wv: (.012 + .003 * ss(1.1, 1.35, X[:, 1]) + .01 * C.gauss(X[:, 1], 1.06, .035)) * (1 - arm(Wv)) + (.009 + .003 * C.gauss(X[:, 1], 1.13, .05) - .006 * ss(.99, .93, X[:, 1])) * arm(Wv)
     sh_min = lambda X, Wv: (.008 + .002 * ss(1.05, 1.3, X[:, 1]) + .006 * C.gauss(X[:, 1], 1.065, .03)) * (1 - arm(Wv)) + (.006 + .002 * C.gauss(X[:, 1], 1.13, .05) - .004 * ss(.99, .93, X[:, 1])) * arm(Wv)  # tension smoothing settles on these
     # cargo trousers: roomy seat and thighs, tapered knee, bloused over the boot tops (y .17–.27)
-    tk = lambda X, o: o * (1 - ss(.28, .243, X[:, 1])) + .004 * ss(.28, .243, X[:, 1])  # C1: bloused above the boot top (.235), diving into the shaft just above its rim
-    tr_off = lambda X, Wv: tk(X, .021 + .011 * C.gauss(X[:, 1], .74, .18) + .009 * C.gauss(X[:, 1], .5, .07) + .014 * C.gauss(X[:, 1], .3, .04))  # roomier (not tights)
-    tr_min = lambda X, Wv: tk(X, .014 + .009 * C.gauss(X[:, 1], .74, .16) + .006 * C.gauss(X[:, 1], .5, .07) + .012 * C.gauss(X[:, 1], .3, .04))
+    tr_off = lambda X, Wv: .021 + .011 * C.gauss(X[:, 1], .74, .18) + .009 * C.gauss(X[:, 1], .5, .07) + .014 * C.gauss(X[:, 1], .27, .045)  # C1: roomier (not tights), bloused over the boot tops
+    tr_min = lambda X, Wv: .014 + .009 * C.gauss(X[:, 1], .74, .16) + .006 * C.gauss(X[:, 1], .5, .07) + .013 * C.gauss(X[:, 1], .27, .045)
     parts = []
     p, svid, SX = C.shell(P, N, F, shirt, sh_off, W, smooth=45, min_off=sh_min, mat=M['shirt'], name='shirt', proxy=40); parts += p
     sv, sf = C.submesh(F, shirt)
@@ -120,7 +119,7 @@ if __name__ == '__main__':
     ARMBAND = [dict(shape='plane', pl=(0, 1, 0, 1.225), hs=(.022, 0), xgate=.14, col=(.46, .46, .43), rough=.85, **{'raise': .3})]  # vr 3: SDT white armband, left arm
     shirt = next(r for r in RECIPES if r['name'] == 'shirt')
     import char_cloth as CC
-    CC.setup(RECIPES, dict(shirt=dict(type='top', belt=1.0), trousers=dict(type='legs', stack=(.27, .36), belt=1.0, pleats=True, s=1.25, boot=.235, layers=[('shirt', .9, 1.03, .005, True), ('boots_shaft', 0, .245, .005, False)])))
+    CC.setup(RECIPES, dict(shirt=dict(type='top', belt=1.0), trousers=dict(type='legs', stack=(.245, .34), belt=1.0, pleats=True, s=1.25, boot=.22, layers=[('shirt', .9, 1.03, .005, True), ('boots_shaft', .16, .25, .006, True)])))
     C.run_body('char_rok', build, RECIPES, lod0=16500, variants={
         1: dict(shirt=dict(col=NAVY, decals=[], dirt=.12, dust=.1), trousers=dict(col=NAVY_T, dirt=.25, dust=.12)),
         3: dict(shirt=dict(decals=shirt['decals'] + ARMBAND))})

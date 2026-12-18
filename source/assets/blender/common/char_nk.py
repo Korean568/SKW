@@ -46,13 +46,15 @@ def build(recipes=None, female=False, boot_top=.3, pouches=True, skirt=False, ep
     foot = (y < min(.2, boot_top - .03)) & ~R['arm'] & ~R['hand']
     tunic = ~R['neckhole'] & ~R['hand'] & (y > .84) & ~(R['leg'] & (y < .86))
     trous = ~R['head'] & ~foot & (y < (.56 if skirt else 1.0)) & R['leg']  # with a skirt: stockings below it
+    if tuck and not skirt:  # C1: bloused trousers end in a hem hanging over the boot shaft top (no fabric / leather intersection)
+        trous &= y > boot_top - .022
     arm = lambda Wv: Wv[:, [5, 6, 7, 8, 9, 10]].sum(1)
     # tunic: cotton drill, roomy (KPA cut), hem over the hips, gathered under the belt (y 1.045)
     tu_off = lambda X, Wv: (.015 - .4 * tight + .004 * ss(1.1, 1.35, X[:, 1]) + .008 * C.gauss(X[:, 1], 1.0, .04) + .01 * ss(.98, .88, X[:, 1])) * (1 - arm(Wv)) + (.012 - .25 * tight + .003 * C.gauss(X[:, 1], 1.13, .05) - .008 * ss(.99, .93, X[:, 1])) * arm(Wv)
     tu_min = lambda X, Wv: (.009 - .4 * tight + .003 * ss(1.05, 1.3, X[:, 1]) - .008 * C.gauss(X[:, 1], 1.045, .022) + .012 * ss(.98, .88, X[:, 1])) * (1 - arm(Wv)) + (.008 - .25 * tight + .002 * C.gauss(X[:, 1], 1.13, .05) - .006 * ss(.99, .93, X[:, 1])) * arm(Wv)
     # C1: roomy KPA trousers (cotton drill, not tights): seat / thigh / knee ease, bloused over the boot shaft before tucking in
-    bl = lambda X: (.01 * C.gauss(X[:, 1], boot_top + .06, .04) if tuck else 0)
-    tk = lambda X, o: o * (1 - ss(boot_top + .045, boot_top + .008, X[:, 1])) + .004 * ss(boot_top + .045, boot_top + .008, X[:, 1]) if tuck else o  # dives into the shaft opening just above its rim (clean rim, no zig-zag intersection)
+    bl = lambda X: (.011 * C.gauss(X[:, 1], boot_top + .03, .045) if tuck else 0)
+    tk = lambda X, o: o  # dives into the shaft opening just above its rim (clean rim, no zig-zag intersection)
     tr_off = lambda X, Wv: tk(X, .022 + .012 * C.gauss(X[:, 1], .72, .2) + .008 * C.gauss(X[:, 1], .5, .08) + bl(X))
     tr_min = lambda X, Wv: tk(X, .015 + .01 * C.gauss(X[:, 1], .72, .18) + .006 * C.gauss(X[:, 1], .5, .08) + bl(X)) + (0 if tuck else .006 * ss(.3, .12, X[:, 1]))
     parts = []
@@ -120,5 +122,5 @@ def build(recipes=None, female=False, boot_top=.3, pouches=True, skirt=False, ep
 
 if __name__ == '__main__':
     import char_cloth as CC
-    CC.setup(RECIPES, dict(tunic=dict(type='top', belt=1.045, below=True, layers=[('trousers', .8, 1.0, .007, True)]), trousers=dict(type='legs', stack=(.335, .43), belt=1.0, boot=.32, layers=[('boots_shaft', 0, .32, .005, False)])))
+    CC.setup(RECIPES, dict(tunic=dict(type='top', belt=1.045, below=True, layers=[('trousers', .8, 1.0, .007, True)]), trousers=dict(type='legs', stack=(.31, .42), belt=1.0, boot=.29, layers=[('boots_shaft', .2, .33, .006, True)])))
     C.run_body('char_nk', build, RECIPES, lod0=12500, arms=False)
