@@ -105,13 +105,14 @@ const PLACE = `(st)=>{const L=G.arms.drops.list,col=st===2?G.village.collide:G.r
   for (const w of ['', 'm134']) {
     if (!want('s4' + w) && !want('s4')) continue;
     const [p, logs] = await open(w ? '&wep=' + w : '');
+    // 조준(ADS) 표본은 시작 총을 든 동안만: 1.12 줍기 규칙 — 3번 칸 M134 를 든 채 소총을 주우면 손의 칸(M134)과 바뀌어 그 뒤는 소총 (조준 됨 · 0d648b0 부터 그대로)
     const r = await p.evaluate(`(()=>{const S4=G.story4,S=S4.S,me=S4.me,A=G.arms,I=A.inp,F=G.people.fp;S4.start();S4.bot=true; // 줍기 시험은 중화기가 아닌 총 (M134 를 든 채 RPG 로 바뀌면 조준 검사가 흔들림)
       const zone=()=>{const u0=G.ruins.K,lz=u0.lz,st=u0.start,dx=lz[0]-st[0],dz=lz[2]-st[2],n=Math.hypot(dx,dz);return A.drops.list.map(it=>({id:it.id,d:+Math.hypot(it.p[0]-me.o[0],it.p[2]-me.o[2]).toFixed(2),fwd:+(((it.p[0]-me.o[0])*dx+(it.p[2]-me.o[2])*dz)/n).toFixed(2)}));};
-      const o={beats:[],cur:A.cur,zone:zone(),place:(${PLACE})(4),freeF:0,fireT:0,spinMax:0,adsFovK:1,cutVis:0,cutF:0,picked:null};let last='',i=0,pk=0;
+      const o={beats:[],cur:A.cur,zone:zone(),place:(${PLACE})(4),freeF:0,fireT:0,spinMax:0,adsFovK:1,adsN:0,cutVis:0,cutF:0,picked:null};let last='',i=0,pk=0;
       for(;i<6000;i++){
         for(const k in I)I[k]=0;
         const free=S.cm==='fp'&&S.bk<.5&&!S.cut&&S.beat!=='end'&&F.on;
-        if(free){o.freeF++;I.ads=(i%60)<30?1:0;if(i%23===0){I.fire=1;o.fireT++;}if(i%60===29)o.adsFovK=Math.min(o.adsFovK,A.view.fovK);
+        if(free){o.freeF++;I.ads=(i%60)<30?1:0;if(i%23===0){I.fire=1;o.fireT++;}if(i%60===29&&${w ? `A.cur==='${w}'` : '1'}){o.adsN++;o.adsFovK=Math.min(o.adsFovK,A.view.fovK);}
           if(S.beat==='talk'&&!pk&&A.drops.list.length){pk=1;const it=A.drops.list.find(d=>d.id!=='rpg7'&&d.id!=='m134')||A.drops.list[0],a=Math.atan2(it.p[0]-me.p[0],it.p[2]-me.p[2]);me.p=[it.p[0]-Math.sin(a)*.6,it.p[1],it.p[2]-Math.cos(a)*.6];me.yaw=a;
             const before=A.inv.slot.slice(),pool=JSON.stringify(A.inv.pool);I.use=1;${STEP}for(const k in I)I[k]=0;${STEP}o.picked={id:it.id,before,after:A.inv.slot.slice(),cur:A.cur,poolChanged:pool!==JSON.stringify(A.inv.pool),left:A.drops.list.includes(it)};me.p=me.o.slice();}}
         if(S.cut){o.cutF++;o.cutVis+=A.drops.list.filter(it=>it.prop.vis).length+(F.on?1:0);}
@@ -123,8 +124,8 @@ const PLACE = `(st)=>{const L=G.arms.drops.list,col=st===2?G.village.collide:G.r
       o.t=i*.05|0;o.shots=A.D.shots;o.hits=A.D.hits;o.blocked=A.D.blocked;o.dry=A.D.dry;o.prompt=A.prompt;o.errs=G.errors;return o;})()`);
     const zOK = r.zone.every(z => z.d <= 4.5 && z.fwd <= 1.2) && r.zone.length >= 2 && r.zone.length <= 3;
     const pOK = r.picked && !r.picked.left && (r.picked.after.includes(r.picked.id) || r.picked.poolChanged);
-    say(r.beats.some(x => x.startsWith('end')) && r.shots === 0 && r.hits === 0 && r.blocked >= 3 && r.spinMax === 0 && (w === 'm134' ? r.adsFovK === 1 : r.adsFovK < .95) && zOK && pOK && r.cutVis === 0 && r.cur === (w || 'k2c1') && !r.errs.length && !logs.length,
-      `S4 bot${w ? ' wep=' + w + ' (no ADS, never spins)' : ''}: ` + JSON.stringify({ beats: r.beats, t: r.t, cur: r.cur, freeF: r.freeF, fireTries: r.fireT, blocked: r.blocked, shots: r.shots, hits: r.hits, spinMax: r.spinMax, adsFovK: +r.adsFovK.toFixed(3), zone: r.zone, picked: r.picked, cutF: r.cutF, cutVis: r.cutVis, errs: r.errs }) + (logs.length ? ' ' + JSON.stringify(logs.slice(0, 3)) : ''));
+    say(r.beats.some(x => x.startsWith('end')) && r.shots === 0 && r.hits === 0 && r.blocked >= 3 && r.spinMax === 0 && r.adsN >= 3 && (w === 'm134' ? r.adsFovK === 1 : r.adsFovK < .95) && zOK && pOK && r.cutVis === 0 && r.cur === (w || 'k2c1') && !r.errs.length && !logs.length,
+      `S4 bot${w ? ' wep=' + w + ' (no ADS, never spins)' : ''}: ` + JSON.stringify({ beats: r.beats, t: r.t, cur: r.cur, freeF: r.freeF, fireTries: r.fireT, blocked: r.blocked, shots: r.shots, hits: r.hits, spinMax: r.spinMax, adsFovK: +r.adsFovK.toFixed(3), adsN: r.adsN, zone: r.zone, picked: r.picked, cutF: r.cutF, cutVis: r.cutVis, errs: r.errs }) + (logs.length ? ' ' + JSON.stringify(logs.slice(0, 3)) : ''));
     say(r.place.every(d => d.wall < .03 && d.person >= 1.1), 'S4 drop placement: ' + JSON.stringify(r.place));
     await p.close();
   }
