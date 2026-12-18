@@ -52,7 +52,9 @@
   const B = G.tkwBase = { on: false, EZ };
   const S = B.S = { phase: '', t: 0, intel: [], alarm: 0, at: 0, hp: 100, hurtT: -9, dead: 0, radio: RD0(), rc: -1, rt: 0, sgo: 'office', cp: null, shots: 0, kills: 0, seen: 0, lkp: null, flash: 0 };
   const me = { p: [0, 0, 0], yaw: 0, pit: 0, cr: 0, mv: 0, run: 0, j: {}, bob: 0, bobA: 0, sw: [0, 0], lt: -9, sl: 0, slc: 0, sj: null, slk: 0, slR: 0, ck0: 0 }; // G1 슬라이딩: sl 경과 초 (0 = 아님) · slc 다시 쓰기까지 · sj 슬라이드 점프 속도 · slk 점프 뒤 C 뗄 때까지 서기 · slR 카메라 롤
-  const SL = { t: .75, k: 1.25, cd: .6, j: 1.1, roll: .07 }; // G1 슬라이딩: 시간 · 시작 속도 (× 달리기) · 다시 쓰기까지 · 슬라이드 점프 상한 (× 달리기) · 카메라 롤 rad (mod_fps 와 같은 값)
+  // G3 슬라이딩 규칙 (mod_fps · mod_tkwbase · mod_story3/4/5 같은 글): 어디서나 SL.d = 1.6 m · 달리기 × SL.k 로 시작해 앉아 걷기 속도 vc 로 (1 − u)² 곡선으로 줄어듦 (빠르게 튀어 나갔다 부드럽게) · 시간 T = SL.d ÷ (vc + (처음 − vc)/3) (1편 소총 ≈ .48 초) · 프레임마다 거리 곡선 slX 의 차이만큼 (프레임률 무관)
+  const slT=(v0,vc)=>SL.d/(vc + (v0 - vc)/3),slX=(t,T,v0,vc)=>{const u=Math.min(1,t/T);return T*(vc*u + (v0 - vc)*(1 - (1 - u)**3)/3);},slS=(t,T,v0,vc)=>{const w=1 - Math.min(1,t/T);return vc + (v0 - vc)*w*w;};
+  const SL = { d: 1.6, k: 1.25, cd: .6, j: 1.1, roll: .07 }; // G1 슬라이딩: 거리 m (G3) · 시작 속도 (× 달리기) · 다시 쓰기까지 · 슬라이드 점프 상한 (× 달리기) · 카메라 롤 rad (mod_fps 와 같은 값)
   let O = {}, E = [], AMB = [], SEON = null, ESC = [], HE = null, mouse = { dx: 0, dy: 0 }, kp = {}, ui = {}, near = null, T0 = 0;
   let NT = null, PLc = null, PLf = -1; // NT: 멀티플레이 {role, pid, slot, late} (null = 혼자) · PLc: 이 프레임의 사람 목록 (방장)
   const DA = [], DJ = {}; // DA: 날아가는 · 박힌 주사기 {p, v, d 난 거리, by 던진 사람, own 1 = 판정함 (혼자 · 방장) / 0 = 모습만, rest, t, prop} · DJ: 방장이 받는 손님 던지기 양동이 {c 남은 개수, t 실제 시각 초} (사람마다)
@@ -367,15 +369,15 @@ html.touch #tbr small{display:none}html.touch #tbh{left:calc(72px + var(--sl));b
     me.sw = [cl(me.sw[0] * .85 - mouse.dx * .0015, -.12, .12), cl(me.sw[1] * .85 + mouse.dy * .0015, -.12, .12)]; mouse.dx = mouse.dy = 0;
     const cp = !!crk && !me.ck0; me.ck0 = !!crk; if (!crk) me.slk = 0; me.slc = max(0, (me.slc || 0) - dt); // G1 슬라이딩: C · Ctrl 새로 누름
     const fx = sin(me.yaw), fz = cos(me.yaw), mx = fx * f - fz * s, mz = fz * f + fx * s, ml = hypot(mx, mz), ox = me.p[0], oz = me.p[2], air = me.j.y > 0 || !!me.j.v;
-    if (cp && me.run && !me.sl && me.slc <= 0 && !air && !S.dead && !V.nosprint && !(V.scope && a && a.inp.ads) && ml > 0) { me.sl = 1e-6; me.slD = [mx / ml, mz / ml]; me.slV = 5.4 * SL.k * (V.mv || 1); me.slB = 0; G.sfx && G.sfx.play('splash', { gain: .35, rate: .5 }); } // 달리다가 C → 슬라이딩
+    if (cp && me.run && !me.sl && me.slc <= 0 && !air && !S.dead && !V.nosprint && !(V.scope && a && a.inp.ads) && ml > 0) { me.sl = 1e-6; me.slD = [mx / ml, mz / ml]; me.slV = 5.4 * SL.k * (V.mv || 1); me.slT = slT(me.slV, 3 * .55 * (V.mv || 1)); me.slB = 0; G.sfx && G.sfx.play('splash', { gain: .35, rate: .5 }); } // 달리다가 C → 슬라이딩
     me.cr += ((crk && !me.slk || me.sl ? 1 : 0) - me.cr) * min(1, dt * 10);
     const run = live && (K.ShiftLeft || K.ShiftRight) && f > 0 && !(a && a.inp.ads) && me.cr < .3 && !me.sl;
-    const spd = (run ? 5.4 : 3 * (1 - me.cr * .45) * (1 - (V.ads || 0) * .35)) * (V.mv || 1), vc = 3 * .55 * (V.mv || 1), slv = () => vc + (me.slV - vc) * (1 - min(1, me.sl / SL.t));
+    const spd = (run ? 5.4 : 3 * (1 - me.cr * .45) * (1 - (V.ads || 0) * .35)) * (V.mv || 1), vc = 3 * .55 * (V.mv || 1), slv = () => slS(me.sl, me.slT, me.slV, vc);
     if (me.sj && !air) me.sj = null;
-    if (me.sl) { // 슬라이딩 SL.t 초: 달리기 × SL.k → 앉아 걷기 속도로 · 방향은 시작할 때 그대로 · 벽에 막히면 멈춤 (충돌 · 땅 높이는 원래 코드)
-      const v = slv(), dx = me.slD[0] * v * dt, dz = me.slD[1] * v * dt; me.p[0] += dx; me.p[2] += dz; MP().collide(me.p, .3);
+    if (me.sl) { // 슬라이딩 SL.d m (G3): 달리기 × SL.k → 앉아 걷기 속도로 · 방향은 시작할 때 그대로 · 벽에 막히면 멈춤 (충돌 · 땅 높이는 원래 코드)
+      const T = me.slT, t1 = min(T, me.sl + dt), v = dt > 0 ? (slX(t1, T, me.slV, vc) - slX(me.sl, T, me.slV, vc)) / dt : 0, dx = me.slD[0] * v * dt, dz = me.slD[1] * v * dt; me.p[0] += dx; me.p[2] += dz; MP().collide(me.p, .3);
       me.slB = hypot(me.p[0] - ox, me.p[2] - oz) < hypot(dx, dz) * .3 ? me.slB + 1 : 0; me.sl += dt;
-      if (me.sl >= SL.t || me.slB > 1 || !live || S.dead) { me.sl = 0; me.slc = SL.cd; }
+      if (me.sl >= me.slT || me.slB > 1 || !live || S.dead) { me.sl = 0; me.slc = SL.cd; }
     } else if (me.sj) { me.p[0] += me.sj[0] * dt; me.p[2] += me.sj[1] * dt; MP().collide(me.p, .3); } // 슬라이드 점프: 공중에서는 그 속도 그대로
     else if (ml > 0) { me.p[0] += mx / ml * spd * dt; me.p[2] += mz / ml * spd * dt; MP().collide(me.p, .3); }
     me.mv = hypot(me.p[0] - ox, me.p[2] - oz) / max(dt, 1e-4); me.run = run ? 1 : 0;
