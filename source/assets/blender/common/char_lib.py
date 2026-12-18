@@ -1567,7 +1567,12 @@ def fold_disp(X, Nx, specs):
     return X + Nx * d[:, None]
 
 
+CLOTH = None  # char_cloth (C1 folds) once a body script calls char_cloth.setup()
+
+
 def finish_parts(parts):
+    if CLOTH is not None:
+        parts = CLOTH.geo(parts)
     return compact(join(sync_hems(parts)))
 
 
@@ -1644,6 +1649,7 @@ def run_body(name, build, recipes, lod0=16000, res=None, nodes_extra=(), variant
         ob = make_obj(n, part, mats)
         bind(ob, ar)
         objs[n] = ob
+    his = {n: CLOTH.make_hi(objs[n]) for n in ('body', 'body_f') if n in objs} if CLOTH is not None and not A['nobake'] else {}  # C1: fold bake mesh
     for n, ob in objs.items():
         tgt = lod0 if n in ('body', 'body_f') else max(300, int(lod0 * .12))
         decimate(ob, tgt)
@@ -1653,12 +1659,16 @@ def run_body(name, build, recipes, lod0=16000, res=None, nodes_extra=(), variant
     if not A['nobake']:
         RD = {r['name']: r for r in recipes}
         imgs = bake_set(list(objs.values()), RD, res, name, spp=1 if A['fast'] else 4, ao_spp=4 if A['fast'] else 16)
+        for n, hi in his.items():
+            CLOTH.bake_hi(objs[n], hi, imgs, RD, res)
+            bpy.data.objects.remove(hi)
         for vr, ov in (variants or {}).items():  # look variants (P.vr): same geometry and ORM / normal, own base colour
             RV = {k: dict(r, **ov.get(k, {})) for k, r in RD.items()}
             vimgs[vr] = bake_set([objs[n] for n in bodies], RV, res, '%s_v%d' % (name, vr), passes=('base',), ao=imgs['ao'], spp=1 if A['fast'] else 4)
         if res >= 1024:  # AO / roughness / normal detail of cloth reads the same from half-res maps at game distance (base colour stays full) → ~200 KB less
             imgs['normal'].scale(res // 2, res // 2); imgs['normal'].name = name + '_nrm_half'
-            imgs['orm'].scale(res // 2, res // 2); imgs['orm'].name = name + '_orm_half'
+            q = 4 if CLOTH is not None else 2  # C1: AO / roughness are low-frequency (the fold cavities are also in the 1k base) → quarter res pays for the fold normal map
+            imgs['orm'].scale(res // q, res // q); imgs['orm'].name = name + ('_orm_q' if q == 4 else '_orm_half')
         assign_finals(list(objs.values()), RD, imgs)
     for n in bodies:
         l1 = dup(objs[n], n + '_lod1')

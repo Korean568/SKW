@@ -4,10 +4,10 @@
   "tkw",
   "skw"
  ],
- "sha256": "f9f029f762cfa8e968f7cfe11c74dd1329daaa2ad0b64a2f6b12fa812c0a12e9",
- "bytes": 340476,
- "tris": 12818,
- "tris_lod1": 4122,
+ "sha256": "5a955cb77084d9457df197a813b469c093d29d0f34f99c3fe3a4390b1897b49c",
+ "bytes": 339980,
+ "tris": 12819,
+ "tris_lod1": 4123,
  "maps": 1024,
  "res": 1024,
  "budget": {
@@ -62,7 +62,7 @@
   "rig"
  ],
  "bbox": {
-  "min": [-0.23486, 0, -0.11475],
+  "min": [-0.23437, 0, -0.12451],
   "max": [0.23486, 1.50098, 0.23828]
  },
  "src": "source/assets/blender/common/char_nk.py",
@@ -73,8 +73,8 @@
   "char": 1
  },
  "node_tris": {
-  "body": 12498,
+  "body": 12499,
   "holster": 320,
-  "body_lod1": 4122
+  "body_lod1": 4123
  }
 }

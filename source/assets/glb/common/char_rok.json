@@ -4,9 +4,9 @@
   "tkw",
   "skw"
  ],
- "sha256": "5cd8f9160866ea800cbce5e2ee5a1b83322bdb7776f62c436445ef2094b0e037",
- "bytes": 473964,
- "tris": 76254,
+ "sha256": "9455620b4ef4c22660688822d57178e6543d82334c73cbbe150ec5d440f73fdb",
+ "bytes": 472096,
+ "tris": 76410,
  "tris_lod1": 16329,
  "maps": 1024,
  "res": 1024,
@@ -81,16 +81,16 @@
   "char": 1
  },
  "node_tris": {
-  "body": 16500,
+  "body": 16498,
   "kneepads": 448,
   "holster": 320,
   "body_lod1": 5443,
-  "arms_fp": 8662,
-  "body_v1": 16500,
+  "arms_fp": 8716,
+  "body_v1": 16498,
   "body_v1_lod1": 5443,
-  "arms_fp_v1": 8662,
-  "body_v3": 16500,
+  "arms_fp_v1": 8716,
+  "body_v3": 16498,
   "body_v3_lod1": 5443,
-  "arms_fp_v3": 8662
+  "arms_fp_v3": 8716
  }
 }

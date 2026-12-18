@@ -53,8 +53,9 @@ def build():
     sh_off = lambda X, Wv: (.012 + .003 * ss(1.1, 1.35, X[:, 1]) + .01 * C.gauss(X[:, 1], 1.06, .035)) * (1 - arm(Wv)) + (.009 + .003 * C.gauss(X[:, 1], 1.13, .05) - .006 * ss(.99, .93, X[:, 1])) * arm(Wv)
     sh_min = lambda X, Wv: (.008 + .002 * ss(1.05, 1.3, X[:, 1]) + .006 * C.gauss(X[:, 1], 1.065, .03)) * (1 - arm(Wv)) + (.006 + .002 * C.gauss(X[:, 1], 1.13, .05) - .004 * ss(.99, .93, X[:, 1])) * arm(Wv)  # tension smoothing settles on these
     # cargo trousers: roomy seat and thighs, tapered knee, bloused over the boot tops (y .17–.27)
-    tr_off = lambda X, Wv: .016 + .008 * C.gauss(X[:, 1], .78, .16) + .008 * C.gauss(X[:, 1], .5, .05) + .014 * ss(.32, .15, X[:, 1])
-    tr_min = lambda X, Wv: .009 + .006 * C.gauss(X[:, 1], .76, .14) + .004 * C.gauss(X[:, 1], .5, .05) + .012 * ss(.32, .15, X[:, 1])
+    tk = lambda X, o: o * (1 - ss(.28, .243, X[:, 1])) + .004 * ss(.28, .243, X[:, 1])  # C1: bloused above the boot top (.235), diving into the shaft just above its rim
+    tr_off = lambda X, Wv: tk(X, .021 + .011 * C.gauss(X[:, 1], .74, .18) + .009 * C.gauss(X[:, 1], .5, .07) + .014 * C.gauss(X[:, 1], .3, .04))  # roomier (not tights)
+    tr_min = lambda X, Wv: tk(X, .014 + .009 * C.gauss(X[:, 1], .74, .16) + .006 * C.gauss(X[:, 1], .5, .07) + .012 * C.gauss(X[:, 1], .3, .04))
     parts = []
     p, svid, SX = C.shell(P, N, F, shirt, sh_off, W, smooth=45, min_off=sh_min, mat=M['shirt'], name='shirt', proxy=40); parts += p
     sv, sf = C.submesh(F, shirt)
@@ -62,7 +63,7 @@ def build():
     SX = C.drape_garment(SX, sf, Ws, [([0, 1, 2, 3], .95, 1.43, 0, .15), ([5, 6, 7], .88, 1.4, 1, .09), ([8, 9, 10], .88, 1.4, -1, .09)])
     SN = C.vnormals(SX, sf)
     elbow_in = lambda X: ss(.12, .16, np.abs(X[:, 0])) * ss(-.01, .03, X[:, 2])
-    SX = C.fold_disp(SX, SN, [(1.13, .05, .028, .004, elbow_in, 0), (1.065, .03, .03, .004, lambda X: ss(.16, .1, np.abs(X[:, 0])), 1.3), (.9, .03, .022, .002, lambda X: ss(.13, .16, np.abs(X[:, 0])), .4)])
+    # C1: folds come from char_cloth (fold field: geometry + baked normal map)
     parts[0] = C.Part(SX, parts[0].F, parts[0].W, M['shirt'], 'shirt')
     p, tvid, TX = C.shell(P, N, F, trous, tr_off, W, smooth=90, min_off=tr_min, mat=M['trousers'], name='trousers', proxy=40); parts += p
     tv, tf = C.submesh(F, trous)
@@ -72,7 +73,7 @@ def build():
     TX = C.drape_garment(TX, tf, Wt, [([11, 12, 13], .3, .86, 1, .06), ([14, 15, 16], .3, .86, -1, .06)])
     TN = C.vnormals(TX, tf)
     knee_back = lambda X: ss(.0, -.04, X[:, 2])
-    TX = C.fold_disp(TX, TN, [(.47, .045, .03, .005, knee_back, 0), (.25, .04, .024, .006, None, .7), (.9, .04, .035, .003, lambda X: ss(.03, .07, X[:, 2]) * ss(.02, .06, np.abs(X[:, 0])), 2.0)])
+    # C1: folds come from char_cloth (fold field: geometry + baked normal map)
     k = next(i for i, q in enumerate(parts) if q.name == 'trousers')
     parts[k] = C.Part(TX, parts[k].F, parts[k].W, M['trousers'], 'trousers')
     p, _, _ = C.boot_part(b, R, M['boots']); parts += p
@@ -118,6 +119,8 @@ if __name__ == '__main__':
     NAVY, NAVY_T = (.026, .034, .056), (.03, .031, .036)  # mod_pmat3 vr 1 / 2: 국정원 plainclothes (김민수)
     ARMBAND = [dict(shape='plane', pl=(0, 1, 0, 1.225), hs=(.022, 0), xgate=.14, col=(.46, .46, .43), rough=.85, **{'raise': .3})]  # vr 3: SDT white armband, left arm
     shirt = next(r for r in RECIPES if r['name'] == 'shirt')
+    import char_cloth as CC
+    CC.setup(RECIPES, dict(shirt=dict(type='top', belt=1.0), trousers=dict(type='legs', stack=(.27, .36), belt=1.0, pleats=True, s=1.25, boot=.235, layers=[('shirt', .9, 1.03, .005, True), ('boots_shaft', 0, .245, .005, False)])))
     C.run_body('char_rok', build, RECIPES, lod0=16500, variants={
         1: dict(shirt=dict(col=NAVY, decals=[], dirt=.12, dust=.1), trousers=dict(col=NAVY_T, dirt=.25, dust=.12)),
         3: dict(shirt=dict(decals=shirt['decals'] + ARMBAND))})

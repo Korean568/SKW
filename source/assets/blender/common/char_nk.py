@@ -34,7 +34,7 @@ RECIPES = [
 M = {r['name']: i for i, r in enumerate(RECIPES)}
 
 
-def build(recipes=None, female=False, boot_top=.3, pouches=True, skirt=False, epaulets=False, tight=0.0, belt=True, strap=True, tuck=True):
+def build(recipes=None, female=False, boot_top=.3, pouches=True, skirt=False, epaulets=False, tight=0.0, belt=True, strap=True, tuck=True, leg_hang=.08):
     """KPA uniform builder (nk / nko / nkf): recipes must name skin tunic trousers collar boots belt brass pouch (+ stockings with skirt)"""
     M = {r['name']: i for i, r in enumerate(recipes or RECIPES)}
     b = C.base_body(female)
@@ -50,8 +50,11 @@ def build(recipes=None, female=False, boot_top=.3, pouches=True, skirt=False, ep
     # tunic: cotton drill, roomy (KPA cut), hem over the hips, gathered under the belt (y 1.045)
     tu_off = lambda X, Wv: (.015 - .4 * tight + .004 * ss(1.1, 1.35, X[:, 1]) + .008 * C.gauss(X[:, 1], 1.0, .04) + .01 * ss(.98, .88, X[:, 1])) * (1 - arm(Wv)) + (.012 - .25 * tight + .003 * C.gauss(X[:, 1], 1.13, .05) - .008 * ss(.99, .93, X[:, 1])) * arm(Wv)
     tu_min = lambda X, Wv: (.009 - .4 * tight + .003 * ss(1.05, 1.3, X[:, 1]) - .008 * C.gauss(X[:, 1], 1.045, .022) + .012 * ss(.98, .88, X[:, 1])) * (1 - arm(Wv)) + (.008 - .25 * tight + .002 * C.gauss(X[:, 1], 1.13, .05) - .006 * ss(.99, .93, X[:, 1])) * arm(Wv)
-    tr_off = lambda X, Wv: .018 + .009 * C.gauss(X[:, 1], .78, .16) + .006 * C.gauss(X[:, 1], .5, .05)
-    tr_min = lambda X, Wv: .011 + .007 * C.gauss(X[:, 1], .76, .14) - (.01 * ss(.36, .29, X[:, 1]) if tuck else -.006 * ss(.3, .12, X[:, 1]))  # tucked into the boots below the shaft top
+    # C1: roomy KPA trousers (cotton drill, not tights): seat / thigh / knee ease, bloused over the boot shaft before tucking in
+    bl = lambda X: (.01 * C.gauss(X[:, 1], boot_top + .06, .04) if tuck else 0)
+    tk = lambda X, o: o * (1 - ss(boot_top + .045, boot_top + .008, X[:, 1])) + .004 * ss(boot_top + .045, boot_top + .008, X[:, 1]) if tuck else o  # dives into the shaft opening just above its rim (clean rim, no zig-zag intersection)
+    tr_off = lambda X, Wv: tk(X, .022 + .012 * C.gauss(X[:, 1], .72, .2) + .008 * C.gauss(X[:, 1], .5, .08) + bl(X))
+    tr_min = lambda X, Wv: tk(X, .015 + .01 * C.gauss(X[:, 1], .72, .18) + .006 * C.gauss(X[:, 1], .5, .08) + bl(X)) + (0 if tuck else .006 * ss(.3, .12, X[:, 1]))
     parts = []
     p, svid, SX = C.shell(P, N, F, tunic, tu_off, W, smooth=45, min_off=tu_min, mat=M['tunic'], name='tunic', proxy=40); parts += p
     sv, sf = C.submesh(F, tunic)
@@ -59,7 +62,7 @@ def build(recipes=None, female=False, boot_top=.3, pouches=True, skirt=False, ep
     SX = C.drape_garment(SX, sf, Ws, [([0, 1, 2, 3], .86, 1.43, 0, .18), ([5, 6, 7], .88, 1.4, 1, .09), ([8, 9, 10], .88, 1.4, -1, .09)])
     SN = C.vnormals(SX, sf)
     elbow_in = lambda X: ss(.12, .16, np.abs(X[:, 0])) * ss(-.01, .03, X[:, 2])
-    SX = C.fold_disp(SX, SN, [(1.13, .05, .028, .004, elbow_in, 0), (1.07, .03, .03, .005, lambda X: ss(.16, .1, np.abs(X[:, 0])), 1.3), (1.0, .025, .026, .004, lambda X: ss(.16, .1, np.abs(X[:, 0])), .2)])
+    # C1: folds come from char_cloth (fold field: geometry + baked normal map)
     strap_ = np.abs(.8 * SX[:, 0] + .6 * (SX[:, 1] - 1.25) - .02) < .02
     SX = SX + SN * (.004 * strap_ * (np.abs(SX[:, 0]) < .2) * strap)[:, None]
     for sx in (1, -1):
@@ -76,9 +79,9 @@ def build(recipes=None, female=False, boot_top=.3, pouches=True, skirt=False, ep
     if not skirt:
         TX = C.bridge(TX, (np.abs(TX[:, 0]) < .11) & (TX[:, 1] > .76) & (TX[:, 1] < .98) & (TX[:, 2] > 0), True, .02)
         TX = C.bridge(TX, (np.abs(TX[:, 0]) < .11) & (TX[:, 1] > .74) & (TX[:, 1] < .9) & (TX[:, 2] < 0), False, .035)
-        TX = C.drape_garment(TX, tf, Wt, [([11, 12, 13], .36, .86, 1, .08), ([14, 15, 16], .36, .86, -1, .08)])
+        TX = C.drape_garment(TX, tf, Wt, [([11, 12, 13], .12 if not tuck else .36, .86, 1, leg_hang), ([14, 15, 16], .12 if not tuck else .36, .86, -1, leg_hang)])  # C1: suit trousers hang straight to the shoe
         TN = C.vnormals(TX, tf)
-        TX = C.fold_disp(TX, TN, [(.47, .045, .03, .005, lambda X: ss(.0, -.04, X[:, 2]), 0), (.34, .035, .024, .006, None, .7)])
+        # C1: folds come from char_cloth (fold field: geometry + baked normal map)
         k = next(i for i, q in enumerate(parts) if q.name == 'trousers')
         parts[k] = C.Part(TX, parts[k].F, parts[k].W, M['trousers'], 'trousers')
     else:  # knee-length A-line skirt: a clean loft around both thighs (hull per level), flaring a little toward the hem
@@ -116,4 +119,6 @@ def build(recipes=None, female=False, boot_top=.3, pouches=True, skirt=False, ep
 
 
 if __name__ == '__main__':
+    import char_cloth as CC
+    CC.setup(RECIPES, dict(tunic=dict(type='top', belt=1.045, below=True, layers=[('trousers', .8, 1.0, .007, True)]), trousers=dict(type='legs', stack=(.335, .43), belt=1.0, boot=.32, layers=[('boots_shaft', 0, .32, .005, False)])))
     C.run_body('char_nk', build, RECIPES, lod0=12500, arms=False)
