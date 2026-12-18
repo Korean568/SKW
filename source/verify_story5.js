@@ -259,7 +259,7 @@ function expected() {
   // h) 영어: 모든 장면 · HUD · 과열 · 전사 카드 · 시한폭탄 · 쏴라 · 끝 카드 · 처음 화면 · 일시정지 이름 → G.i18n.miss 비어 있음
   if (want('en')) {
     const [p, logs] = await open('&lang=en&desktop');
-    const r = await p.evaluate(`(async()=>{${STEP}await null;G.story.title();await null;G.story.begin(5);const S5=G.story5,S=S5.S,o={dl:[],ttl:[]};S5.bot=true;
+    const r = await p.evaluate(`(async()=>{${STEP}${AIM}await null;G.story.title();await null;G.story.begin(5);const S5=G.story5,S=S5.S,o={dl:[],ttl:[]};S5.bot=true;
       const run=async(n,f)=>{for(let i=0;i<n;i++){f&&f(i);${STEP}await null;const d=document.getElementById('dl');d.style.opacity==='1'&&o.dl.push(d.textContent);const t=document.getElementById('ttl');t.style.opacity==='1'&&t.textContent&&o.ttl.push(t.textContent);}};
       for(const b of ${JSON.stringify(BEATS)}){S5.go(b);await run(b==='final'?400:120,()=>{G.keys.Space=!S.mode&&!S.walk&&S.g!=='kshot';});}
       G.keys.Space=false;
@@ -269,13 +269,13 @@ function expected() {
       for(let i=0;i<400&&!S.dead;i++){S.plate=0;S.spare=0;i%20||S5.hurt(5);${STEP}await null;}await run(25);o.death=document.getElementById('s5d').innerText;S5.retry();await run(3);
       S5.go('door');for(let i=0;i<4000&&!(S.cd>0)&&S.beat==='door';i++){if(S.g==='atDoor'){S5.me.p=[19.2,0,55.4];}${STEP}await null;}await run(20);o.cd=document.getElementById('s5c').innerText;
       S5.go('final');for(let i=0;i<4000&&S.g!=='kshot';i++){${STEP}await null;}await run(5);o.p=document.getElementById('s5p').innerText;
-      S5.fire();for(let i=0;i<3000&&document.getElementById('end').style.display!=='grid';i++){${STEP}await null;}o.end=document.getElementById('end').innerText;
+      for(let j=0;j<3;j++){aim(S5,'body');${STEP}}S5.fire();for(let i=0;i<3000&&document.getElementById('end').style.display!=='grid';i++){${STEP}await null;}o.end=document.getElementById('end').innerText;
       G.story.save(5);G.story.title();await null;document.querySelector('#ov .sg').click();await null;await run(2);o.title=document.querySelector('#ov .ct').innerText;G.story.save(0);
       G.story.begin(5);await run(2);G.desktop.pause();await null;o.pause=document.getElementById('dk')?document.getElementById('dk').innerText.split('\\n').find(l=>/Story 5/.test(l))||'':'';G.desktop.resume();await null;
       G.story.title();await null;
       o.miss=[...G.i18n.miss];o.errs=G.errors.slice();o.dl=[...new Set(o.dl)];o.ttl=[...new Set(o.ttl)];return o;})()`);
     const ko = s => /[가-힣ㄱ-ㆎ]/.test(s);
-    const okUI = /OVERHEAT/.test(r.oh) && /Armor/.test(r.hud) && /Exposed · hits [01]\/2/.test(r.plate) && /Exposed — No spare plates/.test(r.plate) && /Killed in Action/.test(r.death) && /Time bomb/.test(r.cd) && /Shoot!/.test(r.p) && /Story 5 — The End/.test(r.end) && /Story 5 — Outside the Presidential Palace/.test(r.title) && /Story 5/.test(r.pause);
+    const okUI = /OVERHEAT/.test(r.oh) && /Armor/.test(r.hud) && /Exposed · hits [01]\/2/.test(r.plate) && /Exposed — No spare plates/.test(r.plate) && /Killed in Action/.test(r.death) && /Time bomb/.test(r.cd) && /Shoot!/.test(r.p) && /^Republic of Korea wins/.test(r.end) && /Story 5 — Outside the Presidential Palace/.test(r.title) && /Story 5/.test(r.pause);
     say(!r.miss.length && okUI && r.dl.length >= 20 && !r.dl.some(ko) && !r.ttl.some(ko) && !ko(r.hud + r.plate + r.death + r.cd + r.p + r.end + r.title) && !r.errs.length && !logs.length,
       `English: G.i18n.miss ${JSON.stringify(r.miss)} · ${r.dl.length} lines, e.g. ${JSON.stringify(r.dl.slice(4, 6))} · titles ${JSON.stringify(r.ttl)} · UI ${JSON.stringify({ oh: r.oh, plate: r.plate, death: r.death, cd: r.cd, p: r.p, end: r.end, title: r.title, pause: r.pause })}` + (r.errs.length || logs.length ? ' ' + JSON.stringify([r.errs, logs.slice(0, 3)]) : ''));
     await p.close();
