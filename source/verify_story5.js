@@ -2,7 +2,7 @@
 // 1.06: 기존 묶음은 1.05 흐름 그대로 (&ext=0 · &diff=easy = 1.05 보통) · 'ext' = 확장 구간 (b1b · rooftop · sweep · c2 — 봇 900걸음 진행 · 사람 수 · 오류 · 대본으로 되돌려 줌 · 체크포인트 · 이어하기)
 // 봇으로 끝 카드까지 · 대사 26줄 = story5.txt (괄호 지문 없음) · 전투 숫자 (100 / 구조물 12 · 25 · 2) · 바닥 총 규칙 · 슬로 모션 · K7 한 발 (자동 · 클릭)
 // · 전사 → 다시 하기 · 홈(캠페인 · 온라인 — 장 고르기 없음) · 영어 사전 빠짐 없음 · 터치 버튼 묶음 · G.errors · 콘솔 오류. mod_grounds 없이(대체 경로)도 끝까지
-// · 결말(finale): 리옥선이 쓰러진 뒤 김민철이 심장을 부여잡음 (실제 G.tick · 슬로 모션 중 실제 시간 3초 · Space 로 못 줄임) → 쓰러짐 (손이 화면 아래로 빠짐) → 3인칭: 김민철 가까이에서 시작해 리옥선까지 두 시신 (16:9 · 4:3 iPad · 가림 없음 · 다른 시신보다 크게) → 끝 카드 · 건너뛰기 · 마지막 총이 K7 이어도 빈 소총 · 다시 시작(start) 하면 결말 상태가 남지 않음
+// · 결말(finale) — 결말 둘 (1.12): R1 배드엔딩 (K7 빗나감 · 입력 없음) = 리옥선이 장전을 마치고 쏨 → 김민철이 심장을 부여잡음 (실제 G.tick · 슬로 모션 중 실제 시간 3초 · Space 로 못 줄임) → 쓰러짐 (손이 화면 아래로 빠짐) → 크레딧 → 조선민주주의인민공화국 승리 · R2 해피엔딩 (머리 · 몸통) = 리옥선 사망 · 부여잡기 없음 → 3인칭: K7 을 든 채 선 김민철 가까이에서 시작해 리옥선까지 (16:9 · 4:3 iPad · 가림 없음 · 다른 시신보다 크게) → 크레딧 → 대한민국 승리 · 건너뛰기 · 마지막 총이 K7 이어도 빈 소총 · 다시 시작(start) 하면 결말 상태가 남지 않음
 // · 방탄판 (스토리 1 과 같음: HUD · F 교체 2초 · 예비 3 · 무방비 몸 2발 → 전사 → 다시 하기) · M134 자석 조준 (일부러 6° 빗겨 쏴도 명중)
 // · 엔딩 크레딧(credits): 3인칭 결말 뒤 → 크레딧 → 끝 카드(처음 화면만 · 이어하기 기록 지움) · 내용(이야기 5편 = G.story.CH · 개발사 로고 그림 그대로 · 등장인물 · 쓰러진 이들 · 무기 · 만든 방법 · 영감을 받은 작품 · 감사) · 마지막 줄까지 · 4배 빨리 · Esc/Enter/버튼
 //   · 영어(한국어 없음) · 터치 배치 · 크레딧이 시작되면 엔딩을 본 것 → 홈에 '크레딧' 버튼 (홈에서 연 크레딧은 verify_home.js ending) · 음악 'credits' → 꺼짐 · 정리(다시 시작 · 처음 화면 · 장면 점프 · 언어) · 오류 없음
@@ -14,6 +14,7 @@ const { FLAGS } = require('./flags3'); // 엔진 3 SwiftShader 플래그 (SKW_BA
 const MODS5 = 'gpu,sky,post,mesh,fx,audio,i18n,logo,brand,people,guns,arms,hazard,cabin,fps,village,story2,palace,story3,ruins,story4,grounds,story5,story,credits,voice,desktop,touch,en1,en2,en3,en4,en5,enui,enarms';
 const NOGR = MODS5.replace('grounds,', '');
 const STEP = `{const dt=.05;G.time+=dt;G.dt=dt;G.frame++;G.lights.length=0;for(const m of G.order)m.update&&m.update(dt);G.mods.people.prepare&&G.mods.people.prepare();}`;
+const AIM = `const aim=(S5,part)=>{const O=S5.W.ok,e=G.people.eye(O),q=part==='head'?[e[0],e[1],e[2]]:[e[0],e[1]-.3,e[2]],c=G.cam.pos,d=[q[0]-c[0],q[1]-c[1],q[2]-c[2]];S5.me.yaw=Math.atan2(d[0],d[2]);S5.me.pit=Math.atan2(d[1],Math.hypot(d[0],d[2]));};`; // 결말 K7: 김민철의 시선을 리옥선의 몸통(눈 − .3 m) · 머리로 (사람의 K7 조준은 따라가지 않음 — STEP 한 번 뒤 카메라가 그쪽)
 // 장면 목록은 mod_story5.js 에서 읽음 (BEATS · XBEATS) — 기존 묶음은 1.05 장면 (확장 장면 빼고 · &ext=0)
 const SRC5 = fs.readFileSync(path.join(__dirname, 'mod_story5.js'), 'utf8'), arr5 = n => JSON.parse(SRC5.match(new RegExp('const ' + n + '=(\\[[^\\]]*\\])'))[1].replace(/'/g, '"'));
 const ALLB = arr5('BEATS'), XBEATS = arr5('XBEATS'), BEATS = ALLB.filter(b => !XBEATS.includes(b));
@@ -160,21 +161,37 @@ function expected() {
       `b2 enemy AI over 3 × 50 s: ${r.n} soldiers · no 1 s stretch of 'go' under 1 m (worst extra ${r.jam} s ${r.jamAt}) · idle hold ≤ 3.2 s (${r.idle} s ${r.idleAt}) · off-walkable ${r.out} · hold with a target ${r.tg} · firing at the player per spot ${JSON.stringify(r.spots)} s ` + JSON.stringify(r.errs) + JSON.stringify(logs.slice(0, 3)));
     await p.close();
   }
-  // e) K7 한 발: 입력 없으면 6초 뒤 자동 · 클릭(mousedown 0)이면 바로
+  // e) K7 한 발 — 결말 둘 (G2 · 1.12): 리옥선의 장전(RL 3.5 초)이 끝나기 전에 머리 · 몸통을 맞히면 해피엔딩 (3인칭 결말 → 대한민국 승리) ·
+  //    팔다리 · 빗나감 · 입력 없음(자동 사격 없음 — 사람의 K7 조준은 따라가지 않음, 봇만) = 배드엔딩 (부여잡기 → 쓰러짐 → 크레딧 → 조선민주주의인민공화국 승리)
   if (want('kshot')) {
     const [p, logs] = await open('&lang=ko');
-    let r = await p.evaluate(`(()=>{${STEP}G.story.begin(5);const S5=G.story5,S=S5.S;S5.bot=false;S5.go('final');let i=0,t0=-1,raw0=0;
-      for(;i<4000;i++){${STEP}if(S.g==='kshot'&&t0<0){t0=S.t;raw0=performance.now();}if(t0>=0&&S.t-t0>=7)break;}
-      const prompt=getComputedStyle(document.getElementById('s5p')).display,kf=S.kf,ks=S5.D.kshot,gun=G.people.fp.gun;
-      for(i=0;i<3000&&document.getElementById('end').style.display!=='grid';i++){${STEP}}
-      return {kf:!!kf,kshot:ks,gun,okDead:!!S5.W.ok.dead,end:document.getElementById('end').style.display,timeK:G.timeK,tk:S.tk,lines:S5.D.lines.length,clutch:S5.D.clutch,end3:S5.D.end3,errs:G.errors.slice()};})()`);
-    say(r.kf && r.kshot && r.kshot.auto === 1 && r.kshot.t >= 5.9 && r.kshot.t < 6.4 && r.gun === 'k7' && r.okDead && r.end === 'grid' && (r.timeK === 1 || r.timeK == null) && r.clutch && r.clutch.dur >= 2.95 && r.end3 && !r.errs.length, 'kshot automatic after 6 s (no input: touch), clutch + 3rd-person ending, then end card: ' + JSON.stringify(r));
-    r = await p.evaluate(`(()=>{const S5=G.story5,S=S5.S;S5.bot=false;S5.go('final');let i=0;for(;i<4000&&S.g!=='kshot';i++){${STEP}}
+    const END = `end:document.getElementById('end').style.display,endTxt:document.getElementById('end').innerText,timeK:G.timeK,beat:S.beat,errs:G.errors.slice()`;
+    // R1 (배드엔딩) 입력 없음 (터치에서 손을 뗌): 쏘지 않음 → 3.5 초에 'bad' → 장전을 마친 리옥선이 쏨 → 부여잡기 3 초 → 크레딧 → 끝 카드 (3인칭 결말 없음)
+    let r = await p.evaluate(`(()=>{${STEP}G.story.begin(5);const S5=G.story5,S=S5.S;for(const k of ['kshot','clutch','end3','endK'])delete S5.D[k];S5.bot=false;S5.go('final');let i=0,bad=null,shown=null,gun=null;
+      for(;i<4000&&S.cl==null;i++){${STEP}if(S.g==='kshot'&&shown==null&&S.t-S.gt>.5){shown=getComputedStyle(document.getElementById('s5p')).display;gun=G.people.fp.gun;}if(S.endK&&bad==null)bad=+(S.t-S.gt).toFixed(2);}
+      const okAlive=!S5.W.ok.dead,hitMe=S.hitMe;for(i=0;i<4000&&document.getElementById('end').style.display!=='grid';i++){${STEP}}
+      return {kf:!!S.kf,kshot:S5.D.kshot||null,endK:S5.D.endK,bad,shown,gun,okAlive,hitMe,okDead:!!S5.W.ok.dead,clutch:S5.D.clutch||null,end3:S5.D.end3||null,e3:S.e3,me3:!!S5.W.me3,${END}};})()`);
+    say(!r.kf && !r.kshot && r.endK === 'bad' && r.bad >= 3.45 && r.bad < 3.65 && r.shown === 'block' && r.gun === 'k7' && r.okAlive && r.hitMe && !r.okDead && r.clutch && r.clutch.dur >= 2.95 && !r.end3 && r.e3 == null && !r.me3
+      && r.end === 'grid' && /조선민주주의인민공화국 승리/.test(r.endTxt) && r.timeK === 1 && !r.errs.length,
+      'kshot R1 no input (touch, no tap): no automatic shot, bad ending at 3.5 s → 리옥선 shoots, clutch 3 s, no 3rd-person ending → DPRK end card: ' + JSON.stringify(r));
+    // R2 (해피엔딩) 리옥선의 몸통을 겨누고 클릭(mousedown 0): 몸통 명중 → 리옥선 사망 · 부여잡기 없음 → 3인칭 결말 (김민철은 K7 을 든 채 섬) → 크레딧 → 대한민국 승리
+    r = await p.evaluate(`(()=>{${AIM}const S5=G.story5,S=S5.S;for(const k of ['kshot','clutch','end3','endK'])delete S5.D[k];S5.bot=false;S5.go('final');let i=0;for(;i<4000&&S.g!=='kshot';i++){${STEP}}
       for(let j=0;j<10;j++){${STEP}}const shown=getComputedStyle(document.getElementById('s5p')).display,k=document.getElementById('s5p').dataset.k;
+      for(let j=0;j<3;j++){aim(S5,'body');${STEP}}
       dispatchEvent(new MouseEvent('mousedown',{button:0}));for(let j=0;j<30;j++){${STEP}}const okDead=!!S5.W.ok.dead;
-      for(i=0;i<3000&&document.getElementById('end').style.display!=='grid';i++){${STEP}}
-      return {kshot:S5.D.kshot,shown,k,okDead,end:document.getElementById('end').style.display,endTxt:document.getElementById('end').innerText,timeK:G.timeK,beat:S.beat,errs:G.errors.slice()};})()`);
-    say(r.kshot && r.kshot.auto === 0 && r.shown !== 'none' && r.k === 'Enter' && r.okDead && r.end === 'grid' && /대한민국 승리/.test(r.endTxt) && r.timeK === 1 && !r.errs.length && !logs.length, 'kshot via click → end card: ' + JSON.stringify(r) + ' ' + JSON.stringify(logs.slice(0, 3)));
+      let n3=0;for(i=0;i<4000&&document.getElementById('end').style.display!=='grid';i++){${STEP}if(S.cm==='end3')n3++;}const P=S5.W.me3;
+      return {kshot:S5.D.kshot,endK:S5.D.endK,shown,k,okDead,clutch:S5.D.clutch||null,cl:S.cl,end3:!!S5.D.end3,n3,me3:P&&{dead:!!P.dead,pose:P.pose,gun:P.gun},${END}};})()`);
+    say(r.kshot && r.kshot.auto === 0 && /^(body|head)$/.test(r.kshot.part) && r.endK === 'good' && r.shown !== 'none' && r.k === 'Enter' && r.okDead && !r.clutch && r.cl == null && r.end3 && r.n3 > 20
+      && r.me3 && !r.me3.dead && r.me3.gun === 'k7' && r.end === 'grid' && /대한민국 승리/.test(r.endTxt) && r.timeK === 1 && !r.errs.length,
+      'kshot R2 aimed click (body) → happy ending: 리옥선 dies, no clutch, 3rd-person ending (김민철 standing with the K7) → ROK end card: ' + JSON.stringify(r));
+    // R1 (배드엔딩) 클릭했지만 빗나감 (리옥선에게서 .5 rad 옆): 'miss' → 'bad' → 부여잡기 → 끝 카드 조선민주주의인민공화국 승리
+    r = await p.evaluate(`(()=>{${AIM}const S5=G.story5,S=S5.S;for(const k of ['kshot','clutch','end3','endK'])delete S5.D[k];S5.bot=false;S5.go('final');let i=0;for(;i<4000&&S.g!=='kshot';i++){${STEP}}
+      for(let j=0;j<10;j++){${STEP}}for(let j=0;j<3;j++){aim(S5,'body');S5.me.yaw+=.5;${STEP}}
+      dispatchEvent(new MouseEvent('mousedown',{button:0}));for(let j=0;j<30;j++){${STEP}}const okAlive=!S5.W.ok.dead;
+      for(i=0;i<4000&&document.getElementById('end').style.display!=='grid';i++){${STEP}}
+      return {kshot:S5.D.kshot,endK:S5.D.endK,okAlive,clutch:S5.D.clutch||null,end3:!!S5.D.end3,${END}};})()`);
+    say(r.kshot && r.kshot.auto === 0 && r.kshot.part === 'miss' && r.endK === 'bad' && r.okAlive && r.clutch && r.clutch.dur >= 2.95 && !r.end3 && r.end === 'grid' && /조선민주주의인민공화국 승리/.test(r.endTxt) && r.timeK === 1 && !r.errs.length && !logs.length,
+      'kshot R1 click that misses → bad ending (clutch, DPRK end card): ' + JSON.stringify(r) + ' ' + JSON.stringify(logs.slice(0, 3)));
     await p.close();
   }
   // f) 슬로 모션을 실제 G.tick 으로: G.dt = .05·S.tk · 대사 시계(S.t)는 그대로 .05
@@ -288,69 +305,83 @@ function expected() {
     }
     await p.close();
   }
-  // j) 결말: 부여잡기 3초 (실제 G.tick · 슬로 모션 · Space 눌러도) → 쓰러짐 → 3인칭 두 시신 → 끝 카드 · 건너뛰기 · S5-FID-2
+  // j) 결말 둘 (G2 · 1.12) — R1 배드엔딩 (빗나감): 장전을 마친 리옥선이 쏨 → 부여잡기 3초 (실제 G.tick · 슬로 모션 · Space 눌러도) → 쓰러짐 → 크레딧 → 조선민주주의인민공화국 승리 (3인칭 결말 없음)
+  //    R2 해피엔딩 (몸통 명중): 리옥선 사망 · 부여잡기 없음 → 3인칭 결말 (김민철이 K7 을 든 채 서서 · 리옥선까지) → 크레딧 → 대한민국 승리
   if (want('finale')) {
     const [p, logs] = await open('&lang=ko');
     // 시야(절두체) 판정: G.cam 으로 직접 (STEP 은 viewProj 를 갱신하지 않음) · 화면 가장자리 6% 안쪽
     const INF = `const inF=q=>{const c=G.cam,f=[c.target[0]-c.pos[0],c.target[1]-c.pos[1],c.target[2]-c.pos[2]],l=Math.hypot(...f),F=f.map(v=>v/l),R0=[F[1]*c.up[2]-F[2]*c.up[1],F[2]*c.up[0]-F[0]*c.up[2],F[0]*c.up[1]-F[1]*c.up[0]],rl=Math.hypot(...R0),Rt=R0.map(v=>v/rl),U=[Rt[1]*F[2]-Rt[2]*F[1],Rt[2]*F[0]-Rt[0]*F[2],Rt[0]*F[1]-Rt[1]*F[0]],v=[q[0]-c.pos[0],q[1]-c.pos[1],q[2]-c.pos[2]],z=v[0]*F[0]+v[1]*F[1]+v[2]*F[2];if(z<=.05)return null;
       const ty=Math.tan((c.fov||1)/2),tx=ty*innerWidth/innerHeight,x=(v[0]*Rt[0]+v[1]*Rt[1]+v[2]*Rt[2])/z/tx,y=(v[0]*U[0]+v[1]*U[1]+v[2]*U[2])/z/ty;return Math.abs(x)<.94&&Math.abs(y)<.94?[+x.toFixed(2),+y.toFixed(2)]:false;};
       const los=q=>{const o=G.cam.pos,d=[q[0]-o[0],q[1]-o[1],q[2]-o[2]],l=Math.hypot(...d),t=G.palace.ray(o,d.map(v=>v/l),l);return !(t<l-.35);};`;
-    // 3인칭 결말 표본 (.5초마다): 몸 관절 6개(골반 · 머리 · 두 발 · 두 손)가 화면 94% 안인지 · 화면 위 크기(span, 세로 반 높이 단위) · K7 · 가림 · 1인칭 · 대사 · 건너뛰기 안내
+    // 3인칭 결말 표본 (.5초마다): 몸 관절 6개(골반 · 머리 · 두 발 · 두 손)가 화면 94% 안인지 · 화면 위 크기(span, 세로 반 높이 단위) · 가림 · 1인칭 · 대사 · 건너뛰기 안내
     const E3S = `const e3=[],J6=[0,17,13,16,7,10],NM=['me3','ok','col','ko','lee','ha','hb','shin'],jt=(P,j)=>[P._j[j*3],P._j[j*3+1],P._j[j*3+2]],all=P=>J6.every(j=>inF(jt(P,j)));
       for(let i=0;i<400&&S.beat!=='credits'&&document.getElementById('end').style.display!=='grid';i++){${STEP}
         if(S.cm==='end3'&&S.bk<.5&&i%10===0){const sp={};for(const k of NM){const P=W[k];if(!P||!P._j)continue;const q=J6.map(j=>inF(jt(P,j))).filter(Boolean);let m=0;for(const a of q)for(const b of q)m=Math.max(m,Math.hypot((a[0]-b[0])*innerWidth/innerHeight,a[1]-b[1]));sp[k]=+m.toFixed(2);}
-          const M=S5.W.k7p&&S5.W.k7p.M,me=W.me3,ok=W.ok;
-          e3.push({u:+(S.t-S.e3.t).toFixed(1),me:all(me),ok:all(ok),sp,k7:M?!!inF([M[12],M[13],M[14]]):false,k7h:M?+Math.min(...[7,10].map(j=>Math.hypot(M[12]-jt(me,j)[0],M[14]-jt(me,j)[2]))).toFixed(2):null,
+          const me=W.me3,ok=W.ok;
+          e3.push({u:+(S.t-S.e3.t).toFixed(1),me:all(me),ok:all(ok),sp,
             los:[los([me._j[0],me._j[1]+.15,me._j[2]]),los([ok._j[0],ok._j[1]+.15,ok._j[2]])],fp:F.on,tk:G.timeK,slow:+document.getElementById('s5m').style.opacity,dl:document.getElementById('dl').style.opacity,paren:/[()]/.test(document.getElementById('dl').textContent),sk:getComputedStyle(document.getElementById('sk')).display});}}`;
-    // R2: 처음엔 김민철이 화면에서 가장 크고 (K7 이 손 옆 · 화면 안) → 움직이는 내내 김민철 전신 · 마지막 2초 남짓은 리옥선 전신도 → 끝에서 둘이 다른 시신보다 큼 · 가림 없음 · 1인칭 꺼짐 · 슬로 모션 끝 · 대사 · 건너뛰기 안내 없음
+    // R2: 처음엔 김민철이 화면에서 가장 크고 → 움직이는 내내 김민철 전신 · 6초부터 리옥선 전신도 → 끝에서 둘이 다른 시신보다 큼 · 가림 없음 · 1인칭 꺼짐 · 슬로 모션 끝 · 대사 · 건너뛰기 안내 없음
+    //     김민철은 살아서 서 있음 (K7 을 손에 · 쓰러지지 않음 · 서 있던 자리) · 리옥선 사망 · 부여잡기 없음
     const e3say = (r, tag) => {
       const E = r.e3, f = E[0] || {}, l = E[E.length - 1] || {}, big = (x, ks) => Object.keys(x.sp).every(k => ks.includes(k) || ks.every(q => x.sp[q] > x.sp[k]));
       const bad = E.filter(x => !(x.me && x.los[0] && (x.u < 6 || x.ok && x.los[1]) && x.fp === 0 && x.tk === 1 && x.slow === 0 && x.dl !== '1' && !x.paren && x.sk === 'none'));
-      const ok = E.length >= 10 && !bad.length && f.u < 1.5 && f.k7 && f.k7h < .5 && big(f, ['me3']) && l.u >= 7 && l.ok && big(l, ['me3', 'ok']);
-      say(ok && r.me3 && r.me3.kind === 'rok' && r.me3.dead && r.me3.pose === 'dead' && r.me3.vis && r.me3.d < .5 && r.okDead && r.endT >= 7.5 && r.cred && r.end !== 'grid' && r.timeK === 1 && !r.errs.length,
-        `R2 3rd-person ending ${tag}: starts close on 김민철 (largest on screen ${JSON.stringify(f.sp)}, K7 ${f.k7h} m from his hand and in frame), his whole body in frame at all ${E.length} samples, 리옥선's whole body from 6 s on, ends with the two of them largest ${JSON.stringify(l.sp)} · unoccluded · no dialogue · no skip hint → ending credits after ${r.endT} s (end card later) (lying ${r.me3 && r.me3.d} m from where he stood)` + (bad.length ? ' BAD ' + JSON.stringify(bad.slice(0, 2)) : '') + (r.errs.length ? ' ' + JSON.stringify(r.errs) : ''));
+      const ok = E.length >= 10 && !bad.length && f.u < 1.5 && big(f, ['me3']) && l.u >= 7 && l.ok && big(l, ['me3', 'ok']);
+      say(ok && r.kshot && /^(body|head)$/.test(r.kshot.part) && r.endK === 'good' && !r.clutch && r.me3 && r.me3.kind === 'rok' && !r.me3.dead && r.me3.pose !== 'dead' && r.me3.gun === 'k7' && r.me3.vis && r.me3.d < .5 && r.okDead && r.endT >= 7.5 && r.cred && r.end !== 'grid' && r.timeK === 1 && !r.errs.length,
+        `R2 happy ending ${tag} (${r.kshot && r.kshot.part} hit, no clutch): 3rd person starts close on 김민철 standing with the K7 (largest on screen ${JSON.stringify(f.sp)}), his whole body in frame at all ${E.length} samples, 리옥선's whole body from 6 s on, ends with the two of them largest ${JSON.stringify(l.sp)} · unoccluded · no dialogue · no skip hint → ending credits after ${r.endT} s (end card later) (${r.me3 && r.me3.d} m from where he stood)` + (bad.length ? ' BAD ' + JSON.stringify(bad.slice(0, 2)) : '') + (r.errs.length ? ' ' + JSON.stringify(r.errs) : '') + (ok ? '' : ' ' + JSON.stringify({ kshot: r.kshot, endK: r.endK, clutch: r.clutch, me3: r.me3, okDead: r.okDead, n: E.length, f, l })));
     };
-    let r = await p.evaluate(`(async()=>{${STEP}${INF}G.story.begin(5);const S5=G.story5,S=S5.S,W=S5.W,F=G.people.fp;S5.bot=false;S5.go('final');
-      for(let i=0;i<4000&&S.g!=='kshot';i++){${STEP}}
+    // 해피엔딩까지: K7 단계 → 리옥선의 몸통을 겨눔 (STEP 세 번) → 쏨 → 3인칭 결말이 밝아질 때까지 → 표본
+    const R2 = `${STEP}${INF}${AIM}G.story.begin(5);const S5=G.story5,S=S5.S,W=S5.W,F=G.people.fp;for(const k of ['kshot','clutch','end3','endK'])delete S5.D[k];S5.bot=false;S5.go('final');
+      for(let i=0;i<4000&&S.g!=='kshot';i++){${STEP}}for(let j=0;j<3;j++){aim(S5,'body');${STEP}}S5.fire();
+      for(let i=0;i<4000&&!(S.cm==='end3'&&S.bk<.3);i++){${STEP}}
+      ${E3S}const P=W.me3;return {e3,endT:+(S.t-S.e3.t).toFixed(1),end:document.getElementById('end').style.display,cred:S.beat==='credits'&&G.credits.on,me3:P&&{kind:P.kind,dead:P.dead,pose:P.pose,gun:P.gun,vis:P.vis,d:+Math.hypot(P.p[0]-S5.me.p[0],P.p[2]-S5.me.p[2]).toFixed(2)},
+        kshot:S5.D.kshot,endK:S5.D.endK,clutch:S5.D.clutch||null,okDead:W.ok.dead,timeK:G.timeK,errs:G.errors.slice()};`;
+    // R1: 빗나가게 쏨 (리옥선에게서 .5 rad 옆) → 실제 G.tick (.1 초): 대사 시계 S.t 는 실제 시간, 세계는 G.timeK 배 — 부여잡는 동안 Space 를 누르고 있어도 3초
+    let r = await p.evaluate(`(async()=>{${STEP}${AIM}G.story.begin(5);const S5=G.story5,S=S5.S,W=S5.W,F=G.people.fp;for(const k of ['kshot','clutch','end3','endK'])delete S5.D[k];S5.bot=false;S5.go('final');
+      for(let i=0;i<4000&&S.g!=='kshot';i++){${STEP}}for(let j=0;j<3;j++){aim(S5,'body');S5.me.yaw+=.5;${STEP}}
       const heart=[],play=G.sfx.play;G.sfx.play=(n,o)=>{n==='heart'&&heart.push(+S.t.toFixed(2));return play(n,o);};
-      S5.fire();const o={raw:0,tkC:[],fp2:null,okDeadT:null,okDeadRaw:null,clRaw:null,dieRaw:null};
-      // 실제 G.tick (.1 초): 대사 시계 S.t 는 실제 시간, 세계는 G.timeK 배 — 부여잡는 동안 Space 를 누르고 있어도 3초
+      S5.fire();const o={raw:0,tkC:[],fp2:null,hitRaw:null,clRaw:null,dieRaw:null};
       for(let i=0;i<200&&S.die==null;i++){
         if(S.cl!=null)G.keys.Space=true;
         await G.test.run(1,.1);o.raw=+(o.raw+.1).toFixed(2);
-        if(W.ok.dead&&o.okDeadRaw==null){o.okDeadRaw=o.raw;o.okDeadT=+S.t.toFixed(2);}
-        if(S.cl!=null&&o.clRaw==null){o.clRaw=o.raw;o.clT=+S.cl.toFixed(2);o.okWorld=+(S.wt-S.okW).toFixed(2);o.okPose=W.ok.pose;}
+        if(S.hitMe&&o.hitRaw==null){o.hitRaw=o.raw;o.hitT=+(S.t-S.gt).toFixed(2);}
+        if(S.cl!=null&&o.clRaw==null){o.clRaw=o.raw;o.clT=+S.cl.toFixed(2);o.okDead=!!W.ok.dead;o.okPose=W.ok.pose;}
         if(S.cl!=null&&S.die==null){o.tkC.push(G.timeK);
           if(o.fp2==null&&S.t-S.cl>=2){const c=G.cam,d=[c.target[0]-c.pos[0],c.target[1]-c.pos[1],c.target[2]-c.pos[2]];
             o.fp2={u:+(S.t-S.cl).toFixed(2),on:F.on,cl:+F.cl.toFixed(2),body:F.body,gun:F.gun,lower:F.lower,pitch:+Math.atan2(d[1],Math.hypot(d[0],d[2])).toFixed(2),vig:+getComputedStyle(document.getElementById('s5e')).opacity,
               sk:getComputedStyle(document.getElementById('sk')).display,k7floor:!!W.k7p&&G.people.props.includes(W.k7p),mouse:0};
             const y0=S5.me.yaw;dispatchEvent(new MouseEvent('mousemove',{movementX:300,buttons:1}));o.fp2.mouse=+(S5.me.yaw-y0).toFixed(3);}}
       }
-      G.keys.Space=false;o.dieRaw=o.raw;o.dieT=+S.t.toFixed(2);o.heart=heart;o.D=S5.D.clutch;o.fpAfter=null;
-      // 쓰러짐 → 3인칭 (빠른 STEP) · 1인칭 손 · 몸통은 고개가 들리며 화면 아래로 빠진 뒤 꺼짐 (한 프레임에 사라지지 않게)
-      for(let i=0;i<200&&!(S.cm==='end3'&&S.bk<.3);i++){${STEP}if(i===6)o.fpMid=F.on;if(i===26)o.fpAfter=F.on;}
-      ${E3S}const t0=S.e3.t,endT=+(S.t-t0).toFixed(1),P=W.me3;
-      Object.assign(o,{e3,endT,end:document.getElementById('end').style.display,cred:S.beat==='credits'&&G.credits.on,me3:P&&{kind:P.kind,dead:P.dead,pose:P.pose,vis:P.vis,d:+Math.hypot(P.p[0]-S5.me.p[0],P.p[2]-S5.me.p[2]).toFixed(2)},
-        okDead:W.ok.dead,end3:S5.D.end3,timeK:G.timeK,errs:G.errors.slice()});
+      G.keys.Space=false;o.dieRaw=o.raw;o.dieT=+S.t.toFixed(2);o.heart=heart;o.D=S5.D.clutch;o.kshot=S5.D.kshot;o.endK=S5.D.endK;o.fpAfter=null;
+      // 쓰러짐 (빠른 STEP) · 1인칭 손 · 몸통은 고개가 들리며 화면 아래로 빠진 뒤 꺼짐 (한 프레임에 사라지지 않게) → 검은 화면 위 크레딧 → 끝 카드
+      let cred=0;for(let i=0;i<4000&&document.getElementById('end').style.display!=='grid';i++){${STEP}if(i===6)o.fpMid=F.on;if(i===26)o.fpAfter=F.on;if(S.cm==='end3')o.cm3=1;if(G.credits.on)cred++;}
+      Object.assign(o,{cred,e3:S.e3,me3:!!W.me3,okDeadEnd:!!W.ok.dead,end:document.getElementById('end').style.display,endTxt:document.getElementById('end').innerText,timeK:G.timeK,errs:G.errors.slice()});
       G.sfx.play=play;return o;})()`);
     const dur = +(r.dieRaw - r.clRaw).toFixed(2), tkMax = Math.max(...r.tkC);
-    say(r.okDeadRaw != null && r.clRaw > r.okDeadRaw && r.okWorld >= .7 && r.okPose === 'dead' && dur >= 2.9 && dur <= 3.15 && tkMax < .3 && r.D && Math.abs(r.D.dur - 3) < .12 && r.heart.length >= 3,
-      `R1 clutch starts after 리옥선 is down (dead at raw ${r.okDeadRaw}s, clutch at raw ${r.clRaw}s, ${r.okWorld}s world later), lasts ${dur}s wall-clock with Space held (G.timeK ≤ ${tkMax} throughout), heartbeats ${JSON.stringify(r.heart)} · D ${JSON.stringify(r.D)}`);
+    say(r.kshot && r.kshot.part === 'miss' && r.endK === 'bad' && r.hitRaw != null && r.hitT >= 3.5 && r.clRaw >= r.hitRaw && !r.okDead && dur >= 2.9 && dur <= 3.15 && tkMax < .3 && r.D && Math.abs(r.D.dur - 3) < .12 && r.heart.length >= 3,
+      `R1 bad ending (K7 missed): 리옥선 alive, finishes the reload and shoots (hit at +${r.hitT} s, raw ${r.hitRaw}s), clutch at raw ${r.clRaw}s (리옥선 ${r.okPose}), lasts ${dur}s wall-clock with Space held (G.timeK ≤ ${tkMax} throughout), heartbeats ${JSON.stringify(r.heart)} · D ${JSON.stringify(r.D)}`);
     const f2 = r.fp2 || {};
     say(f2.on === 1 && f2.cl > .95 && f2.body === 1 && f2.gun === 0 && f2.lower === 1 && f2.pitch < -.8 && f2.vig > .5 && f2.sk === 'none' && f2.k7floor && f2.mouse === 0 && r.fpMid === 1 && r.fpAfter === 0,
       'R1 first person at +2 s: K7 dropped (on the floor), left hand on the chest, body shown, looking down, vision darkened, no skip hint, mouse look locked; collapse: still on at +0.3 s (slides out of view), off by +1.3 s: ' + JSON.stringify(f2) + ' fpMid ' + r.fpMid + ' fpAfter ' + r.fpAfter);
+    say(r.e3 == null && !r.me3 && !r.cm3 && !r.okDeadEnd && r.cred > 20 && r.end === 'grid' && /조선민주주의인민공화국 승리/.test(r.endTxt) && r.timeK === 1 && !r.errs.length,
+      `R1 after the collapse: no 3rd-person ending (S.e3 ${JSON.stringify(r.e3)}), 리옥선 still alive, ending credits (${r.cred} steps) → DPRK end card ${JSON.stringify(r.endTxt)}` + (r.errs.length ? ' ' + JSON.stringify(r.errs) : ''));
+    r = await p.evaluate(`(()=>{${R2}})()`);
     e3say(r, '960×540');
-    // R2 4:3 (iPad 1024×768 · 터치): 같은 결말 — 화면 비율에 맞춰 시야가 넓어져 두 시신이 잘리지 않음
+    // R2 4:3 (iPad 1024×768 · 터치): 같은 결말 — 화면 비율에 맞춰 시야가 넓어져 두 사람이 잘리지 않음
     {const [p2, logs2] = await open('&lang=ko&touch', MODS5, { width: 1024, height: 768 });
-      const r2 = await p2.evaluate(`(()=>{${STEP}${INF}G.story.begin(5);const S5=G.story5,S=S5.S,W=S5.W,F=G.people.fp;S5.bot=false;S5.go('final');
-        for(let i=0;i<4000&&S.g!=='kshot';i++){${STEP}}S5.fire();for(let i=0;i<4000&&!(S.cm==='end3'&&S.bk<.3);i++){${STEP}}
-        ${E3S}const P=W.me3;return {e3,endT:+(S.t-S.e3.t).toFixed(1),end:document.getElementById('end').style.display,cred:S.beat==='credits'&&G.credits.on,me3:{kind:P.kind,dead:P.dead,pose:P.pose,vis:P.vis,d:+Math.hypot(P.p[0]-S5.me.p[0],P.p[2]-S5.me.p[2]).toFixed(2)},okDead:W.ok.dead,timeK:G.timeK,errs:G.errors.slice()};})()`);
+      const r2 = await p2.evaluate(`(()=>{${R2}})()`);
       e3say(r2, '1024×768 touch');say(!logs2.length, 'finale 4:3: no console errors ' + JSON.stringify(logs2.slice(0, 3)));await p2.close();}
-    // 건너뛰기 (Space 를 계속 누름): 부여잡기는 그대로 3초, 3인칭 장면은 빨리 · 끝 카드까지 깨지지 않음
-    r = await p.evaluate(`(()=>{const S5=G.story5,S=S5.S;S5.bot=false;S5.go('final');for(let i=0;i<4000&&S.g!=='kshot';i++){${STEP}}S5.fire();let n3=0,i=0;
-      for(;i<4000&&document.getElementById('end').style.display!=='grid';i++){G.keys.Space=true;${STEP}if(S.cm==='end3')n3++;}G.keys.Space=false;
-      return {steps:i,n3,dur:S5.D.clutch&&S5.D.clutch.dur,end:document.getElementById('end').style.display,beat:S.beat,me3:!!S5.W.me3,timeK:G.timeK,errs:G.errors.slice()};})()`);
-    say(r.end === 'grid' && r.beat === 'end' && r.me3 && r.n3 > 20 && r.n3 < 80 && Math.abs(r.dur - 3) < .12 && r.timeK === 1 && !r.errs.length, 'skip key held through the finale: clutch still 3 s, ending fast-forwarded (' + r.n3 + ' steps), credits ×4, end card: ' + JSON.stringify(r));
+    // 건너뛰기 (Space 를 계속 누름): 해피엔딩 — 3인칭 장면은 빨리 · 부여잡기 없음 · 대한민국 승리 / 배드엔딩 — 부여잡기는 그대로 3초 · 조선민주주의인민공화국 승리 · 끝 카드까지 깨지지 않음
+    r = await p.evaluate(`(()=>{${AIM}const S5=G.story5,S=S5.S,o={};
+      for(const g of ['good','bad']){for(const k of ['kshot','clutch','end3','endK'])delete S5.D[k];S5.bot=false;S5.go('final');for(let i=0;i<4000&&S.g!=='kshot';i++){${STEP}}
+        for(let j=0;j<3;j++){aim(S5,'body');g==='bad'&&(S5.me.yaw+=.5);${STEP}}S5.fire();let n3=0,i=0;
+        for(;i<4000&&document.getElementById('end').style.display!=='grid';i++){G.keys.Space=true;${STEP}if(S.cm==='end3')n3++;}G.keys.Space=false;
+        o[g]={steps:i,n3,endK:S5.D.endK,dur:S5.D.clutch?S5.D.clutch.dur:null,end:document.getElementById('end').style.display,endTxt:document.getElementById('end').innerText.split('\\n')[0],beat:S.beat,me3:!!S5.W.me3,timeK:G.timeK};
+        if(g==='good')document.getElementById('end').style.display='none';}
+      o.errs=G.errors.slice();return o;})()`);
+    {const g = r.good || {}, b = r.bad || {};
+      say(g.endK === 'good' && g.end === 'grid' && g.beat === 'end' && g.me3 && g.n3 > 20 && g.n3 < 80 && g.dur == null && /대한민국 승리/.test(g.endTxt) && g.timeK === 1
+        && b.endK === 'bad' && b.end === 'grid' && b.beat === 'end' && b.n3 === 0 && Math.abs(b.dur - 3) < .12 && /조선민주주의인민공화국 승리/.test(b.endTxt) && b.timeK === 1 && !r.errs.length,
+        'skip key held through the finale: happy ending fast-forwarded (' + g.n3 + ' 3rd-person steps, no clutch) → ROK card · bad ending clutch still 3 s → DPRK card: ' + JSON.stringify(r));}
     // 끝 카드는 처음 화면 하나뿐 (캠페인) · 스토리 5 를 다시 시작(start — 시험 훅)하면 결말 상태가 남지 않음 (1인칭 몸통 · 시신 · 바닥 K7)
     r = await p.evaluate(`(()=>{const nb=document.querySelectorAll('#end button').length;document.getElementById('end').style.display='none';G.story5.start();const S5=G.story5,S=S5.S,F=G.people.fp;for(let j=0;j<5;j++){${STEP}}
       if(nb!==1)G.errors.push('end card buttons '+nb);
@@ -360,7 +391,7 @@ function expected() {
     r = await p.evaluate(`(()=>{const S5=G.story5,S=S5.S,A=G.arms,o={};S5.bot=false;
       for(const g of ['k7','rpg7','akm']){S5.go('b3');for(let j=0;j<10;j++){${STEP}}if(!A.inv.slot.includes(g))A.dbg.give(g);A.inv.cur=A.inv.slot.indexOf(g);for(let j=0;j<3;j++){${STEP}}const held=A.cur;
         S.b3.kills=2;for(const e of S5.E2)e.P.dead=true;for(let j=0;j<40&&S.beat!=='final';j++){${STEP}}for(let j=0;j<10;j++){${STEP}}const g0=G.people.fp.gun;
-        for(let j=0;j<4000&&S.cl==null;j++){if(S.g==='kshot'&&!S.kf)S5.fire();${STEP}}o[g]={held,final:g0,colGives:S5.W.col.gun};}
+        for(let j=0;j<4000&&S.cl==null&&!S.e3;j++){if(S.g==='kshot'&&!S.kf)S5.fire();${STEP}}o[g]={held,final:g0,colGives:S5.W.col.gun};}
       o.errs=G.errors.slice();return o;})()`);
     say(r.k7.held === 'k7' && r.k7.final === 'k2c1' && r.rpg7.held === 'rpg7' && r.rpg7.final === 'k2c1' && r.akm.held === 'akm' && r.akm.final === 'akm' && !r.errs.length,
       'S5-FID-2 finale shows an empty rifle (not the K7 / RPG-7 held at the end of battle 3): ' + JSON.stringify(r));
