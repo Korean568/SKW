@@ -771,7 +771,7 @@
   const W=C3.HI;W.fill(0);let n=c3a(q,0,B,0,sh,W,(pm&1?KB:0)|(pm&8?8:0)|(pm&2?2:0),u);
   {const Y=o+304,gx=PAL[x+5],gy=PAL[x+6];W[0]=cl(PAL[x+7],0,1);W[1]=cl(PAL[x+4],0,1);W[2]=PAL[Y+14];W[3]=PAL[Y+10];W[4]=PAL[Y+12];W[5]=PAL[Y+13];W[6]=PAL[Y+15];W[7]=(PAL[x+10]-.96)/.09;W[8]=gx>0?gx:0;W[9]=gx<0?-gx:0;W[10]=gy>0?gy:0;W[11]=gy<0?-gy:0;W[12]=0;} // 머리 모프 ← X · Y 행
   n=c3a(q,n,Hd,0,sh,W,0,u);
-  const hm=(hg>5&&hg<9?HB3.cap:k0&1024?HB3.own:0)|(pm&4?HB3.bun:0);if(hm)n=c3a(q,n,HH.hr,0,sh,null,hm,u); // 머리카락: 헬멧 · 모자 밑 = 짧은 머리 · 맨머리 = 자기 머리 · pm 4 = 쪽머리
+  const hm=(hg>5&&hg<8?HB3.cap:hg===8?0:k0&1024?HB3.own:0)|(pm&4?HB3.bun:0);if(hm)n=c3a(q,n,HH.hr,0,sh,null,hm,u); // 머리카락: 헬멧 밑 = 짧은 머리 · 장교 모자 (hg 8) 밑 = 없음 (짧은 머리가 챙과 눈썹 사이 검은 띠로 보였음 · 옆머리는 머리 텍스처) · 맨머리 = 자기 머리 · pm 4 = 쪽머리
   c.on=1;c3h(q,n);return 1;
  };
  G.people.posNode=k=>{tsl();return k==='prop'?PNW:PNH;}; // material.positionNode (mod_pmat3 · mod_gear3 가 씀): 'prop' = 무기 (gx 포함) · 그 밖 = 사람
