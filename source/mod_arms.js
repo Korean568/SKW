@@ -238,6 +238,7 @@
     rc.id=id||rc.id;
     const cy=id==='k14'?st.cyc:0,bu=cy>0?sin(PI*min(1,max(0,(cy-.12)/.65))):0; // K14 노리쇠 (다시 장전): 총을 비틀어 내렸다 올림
     sprV('z',.012*bu,24,.5,dt);sprV('p',-.06*bu,20,.55,dt);sprV('y',.03*bu,16,.6,dt);sprV('r',.2*bu,16,.6,dt);
+    const rh=G.people&&G.people.rl&&G.people.rl.hit;if(rh&&(rh[0]||rh[1]||rh[2])){if(!api.bot){vkv.z+=rh[0];vkv.p+=rh[1];vkv.r+=rh[2];}rh[0]=rh[1]=rh[2]=0;} // G4: 재장전 손바닥 치기 · 노리쇠 닫힘 → 1인칭 모델 스프링에 작은 충격 (화면 롤도 vk.r 을 따라 살짝)
     vk.z=cl(vk.z,-.03,.1);vk.p=cl(vk.p,-.2,.4);vk.y=cl(vk.y,-.15,.15);vk.r=cl(vk.r,-.4,.4);
     spr(rc,'pu','puv',0,14,.7,dt);view.push=rc.pu;
     view.roll=api.bot?0:vk.r*.12+(st.shake>0?(hs1(G.frame|0,77)-.5)*st.shake*.016:0); // 화면 롤: 총 롤의 일부 + 중화기 흔들림 (해시 — Math.random 아님)
@@ -637,6 +638,7 @@
     if(!fp||!shown)return;
     fp.gun=mkey(shown);fp.aim=pres?0:id?st.ads:haim();fp.kick=id||pres?st.kick:0;fp.rk=id&&!pres&&!api.bot?vk:null;fp.hide=view.hide;fp.scope=!pres&&view.scope?1:0;
     fp.reload=pres?0:st.rl>0?1-st.rl/st.rlT:st.sw>0?1-st.sw/st.swT:0;
+    fp.rlm=pres||!(st.rl>0)?0:(inv.mag[id]|0)>0?1:2; // G4 재장전 동작: 0 아님(교체 · 방탄판) · 1 전술(탄 남음) · 2 빈 탄창 → mod_people fpose 의 장전 안무
     fp.cyc=id==='k14'&&!pres?st.cyc:0;fp.spin=id==='m134'&&!pres?st.spa:0;fp.loaded=shown==='rpg7'?(inv.mag.rpg7|0)>0&&!rk.on||pres?1:0:1;
     fp.bip=id==='k14'&&(me.cr||0)>.5&&(me.mv||0)<.3?1:0;fp.dot=shown==='k2c'&&!view.scope?1:0;fp.fire=firing?1:0;fp.lower=0;
   }
