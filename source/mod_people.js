@@ -402,6 +402,7 @@
   }
  };
  const F={on:0,gun:'pistol',kind:'rok',aim:0,kick:0,reload:0,bob:0,sway:[0,0],scope:false,hide:false,throw:0};
+ const FBL={rifle:.55,smg:.55,bullpup:.55,shoulder:.2,hip:.3},FBD={rifle:.1,smg:.1,bullpup:.1,shoulder:0,hip:.06},FRL={rifle:.15,smg:.15,bullpup:.15},FB0=[0,0,0]; // FB0: 이번 프레임의 기본 방향 x · y · 롤 (rlPose 가 장전 중에 덜어냄) // G5: 1인칭 허리 사격 몸 비틀기 (rad) · 몸 내림 (m) · 총 롤 (rad, 위가 오른쪽 → 탄창 쪽 옆면이 보임) — 총 fp.bl / fp.bd 가 우선, 조준 쪽으로 갈수록 0
  const FPD={hip:[.042,-.015,.25],ads:[.172,.048,.26],dir:[0,0]},FPP={hip:[.072,.01,.34],ads:[.172,.072,.3],dir:[0,0]};
  /* ───── G4 재장전 안무 (1인칭): 총을 기울이고 · 받침손이 탄창을 잡아 빼서 (탄창이 손에 붙어 감) 화면 밖 조끼로 · 새 탄창을 들고 와 끼우고 · 손바닥으로 치고 ·
    빈 탄창이면 노리쇠 멈치 치기 / 장전 손잡이 당기기 / 노리쇠 조작 / 슬라이드 당기기 · RPG-7 은 어깨 너머에서 로켓 · M134 는 덮개 열고 탄띠 교체.
@@ -486,7 +487,8 @@
   PR.on=on?1:0;return PR.w>0;};
  const rlPose=(a,M)=>{ // fpose 위에 더함 (무게 w): 총 자세 · 왼손 (총 좌표 a[51..54] / 몸 a[12..14] / 무게 a[27]) · 탄창 상태 → PR (gear3)
   const T=PR.T,u=PR.u,w=PR.w,c0=PR.cls,A=rlAnc(PR.id,M,c0==='rifle'||c0==='smg'||c0==='pistol'||c0==='bullpup'||c0==='shoulder'||c0==='hip'?c0:'rifle'),P=T.P;
-  a[15]+=w*rev(P,0,u);a[16]+=w*rev(P,1,u);a[17]+=w*rev(P,2,u);a[24]+=w*rev(P,3,u);a[25]+=w*rev(P,4,u);a[43]+=w*rev(P,5,u);a[28]+=w*rev(P,6,u);a[55]=w*rev(P,7,u);
+  a[15]+=w*rev(P,0,u);a[16]+=w*rev(P,1,u);a[17]+=w*rev(P,2,u);a[24]+=w*rev(P,3,u);a[25]+=w*rev(P,4,u);const r5=rev(P,5,u),e=w*cl(abs(r5)/.25,0,1);a[43]+=w*r5-e*FB0[2];a[24]+=e*FB0[0]*.6;a[25]-=e*FB0[1]; // G5: 장전 자세가 클수록 허리 사격 기본 들림 · 롤을 뺌 (G4 의 장전 각도) · 안쪽 돌림은 더 (총 옆면 → 탄창 멈치가 오른 주먹에 안 가림 · 개머리판은 오른쪽 밖으로)
+  a[28]+=w*rev(P,6,u);a[55]=w*rev(P,7,u);
   const lw=rev(T.W,0,u);a[27]=L(a[27],lw,w);for(let c=0;c<3;c++){a[12+c]=L(a[12+c],rev(T.B,c,u),w);a[52+c]=rev(T.G,c,u,A);}a[51]=w;
   const Mt=T.M;PR.cyc=T.X?rev(T.X,0,u):-1;
   if(Mt){PR.c=w*cl(rev(Mt,0,u),0,1);PR.rot=w*rev(Mt,1,u);PR.rz=w*rev(Mt,2,u);PR.drop=w*rev(Mt,3,u);PR.dz=w*rev(Mt,4,u);for(let c=0;c<3;c++){PR.o[c]=rev(Mt,5+c,u);PR.g[c]=A[(PR.id==='rpg7'?18:3)+c];}}
@@ -497,11 +499,11 @@
   const M=gm(F.gun),cl0=M?M.cls:F.gun==='pistol'?'pistol':'rifle',f=M&&M.fp||(cl0==='pistol'?FPP:FPD),hp=cl0==='hip',sh=cl0==='shoulder';
   const lw=F.lower||0,ad=hp?0:(F.aim||0)*(1-lw),rl=F.reload&&!(F.rlm>0)?sin(PI*F.reload):0,kk=F.kick||0,bb=F.bob||0,sw=F.sway||[0,0],d=f.dir||[0,0];
   let A=f.ads;if(F.scope&&M&&M.pt.mount)A=[A[0],.147-(M.pt.mount[1]-.02),A[2]]; // T 조준경: 조준경 중심 = mount.y − .02 (가운데 정렬은 mod_guns fp.ads 주석)
-  a.fill(0);a[1]=-.63;a[2]=.12;
+  a.fill(0);a[1]=-.63;a[2]=.12;a[7]=-(f.bl??FBL[cl0]??0)*(1-ad);a[1]-=(f.bd??FBD[cl0]??0)*(1-ad); // G5 허리 사격: 몸을 오른쪽으로 비틈 (왼 어깨가 앞 → 받침손이 총열덮개에 닿은 채 총이 카메라에서 멀어짐 · 개머리판은 화면 오른쪽 아래 밖으로) · 조준(ad=1)은 0 → 가늠쇠 정렬 그대로
   const jx=hp&&F.fire?(Math.random()-.5)*.008:0,jy=hp&&F.fire?(Math.random()-.5)*.008:0;
   const rk=F.rk,ky=rk?rk.z*.3+rk.p*.06:.01*kk,kz=rk?rk.z:.045*kk,kp=rk?rk.p:.05*kk,kx=rk?rk.y*.04:0; // G1 반동 스프링 (mod_arms view.rk: 뒤로 z · 들림 p · 좌우 y · 롤 r) — 없으면 예전 kick
   S3(a,15,L(f.hip[0],A[0],ad)+(cos(bb*.5)-1)*.004+.03*rl+kx,L(f.hip[1],A[1],ad)+sin(bb)*.006-.07*rl+ky-(sh?.08*rl:0),L(f.hip[2],A[2],ad)-kz);
-  S3(a,24,sw[0]*.4+.22*rl*!sh+d[0]*(1-ad)+jx+(rk?rk.y:0),sw[1]*.4+kp+.3*rl*!sh+d[1]*(1-ad)-.35*lw-(sh?.25*rl:0)+jy,1);a[27]=1-rl*!sh;S3(a,12,-.2,-.2,.3);if(rk)a[43]=rk.r;
+  S3(a,24,sw[0]*.4+.22*rl*!sh+d[0]*(1-ad)+jx+(rk?rk.y:0),sw[1]*.4+kp+.3*rl*!sh+d[1]*(1-ad)-.35*lw-(sh?.25*rl:0)+jy,1);a[27]=1-rl*!sh;S3(a,12,-.2,-.2,.3);a[43]=(f.roll??FRL[cl0]??0)*(1-ad);FB0[0]=d[0]*(1-ad);FB0[1]=d[1]*(1-ad);FB0[2]=a[43];if(rk)a[43]+=rk.r;
   if(F.gun==='akm'||F.gun==='ak')a[28]=.15;
   if(sh&&rl>0){a[27]=1-rl;S3(a,12,.05,-.05,.45);} // RPG 재장전: 관을 숙이고 왼손을 총구 쪽으로
   if(rlTick()&&PR.T)rlPose(a,M); // G4 재장전 안무
