@@ -44,8 +44,8 @@ if (G.i18n) {
     // 크레딧
     '개발사': 'Developer', '총괄': 'Executive', '총괄 디렉터': 'Executive Director', '프로그래밍 · 그래픽 · 사운드': 'Programming · Graphics · Sound',
     '연출': 'Direction', '스토리 기획': 'Story', '조*준': 'Cho *-jun', '이야기': 'Story', '대한민국편': 'Republic of Korea',
-    '등장인물': 'Cast', '플레이어': 'Player', '등장 무기': 'Weapons', 'M134 미니건': 'M134 Minigun', '핵폭탄': 'Nuclear Bomb', '만든 방법': 'How It Was Made', '자체 제작 WebGPU 엔진': 'Custom-built WebGPU engine',
-    '모델 · 텍스처 · 음악 · 효과음은 모두 코드로 만들었습니다': 'All models, textures, music and sound effects were made with code',
+    '등장인물': 'Cast', '플레이어': 'Player', '등장 무기': 'Weapons', 'M134 미니건': 'M134 Minigun', '핵폭탄': 'Nuclear Bomb', '만든 방법': 'How It Was Made', 'Three.js 기반 자체 엔진 (WebGPU · WebGL2)': 'Custom engine built on Three.js (WebGPU · WebGL2)',
+    '모델은 Blender 스크립트로, 텍스처 · 음악 · 효과음은 코드로 만들었습니다': 'Models were built with Blender scripts; textures, music and sound effects were made with code',
     '플레이해 주셔서 감사합니다': 'Thank you for playing', '건너뛰기 ▸': 'Skip ▸',
     '김민수': 'Kim Min-su', '고선옥': 'Go Seon-ok', '김민철': 'Kim Min-cheol', '고혁명': 'Go Hyeok-myeong',
     '국정원 요원 · 김민철의 남동생': 'NIS agent · Kim Min-cheol’s younger brother', '후조선 장교 · 고혁명의 여동생': 'Later Joseon officer · Go Hyeok-myeong’s younger sister',
