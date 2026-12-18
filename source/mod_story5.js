@@ -1742,7 +1742,7 @@
     // 시한폭탄 숫자
     const cd=ui.c;if(cd){if(S.cd>=0&&S.bk<.5){const q=G.project([CHG[0],CHG[1] + .55,CHG[2]]);if(q&&q[2]>0){cd.style.display='block';cd.style.left=q[0] + 'px';cd.style.top=q[1] + 'px';const s=String(Math.ceil(S.cd));if(cd.lastChild.textContent!==s) cd.lastChild.textContent=s;} else cd.style.display='none';} else cd.style.display='none';}
     ui.pt&&S.g==='kshot'&&(ui.pt.style.transform='scaleX(' + cl(1 - (S.t - S.gt)/RL,0,1).toFixed(3) + ')');// 결말 K7: 리옥선의 장전이 끝날 때까지 남은 시간 (쏴라! 아래 막대)
-    ui.sk&&(ui.sk.style.display=S.on&&!N5G()&&!S.dead&&S.beat!=='end'&&S.beat!=='credits'&&!S.mode&&!S.walk&&S.g!=='kshot'&&S.cl==null?'block':'none');// 부여잡기 · 쓰러짐 · 3인칭 결말 · 엔딩 크레딧(제 건너뛰기 버튼이 있음): 글자 없는 장면 → 건너뛰기 안내 숨김 (쓰러진 뒤 Space 는 그대로 빨리 감기)
+    ui.sk&&(ui.sk.style.display=S.on&&!N5G()&&!S.dead&&S.beat!=='end'&&S.beat!=='credits'&&!S.mode&&!S.walk&&S.g!=='kshot'&&S.cl==null&&!S.endK?'block':'none');// 부여잡기 · 쓰러짐 · 3인칭 결말 · 엔딩 크레딧(제 건너뛰기 버튼이 있음): 글자 없는 장면 → 건너뛰기 안내 숨김 (쓰러진 뒤 Space 는 그대로 빨리 감기) · 결말이 정해진 뒤(S.endK — 해피엔딩은 부여잡기가 없어 S.cl 이 비어 있음)도
  }
 
   /* ── 대사 · 진행 ── */

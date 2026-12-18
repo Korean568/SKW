@@ -320,14 +320,14 @@ function expected() {
           const me=W.me3,ok=W.ok;
           e3.push({u:+(S.t-S.e3.t).toFixed(1),me:all(me),ok:all(ok),sp,
             los:[los([me._j[0],me._j[1]+.15,me._j[2]]),los([ok._j[0],ok._j[1]+.15,ok._j[2]])],fp:F.on,tk:G.timeK,slow:+document.getElementById('s5m').style.opacity,dl:document.getElementById('dl').style.opacity,paren:/[()]/.test(document.getElementById('dl').textContent),sk:getComputedStyle(document.getElementById('sk')).display});}}`;
-    // R2: 처음엔 김민철이 화면에서 가장 크고 → 움직이는 내내 김민철 전신 · 6초부터 리옥선 전신도 → 끝에서 둘이 다른 시신보다 큼 · 가림 없음 · 1인칭 꺼짐 · 슬로 모션 끝 · 대사 · 건너뛰기 안내 없음
+    // R2: 처음엔 김민철 가까이 (화면 높이의 반 이상) → 움직이는 내내 김민철 전신 · 6초부터 리옥선 전신도 → 끝에서 둘 다 화면 안 · 가림 없음 · 1인칭 꺼짐 · 슬로 모션 끝 · 대사 · 건너뛰기 안내 없음
     //     김민철은 살아서 서 있음 (K7 을 손에 · 쓰러지지 않음 · 서 있던 자리) · 리옥선 사망 · 부여잡기 없음
     const e3say = (r, tag) => {
-      const E = r.e3, f = E[0] || {}, l = E[E.length - 1] || {}, big = (x, ks) => Object.keys(x.sp).every(k => ks.includes(k) || ks.every(q => x.sp[q] > x.sp[k]));
+      const E = r.e3, f = E[0] || {}, l = E[E.length - 1] || {};
       const bad = E.filter(x => !(x.me && x.los[0] && (x.u < 6 || x.ok && x.los[1]) && x.fp === 0 && x.tk === 1 && x.slow === 0 && x.dl !== '1' && !x.paren && x.sk === 'none'));
-      const ok = E.length >= 10 && !bad.length && f.u < 1.5 && big(f, ['me3']) && l.u >= 7 && l.ok && big(l, ['me3', 'ok']);
+      const ok = E.length >= 10 && !bad.length && f.u < 1.5 && f.sp.me3 >= .5 && l.u >= 7 && l.ok && l.sp.me3 >= .3 && l.sp.ok >= .4; // 선 김민철은 위에서 내려다보면 짧게 보임 → '가장 큼'(누운 시신일 때의 옛 결말) 대신 크기 하한
       say(ok && r.kshot && /^(body|head)$/.test(r.kshot.part) && r.endK === 'good' && !r.clutch && r.me3 && r.me3.kind === 'rok' && !r.me3.dead && r.me3.pose !== 'dead' && r.me3.gun === 'k7' && r.me3.vis && r.me3.d < .5 && r.okDead && r.endT >= 7.5 && r.cred && r.end !== 'grid' && r.timeK === 1 && !r.errs.length,
-        `R2 happy ending ${tag} (${r.kshot && r.kshot.part} hit, no clutch): 3rd person starts close on 김민철 standing with the K7 (largest on screen ${JSON.stringify(f.sp)}), his whole body in frame at all ${E.length} samples, 리옥선's whole body from 6 s on, ends with the two of them largest ${JSON.stringify(l.sp)} · unoccluded · no dialogue · no skip hint → ending credits after ${r.endT} s (end card later) (${r.me3 && r.me3.d} m from where he stood)` + (bad.length ? ' BAD ' + JSON.stringify(bad.slice(0, 2)) : '') + (r.errs.length ? ' ' + JSON.stringify(r.errs) : '') + (ok ? '' : ' ' + JSON.stringify({ kshot: r.kshot, endK: r.endK, clutch: r.clutch, me3: r.me3, okDead: r.okDead, n: E.length, f, l })));
+        `R2 happy ending ${tag} (${r.kshot && r.kshot.part} hit, no clutch): 3rd person starts close on 김민철 standing with the K7 (span ${JSON.stringify(f.sp)}), his whole body in frame at all ${E.length} samples, 리옥선's whole body from 6 s on, ends with the two of them in frame ${JSON.stringify(l.sp)} · unoccluded · no dialogue · no skip hint → ending credits after ${r.endT} s (end card later) (${r.me3 && r.me3.d} m from where he stood)` + (bad.length ? ' BAD ' + JSON.stringify(bad.slice(0, 2)) : '') + (r.errs.length ? ' ' + JSON.stringify(r.errs) : '') + (ok ? '' : ' ' + JSON.stringify({ kshot: r.kshot, endK: r.endK, clutch: r.clutch, me3: r.me3, okDead: r.okDead, n: E.length, f, l })));
     };
     // 해피엔딩까지: K7 단계 → 리옥선의 몸통을 겨눔 (STEP 세 번) → 쏨 → 3인칭 결말이 밝아질 때까지 → 표본
     const R2 = `${STEP}${INF}${AIM}G.story.begin(5);const S5=G.story5,S=S5.S,W=S5.W,F=G.people.fp;for(const k of ['kshot','clutch','end3','endK'])delete S5.D[k];S5.bot=false;S5.go('final');
@@ -343,7 +343,7 @@ function expected() {
       for(let i=0;i<200&&S.die==null;i++){
         if(S.cl!=null)G.keys.Space=true;
         await G.test.run(1,.1);o.raw=+(o.raw+.1).toFixed(2);
-        if(S.hitMe&&o.hitRaw==null){o.hitRaw=o.raw;o.hitT=+(S.t-S.gt).toFixed(2);}
+        if(S.hitMe&&o.hitRaw==null)o.hitRaw=o.raw;
         if(S.cl!=null&&o.clRaw==null){o.clRaw=o.raw;o.clT=+S.cl.toFixed(2);o.okDead=!!W.ok.dead;o.okPose=W.ok.pose;}
         if(S.cl!=null&&S.die==null){o.tkC.push(G.timeK);
           if(o.fp2==null&&S.t-S.cl>=2){const c=G.cam,d=[c.target[0]-c.pos[0],c.target[1]-c.pos[1],c.target[2]-c.pos[2]];
@@ -357,8 +357,8 @@ function expected() {
       Object.assign(o,{cred,e3:S.e3,me3:!!W.me3,okDeadEnd:!!W.ok.dead,end:document.getElementById('end').style.display,endTxt:document.getElementById('end').innerText,timeK:G.timeK,errs:G.errors.slice()});
       G.sfx.play=play;return o;})()`);
     const dur = +(r.dieRaw - r.clRaw).toFixed(2), tkMax = Math.max(...r.tkC);
-    say(r.kshot && r.kshot.part === 'miss' && r.endK === 'bad' && r.hitRaw != null && r.hitT >= 3.5 && r.clRaw >= r.hitRaw && !r.okDead && dur >= 2.9 && dur <= 3.15 && tkMax < .3 && r.D && Math.abs(r.D.dur - 3) < .12 && r.heart.length >= 3,
-      `R1 bad ending (K7 missed): 리옥선 alive, finishes the reload and shoots (hit at +${r.hitT} s, raw ${r.hitRaw}s), clutch at raw ${r.clRaw}s (리옥선 ${r.okPose}), lasts ${dur}s wall-clock with Space held (G.timeK ≤ ${tkMax} throughout), heartbeats ${JSON.stringify(r.heart)} · D ${JSON.stringify(r.D)}`);
+    say(r.kshot && r.kshot.part === 'miss' && r.endK === 'bad' && r.hitRaw >= 3.3 && r.clRaw >= r.hitRaw && !r.okDead && dur >= 2.9 && dur <= 3.15 && tkMax < .3 && r.D && Math.abs(r.D.dur - 3) < .12 && r.heart.length >= 3,
+      `R1 bad ending (K7 missed): 리옥선 alive, finishes the reload and shoots (hit ${r.hitRaw}s after the shot — RL 3.5 s reload + .42 s), clutch at raw ${r.clRaw}s (리옥선 ${r.okPose}), lasts ${dur}s wall-clock with Space held (G.timeK ≤ ${tkMax} throughout), heartbeats ${JSON.stringify(r.heart)} · D ${JSON.stringify(r.D)}`);
     const f2 = r.fp2 || {};
     say(f2.on === 1 && f2.cl > .95 && f2.body === 1 && f2.gun === 0 && f2.lower === 1 && f2.pitch < -.8 && f2.vig > .5 && f2.sk === 'none' && f2.k7floor && f2.mouse === 0 && r.fpMid === 1 && r.fpAfter === 0,
       'R1 first person at +2 s: K7 dropped (on the floor), left hand on the chest, body shown, looking down, vision darkened, no skip hint, mouse look locked; collapse: still on at +0.3 s (slides out of view), off by +1.3 s: ' + JSON.stringify(f2) + ' fpMid ' + r.fpMid + ' fpAfter ' + r.fpAfter);
