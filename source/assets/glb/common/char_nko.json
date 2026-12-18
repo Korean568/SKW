@@ -4,10 +4,10 @@
   "tkw",
   "skw"
  ],
- "sha256": "9a7008e8f20837e0cdfe5d99ca99ec35ac5f6c8d9322e20875ec23b708045c90",
- "bytes": 297464,
+ "sha256": "1841def262c3ea3e63194ee1f7ea6032503f0b7df1ebe6b4c1abfd46a8bb3a87",
+ "bytes": 298368,
  "tris": 13460,
- "tris_lod1": 4123,
+ "tris_lod1": 4124,
  "maps": 512,
  "res": 1024,
  "budget": {
@@ -77,6 +77,6 @@
   "body": 12500,
   "holster": 320,
   "epaulets": 640,
-  "body_lod1": 4123
+  "body_lod1": 4124
  }
 }

@@ -379,6 +379,21 @@ def geo(parts):
             _, Hg = field(nm, q.V, q.W)
             N = C.vnormals(q.V, q.F)
             q = C.Part(q.V + N * (Hg * SPEC[nm].get('geo', 1.0))[:, None], q.F, q.W, q.mat, q.name)
+            if g['type'] == 'legs' and 'boot' in g:  # bloused hem: not a level ring — it droops in lobes and puffs unevenly round the shaft
+                V = q.V.copy(); Lw = limb_weights(nm, V, q.W)
+                for k, sg in ((3, 1), (4, -1)):
+                    sel = Lw[:, k] > .5
+                    if sel.sum() < 20:
+                        continue
+                    cy = float(V[sel, 1].min()); ring = sel & (V[:, 1] < cy + .02)
+                    cx, cz = V[ring, 0].mean(), V[ring, 2].mean()
+                    th = np.arctan2(V[:, 2] - cz, (V[:, 0] - cx) * sg)
+                    d = ss(cy + .045, cy, V[:, 1]) * Lw[:, k]
+                    ph = .7 * k
+                    drop = .0075 * d * (.55 + .45 * np.sin(2 * th + ph)) * (1 + .5 * (V[:, 2] < cz))
+                    V[:, 1] -= drop
+                    V += N * (.0035 * d * np.sin(3 * th + 2.1 * ph))[:, None]
+                q = C.Part(V, q.F, q.W, q.mat, q.name)
         out.append(q)
     byname = {}
     for k, q in enumerate(out):
