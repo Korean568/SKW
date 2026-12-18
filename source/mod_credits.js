@@ -62,7 +62,7 @@
       + `<section><h3>등장인물</h3>${CAST.map(([g,L])=>`<h4>${g}</h4>${L.map(who).join('')}`).join('')}</section>`
       + `<section><h3>쓰러진 이들</h3>${FALLEN.map(who).join('')}</section>`
       + `<section><h3>등장 무기</h3><div class=w>${ARMS.map(([id,n])=>`<span>${esc(W[id]&&W[id].n||n)}</span>`).join('')}<span>투척단검 · 단검</span></div></section>`
-      + `<section><h3>만든 방법</h3><p class=m>자체 제작 WebGPU 엔진</p><p class=m>모델 · 텍스처 · 음악 · 효과음은 모두 코드로 만들었습니다</p><p class=m>로고 그림 · 목소리 녹음 말고는 그림 · 소리 · 글꼴 파일 없이 HTML 한 파일</p>`
+      + `<section><h3>만든 방법</h3><p class=m>Three.js 기반 자체 엔진 (WebGPU · WebGL2)</p><p class=m>모델은 Blender 스크립트로, 텍스처 · 음악 · 효과음은 코드로 만들었습니다</p><p class=m>로고 그림 · 목소리 녹음 말고는 그림 · 소리 · 글꼴 파일 없이 HTML 한 파일</p>`
       + `<h4>플랫폼</h4><p class=m>PC (Electron) · Android (AndroidX WebKit) · iOS · 브라우저</p></section>`
       + `<section class=iw><h3>영감을 받은 작품</h3><p class=m>Call of Duty: Modern Warfare 4</p>`// 고지 문구는 제작자가 정한 글자 그대로 (영어: mod_en5 사전) — 한 글자 마디(텍스트 노드 하나)로 두어야 사전이 통째로 바꿈
       + `<p class=lc>본 게임은 〈콜 오브 듀티: 모던 워페어〉 시리즈에서 영감을 받아 제작된 비상업적 독립 창작물이며, 원작 제작사(Activision)와는 무관합니다. 언급된 모든 상표 및 저작권은 각 원저작권자에게 있습니다.</p></section>`
