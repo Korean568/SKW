@@ -54,3 +54,5 @@ M3-21 9cec86d e3/V2 verification fixes (story5 endings tests, i18n load3/host li
 12-18 09:13 M3-23 0c62710 e3/G3 slide 1.6 m all + s4/s5 sprint 5.6 — gates PASS (s3 resume escort/hall hp flake pre-existing)
 12-18 09:24 LEAD: owner '얼굴 더 리얼하게 해' → F1 (faces) wt/F1 launched
 12-18 10:25 LEAD: owner '옷 주름도 지금 같이 고쳐' → C1 (cloth folds) wt/C1 launched
+12-18 11:08 LEAD: owner saw usage warning (runs out Sun) → '얼굴은 괜찮아' → F1 stopped (WIP kept on e3/F1); G4 reload + C1 cloth continue
+12-18 11:09 F1 STOPPED 8809427 (NOT merged): eye UV bake fix (dead eyes) + skin detail 71KB + char_heads_skw 8 named heads WIP; A5 4.02/3.65 over; untested. Later: cherry-pick eye-UV fix + rebuilt heads + skin shader only.
