@@ -47,3 +47,6 @@ M3-17 9e3b355 e3/A5 round 2 2026-12-17T22:58:41Z
 M3-18 ad5dca1 e3/G2 (slide s3/s4/s5) 2026-12-17T22:59:31Z
 M3-19 7a34a50 e3/P10c people hookup + char_nkf tkw-only 2026-12-17T23:54:28Z
 M3-20 fcc5402 e3/P10c polish 2026-12-18T01:47:47Z
+M3-21 9cec86d e3/V2 verification fixes (story5 endings tests, i18n load3/host line, touch logo css, arms_story ADS, voice backend drain, campaign aim/NODE_PATH) — gates PASS
+12-18 05:26 M3-22 e3/P19 merged (touch caps, pause DOF) d24ddbe; credits wording 86a1033. RELEASE prepared in wt/relmain rel/main d7d2851 = origin/main + e3/int 86a1033 + SKW 2.00 (3.0.0) + TKW 1.11 (1.1.1) builds; smoke OK; NOT pushed — waiting v3 re-verify
+12-18 05:58 RELEASED main d7d2851: SKW 2.00 (3.0.0) + TKW 1.11 (1.1.1)
