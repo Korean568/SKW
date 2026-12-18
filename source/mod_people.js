@@ -729,7 +729,9 @@
    for(const nm of g.nodes.keys()){let m=/^head_([a-z0-9]+)$/.exec(nm);if(m&&!HD[m[1]]){const l0=c3n(g,nm);if(l0)HD[m[1]]={l0,l1:c3n(g,nm+'_lod1')};continue;}
     m=/^hair_(short_cap|[a-z]+\d*)$/.exec(nm);if(m&&!HR[m[1]]){const L=c3n(g,nm);if(L)HR[m[1]]=L;}}});
   const nk3=L=>{if(L)for(const q of L){const P=q.g.attributes.position,C=q.g.attributes.c3c,cx=J[9],cz=J[11];for(let v=0;v<P.count;v++){if(C.getX(v)<6.5)continue;const k=1+.12*cl((1.465-P.getY(v))/.035,0,1);if(k>1){P.setX(v,cx+(P.getX(v)-cx)*k);P.setZ(v,cz+(P.getZ(v)-cz)*k);}}q.g.computeBoundingSphere();}return L;}; // 깃 안쪽 목 밑동을 조금 굵게 (y 1.465 → 1.43 에서 +12 %): 옆에서 보이던 목과 깃 사이 어두운 틈을 메움 (깃 위 목은 그대로)
-  for(const id in HD){const h=HD[id];C3.H[id]={l0:nk3(mrg3([[h.l0,0]],'head_'+id)),l1:h.l1?nk3(mrg3([[h.l1,0]],'head_'+id+'_lod1')):null,hr:id==='maskcol'?null:mrg3([[HR[id],HB3.own],[HR.short_cap,HB3.cap],[HR.bun,HB3.bun]],'hair_'+id)};} // 머리마다: 머리 (피부 · 눈 · 속눈썹 한 번) · 머리카락 (자기 것 · 모자 밑 짧은 것 · 쪽머리 한 번, 비트로 고름)
+  const cp3=L=>L?L.map(q=>{const g=q.g.clone(),P=g.attributes.position.clone(),cz=J[14];g.setAttribute('position',P);g.name=q.g.name+'_cap';for(let v=0;v<P.count;v++){const y=P.getY(v);if(y>1.715){P.setY(v,1.715+(y-1.715)*.5);P.setX(v,P.getX(v)*.93);P.setZ(v,cz+(P.getZ(v)-cz)*.93);}}g.computeBoundingSphere();const r=Object.assign({},q,{g});C3.parts.push(r);return r;}):null; // 장교 모자 (hg 8) 용 머리: 이마 띠 (y 1.715) 위 정수리를 납작하게 (높이 ×.5 · 폭 ×.93) — 로프트 머리 크기의 모자 위로 glb 정수리가 뚫고 나오던 것
+  for(const id in HD){const h=HD[id];C3.H[id]={l0:nk3(mrg3([[h.l0,0]],'head_'+id)),l1:h.l1?nk3(mrg3([[h.l1,0]],'head_'+id+'_lod1')):null,c0:null,c1:null,hr:id==='maskcol'?null:mrg3([[HR[id],HB3.own],[HR.short_cap,HB3.cap],[HR.bun,HB3.bun]],'hair_'+id)};} // 머리마다: 머리 (피부 · 눈 · 속눈썹 한 번) · 머리카락 (자기 것 · 모자 밑 짧은 것 · 쪽머리 한 번, 비트로 고름)
+  for(const id in C3.H){const H=C3.H[id];if(id==='maskcol')continue;H.c0=cp3(H.l0);H.c1=cp3(H.l1);}
   C3.GM=Object.keys(C3.H).filter(k=>/^m\d+$/.test(k)).sort();C3.GF=Object.keys(C3.H).filter(k=>/^f\d+$/.test(k)).sort();
   let nb=0,nh=0,nr=0;const sum=L=>L?L.length:0;
   for(const k in C3.K){const K=C3.K[k];for(const L of[K.b,K.b1,K.f,K.f1,K.fp,...Object.values(K.v).flatMap(v=>[v.l0,v.l1]),...Object.values(K.fv)])nb=Math.max(nb,sum(L));}
@@ -766,7 +768,7 @@
   if(!r.g3)return 0;
   const fe=r.fe,hg=Math.round(PAL[x+3]),pm=PAL[x+13]|0,sc=PAL[x+14]>.5,lo=fa||r.d>14,c=c3pick(r.P,kd,fe,vr,sc);
   let B=null;if(K){if(vr){const v=K.v[vr];B=v?lo&&v.l1||v.l0:null;}else if(fe)B=K.f?lo&&K.f1||K.f:K.fo?lo&&K.b1||K.b:null;else if(!K.fo)B=lo&&K.b1||K.b;}
-  const HH=c.hd?C3.H[c.hd]:null,Hd=HH?(r.d>5&&r.hl<2)&&HH.l1||HH.l0:null;if(!B||!Hd)return 0; // 몸 · 머리 둘 다 glb 일 때만 (반반 섞인 사람 없음: A5 가 아직 안 만든 종류 · 이름 있는 얼굴 · 머릿수건 = 예전 모습 그대로)
+  const HH=c.hd?C3.H[c.hd]:null,ca=hg===8&&HH&&HH.c0,Hd=HH?(r.d>5&&r.hl<2)&&(ca?HH.c1:HH.l1)||(ca?HH.c0:HH.l0):null;if(!B||!Hd)return 0; // 장교 모자: 정수리 납작한 머리 · 몸 · 머리 둘 다 glb 일 때만 (반반 섞인 사람 없음: A5 가 아직 안 만든 종류 · 이름 있는 얼굴 · 머릿수건 = 예전 모습 그대로)
   const g=k&GEAR;if(g)u.only=g;else r.mesh.visible=false; // 로프트: 남은 장비만 (방탄판 · 헬멧 · 모자 — gear3 가 그리면 비트가 빠짐) 또는 숨김
   const W=C3.HI;W.fill(0);let n=c3a(q,0,B,0,sh,W,(pm&1?KB:0)|(pm&8?8:0)|(pm&2?2:0),u);
   {const Y=o+304,gx=PAL[x+5],gy=PAL[x+6];W[0]=cl(PAL[x+7],0,1);W[1]=cl(PAL[x+4],0,1);W[2]=PAL[Y+14];W[3]=PAL[Y+10];W[4]=PAL[Y+12];W[5]=PAL[Y+13];W[6]=PAL[Y+15];W[7]=(PAL[x+10]-.96)/.09;W[8]=gx>0?gx:0;W[9]=gx<0?-gx:0;W[10]=gy>0?gy:0;W[11]=gy<0?-gy:0;W[12]=0;} // 머리 모프 ← X · Y 행
