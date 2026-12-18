@@ -81,16 +81,16 @@ def build(recipes=None, female=False, boot_top=.3, pouches=True, skirt=False, ep
     if not skirt:
         TX = C.bridge(TX, (np.abs(TX[:, 0]) < .11) & (TX[:, 1] > .76) & (TX[:, 1] < .98) & (TX[:, 2] > 0), True, .02)
         TX = C.bridge(TX, (np.abs(TX[:, 0]) < .11) & (TX[:, 1] > .74) & (TX[:, 1] < .9) & (TX[:, 2] < 0), False, .035)
-        TX = C.drape_garment(TX, tf, Wt, [([11, 12, 13], .12 if not tuck else .36, .86, 1, leg_hang), ([14, 15, 16], .12 if not tuck else .36, .86, -1, leg_hang)])  # C1: suit trousers hang straight to the shoe
+        TX = C.drape_garment(TX, tf, Wt, [([11, 12, 13], .0 if not tuck else .36, .86, 1, leg_hang), ([14, 15, 16], .0 if not tuck else .36, .86, -1, leg_hang)])  # C1: suit trousers hang straight down to the hem (no rolled-in bag at the ankle)
         TN = C.vnormals(TX, tf)
         # C1: folds come from char_cloth (fold field: geometry + baked normal map)
         k = next(i for i, q in enumerate(parts) if q.name == 'trousers')
         parts[k] = C.Part(TX, parts[k].F, parts[k].W, M['trousers'], 'trousers')
     else:  # knee-length A-line skirt: a clean loft around both thighs (hull per level), flaring a little toward the hem
         Lg = R['leg'] & (y > .5) & (y < 1.0)
-        lv = np.linspace(.99, .53, 9)
+        lv = np.r_[np.linspace(.99, .55, 9), .537, .53]  # C1: an extra ring just above the hem keeps the edge crisp (no rounded bag)
         zc = C.axis_of(P, (np.abs(P[:, 0]) < .2) & (P[:, 1] > .5) & (P[:, 1] < 1.0))(.8)[1]
-        sk = C.ring_band(P, lv, .009, (0, zc), M['trousers'], P, W, 'skirt', thick=.004, dk=.03, sel=(P[:, 1] > .48) & (P[:, 1] < 1.02) & (np.abs(P[:, 0]) < .19) & np.isin(np.argmax(W, 1), [0, 1, 11, 12, 14, 15]), flare=np.linspace(0, .03, 9) ** 1.0)
+        sk = C.ring_band(P, lv, .009, (0, zc), M['trousers'], P, W, 'skirt', thick=.004, dk=.03, sel=(P[:, 1] > .48) & (P[:, 1] < 1.02) & (np.abs(P[:, 0]) < .19) & np.isin(np.argmax(W, 1), [0, 1, 11, 12, 14, 15]), flare=.03 * (.99 - lv) / .46, mono=True)
     p, _, _ = C.boot_part(b, R, M['boots'], top=boot_top, ease=.012 if not skirt else .007); parts += p
     p, _, _ = C.shell(P, N, F, R['hand'], .0012, W, smooth=2, min_off=.0008, mat=M['skin'], name='hands', proxy=0, hem=0); parts += p
     cp, SX = C.collar_on(b, SX, M['collar'], h=.036); parts += cp

@@ -1457,7 +1457,7 @@ def drape_garment(X, F, Wv, parts_spec, it=4):
     return laplace(X, F, movable=mv, it=it, lam=.5, mu=-.53)
 
 
-def ring_band(Q, levels, off, center, mat, P, W, name='band', tilt=0.0, nth=48, thick=.004, flare=None, dk=.008, sel=None):
+def ring_band(Q, levels, off, center, mat, P, W, name='band', tilt=0.0, nth=48, thick=.004, flare=None, dk=.008, sel=None, mono=False):
     """clean closed band around a body part (belt, collar, cuff): for each level k (y − tilt·z) the outermost radius of the
     surface points Q per direction + off (+ flare[i]); top and bottom lips turned in by `thick`. center = (x, z)."""
     Q = Q if sel is None else Q[sel]
@@ -1486,6 +1486,8 @@ def ring_band(Q, levels, off, center, mat, P, W, name='band', tilt=0.0, nth=48, 
         rows.append(r)
     rows = np.array(rows)
     rows = np.maximum(rows, rows.mean(0) * 0 + rows)  # (kept explicit: no inward kinks)
+    if mono:  # C1: a hanging skirt never narrows below its widest level (levels top → down)
+        rows = np.maximum.accumulate(rows, axis=0)
     V = []
     for i, kv in enumerate(levels):
         for j, a in enumerate(A):
