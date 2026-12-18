@@ -4,10 +4,12 @@
 // recoil (mod_arms): 무기마다 10발 뒤 조준 흔들림 (예전 = 봇 경로 · 새 = 스프링) 표 · 놓으면 0 으로 돌아감 · 같은 무늬 (결정적) · Math.random 부르는 수 그대로 · 봇 경로는 예전 식 그대로 · 1인칭 모델 스프링 (view.rk) 0 으로
 // pose (mod_people): 'slide' 자세 — 골반이 낮고 몸이 뒤로 · 왼발이 앞 · 왼손이 바닥 쪽 · 캡슐(총알)이 관절을 따라감
 // tkw (TKW 기지 · mod_tkwbase): 슬라이딩 거리 · 다시 쓰기 · 함께 하기 깃발 (달림 16 + 앉음 128 — 예전 친구는 앉음으로 봄)
-// s3 · s4 · s5 (G2 · mod_story3 고혁명 조작 · mod_story4 착륙장 걸어서 전투 · mod_story5 걸어서 전투): 같은 규칙 (달리기 × 1.25 → 앉아 걷기 · .75 초 · 다시 쓰기 .6 초) · 눈높이 · 롤
+// s3 · s4 · s5 (G2 · mod_story3 고혁명 조작 · mod_story4 착륙장 걸어서 전투 · mod_story5 걸어서 전투): 같은 규칙 (달리기 × 1.25 → 앉아 걷기 · 다시 쓰기 .6 초) · 눈높이 · 롤
+// G3: 모든 슬라이딩 (skw · tkw · s3 · s4 · s5) 거리 1.6 m (± .1) · 시간 = 1.6 ÷ (vc + (처음 − vc)/3) ((1 − u)² 곡선 · ≥ .4 초) · 끝나는 프레임 (부분 이동) 까지 잼 · s4 / s5 달리기 = 1편 5.6 m/s × 총 배율
 //   · 앉기 먼저면 없음 · 슬라이드 점프 · 함께 하기 내 병사 (달림 + 앉음 → 친구 화면 'slide') · 봇은 슬라이딩 없음 · 슬라이딩이 아닐 때 카메라 up = [0,1,0] 그대로
 const { chromium } = require('playwright');
 const { FLAGS } = require('./flags3');
+const SLD = 1.6, slT = (v0, vc) => SLD / (vc + (v0 - vc) / 3); // G3: 슬라이딩 거리 · 기대 시간 (mod_fps SL.d · slT 와 같은 식)
 const X106 = 'ext=0&diff=easy';
 const MODS = 'gpu,sky,post,mesh,fx,audio,i18n,logo,brand,people,guns,arms,hazard,cabin,fps,village,story2,palace,story3,ruins,story4,grounds,story5,story,credits,voice,desktop,touch,en1,en2,en3,en4,en5,enui,enarms';
 const TMODS = 'gpu,sky,post,mesh,fx,audio,i18n,people,guns,arms,ruins,touch,enui,enarms,net,tkwemb,tkw,tkwmap,tkwbase,tkwair,tkwnet,entkw,entkwair,entkwnet';
@@ -44,13 +46,13 @@ const LIB = `(()=>{
         KEY('KeyW',1);KEY('ShiftLeft',1);const pre=run(20);o.vRun=pre[19].v;o.runFlag=pre[19].run;
         const p0=pl.p.slice();KEY('KeyC',1);const L=run(26);const n=L.filter(x=>x.sl).length,k1=L.findIndex(x=>!x.sl);
         o.n=n;o.T=r3(n*.05);o.first=L[0];o.peak=Math.max(...L.map(x=>x.v));o.endV=L[k1]?L[k1].v:0;o.crEnd=L[n-1].cr;o.eyeMin=Math.min(...L.map(x=>x.eye));o.upMax=Math.max(...L.slice(0,n).map(x=>x.up));o.runDuring=Math.max(...L.slice(0,n).map(x=>x.run));
-        let d=0;{const q=L.slice(0,n);d=q.reduce((s,x)=>s+x.v*.05,0);}o.dist=r3(d);
+        let d=0;{const q=L.slice(0,k1+1);d=q.reduce((s,x)=>s+x.v*.05,0);}o.dist=r3(d);o.Tw=r3((k1+1)*.05);// G3: 끝나는 프레임 (부분 이동) 까지
         o.after=L.slice(n,26).map(x=>x.v);o.crWalk=r3(3.1*.5*G.arms.view.mv);
         KEY('KeyC',0);ST(1);KEY('KeyC',1);const cd=run(4);o.cooldownBlocked=cd.every(x=>!x.sl);KEY('KeyC',0);
         run(14);KEY('KeyC',1);const again=run(3);o.again=again.some(x=>x.sl);KEY('KeyC',0);run(20);
         PUT();KEY('KeyC',1);run(6);KEY('KeyW',1);KEY('ShiftLeft',1);const hc=run(20);o.crouchFirst={slide:hc.some(x=>x.sl),run:Math.max(...hc.map(x=>x.run)),v:hc[19].v};
         KEY('KeyC',0);KEY('KeyW',0);KEY('ShiftLeft',0);
-        PUT();KEY('KeyW',1);KEY('ShiftLeft',1);run(14);KEY('KeyC',1);run(4);const vs=Math.hypot(pl.slD[0],pl.slD[1])&&pl.sl>0;KEY('Space',1);const jj=run(18);KEY('Space',0);
+        PUT();KEY('KeyW',1);KEY('ShiftLeft',1);run(14);KEY('KeyC',1);run(2);const vs=Math.hypot(pl.slD[0],pl.slD[1])&&pl.sl>0;KEY('Space',1);const jj=run(18);KEY('Space',0);
         o.sjump={was:!!vs,vy:Math.max(...jj.map(x=>x.vy)),air:jj.slice(0,8).map(x=>x.v),cap:r3(5.6*1.1*G.arms.view.mv),after:jj.slice(-3).map(x=>x.v)};KEY('KeyC',0);KEY('KeyW',0);KEY('ShiftLeft',0);run(10);
         G.arms.give('m134',1);ST(12);PUT();KEY('KeyW',1);KEY('ShiftLeft',1);run(14);KEY('KeyC',1);const mg=run(10);o.m134={slide:mg.some(x=>x.sl),run:Math.max(...mg.map(x=>x.run)),nosprint:G.arms.view.nosprint};
         KEY('KeyC',0);KEY('KeyW',0);KEY('ShiftLeft',0);run(4);
@@ -58,12 +60,12 @@ const LIB = `(()=>{
         {const C=G.cabin,a=C.w([0,0,1.6]),b=C.w([0,0,2.6]);PUT([0,0,-2],Math.atan2(b[0]-a[0],b[2]-a[2]));KEY('KeyW',1);KEY('ShiftLeft',1);run(10);KEY('KeyC',1);const w=run(20);o.cabin={n:w.filter(x=>x.sl).length,ins:pl.ins};KEY('KeyC',0);KEY('KeyW',0);KEY('ShiftLeft',0);run(4);}
         o.errs=G.errors.slice();return o;})()`);
       say(r.runFlag === 1 && r.vRun > 5 && r.first.sl === 1, `skw: sprint ${r.vRun} m/s → C starts a slide on the same frame ` + J({ run: r.runFlag, first: r.first }));
-      say(r.T >= .65 && r.T <= .85 && r.dist >= 2.6 && r.dist <= 4.2, `skw: slide lasts ${r.T} s (.65–.85) over ${r.dist} m (2.6–4.2)`);
-      say(r.peak >= 6.4 && r.peak <= 7.4 && r.endV <= r.crWalk + .05 && r.runDuring === 0, `skw: speed ${r.peak} m/s (≈1.25 × 5.6) → ${r.endV} m/s (crouch walk ${r.crWalk}) · pl.run 0 while sliding (can shoot)`);
+      { const Te = slT(1.25 * r.vRun, r.crWalk); say(Te >= .4 && Math.abs(r.Tw - Te) <= .051 && Math.abs(r.dist - SLD) <= .1, `skw: slide lasts ${r.Tw} s (expected ${Te.toFixed(3)} ≥ .4) over ${r.dist} m (1.6 ± .1)`); }
+      say(r.peak >= 1.1 * r.vRun && r.peak <= 1.3 * r.vRun && r.endV <= r.crWalk + .05 && r.runDuring === 0, `skw: speed ${r.peak} m/s (first frame of 1.25 × ${r.vRun}) → ${r.endV} m/s (crouch walk ${r.crWalk}) · pl.run 0 while sliding (can shoot)`);
       say(r.crEnd > .95 && r.eyeMin < 1.1 && r.upMax > .04, `skw: camera lowered to crouch (cr ${r.crEnd}, eye ${r.eyeMin} m) with a roll (up tilt ${r.upMax})`);
       say(r.cooldownBlocked && r.again, `skw: no new slide within .6 s (${r.cooldownBlocked}) · slides again after the cooldown (${r.again})`);
       say(!r.crouchFirst.slide && r.crouchFirst.run === 0 && r.crouchFirst.v < 2, `skw: holding C then sprinting = crouch walk, no slide ` + J(r.crouchFirst));
-      say(r.sjump.was && r.sjump.vy > 2 && r.sjump.air.every(v => v <= r.sjump.cap + .05) && Math.max(...r.sjump.air) > 5.4 && r.sjump.after.every(v => v < 6), `skw: slide-jump keeps momentum (air ${J(r.sjump.air)} ≤ cap ${r.sjump.cap}) then normal ` + J(r.sjump));
+      say(r.sjump.was && r.sjump.vy > 2 && r.sjump.air.every(v => v <= r.sjump.cap + .05) && Math.max(...r.sjump.air) > 4 && r.sjump.after.every(v => v < 6), `skw: slide-jump keeps momentum (air ${J(r.sjump.air)} ≤ cap ${r.sjump.cap}) then normal ` + J(r.sjump));
       say(!r.m134.slide && r.m134.run === 0 && r.m134.nosprint === 1, `skw: M134 cannot slide (no sprint) ` + J(r.m134));
       say(r.cabin.n >= 1 && r.cabin.n <= 16, `skw: slide inside the cabin aisle uses the normal collision (${r.cabin.n} frames, zone ${r.cabin.ins})`);
       const h = await p.evaluate(`(()=>{const t=document.querySelector('#lk small');return {ko:t?t.textContent:'',en:G.L?G.L('WASD 이동 · Shift 달리기 · Space 점프 · C 앉기 · 달리면서 C 슬라이딩 · 좌클릭 사격 · 우클릭 조준 · R 재장전 · E 줍기 · F 방탄판 교체 · T 스코프 · B 사격 모드 · 1–4 무기 · 휠 무기 교체'):''};})()`);
@@ -123,7 +125,8 @@ const LIB = `(()=>{
       window.SLT=(me,body,put,ck)=>{const o={};
         const run=n=>{const L=[];for(let i=0;i<n;i++){const x=me.p[0],z=me.p[2];ST(1);const u=G.cam.up;L.push({sl:me.sl>0?1:0,v:r3(Math.hypot(me.p[0]-x,me.p[2]-z)/.05),cr:r3(me.cr),up:r3(Math.hypot(u[0],u[2])),u1:u[1],eye:r3(G.cam.pos[1]-me.p[1]),air:me.j&&me.j.y>0?1:0,sj:me.sj?1:0});}return L;};
         put();KEY('KeyW',1);KEY('ShiftLeft',1);const pre=run(16);o.vRun=pre[15].v;o.eye0=pre[15].eye;o.upRun=Math.max(...pre.map(x=>x.up));o.u1=pre[15].u1;
-        KEY(ck,1);const L=run(24),n=L.filter(x=>x.sl).length,k1=L.findIndex(x=>!x.sl);o.first=L[0].sl;o.n=n;o.T=r3(n*.05);o.dist=r3(L.slice(0,n).reduce((s,x)=>s+x.v*.05,0));
+        KEY(ck,1);const L=[];for(let i=0;i<30;i++){L.push(...run(1));const j=L.findIndex(x=>!x.sl);if(j>=0&&L.length>=j+3)break;}// G3: 끝나고 2 프레임까지 (짧아진 슬라이딩 → 다시 쓰기 시험이 .6 초 안에서 시작)
+        const n=L.filter(x=>x.sl).length,k1=L.findIndex(x=>!x.sl);o.first=L[0].sl;o.n=n;o.T=r3((k1+1)*.05);o.dist=r3(L.slice(0,k1+1).reduce((s,x)=>s+x.v*.05,0));o.mv=G.arms.view&&G.arms.view.mv;// G3: 끝나는 프레임까지
         o.peak=Math.max(...L.map(x=>x.v));o.endV=L[k1]?L[k1].v:-1;o.eyeMin=Math.min(...L.map(x=>x.eye));o.upMax=Math.max(...L.slice(0,n).map(x=>x.up));o.crEnd=L[Math.max(0,n-1)].cr;
         o.after=L.slice(n,24).map(x=>x.v);
         KEY(ck,0);ST(1);KEY(ck,1);o.cd=run(4).every(x=>!x.sl);KEY(ck,0);run(14);KEY(ck,1);o.again=run(3).some(x=>x.sl);ST(2);o.body=body();KEY(ck,0);run(24);o.upRest=L.length&&run(1)[0].up;
@@ -132,11 +135,11 @@ const LIB = `(()=>{
         o.sjump={was,air:jj.filter(x=>x.air).map(x=>x.v),sj:jj.some(x=>x.sj),landed:!aft.some(x=>x.air),after:aft.slice(-3).map(x=>x.v),eyeMax:Math.max(...jj.map(x=>x.eye))};KEYS0();run(12);
         return o;};
       return 1;})()`);
-    const chk = (t, r, rs, cw) => { // rs 달리기 · cw 앉아 걷기 (총 배율 전) — 기대: 처음 ≈ 1.25 × 달리기 · 끝 = 앉아 걷기 · 거리 ≈ .75 × (처음 + 끝) / 2
-      const mv = r.vRun / rs, cwv = cw * mv, d0 = .75 * (1.25 * r.vRun + cwv) / 2;
-      say(r.vRun > rs * .8 && r.first === 1, `${t}: sprint ${r.vRun} m/s → C starts a slide on the same frame (first ${r.first})`);
-      say(r.T >= .65 && r.T <= .85 && r.dist >= d0 * .8 && r.dist <= d0 * 1.25, `${t}: slide lasts ${r.T} s (.65–.85) over ${r.dist} m (expected ≈ ${d0.toFixed(2)} m)`);
-      say(r.peak >= 1.15 * r.vRun && r.peak <= 1.3 * r.vRun && r.endV >= 0 && r.endV <= cwv + .05, `${t}: speed ${r.peak} m/s (≈ 1.25 × ${r.vRun}) → ${r.endV} m/s (crouch walk ${cwv.toFixed(2)})`);
+    const chk = (t, r, rs, cw) => { // rs 달리기 · cw 앉아 걷기 (총 배율 전) — 기대: 처음 ≈ 1.25 × 달리기 · 끝 = 앉아 걷기 · 거리 1.6 m (G3) · 시간 slT
+      const mv = r.mv || r.vRun / rs, cwv = cw * mv, Te = slT(1.25 * r.vRun, cwv);
+      say(Math.abs(r.vRun - rs * mv) <= rs * mv * .03 && r.first === 1, `${t}: sprint ${r.vRun} m/s (= ${rs} × mv ${r.mv}) → C starts a slide on the same frame (first ${r.first})`);
+      say(Te >= .4 && Math.abs(r.T - Te) <= .051 && Math.abs(r.dist - SLD) <= .1, `${t}: slide lasts ${r.T} s (expected ${Te.toFixed(3)} ≥ .4) over ${r.dist} m (1.6 ± .1)`);
+      say(r.peak >= 1.1 * r.vRun && r.peak <= 1.3 * r.vRun && r.endV >= 0 && r.endV <= cwv + .05, `${t}: speed ${r.peak} m/s (≈ 1.25 × ${r.vRun}) → ${r.endV} m/s (crouch walk ${cwv.toFixed(2)})`);
       say(r.eyeMin < r.eye0 - .35 && r.crEnd > .9 && r.upMax > .04 && r.upRun === 0 && r.u1 === 1 && r.upRest === 0, `${t}: eye ${r.eye0} → ${r.eyeMin} m · roll ${r.upMax} while sliding · camera up exactly [0,1,0] when not sliding (${r.upRun}, ${r.upRest})`);
       say(r.cd && r.again, `${t}: no new slide within .6 s (${r.cd}) · slides again after the cooldown (${r.again})`);
       say(!r.crouchFirst.slide && r.crouchFirst.v < cwv + .1, `${t}: holding C then sprinting = crouch walk, no slide ` + J(r.crouchFirst));
@@ -163,7 +166,7 @@ const LIB = `(()=>{
         put();S4.bot=true;let k=0;for(let i=0;i<200;i++){ST(1);k=Math.max(k,me.sl||0);}S4.bot=false;KEYS0();o.bot=k;
         o.errs=G.errors.slice();return o;})()`);
       say(r.pre.mode === 'foot' && r.pre.cm === 'fp', 's4: landing-zone fight on foot ' + J(r.pre));
-      chk('s4', r, 2.6, 1.5 * .55);
+      chk('s4', r, 5.6, 1.5 * .55); // G3: 달리기 = 1편 (mod_fps 5.6 × 총 배율)
       say(r.bot === 0, 's4: the test bot never slides (200 steps)');
       say(!r.errs.length, 's4: no G.errors ' + J(r.errs.slice(0, 3)));
     }
@@ -174,7 +177,7 @@ const LIB = `(()=>{
         put();S5.bot=true;let k=0;for(let i=0;i<200;i++){ST(1);k=Math.max(k,me.sl||0);}S5.bot=false;KEYS0();o.bot=k;
         o.errs=G.errors.slice();return o;})()`);
       say(r.pre.mode === 'foot' && r.pre.walk && r.pre.cm === 'fp', 's5: b2 on foot ' + J(r.pre));
-      chk('s5', r, 2.6, 1.5 * .55);
+      chk('s5', r, 5.6, 1.5 * .55); // G3: 달리기 = 1편 (mod_fps 5.6 × 총 배율)
       say(r.bot === 0, 's5: the test bot never slides (200 steps)');
       say(!r.errs.length, 's5: no G.errors ' + J(r.errs.slice(0, 3)));
     }
@@ -189,11 +192,11 @@ const LIB = `(()=>{
     const r = await p.evaluate(`(()=>{const B=G.tkwBase,me=B.dbg.me,o={},S=G.tkwMap.START,K=(k,v)=>{G.keys[k]=v?1:0;};B.dbg.calm();
       const put=()=>{B.dbg.place(S.p.slice(),S.yaw);me.sl=0;me.slc=0;me.sj=null;for(const k of ['KeyW','ShiftLeft','KeyC','ControlLeft','Space'])K(k,0);ST(10);};
       const run=n=>{const L=[];for(let i=0;i<n;i++){const x=me.p[0],z=me.p[2];ST(1);const R={p:[0,0,0],x:new Uint8Array(6),f:0,sh:0};B.net.self(R);L.push({sl:me.sl>0?1:0,v:r3(Math.hypot(me.p[0]-x,me.p[2]-z)/.05),cr:r3(me.cr),run:me.run,f:R.f|0});}return L;};
-      put();K('KeyW',1);K('ShiftLeft',1);const pre=run(16);o.vRun=pre[15].v;K('ControlLeft',1);const L=run(24);const n=L.filter(x=>x.sl).length;
-      o.n=n;o.T=r3(n*.05);o.dist=r3(L.slice(0,n).reduce((s,x)=>s+x.v*.05,0));o.peak=Math.max(...L.map(x=>x.v));o.flags=L.slice(0,n).map(x=>x.f&144);o.flagAfter=L[n+2]?L[n+2].f&144:-1;
+      put();K('KeyW',1);K('ShiftLeft',1);const pre=run(16);o.vRun=pre[15].v;K('ControlLeft',1);const L=run(24);const n=L.filter(x=>x.sl).length,k1=L.findIndex(x=>!x.sl);
+      o.n=n;o.T=r3((k1+1)*.05);o.dist=r3(L.slice(0,k1+1).reduce((s,x)=>s+x.v*.05,0));o.mv=G.arms&&G.arms.view&&G.arms.view.mv||1;o.peak=Math.max(...L.map(x=>x.v));o.flags=L.slice(0,n).map(x=>x.f&144);o.flagAfter=L[n+2]?L[n+2].f&144:-1;
       K('ControlLeft',0);ST(1);K('ControlLeft',1);o.cd=run(4).every(x=>!x.sl);K('ControlLeft',0);K('KeyW',0);K('ShiftLeft',0);run(4);
       o.errs=G.errors.slice();return o;})()`);
-    say(r.vRun > 5 && r.T >= .65 && r.T <= .85 && r.dist >= 2.4 && r.dist <= 4.2 && r.peak >= 6.2 && r.peak <= 7.1, `tkw: sprint ${r.vRun} m/s → Ctrl slide ${r.T} s over ${r.dist} m (peak ${r.peak} m/s ≈ 1.25 × 5.4)`);
+    { const Te = slT(1.25 * r.vRun, 3 * .55 * r.mv); say(r.vRun > 5 && Te >= .4 && Math.abs(r.T - Te) <= .051 && Math.abs(r.dist - SLD) <= .1 && r.peak >= 1.1 * r.vRun && r.peak <= 1.3 * r.vRun, `tkw: sprint ${r.vRun} m/s → Ctrl slide ${r.T} s (expected ${Te.toFixed(3)}) over ${r.dist} m (1.6 ± .1) (first frame ${r.peak} m/s of 1.25 × ${r.vRun})`); }
     say(r.flags.slice(3).every(f => f === 144) && r.flagAfter !== 144 && r.cd, `tkw: co-op self flags while sliding = run 16 + crouch 128 (old peers show crouch) · no new slide within the cooldown ` + J({ f: r.flags, after: r.flagAfter, cd: r.cd }));
     say(!r.errs.length && !logs.length, 'tkw: no G.errors / console errors ' + J([...r.errs, ...logs].slice(0, 3)));
     await p.close();

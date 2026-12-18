@@ -77,7 +77,9 @@
   const F={on:false,bot:G.params.has('bot'),S,start,stop,revive,die:()=>F.on&&!pl.dead&&die(),rate:+G.fps||60,D,valueOf(){return this.rate;},toFixed(n){return this.rate.toFixed(n);}};
   Object.defineProperty(G,'fps',{get:()=>F,set:v=>{if(typeof v==='number'&&v===v)F.rate=v;},configurable:true});
   const pl={p:[0,0,0],yaw:0,pit:0,vy:0,cr:0,bob:0,bobA:0,ins:1,ads:0,hurt:9,ex:0,sw:[0,0],dead:0,end:0,mv:0,run:0,air:0,rp:0,iv:0,bn:0,bt:0,sl:0,slc:0,sj:null,slk:0,slR:0,ck0:0}; // sl 슬라이딩 경과 초 (0 = 아님) · slc 다시 쓰기까지 · sj 슬라이드 점프 속도 · slR 카메라 롤 (G1)
-  const SL={t:.75,k:1.25,cd:.6,j:1.1,roll:.07}; // G1 슬라이딩: 시간 · 시작 속도 (× 달리기) · 다시 쓰기까지 · 슬라이드 점프 상한 (× 달리기) · 카메라 롤 rad
+  // G3 슬라이딩 규칙 (mod_fps · mod_tkwbase · mod_story3/4/5 같은 글): 어디서나 SL.d = 1.6 m · 달리기 × SL.k 로 시작해 앉아 걷기 속도 vc 로 (1 − u)² 곡선으로 줄어듦 (빠르게 튀어 나갔다 부드럽게) · 시간 T = SL.d ÷ (vc + (처음 − vc)/3) (1편 소총 ≈ .48 초) · 프레임마다 거리 곡선 slX 의 차이만큼 (프레임률 무관)
+  const slT=(v0,vc)=>SL.d/(vc + (v0 - vc)/3),slX=(t,T,v0,vc)=>{const u=Math.min(1,t/T);return T*(vc*u + (v0 - vc)*(1 - (1 - u)**3)/3);},slS=(t,T,v0,vc)=>{const w=1 - Math.min(1,t/T);return vc + (v0 - vc)*w*w;};
+  const SL={d:1.6,k:1.25,cd:.6,j:1.1,roll:.07}; // G1 슬라이딩: 거리 m (G3) · 시작 속도 (× 달리기) · 다시 쓰기까지 · 슬라이드 점프 상한 (× 달리기) · 카메라 롤 rad
   F.pl=pl;F.E=()=>E; // 테스트 훅: 플레이어 상태 · 적 목록
   F.dif={hurt:dm=>hurt(dm),pHit:d=>pHit(d),react:()=>react()}; // 테스트 훅 (verify_diff): 적 총탄 피해 · 명중 확률 · 반응 지연 — 게임이 쓰는 바로 그 함수
   const inp={f:0,s:0,run:0,cr:0,use:0},mouse={dx:0,dy:0};
@@ -750,14 +752,14 @@
     const ck=!!inp.cr,cp=ck&&!pl.ck0;pl.ck0=ck;if(!ck)pl.slk=0;pl.slc=max(0,(pl.slc||0)-dt); // G1 슬라이딩: C 새로 누름 · slk 슬라이드 점프 뒤 C 를 뗄 때까지 서 있음 · slc 다시 쓰기까지
     const fx=sin(pl.yaw),fz=cos(pl.yaw),mx=fx*inp.f-fz*inp.s,mz=fz*inp.f+fx*inp.s; // +X 가 왼쪽: 오른쪽(D) = (-cos, sin)
     const ml=hypot(mx,mz),ox=pl.p[0],oz=pl.p[2];
-    if(cp&&pl.run&&!pl.sl&&pl.slc<=0&&!pl.vy&&!pl.dead&&!pl.end&&!F.bot&&!V.nosprint&&!(V.scope&&AR.inp.ads)&&ml>0){pl.sl=1e-6;pl.slD=[mx/ml,mz/ml];pl.slV=5.6*SL.k*V.mv;pl.slB=0;G.sfx.play('splash',{gain:.35,rate:.5});} // 달리다가 C → 슬라이딩 (M134 는 달리기가 없어 못 함)
+    if(cp&&pl.run&&!pl.sl&&pl.slc<=0&&!pl.vy&&!pl.dead&&!pl.end&&!F.bot&&!V.nosprint&&!(V.scope&&AR.inp.ads)&&ml>0){pl.sl=1e-6;pl.slD=[mx/ml,mz/ml];pl.slV=5.6*SL.k*V.mv;pl.slT=slT(pl.slV,3.1*.5*V.mv);pl.slB=0;G.sfx.play('splash',{gain:.35,rate:.5});} // 달리다가 C → 슬라이딩 (M134 는 달리기가 없어 못 함)
     pl.cr+=((ck&&!pl.slk||pl.sl?1:0)-pl.cr)*min(1,dt*10);
     const run=inp.run&&inp.f>0&&!AR.inp.ads&&!V.nosprint&&!pl.sl&&(F.bot||pl.cr<.3),spd=(run?5.6:3.1*(1-pl.cr*.5)*(1-V.ads*.35))*V.mv; // 앉은 채로는 달리지 않음 (슬라이딩이 끝나면 앉아 걷기)
     pl.run=run?1:0;pl.air=pl.vy?1:0;if(pl.sj&&!pl.vy)pl.sj=null;
-    if(pl.sl){ // 슬라이딩 SL.t 초: 달리기 × SL.k → 앉아 걷기 속도로 줄어듦 · 방향은 시작할 때 그대로 · 벽에 막히면 멈춤 (충돌 · 비탈 · 계단은 원래 코드)
-      const u=min(1,pl.sl/SL.t),vc=3.1*.5*V.mv,v=vc+(pl.slV-vc)*(1-u),dx=pl.slD[0]*v*dt,dz=pl.slD[1]*v*dt;
+    if(pl.sl){ // 슬라이딩 SL.d m (G3): 달리기 × SL.k → 앉아 걷기 속도로 줄어듦 · 방향은 시작할 때 그대로 · 벽에 막히면 멈춤 (충돌 · 비탈 · 계단은 원래 코드)
+      const vc=3.1*.5*V.mv,T=pl.slT,t1=min(T,pl.sl+dt),v=dt>0?(slX(t1,T,pl.slV,vc)-slX(pl.sl,T,pl.slV,vc))/dt:0,dx=pl.slD[0]*v*dt,dz=pl.slD[1]*v*dt;
       if(!pl.dead)move(pl.p,dx,dz,.22);pl.slB=hypot(pl.p[0]-ox,pl.p[2]-oz)<hypot(dx,dz)*.3?pl.slB+1:0;pl.sl+=dt;
-      if(u>=1||pl.slB>1||pl.dead||pl.end){pl.sl=0;pl.slc=SL.cd;}
+      if(pl.sl>=T||pl.slB>1||pl.dead||pl.end){pl.sl=0;pl.slc=SL.cd;}
     }else if(pl.sj){if(!pl.dead)move(pl.p,pl.sj[0]*dt,pl.sj[1]*dt,.22);} // 슬라이드 점프: 공중에서는 그 속도 그대로 (상한 SL.j × 달리기)
     else if(ml>0&&!pl.dead)move(pl.p,mx/ml*spd*dt,mz/ml*spd*dt,.22);
     for(const a of A){const w=wp(a.P),d=hypot(pl.p[0]-w[0],pl.p[2]-w[2]);if(d<.35&&d>1e-4)move(pl.p,(pl.p[0]-w[0])/d*(.35-d),(pl.p[2]-w[2])/d*(.35-d),.22);} // 아군과 겹치지 않게 (아군이 비켜 줌)
@@ -768,7 +770,7 @@
     //   뒤 객실(구역 2)은 꼬리 좌표(TRI)로 통로를 잼 — 떨어진 꼬리는 옆으로 .5 m · 비틀려 있어 앞 객실 x 로는 통로가 좌석으로 잡힘
     const ok=!pl.dead&&!pl.end&&!F.bot&&(!inp.cr&&pl.cr<.3||pl.sl>0),hc=pl.ins?abs((pl.ins===2?M4.point(TRI,C.l(pl.p)):C.l(pl.p))[0])<.45?.3:0:9;G.foot=ok?1:0;
     if(tJ&&ok&&hc>.05&&pl.vy<=0&&pl.vy>-1.5&&pl.p[1]<=fz2[0]+.05){pl.vy=min(3.1,Math.sqrt(19.6*hc));
-      if(pl.sl){const u=min(1,pl.sl/SL.t),vc=3.1*.5*V.mv,v=min(5.6*SL.j*V.mv,vc+(pl.slV-vc)*(1-u));pl.sj=[pl.slD[0]*v,pl.slD[1]*v];pl.sl=0;pl.slc=SL.cd;pl.slk=1;}} // 슬라이딩 중 점프: 속도를 이어 감 (상한) · C 를 뗄 때까지 일어섬
+      if(pl.sl){const vc=3.1*.5*V.mv,v=min(5.6*SL.j*V.mv,slS(pl.sl,pl.slT,pl.slV,vc));pl.sj=[pl.slD[0]*v,pl.slD[1]*v];pl.sl=0;pl.slc=SL.cd;pl.slk=1;}} // 슬라이딩 중 점프: 속도를 이어 감 (상한) · C 를 뗄 때까지 일어섬
     if(fz2[0]>pl.p[1]&&(pl.vy<=0||fz2[0]>pl.p[1]+.25)){pl.p[1]=min(fz2[0],pl.p[1]+max(.05,(fz2[0]-pl.p[1]))*min(1,dt*9));pl.vy=0;} // 문턱·구멍으로 올라서기 (뛰어오르는 중이면 낮은 턱은 아래 max 가 바닥 위로 · 높은 턱(기내 문 등)은 걸을 때처럼 부드럽게 — 한 프레임에 튀지 않게)
     else{ // 낙하 · 점프: 정확한 포물선 (프레임률 무관) · 착지하면 카메라가 살짝 내려앉고 발소리
       const v0=pl.vy;pl.p[1]=max(fz2[0],pl.p[1]+pl.vy*dt-4.9*dt*dt);pl.vy-=9.8*dt;

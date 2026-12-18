@@ -1524,20 +1524,22 @@
   }
 
   /* ── 1인칭 이동 ── */
-  /* G2 슬라이딩 (mod_fps G1 SL 과 같은 규칙 · 같은 키): 달리다가 앉기 키를 새로 누름 → 달리기 × SL.k 에서 앉아 걷기 속도로 SL.t 초 동안 줄어듦 · 방향은 시작할 때 그대로 · 벽에 막히면 멈춤 (충돌은 원래 걸음 그대로)
+  /* G2 슬라이딩 (mod_fps G1 SL 과 같은 규칙 · 같은 키): 달리다가 앉기 키를 새로 누름 → 달리기 × SL.k 에서 앉아 걷기 속도로 줄어듦 (G3: 거리 SL.d) · 방향은 시작할 때 그대로 · 벽에 막히면 멈춤 (충돌은 원래 걸음 그대로)
      다시 쓰기까지 SL.cd · 공중 · 봇 · 달리기 없는 총(M134) · 스코프 조준 중에는 없음 · 앉기 키를 먼저 누르고 달리면 그냥 앉아 걷기 · 슬라이딩 중 Space = 슬라이드 점프 (공중에서 속도 이어 감 · 상한 SL.j × 달리기 · 앉기 키를 뗄 때까지 일어섬)
      me.sl 경과 초 (0 = 아님) · slc 다시 쓰기까지 · sj 슬라이드 점프 공중 속도 [x,z] · slk 일어섬 · slR 카메라 롤 · rn 지난 프레임 달림 — Math.random 은 부르지 않음 */
-  const SL={t:.75,k:1.25,cd:.6,j:1.1,roll:.07};
+  // G3 슬라이딩 규칙 (mod_fps · mod_tkwbase · mod_story3/4/5 같은 글): 어디서나 SL.d = 1.6 m · 달리기 × SL.k 로 시작해 앉아 걷기 속도 vc 로 (1 − u)² 곡선으로 줄어듦 (빠르게 튀어 나갔다 부드럽게) · 시간 T = SL.d ÷ (vc + (처음 − vc)/3) (1편 소총 ≈ .48 초) · 프레임마다 거리 곡선 slX 의 차이만큼 (프레임률 무관)
+  const SL={d:1.6,k:1.25,cd:.6,j:1.1,roll:.07};
+  const slT=(v0,vc)=>SL.d/(vc + (v0 - vc)/3),slX=(t,T,v0,vc)=>{const u=Math.min(1,t/T);return T*(vc*u + (v0 - vc)*(1 - (1 - u)**3)/3);},slS=(t,T,v0,vc)=>{const w=1 - Math.min(1,t/T);return vc + (v0 - vc)*w*w;};
   const slOff=()=>{if(me.sl>0){me.sl=0;me.slc=SL.cd;}me.sj=null;me.rn=0;};
   const slClr=()=>{me.sl=me.slc=me.slR=me.rn=me.slk=0;me.sj=null;me.ck0=0;};
   function slPre(dt,ck,f,s,ok,V,a,rs,cw){// 걸음 전: 시작 · 슬라이드 점프 → 이번 프레임 수평 속도 [vx,vz] (원래 걸음이면 null) · rs 달리기 · cw 앉아 걷기 속도 (총 배율 전)
     const cp=ck&&!me.ck0,mv=V?V.mv:1,air=me.j.y>0||me.j.v>0;me.ck0=ck;if(!ck) me.slk=0;me.slc=mx(0,(me.slc||0) - dt);
-    if(me.sl>0&&air){const u=mn(1,me.sl/SL.t),vc=cw*mv,v=mn(rs*SL.j*mv,vc + (me.slV - vc)*(1 - u));me.sj=[me.slD[0]*v,me.slD[1]*v];me.sl=0;me.slc=SL.cd;me.slk=1;}
+    if(me.sl>0&&air){const vc=cw*mv,v=mn(rs*SL.j*mv,slS(me.sl,me.slT,me.slV,vc));me.sj=[me.slD[0]*v,me.slD[1]*v];me.sl=0;me.slc=SL.cd;me.slk=1;}
     if(me.sj&&!air) me.sj=null;
     if(!ok){slOff();return null;}
     const x=sin(me.yaw)*f - cos(me.yaw)*s,z=cos(me.yaw)*f + sin(me.yaw)*s,l=H(x,z);
-    if(cp&&me.rn&&!(me.sl>0)&&me.slc<=0&&!air&&f>0&&l>0&&!(V&&(V.nosprint||V.scope&&a.inp.ads))){me.sl=1e-6;me.slD=[x/l,z/l];me.slV=rs*SL.k*mv;me.slB=0;G.sfx.play('splash',{gain:.35,rate:.5});}
-    if(me.sl>0){const u=mn(1,me.sl/SL.t),vc=cw*mv,v=vc + (me.slV - vc)*(1 - u);me.slU=u;return[me.slD[0]*v,me.slD[1]*v];}
+    if(cp&&me.rn&&!(me.sl>0)&&me.slc<=0&&!air&&f>0&&l>0&&!(V&&(V.nosprint||V.scope&&a.inp.ads))){me.sl=1e-6;me.slD=[x/l,z/l];me.slV=rs*SL.k*mv;me.slT=slT(me.slV,cw*mv);me.slB=0;G.sfx.play('splash',{gain:.35,rate:.5});}
+    if(me.sl>0){const vc=cw*mv,T=me.slT,t1=mn(T,me.sl + dt),v=dt>0?(slX(t1,T,me.slV,vc) - slX(me.sl,T,me.slV,vc))/dt:0;me.slU=t1/T;return[me.slD[0]*v,me.slD[1]*v];}
     return me.sj||null;
   }
   function slPost(dt,p0,vv){// 걸음 뒤: 시간 · 2 프레임 동안 30 % 아래로 움직이면 (벽) 멈춤
@@ -1555,10 +1557,10 @@
       const k=G.keys;let f=(k.KeyW||k.ArrowUp?1:0) - (k.KeyS||k.ArrowDown?1:0),s=(k.KeyD||k.ArrowRight?1:0) - (k.KeyA||k.ArrowLeft?1:0);
       let cr=!!(k.KeyC||k.ControlLeft);
       if(S.bot){const g=botGoal();f=s=0;cr=false;if(g){const dx=g[0] - me.p[0],dz=g[2] - me.p[2],d=H(dx,dz);if(d>.4){const y=atan2(dx,dz) - me.yaw;f=cos(y);s=-sin(y);}}}
-      const a=AR(),V=a&&a.bound?a.view:null,ck=cr,sv=slPre(dt,ck,f,s,!S.bot,V,a,2.6,1.5*.55);cr=ck&&!me.slk||me.sl>0;// G2 슬라이딩 (걸어서 전투 · 직접 조종)
+      const a=AR(),V=a&&a.bound?a.view:null,ck=cr,sv=slPre(dt,ck,f,s,!S.bot,V,a,5.6,1.5*.55);cr=ck&&!me.slk||me.sl>0;// G2 슬라이딩 (걸어서 전투 · 직접 조종)
       me.cr+=((cr?1:0) - me.cr)*mn(1,dt*8);me.eh=1.6 - .55*me.cr + (me.j.y||0);
       const run=k.ShiftLeft&&!S.bot&&!(V&&(V.nosprint||a.inp.ads))&&f>0&&!cr;me.rn=run?1:0;
-      const n=H(f,s)||1,sp=(run?2.6:1.5)*(V?V.mv*(1 - .4*V.ads):1)*(cr?.55:1)/n,vx=sv?sv[0]:(sin(me.yaw)*f - cos(me.yaw)*s)*sp,vz=sv?sv[1]:(cos(me.yaw)*f + sin(me.yaw)*s)*sp;
+      const n=H(f,s)||1,sp=(run?5.6*(V?V.mv:1):1.5*(V?V.mv*(1 - .4*V.ads):1)*(cr?.55:1))/n,vx=sv?sv[0]:(sin(me.yaw)*f - cos(me.yaw)*s)*sp,vz=sv?sv[1]:(cos(me.yaw)*f + sin(me.yaw)*s)*sp; // G3 달리기 = 1편 (mod_fps 5.6 m/s × 총 배율)
       const m=Math.ceil(dt/.034)||1,h=dt/m;for(let i=0;i<m;i++) me.p=mcol([me.p[0] + vx*h,me.p[1],me.p[2] + vz*h],.3);
       sv&&slPost(dt,p0,sv);
       S.run=run?1:0;
