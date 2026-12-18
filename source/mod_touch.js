@@ -355,6 +355,7 @@ html.touch #dk{background:linear-gradient(90deg,#000f,#000f 50%,#000e)}
 #rot{position:absolute;inset:0;z-index:60;display:none;place-content:center;justify-items:center;gap:12px;padding:24px calc(24px + var(--sr)) calc(24px + var(--sb)) calc(24px + var(--sl));background:#05080c;color:#dfe8f2;text-align:center;word-break:keep-all;pointer-events:auto;touch-action:none;font:700 clamp(18px,5.4vw,26px)/1.35 system-ui,'Apple SD Gothic Neo','Malgun Gothic',sans-serif}html.rot #rot{display:grid}
 #rot svg{width:min(30vw,112px);height:auto;margin-bottom:6px}#rot .ph{transform-box:fill-box;transform-origin:center;animation:tcrot 2.6s ease-in-out infinite}@keyframes tcrot{0%,22%{transform:rotate(0)}52%,100%{transform:rotate(-90deg)}}
 #rot small{max-width:22em;font:400 clamp(12px,3.6vw,15px)/1.5 system-ui,'Apple SD Gothic Neo',sans-serif;color:#9fb1c4}`);
+        G.css('@media(max-height:520px){html.touch #ov .lg{width:min(150px,16vw,24vh)}}'); // 가로 휴대폰(높이 ≤ 520px): 로고를 제목 줄 높이로 — 이어하기 · 크레딧이 있는 영어 홈(844×390)에서 홈 내용이 위로 올라가 로고가 오른쪽 위 #perf 알약(엔진 3 은 ?step 에서도 글자를 채움)과 겹치지 않게
         const root = G.el('div', { id: 'tc' }), mk = (a, txt, s, css, id) => { const b = G.el('div', { className: 'b', textContent: txt }, root); b.dataset.a = a; b.dataset.s = s; b.style.cssText = css; id && (b.id = id); return b; };
         ui = { root, b: [] };
         for (const [a, txt, s, r, y, sz] of BTN) {

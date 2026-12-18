@@ -35,6 +35,7 @@
     '▸ 고혁명 동무에게 돌아가라':'▸ Report back to Comrade Ko Hyeok-myeong','고혁명 동무에게 돌아가라':'Report back to Comrade Ko Hyeok-myeong',
     '[E] 광장으로 데려가기':'[E] Take to the square','[E] 붙잡기':'[E] Grab','[E] 꽉 붙잡기':'[E] Hold on','[E] 수색하기':'[E] Search',
     '비었음':'Empty',
+    '방장을 기다리는 중':'Waiting for the host', // 실패 카드 #s2d 의 손님 줄 (mod_ennet 과 같은 글자 — 스토리 모듈만 켠 화면에서도 영어)
     '실패':'Failed','도주자를 놓쳤다':'The runner got away','작전 구역을 벗어났다':'You left the operation area','시간이 다 됐다':'Time ran out','끌고 갈 사람이 죽었다':'The person you had to bring is dead',
   });
   G.i18n.re([// 수가 들어간 글자 (1.06)

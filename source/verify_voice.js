@@ -133,12 +133,14 @@ const DECODE = `G.sfx.init();for(const n of [1,2,3,4,5])G.voice.load(n);{const t
 
   // 4) 실제 루프: AudioContext 시계로 다음 줄이 클립 끝 뒤 · 음성 버스에 소리
   if (want('real')) {
-    const [p, logs] = await open('&lang=ko', { width: 640, height: 360 });
+    // 엔진 3: SwiftShader 에서 객실 한 프레임 ≈ 1–2 초 (G-VIS s1cabin) → 실제 루프 1 fps · 대화 시계(프레임당 .05 초 상한)가 실제 시간의 1/20 → 6줄이 90초 안에 오지 않고 '늦지 않음' 도 공짜로 통과
+    //   → 장면만 숨기고(G.scene.visible = false · 작은 창) 실제 루프(requestAnimationFrame · G.tick · 후처리 · 소리)는 그대로 — 대화 시계가 실제 시간을 따라가야 이 시험이 뜻이 있음 (fps ≥ 15 도 확인)
+    const [p, logs] = await open('&lang=ko', { width: 320, height: 180 });
     const r = await p.evaluate(`(async()=>{${DECODE}
       const V=G.voice,ac=G.sfx.ctx(),an=new AnalyserNode(ac,{fftSize:1024}),buf=new Float32Array(1024);G.sfx.vbus().connect(an);
       const log=[],lv={},fr=[];const sv=V.say;
       V.say=(k,s,S,fx)=>{const a=ac.currentTime,d=sv.call(V,k,s,S,fx),c=V.cur;log.push({k,a:+a.toFixed(3),d,at:c&&c.k===k&&c.at!=null?+c.at.toFixed(3):null,rec:!!V.K[k]});return d;};
-      G.story.start();G.story.go('talk');const t0=performance.now();let f0=G.frame;
+      G.story.start();G.story.go('talk');G.scene.visible=false;const t0=performance.now();let f0=G.frame;
       await new Promise(res=>{const loop=()=>{an.getFloatTimeDomainData(buf);let m=0;for(const x of buf)m=Math.max(m,Math.abs(x));const c=V.cur;
         if(c&&c.at!=null&&ac.currentTime>c.at+.15&&ac.currentTime<c.at+c.d-.1)lv[c.k]=Math.max(lv[c.k]||0,m);
         if(log.filter(x=>x.rec).length>=6||performance.now()-t0>90000)return res();requestAnimationFrame(loop);};requestAnimationFrame(loop);});
@@ -146,7 +148,7 @@ const DECODE = `G.sfx.init();for(const n of [1,2,3,4,5])G.voice.load(n);{const t
     const L = r.log, late = [];
     for (let j = 1; j < L.length; j++) if (L[j - 1].rec && L[j - 1].at != null && L[j].a < L[j - 1].at + L[j - 1].d) late.push([L[j - 1].k, L[j].k, +(L[j].a - L[j - 1].at - L[j - 1].d).toFixed(3)]);
     const rec = L.filter(x => x.rec), loud = rec.slice(0, -1).filter(x => (r.lv[x.k] || 0) > .02);
-    say(rec.length >= 6 && rec.every(x => x.at != null) && !late.length && !r.cut.length && !r.miss.length && r.state === 'running',
+    say(rec.length >= 6 && r.fps >= 15 && rec.every(x => x.at != null) && !late.length && !r.cut.length && !r.miss.length && r.state === 'running',
       `real loop (${r.fps} fps): ${rec.length} clips started on time, the next line came only after each clip ended (AudioContext clock): ${JSON.stringify(L.map(x => [x.k, x.a, x.at, x.d]).slice(0, 7))} · early ${JSON.stringify(late)}`);
     say(loud.length === rec.length - 1, `voice bus carries sound while each clip plays: peaks ${JSON.stringify(r.lv)}`);
     say(!r.errs.length && !logs.length, `real loop: no errors ${JSON.stringify(r.errs)} ${JSON.stringify(logs.slice(0, 3))}`);
@@ -198,8 +200,8 @@ const DECODE = `G.sfx.init();for(const n of [1,2,3,4,5])G.voice.load(n);{const t
       `slow motion (G.timeK ${s.tk}): '${s.k}' plays at rate 1 to its end, not cut (${s.rate.length} frames · cut ${JSON.stringify(s.cut)})`);
     // 위 슬로 모션 루프는 G.tick(그리기 포함)을 쉬지 않고 부름 (await null = 마이크로태스크뿐 · 끝은 스토리 시계라 실제 시간과 무관) → 0.4초 만에 프레임 ~170개가 GPU(swiftshader)
     // 큐에 쌓이고, 그걸 그리는 데 부하에 따라 1~5분. 페이지를 닫아도 GPU 프로세스는 그 일을 계속해서 다음 페이지('mix')의 goto 가 load 에서 멈춤 (120초 초과로 실패하던 까닭)
-    // → 닫기 전에 GPU 큐가 빌 때까지 기다림 (최대 600초 · 걸린 시간을 적음)
-    const td = Date.now(), drained = await Promise.race([p.evaluate(() => G.dev.queue.onSubmittedWorkDone().then(() => 1)), new Promise(res => setTimeout(() => res(0), 600000))]);
+    // → 닫기 전에 GPU 큐가 빌 때까지 기다림 (최대 600초 · 걸린 시간을 적음) · 엔진 3: G.R.backend (WebGPU device.queue · WebGL2 gl.finish) — 옛 엔진의 G.dev 는 없음
+    const td = Date.now(), drained = await Promise.race([p.evaluate(async () => { const b = G.R && G.R.backend; if (b && b.device) await b.device.queue.onSubmittedWorkDone(); else if (b && b.gl) b.gl.finish(); return 1; }), new Promise(res => setTimeout(() => res(0), 600000))]);
     say(!r.errs.length && !s.errs.length && !logs.length, `stops: no errors ${JSON.stringify(r.errs.concat(s.errs))} ${JSON.stringify(logs.slice(0, 3))} (GPU queue ${drained ? 'drained' : 'NOT drained'} in ${((Date.now() - td) / 1000).toFixed(1)} s before closing)`);
     await p.close();
   }
