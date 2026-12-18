@@ -554,9 +554,9 @@ function expected() {
     const KO = /[가-힣ㄱ-ㆎ]/;
     const VIS = `const vis=id=>{const e=document.getElementById(id);if(!e)return false;const c=getComputedStyle(e);return c.display!=='none'&&c.visibility!=='hidden'&&+c.opacity>.02;};`;
     let [p, logs] = await open('&lang=ko&desktop');
-    // 1) 실제 흐름: K7 → 부여잡기 → 쓰러짐 → 3인칭 결말(8.4초) → 크레딧 (검은 화면에서) · HUD · 대사 · 건너뛰기 안내 · 일시정지 · 포인터 고정 없음
-    let r = await p.evaluate(`(()=>{${STEP}${VIS}G.story.begin(5);const S5=G.story5,S=S5.S,C=G.credits;S5.bot=false;S5.go('final');let lk=0;const rq=G.canvas.requestPointerLock;G.canvas.requestPointerLock=()=>{lk++;};
-      for(let i=0;i<4000&&S.g!=='kshot';i++){${STEP}}S5.fire();let t3=null,tc=null,i=0;
+    // 1) 실제 흐름 (해피엔딩 — 리옥선의 몸통을 겨눠 K7): K7 → 리옥선 사망 → 암전 → 3인칭 결말(8.4초) → 크레딧 (검은 화면에서) · HUD · 대사 · 건너뛰기 안내 · 일시정지 · 포인터 고정 없음
+    let r = await p.evaluate(`(()=>{${STEP}${VIS}${AIM}G.story.begin(5);const S5=G.story5,S=S5.S,C=G.credits;S5.bot=false;S5.go('final');let lk=0;const rq=G.canvas.requestPointerLock;G.canvas.requestPointerLock=()=>{lk++;};
+      for(let i=0;i<4000&&S.g!=='kshot';i++){${STEP}}for(let j=0;j<3;j++){aim(S5,'body');${STEP}}S5.fire();let t3=null,tc=null,i=0;
       for(;i<4000&&!(S.beat==='credits'&&C.on);i++){${STEP}if(S.cm==='end3'&&t3==null)t3=S.t;}tc=S.t;
       const o={gap:+(tc-t3).toFixed(2),cm:S.cm,beat:S.beat,on:C.on,from:C.S.from,music:G.sfx.mode(),bk:+document.getElementById('bk').style.opacity,fd:+getComputedStyle(C.el.querySelector('.fd')).opacity};
       for(let j=0;j<60;j++){${STEP}}G.canvas.dispatchEvent(new MouseEvent('click',{bubbles:true}));
@@ -662,15 +662,15 @@ function expected() {
       'no leftovers: 처음 화면 from the pause menu · scene jump (retry path) · go(end) · language switch mid-roll re-measures: ' + JSON.stringify(r));
     say(!logs.length, 'credits (ko · desktop): no console errors ' + JSON.stringify(logs.slice(0, 3)));
     await p.close();
-    // 8) mod_grounds 없이(대체 경로) · 크레딧 모듈 없이(바로 끝 카드)
+    // 8) mod_grounds 없이(대체 경로) · 크레딧 모듈 없이(바로 끝 카드) — 둘 다 해피엔딩 (몸통을 겨눠 K7)
     {
       let [q, lg] = await open('&lang=ko', NOGR);
-      let s2 = await q.evaluate(`(()=>{${STEP}G.story.begin(5);const S5=G.story5,S=S5.S;S5.go('final');for(let i=0;i<4000&&S.g!=='kshot';i++){${STEP}}S5.fire();let c=0,i=0;
+      let s2 = await q.evaluate(`(()=>{${STEP}${AIM}G.story.begin(5);const S5=G.story5,S=S5.S;S5.go('final');for(let i=0;i<4000&&S.g!=='kshot';i++){${STEP}}for(let j=0;j<3;j++){aim(S5,'body');${STEP}}S5.fire();let c=0,i=0;
         for(;i<5000&&document.getElementById('end').style.display!=='grid';i++){G.keys.Space=S.beat==='credits';${STEP}if(S.beat==='credits'&&G.credits.on)c=1;}G.keys.Space=false;return {c,beat:S.beat,errs:G.errors.slice()};})()`);
       say(s2.c && s2.beat === 'end' && !s2.errs.length && !lg.length, 'credits without mod_grounds (fallback path): finale → credits → end card ' + JSON.stringify(s2) + JSON.stringify(lg.slice(0, 2)));
       await q.close();
       [q, lg] = await open('&lang=ko', MODS5.replace('credits,', ''));
-      s2 = await q.evaluate(`(()=>{${STEP}G.story.begin(5);const S5=G.story5,S=S5.S;S5.go('final');for(let i=0;i<4000&&S.g!=='kshot';i++){${STEP}}S5.fire();let i=0;
+      s2 = await q.evaluate(`(()=>{${STEP}${AIM}G.story.begin(5);const S5=G.story5,S=S5.S;S5.go('final');for(let i=0;i<4000&&S.g!=='kshot';i++){${STEP}}for(let j=0;j<3;j++){aim(S5,'body');${STEP}}S5.fire();let i=0;
         for(;i<4000&&document.getElementById('end').style.display!=='grid';i++){${STEP}}const o={secs:+(i*.05).toFixed(1),beat:S.beat,seen:G.story.seen()};G.story.title();for(let j=0;j<3;j++){${STEP}}
         return {...o,btn:!!document.querySelector('#ov .cr,#ov .cd'),cr:G.story.credits(),df:document.querySelector('#ov .df').style.display!=='none',errs:G.errors.slice()};})()`);
       say(s2.beat === 'end' && s2.secs < 30 && s2.seen === 1 && !s2.btn && s2.cr === false && s2.df && !s2.errs.length && !lg.length, 'without mod_credits: the finale goes straight to the end card (ending seen → 난이도 row, but no 크레딧 button on the home and credits() refuses) ' + JSON.stringify(s2) + JSON.stringify(lg.slice(0, 2)));
