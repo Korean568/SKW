@@ -28,7 +28,7 @@ module.exports = function buildStory({ game } = {}) {
   let log;
   try {
     log = execFileSync(process.execPath, [path.join(REPO, 'source', 'build.js'), tmp, tkw ? '--tkw' : '--story'], {
-      stdio: ['ignore', 'pipe', 'inherit'], env: { ...process.env, NODE_PATH: path.join(DESK, 'node_modules') },
+      stdio: ['ignore', 'pipe', 'inherit'], env: { ...process.env, NODE_PATH: [path.join(DESK, 'node_modules'), process.env.NODE_PATH].filter(Boolean).join(path.delimiter) }, // 바깥 NODE_PATH (esbuild 가 깔린 곳) 도 뒤에 이어 붙인다 — tools/node_modules 가 없는 worktree 에서도 빌드
     }).toString();
   } catch (e) { throw new Error((tkw ? '제 3차 한국전쟁 빌드 실패 (source/build.js --tkw): ' : '스토리 게임 빌드 실패 (source/build.js --story): ') + e.message); }
   let version, label;

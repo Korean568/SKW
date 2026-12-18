@@ -1,0 +1,85 @@
+{
+ "note": "G.gunModels.k2c1.pt: eye [sightY, zRear, zFront] -> pt_eye_rear/front (0, y, z); butt = z only; r skipped",
+ "code": {
+  "src": "source/mod_guns.js:71",
+  "find": "R.k2c1 = D("
+ },
+ "nodes": [
+  "k2c1",
+  "body",
+  "bolt",
+  "bolt_mesh",
+  "mag",
+  "mag_mesh",
+  "stock",
+  "stock_mesh",
+  "trigger",
+  "trigger_mesh",
+  "selector",
+  "selector_mesh",
+  "k2c1_lod0",
+  "k2c1_lod1",
+  "charging_handle",
+  "charging_handle_mesh",
+  "bolt_catch",
+  "bolt_catch_mesh",
+  "dust_cover",
+  "dust_cover_mesh",
+  "mag_release",
+  "mag_release_mesh"
+ ],
+ "empties": {
+  "pt_mz": {
+   "v": [
+    0,
+    0.075,
+    0.685
+   ]
+  },
+  "pt_h2": {
+   "v": [
+    0,
+    -0.005,
+    0.265
+   ]
+  },
+  "pt_eye_rear": {
+   "v": [
+    0,
+    0.145,
+    0
+   ]
+  },
+  "pt_eye_front": {
+   "v": [
+    0,
+    0.145,
+    0.5
+   ]
+  },
+  "pt_mount": {
+   "v": [
+    0,
+    0.175,
+    0.07
+   ]
+  },
+  "pt_gl": {
+   "v": [
+    0,
+    0.12,
+    0.06
+   ]
+  },
+  "pt_butt": {
+   "z": -0.29
+  },
+  "pt_ej": {
+   "v": [
+    -0.0222,
+    0.0935,
+    0.053
+   ]
+  }
+ }
+}

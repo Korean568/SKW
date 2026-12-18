@@ -1,0 +1,39 @@
+{
+ "name": "common/gear_helmet_hc",
+ "games": [
+  "tkw",
+  "skw"
+ ],
+ "sha256": "41b1d3a85b452e00a99cb50f288d32459ee971e272e09f925db7773ba84ce6fe",
+ "bytes": 276564,
+ "tris": 13024,
+ "tris_lod1": 847,
+ "maps": 512,
+ "res": 512,
+ "budget": {
+  "tris": 12500,
+  "mb": 0.28
+ },
+ "empties": {},
+ "pivots": {
+  "nvg": [0, 0.125, 0.14]
+ },
+ "nodes": [
+  "body",
+  "gear_helmet_hc",
+  "gear_helmet_hc_lod0",
+  "gear_helmet_hc_lod1",
+  "nvg",
+  "nvg_mesh"
+ ],
+ "bbox": {
+  "min": [-0.12384, 0.04597, -0.13891],
+  "max": [0.10485, 0.22978, 0.21583]
+ },
+ "src": "source/assets/blender/common/gear_helmet_hc.py",
+ "tools": {
+  "blender": "4.0.2",
+  "gltf-transform": "4.5.1",
+  "skw3": 1
+ }
+}

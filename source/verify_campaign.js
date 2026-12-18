@@ -439,9 +439,11 @@ function pageDriver(o) {
     const S = G.story5.S;
     if (!S.on) return releaseAll();
     if (S.dead) { releaseAll(); if (disp('s5d') === 'grid') need({ k: 'click', sel: '#s5d button:not(.t):not(.dn)', why: '다시 하기' }); return; }
-    if (S.g === 'kshot' && !S.kf) { // '쏴라! [클릭]' — 보고 반응해서 한 번 클릭 (자동 발사 6초 전에)
+    if (S.g === 'kshot' && !S.kf) { // '쏴라! [클릭]' — 결말 둘 (1.12): 리옥선의 장전(3.5초)이 끝나기 전에 머리 · 몸통 = 해피엔딩 (크레딧 · 대한민국 승리) — 사람처럼 마우스로 리옥선의 몸통을 겨누고 (K7 조준은 따라가지 않음) 맞으면 한 번 클릭
       keys({}); btn(2, 0);
-      if (disp('s5p') === 'block') { C.kT += C.dt; if (C.kT > .6 && !C.kDone) { C.kDone = 1; click(0, 2); E('k7', { after: +C.kT.toFixed(2) }); } }
+      const O = G.story5.W.ok, c = G.cam.pos, k = .0022 * (G.arms.bound ? G.arms.view.sens : 1), me = G.story5.me;
+      let err = 9; if (O && !O.dead) { const h = PPeye(O), v = sub([h[0], h[1] - .3, h[2]], c), eY = wrap(atan2(v[0], v[2]) - me.yaw), eP = atan2(v[1], H(v[0], v[2])) - me.pit; aim(eY, eP, k); err = abs(eY) + abs(eP); }
+      if (disp('s5p') === 'block') { C.kT += C.dt; if (C.kT > .6 && !C.kDone && (err < .03 || C.kT > 2.5)) { C.kDone = 1; click(0, 2); E('k7', { after: +C.kT.toFixed(2), err: +err.toFixed(3) }); } }
       return;
     }
     if (S.mode === 'gun' && S.cm === 'gun') return b1(S);
@@ -815,7 +817,7 @@ async function campaign(browser, G0, CHOICE, Q, OUT) {
   say(!!cre && cre.ends && cre.ends.skip === 0 && cre.ends.t >= G_CRED_LEN && cre.dur >= G_CRED_LEN && secs > 0 && seen === secs && st.cr && st.cr.ff === 1 && R.final && R.final.maxFF === 1,
     `엔딩 크레딧 끝까지 (건너뛰기 없음 · 1배속): ${cre ? `${cre.dur} s · ${JSON.stringify(cre.ends)} · 구역 ${seen}/${secs} 화면에 들어옴` : '없음'}`);
   if (cre) vlog('  크레딧 구역 (처음 보인 크레딧 시각): ' + cre.secs.map((s, i) => `${s}@${cre.seen[i]}`).join(' · '));
-  say(!!st.s5 && st.s5.b1.kills >= 100 && st.s5.b1.sd >= 12 && !st.s5.b1.forced && st.s5.b2.kills >= 25 && st.s5.b3.kills >= 2 && st.s5.kshot && st.s5.kshot.auto === 0,
+  say(!!st.s5 && st.s5.b1.kills >= 100 && st.s5.b1.sd >= 12 && !st.s5.b1.forced && st.s5.b2.kills >= 25 && st.s5.b3.kills >= 2 && st.s5.kshot && st.s5.kshot.auto === 0 && /^(head|body)$/.test(st.s5.kshot.part),
     `스토리 5 전투: 1번째 ${st.s5 && st.s5.b1.kills}명 · 구조물 ${st.s5 && st.s5.b1.sd} (강제 ${st.s5 && st.s5.b1.forced}) · 2번째 ${st.s5 && st.s5.b2.kills} (아군 ${st.s5 && st.s5.b2.ally}) · 3번째 ${st.s5 && st.s5.b3.kills} · K7 ${JSON.stringify(st.s5 && st.s5.kshot)}`);
   say(Array.isArray(st.bad) && !st.bad.length, `드라이버가 건너뛰기 · 빨리 감기 키를 만든 적 없음 ${st.bad && st.bad.length ? JSON.stringify(st.bad.slice(0, 5)) : ''}`);
   { const badIn = R.inp.filter(e => !inpOK(e)), cnt = {}; for (const e of R.inp) { const k = e.k + '@' + e.x; cnt[k] = (cnt[k] || 0) + 1; }

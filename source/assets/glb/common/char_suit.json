@@ -1,0 +1,80 @@
+{
+ "name": "common/char_suit",
+ "games": [
+  "tkw",
+  "skw"
+ ],
+ "sha256": "d5857f2add752d1090b59429c452b5f703cd0546f75a13493d4debccf4064f32",
+ "bytes": 267116,
+ "tris": 12818,
+ "tris_lod1": 4124,
+ "maps": 512,
+ "res": 1024,
+ "budget": {
+  "tris": 18000,
+  "mb": 0.45
+ },
+ "empties": {},
+ "pivots": {
+  "b04_head": [0, 1.57, 0.005],
+  "b03_neck": [0, 1.49, 0],
+  "b07_l_wrist": [0.172, 0.87, 0],
+  "b06_l_elbow": [0.172, 1.13, 0],
+  "b05_l_shoulder": [0.172, 1.42, 0],
+  "b10_r_wrist": [-0.172, 0.87, 0],
+  "b09_r_elbow": [-0.172, 1.13, 0],
+  "b08_r_shoulder": [-0.172, 1.42, 0],
+  "b02_chest": [0, 1.24, 0],
+  "b01_waist": [0, 1.05, 0],
+  "b13_l_ankle": [0.09, 0.09, 0],
+  "b12_l_knee": [0.09, 0.5, 0],
+  "b11_l_hip": [0.09, 0.93, 0],
+  "b16_r_ankle": [-0.09, 0.09, 0],
+  "b15_r_knee": [-0.09, 0.5, 0],
+  "b14_r_hip": [-0.09, 0.93, 0],
+  "b00_pelvis": [0, 0.93, 0],
+  "b17_weapon": [0, 0, 0],
+  "rig": [0, 0, 0]
+ },
+ "nodes": [
+  "b00_pelvis",
+  "b01_waist",
+  "b02_chest",
+  "b03_neck",
+  "b04_head",
+  "b05_l_shoulder",
+  "b06_l_elbow",
+  "b07_l_wrist",
+  "b08_r_shoulder",
+  "b09_r_elbow",
+  "b10_r_wrist",
+  "b11_l_hip",
+  "b12_l_knee",
+  "b13_l_ankle",
+  "b14_r_hip",
+  "b15_r_knee",
+  "b16_r_ankle",
+  "b17_weapon",
+  "body",
+  "body_lod1",
+  "char_suit",
+  "holster",
+  "rig"
+ ],
+ "bbox": {
+  "min": [-0.2334, 0, -0.11377],
+  "max": [0.2334, 1.50098, 0.23828]
+ },
+ "src": "source/assets/blender/common/char_suit.py",
+ "tools": {
+  "blender": "4.0.2",
+  "gltf-transform": "4",
+  "skw3": 1,
+  "char": 1
+ },
+ "node_tris": {
+  "body": 12498,
+  "holster": 320,
+  "body_lod1": 4124
+ }
+}

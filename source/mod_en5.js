@@ -25,7 +25,7 @@
     '▸ 회의실을 수색하라':'▸ Search the conference room','▸ 집무실 복도를 돌파하라':'▸ Break through to the office corridor',
     '증원군':'Reinforcements','웨이브':'Wave','북한군':'KPA',
     '마우스 조준 · 왼쪽 클릭 사격 · 누르고 있으면 회전 · 오른쪽 클릭 회전 유지 · F 방탄판 교체 · 과열되면 잠깐 쉬기':'Mouse aim · Left click fire · hold to spin · Right click keep spinning · F swap plate · Ease off when it overheats',
-    'WASD 이동 · Shift 달리기 · Space 점프 · C 앉기 · 왼쪽 클릭 사격 · 오른쪽 클릭 조준 · R 재장전 · E 줍기 · F 방탄판 교체 · 1–4 무기 · T 스코프 · B 사격 모드':'WASD move · Shift run · Space jump · C crouch · Left click fire · Right click aim · R reload · E pick up · F swap plate · 1–4 weapons · T scope · B fire mode',
+    'WASD 이동 · Shift 달리기 · Space 점프 · C 앉기 · 달리면서 C 슬라이딩 · 왼쪽 클릭 사격 · 오른쪽 클릭 조준 · R 재장전 · E 줍기 · F 방탄판 교체 · 1–4 무기 · T 스코프 · B 사격 모드':'WASD move · Shift run · Space jump · C crouch · C while sprinting: slide · Left click fire · Right click aim · R reload · E pick up · F swap plate · 1–4 weapons · T scope · B fire mode',
     // 방탄판 HUD · 교체 안내('방탄판' · '방탄판 교체 [F]' · '무방비 · 피격 n/2' …)는 스토리 1 과 같은 글자 → mod_en1.js
     '쏴라!':'Shoot!','[클릭]':'[Click]',
     // 결말 (K7 안내 · 배드엔딩 끝 카드 — '김민철 하사가 쓰러졌다' · '처음 화면' 은 mod_en1 · mod_i18n)
@@ -72,8 +72,8 @@
     '이야기':'Chapters','등장인물':'Cast','대한민국 국군':'Republic of Korea Armed Forces','조선민주주의인민공화국':"Democratic People's Republic of Korea",'그 밖의 인물':'Others',
     '뉴스 속보로만 전해짐':'Only reported in the breaking news','스토리 1 · 2 · 4 는 뉴스 · 해설로만 언급':'Stories 1 · 2 · 4: mentioned only in the news and narration',
     '쓰러진 이들':'In Memory','등장 무기':'Weapons','투척단검 · 단검':'Throwing knives · Dagger',// '단검' 하나는 터치 버튼(STAB)과 겹침 → 한 줄 통째로
-    '만든 방법':'How It Was Made','자체 제작 WebGPU 엔진':'A custom-built WebGPU engine',
-    '모델 · 텍스처 · 음악 · 효과음은 모두 코드로 만들었습니다':'Every model, texture, music track and sound effect is generated in code',
+    '만든 방법':'How It Was Made','Three.js 기반 자체 엔진 (WebGPU · WebGL2)':'A custom engine built on Three.js (WebGPU · WebGL2)',
+    '모델은 Blender 스크립트로, 텍스처 · 음악 · 효과음은 코드로 만들었습니다':'Models are built with Blender scripts; textures, music and sound effects are generated in code',
     '스튜디오 로고 · 목소리 녹음 말고는 그림 · 소리 · 글꼴 파일 없이 HTML 한 파일':'One HTML file — no image, sound or font files apart from the studio logo and the voice recordings',
     '로고 그림 · 목소리 녹음 말고는 그림 · 소리 · 글꼴 파일 없이 HTML 한 파일':'One HTML file — no image, sound or font files apart from the logos and the voice recordings',
     '플랫폼':'Platforms','PC (Electron) · Android (AndroidX WebKit) · iOS · 브라우저':'PC (Electron) · Android (AndroidX WebKit) · iOS · Browser',

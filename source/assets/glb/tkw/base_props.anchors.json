@@ -1,0 +1,20 @@
+{
+ "note": "props (P12 KIT crate crate_tall drum drum_rust generator sandbag sandbag_b)",
+ "nodes": [
+  "base_props",
+  "crate",
+  "crate_mesh",
+  "crate_tall",
+  "drum",
+  "drum_mesh",
+  "drum_rust",
+  "drum_rust_mesh",
+  "generator",
+  "generator_mesh",
+  "sandbag",
+  "sandbag_mesh",
+  "sandbag_b",
+  "sandbag_b_mesh"
+ ],
+ "empties": {}
+}

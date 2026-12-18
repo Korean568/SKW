@@ -1,0 +1,64 @@
+{
+ "name": "skw/palace_set",
+ "games": [
+  "skw"
+ ],
+ "sha256": "badb602b2a1a7fa07bb6a4fae011b548b9e76b6d824f0c8fd17fa7f01d21a72d",
+ "bytes": 895168,
+ "tris": 43782,
+ "zero_tris_dropped": 1287,
+ "maps": 1024,
+ "res": 1024,
+ "budget": {
+  "tris": 46000,
+  "mb": 1
+ },
+ "empties": {
+  "pt_lamp": [0, -1.6, 0],
+  "pt_sconce": [0, 3.08, 0.25]
+ },
+ "pivots": {
+  "chair": [0, 0, 0],
+  "chair_high": [0, 0, 0],
+  "chandelier": [0, 0, 0],
+  "column": [0, 0, 0],
+  "door_grand": [0, 0, 0],
+  "door_office": [0, 0, 0],
+  "door_side": [0, 0, 0],
+  "pilaster": [0, 0, 0],
+  "sconce": [0, 0, 0]
+ },
+ "nodes": [
+  "chair",
+  "chair_high",
+  "chair_high_mesh",
+  "chair_mesh",
+  "chandelier",
+  "chandelier_mesh",
+  "column",
+  "column_mesh",
+  "door_grand",
+  "door_grand_mesh",
+  "door_office",
+  "door_office_mesh",
+  "door_side",
+  "door_side_mesh",
+  "palace_set",
+  "pilaster",
+  "pilaster_mesh",
+  "pt_lamp",
+  "pt_sconce",
+  "sconce",
+  "sconce_mesh"
+ ],
+ "bbox": {
+  "min": [-1.07204, -2.62, -1.06901],
+  "max": [1.2999, 10, 1.06901]
+ },
+ "src": "source/assets/blender/skw/palace_set.py",
+ "tools": {
+  "blender": "4.0.2",
+  "gltf-transform": "4.5.1",
+  "skw3": 1
+ }
+}

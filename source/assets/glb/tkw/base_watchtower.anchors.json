@@ -1,0 +1,29 @@
+{
+ "note": "watchtower (P12 uses node body and clones spot_yaw per tower; spot_head = searchlight pitch pivot; lens material name contains 'lens')",
+ "nodes": [
+  "base_watchtower",
+  "body",
+  "spot_yaw",
+  "spot_yaw_mesh",
+  "spot_head",
+  "spot_head_mesh"
+ ],
+ "empties": {
+  "pt_spot": {
+   "v": [
+    1.1,
+    7.75,
+    1.1
+   ],
+   "src": "script header / mod_tkwmap.js build()"
+  },
+  "pt_guard": {
+   "v": [
+    -0.3,
+    6.18,
+    -0.3
+   ],
+   "src": "script header / mod_tkwmap.js build()"
+  }
+ }
+}

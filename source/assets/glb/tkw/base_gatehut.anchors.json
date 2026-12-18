@@ -1,0 +1,25 @@
+{
+ "note": "TKW south-gate guard hut, place at (7.75, 0, -42); pt_lamp = code inLamp(7.75, 2.75, -42) light, pt_guard = sentry stand point",
+ "nodes": [
+  "base_gatehut",
+  "body"
+ ],
+ "empties": {
+  "pt_lamp": {
+   "v": [
+    0,
+    2.5,
+    0
+   ],
+   "src": "script header / mod_tkwmap.js build()"
+  },
+  "pt_guard": {
+   "v": [
+    -2.4,
+    0,
+    -0.6
+   ],
+   "src": "script header / mod_tkwmap.js build()"
+  }
+ }
+}

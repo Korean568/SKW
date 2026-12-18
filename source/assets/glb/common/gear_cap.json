@@ -1,0 +1,38 @@
+{
+ "name": "common/gear_cap",
+ "games": [
+  "tkw",
+  "skw"
+ ],
+ "sha256": "f65e53040b926aad8fb2f7d510fbd8ce722226c5993a122f9b8eb9898b5b23a3",
+ "bytes": 147780,
+ "tris": 9630,
+ "maps": 512,
+ "res": 512,
+ "budget": {
+  "tris": 10000,
+  "mb": 0.17
+ },
+ "empties": {},
+ "pivots": {
+  "peaked": [0, 0, 0],
+  "soft": [0, 0, 0]
+ },
+ "nodes": [
+  "gear_cap",
+  "peaked",
+  "peaked_mesh",
+  "soft",
+  "soft_mesh"
+ ],
+ "bbox": {
+  "min": [-0.11108, 0.07313, -0.11709],
+  "max": [0.11108, 0.21349, 0.1575]
+ },
+ "src": "source/assets/blender/common/gear_cap.py",
+ "tools": {
+  "blender": "4.0.2",
+  "gltf-transform": "4.5.1",
+  "skw3": 1
+ }
+}

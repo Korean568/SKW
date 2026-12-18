@@ -1,0 +1,49 @@
+{
+ "name": "tkw/base_fence",
+ "games": [
+  "tkw"
+ ],
+ "sha256": "5e4cfb6840207d8c858551377939df969c4745f807ee7b35188aa76e6fd605a9",
+ "bytes": 201656,
+ "tris": 5646,
+ "maps": 1024,
+ "res": 1024,
+ "budget": {
+  "tris": 8000,
+  "mb": 0.4
+ },
+ "empties": {},
+ "pivots": {
+  "barrier_arm": [-3.75, 1.015, 0],
+  "barrier": [0, 0, 0],
+  "gate": [0, 0, 0],
+  "panel": [0, 0, 0],
+  "post": [0, 0, 0],
+  "torn": [0, 0, 0]
+ },
+ "nodes": [
+  "barrier",
+  "barrier_arm",
+  "barrier_arm_mesh",
+  "barrier_mesh",
+  "base_fence",
+  "gate",
+  "gate_mesh",
+  "panel",
+  "panel_mesh",
+  "post",
+  "post_mesh",
+  "torn",
+  "torn_mesh"
+ ],
+ "bbox": {
+  "min": [-6.22, -0.04, -0.25286],
+  "max": [6.22, 3.65125, 0.38134]
+ },
+ "src": "source/assets/blender/tkw/base_fence.py",
+ "tools": {
+  "blender": "4.0.2",
+  "gltf-transform": "4.5.1",
+  "skw3": 1
+ }
+}

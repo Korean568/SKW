@@ -1,0 +1,64 @@
+{
+ "name": "common/rpg7",
+ "games": [
+  "skw"
+ ],
+ "sha256": "b4af9ecbbbda94f454f635f49800c7e6f0d03f378dfc457d992efc224e8ad310",
+ "bytes": 335400,
+ "tris": 16114,
+ "tris_lod1": 1256,
+ "zero_tris_dropped": 20,
+ "maps": 1024,
+ "res": 1024,
+ "budget": {
+  "tris": 22000,
+  "mb": 0.55
+ },
+ "empties": {
+  "pt_butt": [0, 0, -0.74],
+  "pt_eye_front": [0, 0.165, -0.045],
+  "pt_eye_rear": [0, 0.165, -0.2],
+  "pt_gl": [0, 0.12, -0.3],
+  "pt_h2": [0, -0.045, -0.152],
+  "pt_mz": [0, 0.085, 0.21],
+  "pt_opt": [0.06, 0.165, -0.205],
+  "pt_rkt": [0, 0.085, 0.21]
+ },
+ "pivots": {
+  "hammer": [0, 0.05, -0.035],
+  "rocket": [0, 0.085, 0.21],
+  "safety": [0, 0.045, -0.012],
+  "trigger": [0, 0.022, 0.03]
+ },
+ "nodes": [
+  "body",
+  "hammer",
+  "hammer_mesh",
+  "pt_butt",
+  "pt_eye_front",
+  "pt_eye_rear",
+  "pt_gl",
+  "pt_h2",
+  "pt_mz",
+  "pt_opt",
+  "pt_rkt",
+  "rocket",
+  "rpg7",
+  "rpg7_lod0",
+  "rpg7_lod1",
+  "safety",
+  "safety_mesh",
+  "trigger",
+  "trigger_mesh"
+ ],
+ "bbox": {
+  "min": [-0.04742, -0.11798, -0.7412],
+  "max": [0.08797, 0.19498, 0.21]
+ },
+ "src": "source/assets/blender/common/rpg7.py",
+ "tools": {
+  "blender": "4.0.2",
+  "gltf-transform": "4.5.1",
+  "skw3": 1
+ }
+}

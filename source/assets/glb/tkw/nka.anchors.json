@@ -1,5 +1,5 @@
 {
- "note": "ED.nka (mod_tkwair.js:631): hub / th / gun / rk + damage smoke [0,1.8,-2]. 'hub' spins about +Y (children blade0..4), 'tailrotor' about +X, 'turret' (chin gun) may yaw about +Y. CN livery: tex/tkw/livery_cn.webp (same UVs).",
+ "note": "ED.nka (mod_tkwair.js:631): hub / th / gun / rk + damage smoke [0,1.8,-2]. 'hub' spins about +Y (children blade0..4), 'tailrotor' about +X, 'turret' (chin gun) may yaw about +Y. NK livery only (the Chinese attack helicopter is tkw/cna).",
  "nodes": [
   "nka",
   "body",

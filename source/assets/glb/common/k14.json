@@ -1,0 +1,77 @@
+{
+ "name": "common/k14",
+ "games": [
+  "skw"
+ ],
+ "sha256": "580ac634a41780c9f974f94b85d2f19a2b86c6a2d0ebe05421963d1baf7c798a",
+ "bytes": 667396,
+ "tris": 21820,
+ "tris_lod1": 1545,
+ "zero_tris_dropped": 1240,
+ "maps": 2048,
+ "res": 2048,
+ "budget": {
+  "tris": 26000,
+  "mb": 0.66
+ },
+ "empties": {
+  "pt_bip": [0, 0.035, 0.38],
+  "pt_butt": [0, 0, -0.38],
+  "pt_ej": [-0.019, 0.082, 0.068],
+  "pt_eye_front": [0, 0.137, 0.27],
+  "pt_eye_rear": [0, 0.137, -0.1],
+  "pt_gl": [0, 0.17, 0.05],
+  "pt_h2": [0, -0.01, 0.3],
+  "pt_mz": [0, 0.07, 0.95]
+ },
+ "pivots": {
+  "bipod_l": [0.013, 0.035, 0.38],
+  "bipod_r": [-0.013, 0.035, 0.38],
+  "bipod": [0, 0.035, 0.38],
+  "bolt": [0, 0.07, 0.03],
+  "mag": [0, 0.045, 0.065],
+  "mag_release": [0, 0.033, 0.0415],
+  "safety": [-0.0175, 0.072, -0.036],
+  "trigger": [0, 0.022, 0.018]
+ },
+ "nodes": [
+  "bipod",
+  "bipod_l",
+  "bipod_l_mesh",
+  "bipod_mesh",
+  "bipod_r",
+  "bipod_r_mesh",
+  "body",
+  "bolt",
+  "bolt_mesh",
+  "k14",
+  "k14_lod0",
+  "k14_lod1",
+  "mag",
+  "mag_mesh",
+  "mag_release",
+  "mag_release_mesh",
+  "pt_bip",
+  "pt_butt",
+  "pt_ej",
+  "pt_eye_front",
+  "pt_eye_rear",
+  "pt_gl",
+  "pt_h2",
+  "pt_mz",
+  "safety",
+  "safety_mesh",
+  "trigger",
+  "trigger_mesh"
+ ],
+ "bbox": {
+  "min": [-0.0689, -0.12002, -0.396],
+  "max": [0.03197, 0.16752, 0.95]
+ },
+ "src": "source/assets/blender/common/k14.py",
+ "tools": {
+  "blender": "4.0.2",
+  "gltf-transform": "4.5.1",
+  "skw3": 1
+ }
+}

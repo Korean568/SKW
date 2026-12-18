@@ -247,7 +247,7 @@
       + `<section><h3>이야기</h3><p class=c>북한 기지 : 고선옥을 찾아서<span><i> · </i>대한민국편</span></p><p class=c>헬기 출격<span><i> · </i>${HU}</span></p><p class=c>스텔스 폭격기<span><i> · </i>CIA 요원</span></p></section>`
       + `<section><h3>등장인물</h3>${CAST.filter(([n]) => !EK(n)).map(([n, r, pl]) => `<div class=r><b>${esc(n)}</b><small>${pl ? '<em>플레이어</em>' : ''}${r ? `<span>${esc(r)}</span>` : ''}</small></div>`).join('')}${G.tkwEmb ? G.tkwEmb.row(CAST.map(c => c[0]).filter(EK)) : ''}</section>`
       + `<section><h3>등장 무기</h3><div class=w><span>K2 소총</span><span>K5 권총</span><span>주먹</span><span>청산가리 주사기</span><span>무전기</span><span>M134 미니건</span><span>플레어</span><span>핵폭탄</span></div></section>`
-      + `<section><h3>만든 방법</h3><p class=m>자체 제작 WebGPU 엔진</p><p class=m>모델 · 텍스처 · 음악 · 효과음은 모두 코드로 만들었습니다</p></section>`
+      + `<section><h3>만든 방법</h3><p class=m>Three.js 기반 자체 엔진 (WebGPU · WebGL2)</p><p class=m>모델은 Blender 스크립트로, 텍스처 · 음악 · 효과음은 코드로 만들었습니다</p></section>`
       + `<div class=ty><p>플레이해 주셔서 감사합니다</p><small>© 2026 CLKKY STUDIO</small></div>`;
     c.style.display = 'block'; c.classList.remove('out'); const inr = c.querySelector('.in'); inr.style.transform = 'translateY(100vh)';
     const t0 = performance.now(); crT && cancelAnimationFrame(crT);

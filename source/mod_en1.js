@@ -90,8 +90,8 @@ if(G.i18n){
     'WASD 이동 · Shift 달리기 · C 앉기 · 좌클릭 사격 · 우클릭 조준 · R 재장전 · E 줍기 · F 방탄판 교체 · T 스코프 · 1 K2C1 · 2 K7 · 3 AK · 휠 무기 교체':
       'WASD move · Shift run · C crouch · Left click fire · Right click aim · R reload · E pick up · F swap plate · T scope · 1 K2C1 · 2 K7 · 3 AK · Wheel switch weapon',
     // 도움말 줄 (#lk) — 무기 11종 (mod_arms): 1–4 칸 · B 사격 모드 · T 스코프. 무기 이름 · 모드 · 줍기 안내는 mod_enarms.js
-    'WASD 이동 · Shift 달리기 · Space 점프 · C 앉기 · 좌클릭 사격 · 우클릭 조준 · R 재장전 · E 줍기 · F 방탄판 교체 · T 스코프 · B 사격 모드 · 1–4 무기 · 휠 무기 교체':
-      'WASD move · Shift run · Space jump · C crouch · Left click fire · Right click aim · R reload · E pick up · F swap plate · T scope · B fire mode · 1–4 weapons · Wheel switch weapon',
+    'WASD 이동 · Shift 달리기 · Space 점프 · C 앉기 · 달리면서 C 슬라이딩 · 좌클릭 사격 · 우클릭 조준 · R 재장전 · E 줍기 · F 방탄판 교체 · T 스코프 · B 사격 모드 · 1–4 무기 · 휠 무기 교체':
+      'WASD move · Shift run · Space jump · C crouch · C while sprinting: slide · Left click fire · Right click aim · R reload · E pick up · F swap plate · T scope · B fire mode · 1–4 weapons · Wheel switch weapon',
     '북한군 제압 완료':'KPA Neutralized',
     '추락 현장을 지켜냈다':'The crash site is secured',
     /* ── 1.06 확장 구간 (mod_fps: #ct 목표 줄 · #fe 배너 · 끝 카드) — 대사 아님 ── */

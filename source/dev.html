@@ -29,7 +29,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#05080c;color:#cfe8f5;
   }
   for (const m of want) if (/^(en)?tkw[a-z0-9]*$/.test(m)) src.push('mod_' + m + '.js'); // 제 3차 한국전쟁 모듈 (mod_tkw*.js · mod_entkw*.js): 위 목록 뒤에 ?mods= 에 적은 순서대로
   src.push(old ? 'stubs.js' : 'stubs3.js');
-  if (!old) document.write('<div id="load3">불러오는 중 · Loading</div>'); // 빌드(template3.html)와 같은 불러오기 줄 — core3 이 글자를 바꾸거나 지워도 됨
+  if (!old) document.write('<div id="load3" data-i18n-skip>불러오는 중 · Loading</div>'); // 빌드(template3.html)와 같은 불러오기 줄 — core3 이 글자를 바꾸거나 지워도 됨
   if (!old) { const h = () => { const l = document.getElementById('load3'), g = self.G; if (l) g && (g.ready || g.dead) ? l.remove() : requestAnimationFrame(h); }; requestAnimationFrame(h); } // 게임이 준비되면 (G.ready · G.dead) #load3 를 지움 (빌드의 unpack3 와 같은 규칙)
   document.write(src.map(f => '<script src="' + f + '"><\/script>').join('') + '<script>G.boot()<\/script>'); }
 </script>

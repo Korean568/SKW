@@ -527,7 +527,7 @@
     const q=at(W.ko.p),o=at(me.p),P=K().path,j=near(q);
     Object.assign(W.me,{p:o,yaw:yawTo(o,q),pose:'stand',vis:true,dead:false,wp:null,look:null,aim:null,gun:0,talk:0});
     W.ko.vis=false;W.ko.wp=null;W.ko.aim=null;
-    me.p=q;me.yaw=me.y0=yawTo(q,P[mn(j + 1,P.length - 1)]);NG()&&G.coop.pid>0&&koSlot();me.pit=-.04;me.eh=me.ehT=1.62;me.ehR=8;me.j={};me.jo=0;me.hp=100;me.ht=-9;me.cr=0;
+    me.p=q;me.yaw=me.y0=yawTo(q,P[mn(j + 1,P.length - 1)]);NG()&&G.coop.pid>0&&koSlot();me.pit=-.04;me.eh=me.ehT=1.62;me.ehR=8;me.j={};me.jo=0;me.hp=100;me.ht=-9;me.cr=0;slClr();
     Object.assign(S,{ko:1,vkT:1.5,vth:0,khp:XT.ko.hp,tr:[],vsT:0,vsp:null,vg:null,vgT:0,vmv:0,win:0,fix:null,v:0,run:0,bk:1,bkT:0,bkR:XT.vip.fade});
     koArms(1);
  }
@@ -537,7 +537,7 @@
     const k=K(),P=W.ko,Lr=W.me,o=k.office.door,u=oIn(),inO=room(me.p)==='office'||(me.p[0] - o[0])*u[0] + (me.p[2] - o[2])*u[2]>-.3;
     Object.assign(P,{p:inO?offAt(o,u,-1.2,1.2):at(me.p),yaw:me.yaw,vis:true,dead:false,wp:null,pose:'stand',gun:KG(),aim:null,look:null});
     if(Lr){me.p=at(Lr.p);me.yaw=me.y0=yawTo(Lr.p,P.p);Lr.vis=false;Lr.wp=null;}
-    me.pit=-.04;me.eh=me.ehT=1.62;me.hp=100;me.j={};me.jo=0;S.arm=0;S.v=S.run=0;PP.fp.on=0;
+    me.pit=-.04;me.eh=me.ehT=1.62;me.hp=100;me.j={};me.jo=0;slClr();S.arm=0;S.v=S.run=0;PP.fp.on=0;
     if(fade){S.bk=1;S.bkT=0;S.bkR=XT.vip.fade;}
  }
   function crumb(b,q=me,tr=S.tr){// 플레이어가 걸어온 길에서 b m 뒤 (끊긴 발자국 — 2 m 넘는 틈 — 에서 멈춤 · 없으면 플레이어 뒤 1.6 m) · q 1.11 따라가는 사람 (혼자 = 나) · tr 그 사람의 발자국
@@ -686,8 +686,8 @@
     const dia=(w,t,x=0)=>[[x + w,0],[x,t],[x - w,0],[x,-t]];
     const ring=(rx,ry,n=8)=>Array.from({length:n},(_,i)=>[cos(i/n*2*PI)*rx,sin(i/n*2*PI)*ry]);
     const bw=z=>z<.1?.0135 - z*.012:(.0123)*Math.sqrt(mx(0,1 - (z - .1)/.078)) + .0004,BZ=[0,.03,.07,.1,.125,.145,.16,.17,.176];
-    loft(BZ.map(z=>{const w=bw(z);return[z,dia(w,.0006 + w*.2)];}),[.74,.76,.8]);// 칼날
-    loft([[-.006,ring(.026,.007)],[.004,ring(.024,.006)]],[.16,.16,.17]);// 가드
+    loft(BZ.map(z=>{const w=bw(z);return[z,dia(w,.0006 + w*.2)];}),[.74,.76,.8],1);// 칼날 (엔진 3 mesh3: 재질 1 = 광택 강철)
+    loft([[-.006,ring(.026,.007)],[.004,ring(.024,.006)]],[.16,.16,.17],.6);// 가드 (반광)
     loft([-.11,-.1,-.07,-.04,-.012,-.006].map((z,i)=>[z,ring(i?.0108 + .001*sin(i*1.3):.008,i?.0078:.006)]),[.06,.052,.045]);// 손잡이
     O.k=new Float32Array(V);V=[];
     for(const sg of [1,-1]) loft(BZ.slice(0,-1).map(z=>{const x=sg*(bw(z) + .0012);return[z,dia(.0022,.0011,x),x];}),[.85,.9,.95],2);// 벼린 날 (발광)
@@ -861,17 +861,42 @@
     S.bs=(S.bs||0) + dt;if(S.bs>1.2){if(S.bp&&dxz(me.p,S.bp)<.2){const s=S.sd=-(S.sd||1);S.path.unshift(at([me.p[0] - cos(me.yaw)*1.2*s,0,me.p[2] + sin(me.yaw)*1.2*s]));}S.bs=0;S.bp=me.p.slice();}
     return ab(a)<.8?1:.15;
  }
+  /* G2 슬라이딩 (mod_fps G1 SL 과 같은 규칙 · 같은 키): 달리다가 앉기 키를 새로 누름 → 달리기 × SL.k 에서 앉아 걷기 속도로 SL.t 초 동안 줄어듦 · 방향은 시작할 때 그대로 · 벽에 막히면 멈춤 (충돌은 원래 걸음 그대로)
+     다시 쓰기까지 SL.cd · 공중 · 봇 · 달리기 없는 총(M134) · 스코프 조준 중에는 없음 · 앉기 키를 먼저 누르고 달리면 그냥 앉아 걷기 · 슬라이딩 중 Space = 슬라이드 점프 (공중에서 속도 이어 감 · 상한 SL.j × 달리기 · 앉기 키를 뗄 때까지 일어섬)
+     me.sl 경과 초 (0 = 아님) · slc 다시 쓰기까지 · sj 슬라이드 점프 공중 속도 [x,z] · slk 일어섬 · slR 카메라 롤 · rn 지난 프레임 달림 — Math.random 은 부르지 않음 */
+  const SL={t:.75,k:1.25,cd:.6,j:1.1,roll:.07};
+  const slOff=()=>{if(me.sl>0){me.sl=0;me.slc=SL.cd;}me.sj=null;me.rn=0;};
+  const slClr=()=>{me.sl=me.slc=me.slR=me.rn=me.slk=0;me.sj=null;me.ck0=0;};
+  function slPre(dt,ck,f,s,ok,V,a,rs,cw){// 걸음 전: 시작 · 슬라이드 점프 → 이번 프레임 수평 속도 [vx,vz] (원래 걸음이면 null) · rs 달리기 · cw 앉아 걷기 속도 (총 배율 전)
+    const cp=ck&&!me.ck0,mv=V?V.mv:1,air=me.j.y>0||me.j.v>0;me.ck0=ck;if(!ck) me.slk=0;me.slc=mx(0,(me.slc||0) - dt);
+    if(me.sl>0&&air){const u=mn(1,me.sl/SL.t),vc=cw*mv,v=mn(rs*SL.j*mv,vc + (me.slV - vc)*(1 - u));me.sj=[me.slD[0]*v,me.slD[1]*v];me.sl=0;me.slc=SL.cd;me.slk=1;}
+    if(me.sj&&!air) me.sj=null;
+    if(!ok){slOff();return null;}
+    const x=sin(me.yaw)*f - cos(me.yaw)*s,z=cos(me.yaw)*f + sin(me.yaw)*s,l=H(x,z);
+    if(cp&&me.rn&&!(me.sl>0)&&me.slc<=0&&!air&&f>0&&l>0&&!(V&&(V.nosprint||V.scope&&a.inp.ads))){me.sl=1e-6;me.slD=[x/l,z/l];me.slV=rs*SL.k*mv;me.slB=0;G.sfx.play('splash',{gain:.35,rate:.5});}
+    if(me.sl>0){const u=mn(1,me.sl/SL.t),vc=cw*mv,v=vc + (me.slV - vc)*(1 - u);me.slU=u;return[me.slD[0]*v,me.slD[1]*v];}
+    return me.sj||null;
+  }
+  function slPost(dt,p0,vv){// 걸음 뒤: 시간 · 2 프레임 동안 30 % 아래로 움직이면 (벽) 멈춤
+    if(!(me.sl>0)) return;
+    me.slB=dxz(me.p,p0)<H(vv[0],vv[1])*dt*.3?me.slB + 1:0;me.sl+=dt;
+    if(me.slU>=1||me.slB>1){me.sl=0;me.slc=SL.cd;}
+  }
+  const slUp=(dt,yaw)=>{me.slR=(me.slR||0) + ((me.sl>0?SL.roll:0) - (me.slR||0))*mn(1,dt*8);if(me.slR<1e-4){me.slR=0;return null;}const r=me.slR,l=H(r,1);return[cos(yaw)*r/l,1/l,-sin(yaw)*r/l];};// 카메라 살짝 기울임 (mod_fps 와 같은 쪽) · 아니면 null (원래 [0,1,0])
   function stepMe(dt){
     const k=G.keys;let f=0,s=0;
     if(S.bot) f=bot(dt);else {f=(k.KeyW||k.ArrowUp?1:0) - (k.KeyS||k.ArrowDown?1:0);s=(k.KeyD||k.ArrowRight?1:0) - (k.KeyA||k.ArrowLeft?1:0);}
-    const a=S.ko?AR():null,V=a&&a.bound?a.view:null,cr=S.ko&&!S.bot&&!!k.KeyC;// 고혁명 조작: C 앉기 (눈높이 −.5 · 걸음 ×.5) · 총마다 걸음 배율 · 조준 중에는 달리지 않음
+    const a=S.ko?AR():null,V=a&&a.bound?a.view:null,ck=S.ko&&!S.bot&&!!k.KeyC;// 고혁명 조작: C 앉기 (눈높이 −.5 · 걸음 ×.5) · 총마다 걸음 배율 · 조준 중에는 달리지 않음
+    const sv=slPre(dt,ck,f,s,S.ko&&!S.bot&&!S.lock&&!S.held,V,a,3.8,1.9*.5),cr=ck&&!me.slk||me.sl>0;// G2 슬라이딩: 고혁명 조작(권총 · C 앉기가 있는 구간)에서만 — 리충성(단검)에는 앉기 키가 없음
     if(S.ko){me.cr=cr?1:0;me.ehT=1.62 - me.cr*XT.vip.crE;}
     const run=S.bot?S.ko?S.brun:S.fight||S.g==='toko':(k.ShiftLeft||k.ShiftRight)&&!cr&&!(V&&a.inp.ads),n=H(f,s)||1,sp=(run?3.8:1.9)*(cr?.5:1)*(V?V.mv:1)/n;
-    const vx=(sin(me.yaw)*f - cos(me.yaw)*s)*sp,vz=(cos(me.yaw)*f + sin(me.yaw)*s)*sp;
+    me.rn=run&&f>0&&!S.bot?1:0;
+    const vx=sv?sv[0]:(sin(me.yaw)*f - cos(me.yaw)*s)*sp,vz=sv?sv[1]:(cos(me.yaw)*f + sin(me.yaw)*s)*sp;
     const p0=me.p.slice(),m=Math.ceil(dt/.03),h=dt/m;
     for(let i=0;i<m;i++) me.p=col([me.p[0] + vx*h,me.p[1],me.p[2] + vz*h],.3);
+    sv&&slPost(dt,p0,sv);
     const v=dt>0?dxz(me.p,p0)/dt:0,b0=Math.floor(me.bob/PI);S.v=cl(v/3.8,0,1);S.run=run&&v>.5?1:0;
-    me.bob+=v*dt*4.2;me.bA+=((v>.3?1:0) - me.bA)*mn(1,dt*7);
+    me.bob+=v*dt*4.2;me.bA+=((v>.3&&!(me.sl>0)?1:0) - me.bA)*mn(1,dt*7);
     if(Math.floor(me.bob/PI)!==b0&&me.bA>.3&&!(me.j.y>0)) sfx('click',{gain:.5,rate:.17 + R()*.05});// 발소리 (대리석 · 점프 중에는 없음)
  }
   const T=[0,0,0];
@@ -899,7 +924,7 @@
     const a=S.ko?AR():null,V=a&&a.bound?a.view:null;// 고혁명 조작: 조준 · 시야 · 반동은 G.arms (스토리 4 · 5 처럼)
     const sh=S.sh*S.sh,yw=me.yaw + sh*.05*sin(t*37),pt=me.pit + sh*.04*sin(t*29 + 1) + kn.sa*.012 + (V?V.kick:0);
     T[0]=ey[0] + sin(yw)*cos(pt);T[1]=ey[1] + sin(pt);T[2]=ey[2] + cos(yw)*cos(pt);
-    c.pos=ey;c.target=T.slice();c.up=[0,1,0];c.near=.06;c.fov=1.12*(V?V.fovK:1);
+    c.pos=ey;c.target=T.slice();c.up=slUp(dt,yw)||[0,1,0];c.near=.06;c.fov=1.12*(V?V.fovK:1);// G2: 슬라이딩 중 카메라 롤
     const F=PP.fp;F.on=S.arm&&!S.dead&&!S.dn&&S.bk<.5?1:0;F.bob=me.bob;
     if(S.ko){F.kind='nk';F.throw=0;}// 동무(스토리 2)와 같은 북한군 소매 · 총 · 조준 · 반동 · 장전은 G.arms 가 씀
     else {F.kind='suit';F.gun='knife';F.aim=0;F.kick=kn.sa;F.throw=kn.ta;F.reload=0;}
@@ -1024,9 +1049,9 @@
       if(S.ko&&!NGG()){vipStep(dt);koLead();}// 1.06 고혁명 조작: 따라오는 리충성 · 호위 경로점
       if(X.ph&&!NGG()) xStep(dt);// 1.06 단계 (실제 dt)
       NGG()&&dnStep(dt);// 온라인 손님: 쓰러짐 → 10초 뒤 다시
-      if(S.walk&&S.cm==='fp'&&!S.dead&&!S.dn) stepMe(dt);
+      if(S.walk&&S.cm==='fp'&&!S.dead&&!S.dn) stepMe(dt);else slOff();
       // 점프 (Space): 걸어서 조작 중에만 (붙잡힘 · 무릎 꿇기 · 고정 · 쓰러짐 · 봇 아님) — 주석궁은 천장이 높아 그대로
-      me.jo=PP.hop(me.j,dt,!!(S.walk&&S.cm==='fp'&&!S.dead&&!S.dn&&!S.bot&&S.bk<.5&&!S.lock&&!S.held&&me.ehT>1.5),null,()=>sfx('click',{gain:.7,rate:.15 + R()*.03}));
+      me.jo=PP.hop(me.j,dt,!!(S.walk&&S.cm==='fp'&&!S.dead&&!S.dn&&!S.bot&&S.bk<.5&&!S.lock&&!S.held&&(me.ehT>1.5||me.sl>0)),null,()=>sfx('click',{gain:.7,rate:.15 + R()*.03}));
       armsStep(dt);// 고혁명 조작: 백두산 권총 (G.arms)
       if(S.arm&&!S.dead&&!S.ko){if(S.ml){S.ml=0;stab();}if(S.mr){S.mr=0;toss();}}// 고혁명 조작 중에는 단검 · 투척단검 없음
       S.ml=S.mr=0;knives(dt);S.eq=0;drawKnives();X.ph&&!NGG()&&xCorpse();
@@ -1036,7 +1061,7 @@
    } catch (e){G.err('[story3] ' + (e.stack||e));}
  }
   const api=G.story3={S,go,start,stop,me,kn,E,W,stab,toss,act,SC,get on(){return !!S.on;},get bot(){return !!S.bot;},set bot(v){S.bot=!!v;},
-    net:{fail:k=>{if(!NGG()||S.hf) return;S.hf=1;S.dn=0;dnUI(0);S.dead=1;S.walk=0;xCard(k?1:0);ui.fd&&(ui.fd.style.display='grid');document.pointerLockElement&&document.exitPointerLock();},body:()=>({p:me.p,yaw:me.yaw,pit:me.pit,jy:me.j&&me.j.y||0,mv:S.walk&&G.keys.KeyW?1:0,run:G.keys.ShiftLeft?1:0,cr:me.cr||0,dead:!!(S.dead||S.dn)}),
+    net:{fail:k=>{if(!NGG()||S.hf) return;S.hf=1;S.dn=0;dnUI(0);S.dead=1;S.walk=0;xCard(k?1:0);ui.fd&&(ui.fd.style.display='grid');document.pointerLockElement&&document.exitPointerLock();},body:()=>({p:me.p,yaw:me.yaw,pit:me.pit,jy:me.j&&me.j.y||0,mv:S.walk&&G.keys.KeyW?1:0,run:me.sl>0||G.keys.ShiftLeft&&!(me.cr>.5)?1:0,cr:me.cr||0,dead:!!(S.dead||S.dn)}),
       /* 1.10 전투 (스토리 3 · 방장이 적을 가짐): ids 방장 사진 목록 [번호, 인물] (리충성 · 고혁명 먼저 · 40 까지) · px/rm/gc 손님 대리 · hit 손님의 명중 (방장) · hurt 방장이 보낸 총탄 (손님) · state/apply 단계 · 공세 · 리충성 체력 · mk 처치 표시 */
       ids(){const L=[];if(S.ko&&W.me&&W.me.vis) L.push([VN,W.me]);else if(!S.ko&&W.ko&&W.ko.vis&&(S.fight||S.g==='toko'||S.beat==='call')) L.push([KN,W.ko]);for(const e of E) e.nid&&L.length<40&&L.push([e.nid,e.P]);return L;},
       px(nid,r){// 손님: 방장 번호 → 내 화면 인물 (적 = 대리를 만들어 E 에 — 내 총 · 단검이 맞힘 · 리충성 · 고혁명 = 내 대본 인물)
