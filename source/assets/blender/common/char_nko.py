@@ -41,4 +41,6 @@ def recipes(cloth=OL, trousers=None):
 RECIPES = recipes()
 
 if __name__ == '__main__':
+    import char_cloth as CC
+    CC.setup(RECIPES, dict(tunic=dict(type='top', belt=1.045, below=True, s=.85, layers=[('trousers', .8, 1.0, .007, True)]), trousers=dict(type='legs', stack=(.39, .48), nstack=3, belt=1.0, s=.85, boot=.37, layers=[('boots_shaft', .28, .41, .006, True)])))
     C.run_body('char_nko', lambda: NK.build(RECIPES, boot_top=.38, pouches=False, epaulets=True, tight=.009), RECIPES, lod0=12500, arms=False)
