@@ -24,6 +24,9 @@
     for (const P of G.TIERS) {
       P.dprCap = G.clamp(P.dprCap, 1.5, 2); P.maxPx = Math.min(P.maxPx, PX[P.tier - 1]);
       if (P.shadowRes > 4096) P.shadowRes = 4096;
+      if (P.csm > 1 && P.shadowRes > 2048) P.shadowRes = 2048; // 엔진 3: 단계 그림자(CSM)는 단계마다 맵 하나 (깊이 + 색 ≈ 8 B/화소) → 단계당 2048² (4단계 ≈ 134MB)
+      if (P.texMax > 1024) P.texMax = 1024; // 엔진 3: 텍스처 풀기 상한 (휴대폰 메모리)
+      if (P.envRes > 256) P.envRes = 256; // 엔진 3: 환경 반사(PMREM) 크기
     }
     // 자동 선택은 Medium(4단계)까지 — 그 위는 설정 · 성능 알약에서 직접 고를 때만 (G.tierCap 은 수동 선택을 막지 않음)
     G.tierCap = Math.min(G.tierCap, 4);
