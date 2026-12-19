@@ -61,3 +61,5 @@ M3-25 ce6cd8d e3/C1 03aa625 clothing folds; gates PASS
 M3-26 d15e18e e3/W1 3f05cb9 weapon models; gates PASS
 M3-27 e8fc78a e3/G6 e8fc78a reload choreography v2 + fp indoor light; gates PASS (ff)
 12-19 REL 1.51/1.51 e734551 on main (G6 reload v2); live latest.json confirmed
+M3-28 a81dfca e3/G7 K2 reload pose raised (owner); gates PASS
+12-19 REL 1.52/1.52 44bd8d6 on main (G7 K2 pose); live confirmed
