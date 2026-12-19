@@ -1,0 +1,69 @@
+{
+ "name": "common/aug",
+ "games": [
+  "skw"
+ ],
+ "sha256": "94248115404724b30cd9940090eac2c405b48ee5c11cb446ba30d9398653ca73",
+ "bytes": 294384,
+ "tris": 11572,
+ "tris_lod1": 1145,
+ "zero_tris_dropped": 602,
+ "maps": 1024,
+ "res": 1024,
+ "budget": {
+  "tris": 26000,
+  "mb": 0.45
+ },
+ "empties": {
+  "pt_butt": [0, 0.04, -0.365],
+  "pt_ej": [-0.026, 0.08, -0.165],
+  "pt_eye_front": [0, 0.145, 0.1],
+  "pt_eye_rear": [0, 0.145, -0.1],
+  "pt_gl": [0, 0.165, 0.03],
+  "pt_h2": [0, -0.015, 0.16],
+  "pt_mz": [0, 0.08, 0.43]
+ },
+ "pivots": {
+  "charging_handle": [0.026, 0.092, 0.12],
+  "bolt": [0, 0.08, -0.165],
+  "mag": [0, 0.045, -0.108],
+  "mag_release": [0, 0.002, -0.152],
+  "safety": [0, 0.045, 0.03],
+  "trigger": [0, 0.036, 0.038]
+ },
+ "nodes": [
+  "aug",
+  "aug_lod0",
+  "aug_lod1",
+  "body",
+  "bolt",
+  "bolt_mesh",
+  "charging_handle",
+  "charging_handle_mesh",
+  "mag",
+  "mag_mesh",
+  "mag_release",
+  "mag_release_mesh",
+  "pt_butt",
+  "pt_ej",
+  "pt_eye_front",
+  "pt_eye_rear",
+  "pt_gl",
+  "pt_h2",
+  "pt_mz",
+  "safety",
+  "safety_mesh",
+  "trigger",
+  "trigger_mesh"
+ ],
+ "bbox": {
+  "min": [-0.0285, -0.1505, -0.37525],
+  "max": [0.04225, 0.16852, 0.43]
+ },
+ "src": "source/assets/blender/common/aug.py",
+ "tools": {
+  "blender": "4.0.2",
+  "gltf-transform": "4.5.1",
+  "skw3": 1
+ }
+}
