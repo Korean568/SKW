@@ -523,11 +523,11 @@
  const hslab=(I,o,m,px,py,pz,s,tx,ly,wz)=>{ // 손바닥 (바인드 중심 p, 두께 tx · 길이 ly · 너비 wz) → 축이 뼈 행렬을 따르는 납작한 캡슐
   const e=I;for(let k=0;k<3;k++){e[o+k]=PAL[m+k]*tx;e[o+4+k]=PAL[m+4+k]*ly/3;e[o+8+k]=PAL[m+8+k]*wz;e[o+12+k]=PAL[m+12+k]+PAL[m+k]*px+PAL[m+4+k]*py+PAL[m+8+k]*pz;}e[o+3]=e[o+7]=e[o+11]=0;e[o+15]=1;};
  const hwp=(m,x,y,z,out,i)=>{for(let k=0;k<3;k++)out[i+k]=PAL[m+12+k]+PAL[m+k]*x+PAL[m+4+k]*y+PAL[m+8+k]*z;}; // 바인드 점 → 월드
- let FPU=null;const fpU=()=>FPU||(T3?(FPU=T3.TSL.uniform(1.6)):null);let FEU=null,FPE=null;const fpE=()=>{const e=G.envNode;if(!T3||!e)return null;if(!FEU)FEU=T3.TSL.uniform(1);if(!FPE||FPE.src!==e){FPE=e.mul(FEU);FPE.src=e;}return FPE;}; // G8: 1인칭 재질 전용 환경광 (하늘 PMREM × FEU) — 실내 environmentIntensity 12 % 를 되돌림: aoNode 는 금속 반사(specular occlusion, 1 에서 잘림)를 못 올려 총이 까맣게 보였음
+ let FPU=null;const fpU=()=>FPU||(T3?(FPU=T3.TSL.uniform(1.6)):null);let FCU=null;const fpC=()=>FCU||(T3?(FCU=T3.TSL.uniform(0)):null);let FEU=null,FPE=null;const fpE=()=>{const e=G.envNode;if(!T3||!e)return null;if(!FEU)FEU=T3.TSL.uniform(1);if(!FPE||FPE.src!==e){FPE=e.mul(FEU);FPE.src=e;}return FPE;}; // G8: 1인칭 재질 전용 환경광 (하늘 PMREM × FEU) — 실내 environmentIntensity 12 % 를 되돌림: aoNode 는 금속 반사(specular occlusion, 1 에서 잘림)를 못 올려 총이 까맣게 보였음
  // G6: 1인칭 (팔 · 장갑 · 총) 간접광 배율 — 실내에서 환경광이 12 % 로 줄어도 같은 밝기 (aoNode × 이 값)
  const fpHands=()=>{ // sync 뒤: 1인칭 칸의 손목 뼈로 손 34 마디
-  {const ei=G.scene&&G.scene.environmentIntensity!=null?G.scene.environmentIntensity:1,ind=cl((1-ei)/.88,0,1);const k=(1+.35*ind)/Math.max(.12,ei);G.fpK=G.envNode?1:k;if(FEU)FEU.value=k;if(FPU)FPU.value=1.6*G.fpK;} // G8: 하늘 환경이 있으면 보정은 envNode 가 (확산 + 반사 모두), 없으면 예전처럼 aoNode
-  const r=fpn>=0?RS[fpn]:null,on=!!(r&&r.vis&&FH.c3===fc&&!F.hide);if(!FH.m){if(!on||!T3||!rend)return;const g=new T3.CapsuleGeometry(1,1,3,8),mt=new T3.MeshStandardNodeMaterial({roughness:.62,metalness:0});mt.color.setRGB(.03,.03,.033,T3.LinearSRGBColorSpace||'srgb-linear');mt.vertexNode=fpN();mt.side=T3.DoubleSide;mt.aoNode=fpU();mt.envNode=fpE();
+  {const ei=G.scene&&G.scene.environmentIntensity!=null?G.scene.environmentIntensity:1,ind=cl((1-ei)/.88,0,1);const k=(1+.35*ind)/Math.max(.12,ei);G.fpK=G.envNode?1:k;if(FEU)FEU.value=k;if(FCU)FCU.value=(G.fpCamK??1.2)*(.4+.6*ind);if(FPU)FPU.value=1.6*G.fpK;} // G8: 하늘 환경이 있으면 보정은 envNode 가 (확산 + 반사 모두), 없으면 예전처럼 aoNode
+  const r=fpn>=0?RS[fpn]:null,on=!!(r&&r.vis&&FH.c3===fc&&!F.hide);if(!FH.m){if(!on||!T3||!rend)return;const g=new T3.CapsuleGeometry(1,1,3,8),mt=new T3.MeshStandardNodeMaterial({roughness:.62,metalness:0});mt.color.setRGB(.03,.03,.033,T3.LinearSRGBColorSpace||'srgb-linear');mt.vertexNode=fpN();mt.side=T3.DoubleSide;mt.aoNode=fpU();mt.envNode=fpE();mt.emissiveNode=T3.TSL.vec3(.03,.03,.033).mul(T3.TSL.max(T3.TSL.dot(T3.TSL.normalView,T3.TSL.vec3(0,.35,.94)),0)).mul(fpC());
    FH.m=new T3.InstancedMesh(g,mt,FH.n);FH.m.name='people:fphands';FH.m.frustumCulled=false;FH.m.matrixAutoUpdate=false;FH.m.matrixWorldAutoUpdate=false;FH.m.castShadow=false;FH.m.receiveShadow=true;rend.group.add(FH.m);}
   FH.m.visible=on;if(!on)return;const I=FH.m.instanceMatrix.array;let o=0;
   for(let h=0;h<2;h++){const b=h?10:7,s=h?-1:1,m=(fpn*NB+b)*16,wx=s*.172,wy=.87,P=h*6;
@@ -921,7 +921,7 @@
   c.on=1;c3h(q,n);return 1;
  };
  G.people.posNode=k=>{tsl();return k==='prop'?PNW:PNH;}; // material.positionNode (mod_pmat3 · mod_gear3 가 씀): 'prop' = 무기 (gx 포함) · 그 밖 = 사람
- Object.defineProperty(G.people,'fpNode',{get:fpN,configurable:true});Object.defineProperty(G.people,'fpFill',{get:fpU,configurable:true});Object.defineProperty(G.people,'fpEnv',{get:fpE,configurable:true}); // 1인칭 재질의 vertexNode (깊이 압축)
+ Object.defineProperty(G.people,'fpNode',{get:fpN,configurable:true});Object.defineProperty(G.people,'fpFill',{get:fpU,configurable:true});Object.defineProperty(G.people,'fpEnv',{get:fpE,configurable:true});Object.defineProperty(G.people,'fpCam',{get:fpC,configurable:true}); // 1인칭 재질의 vertexNode (깊이 압축)
  G.people.data3=()=>({V,I,J,C3,MR,HD,GI,GX,PG,WG,PAL,RS,MS,OWN,WM,WF,n,MORPH,PART,CK,wpj,inf,msk,smw,mtg,pbit,build:lv=>{lod=-1;return build(lv);},sync}); // 시험용 (verify_people3)
  G.register('people',{
   init(){
