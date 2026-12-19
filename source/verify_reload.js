@@ -142,7 +142,7 @@ const { chromium } = require('playwright'), { FLAGS, warnOK } = require('./flags
     }
     await p.evaluate(() => { G.keys.KeyR = 0; __hold(); __st(120); });
     const mp4 = path.join(OUT, 'video', nm + '.mp4');
-    try { execFileSync('/usr/bin/ffmpeg', ['-y', '-loglevel', 'error', '-framerate', '30', '-i', path.join(dir, 'f%04d.jpg'), '-c:v', 'libx264', '-preset', 'slow', '-crf', '20', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', '-r', '30', mp4]); say(true, `video ${nm} ${n} frames (${(n / 30).toFixed(1)} s) → ${mp4} ${(fs.statSync(mp4).size / 1e6).toFixed(1)} MB`); }
+    try { execFileSync('/usr/bin/ffmpeg', ['-y', '-loglevel', 'error', '-framerate', '30', '-i', path.join(dir, 'f%04d.jpg'), ...(arg('--vs') ? ['-vf', `scale=${arg('--vs')}:flags=lanczos`] : []), '-c:v', 'libx264', '-preset', 'slow', '-crf', '20', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', '-r', '30', mp4]); say(true, `video ${nm} ${n} frames (${(n / 30).toFixed(1)} s) → ${mp4} ${(fs.statSync(mp4).size / 1e6).toFixed(1)} MB`); }
     catch (e) { say(false, `ffmpeg ${nm}: ${e.message.slice(0, 200)}`); }
   }
   const er = await p.evaluate(() => G.errors.slice(0, 5)); say(!er.length && !logs.length, `errors: ${JSON.stringify(er)} ${JSON.stringify(logs.slice(0, 4))}`);
