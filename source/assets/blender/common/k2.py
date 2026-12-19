@@ -454,18 +454,18 @@ def pic_rail(g, z0, z1, r, ang=0.0, Y=.075, node='body', mat='anodized'):
 
 def materials(g, V=None):
     """K2 finishes: black-grey anodised aluminium receivers (worn to bare alloy), parkerised steel, flat black polymer"""
-    g.define('anodized', 'anodized', c=(.021, .022, .025), r=.4, m=0.0, wc=(.56, .56, .58), wr=.3, wm=1.0, wa=.85, g=.6, mb=.08,
+    g.define('anodized', 'anodized', c=(.021, .022, .025), r=.4, m=0.0, wc=(.44, .44, .46), wr=.3, wm=1.0, wa=.5, g=.6, mb=.08,
              kind='brushed', pc=(.07, .071, .075), pr=.42, dust=.32)
-    g.define('parker', 'parker', c=(.04, .042, .039), r=.56, m=0.0, wc=(.42, .42, .43), wr=.3, wm=1.0, wa=.8, g=.65, mb=.12,
+    g.define('parker', 'parker', c=(.04, .042, .039), r=.56, m=0.0, wc=(.38, .38, .39), wr=.3, wm=1.0, wa=.55, g=.65, mb=.12,
              kind='blast', pc=(.085, .085, .08), pr=.5, oil=.5)
     g.define('polymer', 'polymer', c=(.024, .024, .025), r=.62, m=0.0, wc=(.085, .084, .08), wr=.8, wm=0.0, wa=.55, g=.6, mb=.15,
              kind='stipple_fine', fade=.45, pp=.5, sc=.8, dust=.4)
     g.define('grip', 'grip', c=(.026, .026, .027), r=.72, m=0.0, wc=(.07, .07, .068), wr=.55, wm=0.0, wa=.4, kind='stipple', pp=.6, fade=.3)
     g.define('steel', 'steel', c=(.16, .16, .165), r=.38, m=1.0, wc=(.55, .55, .56), wr=.25, wm=1.0, wa=.6, g=.55, kind='brushed', oil=.6)
-    g.define('mag', 'mag', c=(.03, .031, .034), r=.5, m=0.0, wc=(.6, .6, .62), wr=.3, wm=1.0, wa=.9, pc=(.075, .076, .08), pr=.45, kind='blast')
+    g.define('mag', 'mag', c=(.03, .031, .034), r=.5, m=0.0, wc=(.46, .46, .48), wr=.3, wm=1.0, wa=.55, pc=(.075, .076, .08), pr=.45, kind='blast')
     g.define('rubber', 'rubber', c=(.02, .02, .02), r=.86, pol=0, sc=.2)
     if V and V['m16']:   # M16A2: greyer Colt anodising (A2 "grey" upper / lower), parkerised barrel, glossier A2 furniture
-        g.define('anodized', 'anodized', c=(.034, .035, .038), r=.44, m=0.0, wc=(.58, .58, .6), wr=.3, wm=1.0, wa=.95, g=.65, mb=.1,
+        g.define('anodized', 'anodized', c=(.034, .035, .038), r=.44, m=0.0, wc=(.46, .46, .48), wr=.3, wm=1.0, wa=.6, g=.65, mb=.1,
                  kind='brushed', pc=(.085, .086, .09), pr=.46, dust=.4)
         g.define('polymer', 'polymer', c=(.02, .02, .021), r=.5, m=0.0, wc=(.09, .09, .088), wr=.7, wm=0.0, wa=.6, g=.6, mb=.12,
                  kind='stipple_fine', fade=.5, pp=.45, sc=1.0, dust=.45)

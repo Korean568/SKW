@@ -17,8 +17,8 @@ from skw3 import fillet, bez, arc, rrect, resample, PI
 g = K.Kit('bds', detail=.9)
 L = .008        # CZ 75: slide / dust cover / barrel this much longer than the K5's
 g.define('slide', 'slide', c=(.042, .043, .047), r=.4, m=1.0, wc=(.4, .4, .42), wr=.22, wm=1.0, wa=.55, g=.6, mb=.08, kind='brushed', pw=.22, var=.07, oil=.5)   # black oxide; holster wear stays on edges / muzzle end (no clouds)
-g.define('blued', 'blued', c=(.045, .046, .05), r=.4, m=1.0, wc=(.5, .5, .52), wr=.22, wm=1.0, wa=.7, g=.6, kind='brushed', oil=.5)
-g.define('anodized', 'blued', c=(.04, .041, .046), r=.36, m=1.0, wc=(.52, .52, .54), wr=.2, wm=1.0, wa=.75, g=.6, mb=.08, kind='brushed', oil=.55)   # steel frame, deep blue-black
+g.define('blued', 'blued', c=(.045, .046, .05), r=.4, m=1.0, wc=(.46, .46, .48), wr=.22, wm=1.0, wa=.5, g=.6, kind='brushed', oil=.5)
+g.define('anodized', 'blued', c=(.04, .041, .046), r=.36, m=1.0, wc=(.46, .46, .48), wr=.2, wm=1.0, wa=.55, g=.6, mb=.08, kind='brushed', oil=.55)   # steel frame, deep blue-black
 g.define('checker', 'checker', c=(.05, .03, .02), r=.6, m=0.0, wc=(.1, .065, .04), wr=.45, wm=0.0, wa=.5, g=.7, kind='checker', pp=.6)   # brown bakelite panels
 g.define('steel', 'steel', c=(.17, .17, .175), r=.36, m=1.0, wc=(.55, .55, .56), wr=.25, wm=1.0, wa=.6, g=.55, kind='brushed', oil=.6)
 B = .045        # bore height

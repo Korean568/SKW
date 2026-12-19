@@ -26,11 +26,11 @@ import k2 as RZ
 from skw3 import fillet, bez, arc, rrect, resample, PI
 
 g = K.Kit('akm', detail=1.0)
-g.define('blued', 'blued', c=(.05, .051, .055), r=.42, m=1.0, wc=(.5, .5, .51), wr=.25, wm=1.0, wa=.75, g=.6, mb=.08, kind='brushed', oil=.55)
-g.define('paint_blk', 'paint_blk', c=(.026, .026, .027), r=.5, m=0.0, wc=(.42, .42, .43), wr=.28, wm=1.0, wa=.85, g=.65, mb=.1, kind='blast', pc=(.06, .062, .06), pr=.55)
-g.define('wood', 'wood', c=(.1, .028, .012), r=.42, m=0.0, wc=(.21, .095, .045), wr=.7, wm=0.0, wa=.85, g=.75, mb=.2, kind='wood', pp=.45, sc=.9, dust=.35)
+g.define('blued', 'blued', c=(.05, .051, .055), r=.42, m=1.0, wc=(.46, .46, .47), wr=.25, wm=1.0, wa=.55, g=.6, mb=.08, kind='brushed', oil=.55)
+g.define('paint_blk', 'paint_blk', c=(.026, .026, .027), r=.5, m=0.0, wc=(.38, .38, .39), wr=.28, wm=1.0, wa=.55, g=.65, mb=.1, kind='blast', pc=(.06, .062, .06), pr=.55)
+g.define('wood', 'wood', c=(.07, .026, .012), r=.36, m=0.0, wc=(.15, .075, .04), wr=.62, wm=0.0, wa=.6, g=.75, mb=.2, kind='wood', pp=.45, sc=.9, dust=.35)
 g.define('plum', 'plum', c=(.085, .028, .02), r=.42, m=0.0, wc=(.15, .065, .045), wr=.35, wm=0.0, wa=.5, g=.7, kind='ribsz', pp=.6)
-g.define('mag', 'mag', c=(.04, .04, .039), r=.55, m=0.0, wc=(.45, .45, .46), wr=.3, wm=1.0, wa=.9, pc=(.08, .078, .072), pr=.5, kind='blast')
+g.define('mag', 'mag', c=(.04, .04, .039), r=.55, m=0.0, wc=(.42, .42, .43), wr=.3, wm=1.0, wa=.6, pc=(.08, .078, .072), pr=.5, kind='blast')
 g.define('steel', 'steel', c=(.17, .17, .175), r=.36, m=1.0, wc=(.55, .55, .56), wr=.25, wm=1.0, wa=.6, g=.55, kind='brushed', oil=.6)
 Y = .07
 

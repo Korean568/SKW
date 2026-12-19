@@ -24,9 +24,9 @@ g = K.Kit('aug', detail=.85)
 g.define('stock', 'polymer', c=(.052, .058, .036), r=.6, m=0.0, wc=(.11, .115, .085), wr=.5, wm=0.0, wa=.6, g=.65, mb=.14,
          kind='stipple_fine', fade=.55, pp=.5, sc=.9, dust=.5)                                   # Steyr olive green polymer
 g.define('grip', 'grip', c=(.05, .056, .035), r=.7, m=0.0, wc=(.1, .1, .08), wr=.55, wm=0.0, wa=.45, kind='stipple', pp=.6, fade=.35)
-g.define('anodized', 'anodized', c=(.022, .023, .026), r=.4, m=0.0, wc=(.56, .56, .58), wr=.3, wm=1.0, wa=.85, g=.6, mb=.08,
+g.define('anodized', 'anodized', c=(.022, .023, .026), r=.4, m=0.0, wc=(.44, .44, .46), wr=.3, wm=1.0, wa=.5, g=.6, mb=.08,
          kind='brushed', pc=(.07, .071, .075), pr=.42, dust=.32)
-g.define('parker', 'parker', c=(.045, .046, .044), r=.5, m=0.0, wc=(.42, .42, .43), wr=.3, wm=1.0, wa=.8, g=.65, mb=.12, kind='blast', oil=.5)
+g.define('parker', 'parker', c=(.045, .046, .044), r=.5, m=0.0, wc=(.38, .38, .39), wr=.3, wm=1.0, wa=.55, g=.65, mb=.12, kind='blast', oil=.5)
 g.define('steel', 'steel', c=(.16, .16, .165), r=.38, m=1.0, wc=(.55, .55, .56), wr=.25, wm=1.0, wa=.6, g=.55, kind='brushed', oil=.6)
 g.define('scope', 'scope', c=(.02, .021, .023), r=.42)
 g.define('rubber', 'rubber', c=(.02, .02, .02), r=.86, pol=0, sc=.2)

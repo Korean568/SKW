@@ -1,0 +1,72 @@
+{
+ "name": "common/bds",
+ "games": [
+  "skw"
+ ],
+ "sha256": "762b9c550beaa21c5ac7d19c54114f0ad0206670b8fb69574c2d4b996ff477d6",
+ "bytes": 306056,
+ "tris": 8580,
+ "tris_lod1": 770,
+ "zero_tris_dropped": 1550,
+ "maps": 1024,
+ "res": 1024,
+ "budget": {
+  "tris": 22000,
+  "mb": 0.3
+ },
+ "empties": {
+  "pt_butt": [0, 0.045, -0.07],
+  "pt_ej": [-0.006, 0.0622, 0.036],
+  "pt_eye_front": [0, 0.07, 0.14],
+  "pt_eye_rear": [0, 0.07, -0.04],
+  "pt_gl": [0, 0.06, 0.05],
+  "pt_h2": [0.03, -0.025, 0.02],
+  "pt_mz": [0, 0.046, 0.168]
+ },
+ "pivots": {
+  "hammer": [0, 0.0332, -0.0442],
+  "mag": [0, 0.02, -0.0028],
+  "mag_release": [0.0115, 0.0105, -0.001],
+  "safety": [0, 0.0318, -0.0395],
+  "slide": [0, 0.045, 0],
+  "slide_stop": [0.0114, 0.0285, 0.054],
+  "trigger": [0, 0.0222, 0.0302]
+ },
+ "nodes": [
+  "bds",
+  "bds_lod0",
+  "bds_lod1",
+  "body",
+  "hammer",
+  "hammer_mesh",
+  "mag",
+  "mag_mesh",
+  "mag_release",
+  "mag_release_mesh",
+  "pt_butt",
+  "pt_ej",
+  "pt_eye_front",
+  "pt_eye_rear",
+  "pt_gl",
+  "pt_h2",
+  "pt_mz",
+  "safety",
+  "safety_mesh",
+  "slide",
+  "slide_mesh",
+  "slide_stop",
+  "slide_stop_mesh",
+  "trigger",
+  "trigger_mesh"
+ ],
+ "bbox": {
+  "min": [-0.01284, -0.08298, -0.0697],
+  "max": [0.01284, 0.0703, 0.1683]
+ },
+ "src": "source/assets/blender/common/bds.py",
+ "tools": {
+  "blender": "4.0.2",
+  "gltf-transform": "4.5.1",
+  "skw3": 1
+ }
+}

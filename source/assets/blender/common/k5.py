@@ -27,8 +27,8 @@ from skw3 import fillet, bez, arc, rrect, resample, PI
 
 g = K.Kit('k5', detail=1.0)
 g.define('slide', 'slide', c=(.042, .043, .047), r=.4, m=1.0, wc=(.4, .4, .42), wr=.22, wm=1.0, wa=.55, g=.6, mb=.08, kind='brushed', pw=.22, var=.07, oil=.5)   # black oxide; holster wear stays on edges / muzzle end (no clouds)
-g.define('blued', 'blued', c=(.045, .046, .05), r=.4, m=1.0, wc=(.5, .5, .52), wr=.22, wm=1.0, wa=.7, g=.6, kind='brushed', oil=.5)
-g.define('anodized', 'anodized', c=(.022, .023, .026), r=.44, m=0.0, wc=(.58, .58, .6), wr=.3, wm=1.0, wa=.8, g=.6, mb=.08, kind='brushed', pc=(.07, .071, .075), pr=.42)
+g.define('blued', 'blued', c=(.045, .046, .05), r=.4, m=1.0, wc=(.46, .46, .48), wr=.22, wm=1.0, wa=.5, g=.6, kind='brushed', oil=.5)
+g.define('anodized', 'anodized', c=(.022, .023, .026), r=.44, m=0.0, wc=(.46, .46, .48), wr=.3, wm=1.0, wa=.5, g=.6, mb=.08, kind='brushed', pc=(.07, .071, .075), pr=.42)
 g.define('checker', 'checker', c=(.024, .024, .026), r=.66, m=0.0, wc=(.07, .07, .07), wr=.5, wm=0.0, wa=.45, g=.7, kind='checker', pp=.55)
 g.define('steel', 'steel', c=(.17, .17, .175), r=.36, m=1.0, wc=(.55, .55, .56), wr=.25, wm=1.0, wa=.6, g=.55, kind='brushed', oil=.6)
 B = .045        # bore height

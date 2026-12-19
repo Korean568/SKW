@@ -1,0 +1,75 @@
+{
+ "note": "W1: G.gunModels.bds.pt: eye [sightY, zRear, zFront] -> pt_eye_rear/front (0, y, z); butt = z only; r / spin skipped · nodes = G4 reload contract",
+ "code": {
+  "src": "source/mod_guns.js:261",
+  "find": "R.bds = D("
+ },
+ "nodes": [
+  "bds",
+  "bds_lod0",
+  "bds_lod1",
+  "body",
+  "hammer",
+  "hammer_mesh",
+  "mag",
+  "mag_mesh",
+  "mag_release",
+  "mag_release_mesh",
+  "safety",
+  "safety_mesh",
+  "slide",
+  "slide_mesh",
+  "slide_stop",
+  "slide_stop_mesh",
+  "trigger",
+  "trigger_mesh"
+ ],
+ "empties": {
+  "pt_butt": {
+   "z": -0.07
+  },
+  "pt_ej": {
+   "v": [
+    -0.006,
+    0.0622,
+    0.036
+   ],
+   "src": "W1 (QUALITY §8): ejection-port centre, local +Z = ejection direction; extras dir/case/v/spin"
+  },
+  "pt_eye_front": {
+   "v": [
+    0,
+    0.07,
+    0.14
+   ]
+  },
+  "pt_eye_rear": {
+   "v": [
+    0,
+    0.07,
+    -0.04
+   ]
+  },
+  "pt_gl": {
+   "v": [
+    0,
+    0.06,
+    0.05
+   ]
+  },
+  "pt_h2": {
+   "v": [
+    0.03,
+    -0.025,
+    0.02
+   ]
+  },
+  "pt_mz": {
+   "v": [
+    0,
+    0.046,
+    0.168
+   ]
+  }
+ }
+}

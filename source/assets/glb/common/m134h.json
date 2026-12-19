@@ -1,0 +1,63 @@
+{
+ "name": "common/m134h",
+ "games": [
+  "skw"
+ ],
+ "sha256": "1c2c1cfb057b8bedeb9e4005f0d1cbf960c805ec9365c23ac49076ce8a0420c1",
+ "bytes": 332764,
+ "tris": 11218,
+ "tris_lod1": 1162,
+ "zero_tris_dropped": 2208,
+ "maps": 1024,
+ "res": 1024,
+ "budget": {
+  "tris": 30000,
+  "mb": 0.45
+ },
+ "empties": {
+  "pt_butt": [0, 0.02, -0.03],
+  "pt_eye_front": [0, 0.2, 0.5],
+  "pt_eye_rear": [0, 0.2, 0],
+  "pt_gl": [0, 0.15, 0.2],
+  "pt_grip2": [0, 0.1, 0.26],
+  "pt_h2": [0, 0.1, 0.26],
+  "pt_mz": [0, 0.02, 0.86]
+ },
+ "pivots": {
+  "barrels": [0, 0.02, 0.6],
+  "belt_box": [0.1, -0.21, 0],
+  "feed_cover": [0.106, 0.058, 0.11],
+  "trigger": [0, 0.016, 0.034]
+ },
+ "nodes": [
+  "barrels",
+  "barrels_mesh",
+  "belt_box",
+  "belt_box_mesh",
+  "body",
+  "feed_cover",
+  "feed_cover_mesh",
+  "m134h",
+  "m134h_lod0",
+  "m134h_lod1",
+  "pt_butt",
+  "pt_eye_front",
+  "pt_eye_rear",
+  "pt_gl",
+  "pt_grip2",
+  "pt_h2",
+  "pt_mz",
+  "trigger",
+  "trigger_mesh"
+ ],
+ "bbox": {
+  "min": [-0.08543, -0.351, -0.112],
+  "max": [0.147, 0.16213, 0.86]
+ },
+ "src": "source/assets/blender/common/m134h.py",
+ "tools": {
+  "blender": "4.0.2",
+  "gltf-transform": "4.5.1",
+  "skw3": 1
+ }
+}
