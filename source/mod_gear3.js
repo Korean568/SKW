@@ -359,7 +359,7 @@
    rend.gunFn = gunFn; rend.maskFn = maskFn; load();
   },
   onQuality() { if (UF) UF.value = FPO.fill; capOf(); },
-  prepare() {
+  prepare() { if (UF) UF.value = FPO.fill * (G.fpK || 1); // G6: viewmodel fill follows the indoor compensation (mod_people fpHands → G.fpK)
    if (!rend || !grp) return; fc++; nDraw = nGear = 0;
    try {
     const RS = rend.slots; if (G.fx && G.fx.burst && !G.fx.burst._g3) hookFx(); fpTick();
