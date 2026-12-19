@@ -3,11 +3,11 @@
  "games": [
   "skw"
  ],
- "sha256": "81421bf467169a1562ad7341e17e92b11c7dcb1b02bc9250df6e87b4b0ddd0a5",
- "bytes": 331392,
- "tris": 12868,
+ "sha256": "94248115404724b30cd9940090eac2c405b48ee5c11cb446ba30d9398653ca73",
+ "bytes": 294384,
+ "tris": 11572,
  "tris_lod1": 1145,
- "zero_tris_dropped": 630,
+ "zero_tris_dropped": 602,
  "maps": 1024,
  "res": 1024,
  "budget": {
@@ -58,7 +58,7 @@
  ],
  "bbox": {
   "min": [-0.0285, -0.1505, -0.37525],
-  "max": [0.04228, 0.16852, 0.43]
+  "max": [0.04225, 0.16852, 0.43]
  },
  "src": "source/assets/blender/common/aug.py",
  "tools": {

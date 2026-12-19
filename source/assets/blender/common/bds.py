@@ -1,7 +1,7 @@
 # bds.py — 백두산 (Baekdusan) 9 mm pistol, the DPRK copy of the CZ 75 (G.gunModels.bds): SKW story 3 (고혁명) viewmodel grade.
 # games: skw
 # budget: 22000 0.3
-# maps: 1k
+# maps: 512
 # W1 (12-19): built from k5.py's parts, reshaped to the CZ 75 pattern: slide riding INSIDE the frame rails (frame walls up the slide
 # sides), longer slide / dust cover (muzzle .168), beavertail tang over the web of the hand (butt -.07), spur hammer, left-only
 # frame thumb safety (cocked & locked), deep-blued steel slide AND frame, brown checkered grip panels with the red star medallion,
@@ -15,7 +15,7 @@ import k2 as RZ
 from skw3 import fillet, bez, arc, rrect, resample, PI
 
 g = K.Kit('bds', detail=.75)
-RZ.slim()
+RZ.slim(); g.small_bevel = .00095   # maps 512: the pistol is ~1/4 of a rifle's surface → same texel density as the W1 rifles at 1k
 L = .008        # CZ 75: slide / dust cover / barrel this much longer than the K5's
 g.define('slide', 'slide', c=(.042, .043, .047), r=.4, m=1.0, wc=(.4, .4, .42), wr=.22, wm=1.0, wa=.55, g=.6, mb=.08, kind='brushed', pw=.22, var=.07, oil=.5)   # black oxide; holster wear stays on edges / muzzle end (no clouds)
 g.define('blued', 'blued', c=(.045, .046, .05), r=.4, m=1.0, wc=(.46, .46, .48), wr=.22, wm=1.0, wa=.5, g=.6, kind='brushed', oil=.5)

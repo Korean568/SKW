@@ -3,11 +3,11 @@
  "games": [
   "skw"
  ],
- "sha256": "b7a0e093ace968208df3384d4eff4b07fdd81cba59b27be9e971da3532a2bf42",
- "bytes": 448964,
- "tris": 18588,
- "tris_lod1": 1436,
- "zero_tris_dropped": 1168,
+ "sha256": "9d9d42c755425a961c0cba9cbd5198b0b4f195a5e0a6e3bcf82dd75f9008d7a8",
+ "bytes": 388056,
+ "tris": 16028,
+ "tris_lod1": 1435,
+ "zero_tris_dropped": 948,
  "maps": 1024,
  "res": 1024,
  "budget": {
@@ -68,8 +68,8 @@
   "trigger_mesh"
  ],
  "bbox": {
-  "min": [-0.03601, -0.1062, -0.29765],
-  "max": [0.03221, 0.17775, 0.71]
+  "min": [-0.03595, -0.1062, -0.29765],
+  "max": [0.03222, 0.17775, 0.71]
  },
  "src": "source/assets/blender/common/m16.py",
  "tools": {

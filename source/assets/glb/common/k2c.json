@@ -3,13 +3,13 @@
  "games": [
   "skw"
  ],
- "sha256": "c0b1e29fec29b8a8582aea7cd7d9491cac510594de946d0b9ad4f0b7b798eee8",
- "bytes": 494488,
- "tris": 20018,
- "tris_lod1": 1440,
- "zero_tris_dropped": 966,
- "maps": 1024,
- "res": 1024,
+ "sha256": "40f44c8d24fe028c42df21a87204c764a5bec90ac0b768c1dd42845707845ddb",
+ "bytes": 364028,
+ "tris": 17228,
+ "tris_lod1": 1441,
+ "zero_tris_dropped": 778,
+ "maps": 768,
+ "res": 768,
  "budget": {
   "tris": 30000,
   "mb": 0.5
@@ -69,7 +69,7 @@
  ],
  "bbox": {
   "min": [-0.0447, -0.1062, -0.29],
-  "max": [0.03121, 0.1775, 0.54]
+  "max": [0.0312, 0.17751, 0.54]
  },
  "src": "source/assets/blender/common/k2c.py",
  "tools": {

@@ -3,11 +3,11 @@
  "games": [
   "skw"
  ],
- "sha256": "1c2c1cfb057b8bedeb9e4005f0d1cbf960c805ec9365c23ac49076ce8a0420c1",
- "bytes": 332764,
- "tris": 11218,
- "tris_lod1": 1162,
- "zero_tris_dropped": 2208,
+ "sha256": "d3faf718b111b3516408ea6e24d52fadc052b42c10c4456e33fc237513c9780c",
+ "bytes": 307180,
+ "tris": 10592,
+ "tris_lod1": 1163,
+ "zero_tris_dropped": 704,
  "maps": 1024,
  "res": 1024,
  "budget": {
@@ -51,7 +51,7 @@
   "trigger_mesh"
  ],
  "bbox": {
-  "min": [-0.08543, -0.351, -0.112],
+  "min": [-0.08546, -0.351, -0.112],
   "max": [0.147, 0.16213, 0.86]
  },
  "src": "source/assets/blender/common/m134h.py",

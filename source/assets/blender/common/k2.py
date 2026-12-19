@@ -636,7 +636,7 @@ def build(V=None):
     V = dict(VAR['k2'], **(V or {}))
     F, M, m16 = V['dF'], V['dM'], V['m16']
     g = K.Kit(V['name'], detail=V['detail'])
-    if V['name'] != 'k2': slim()
+    if V['name'] != 'k2': slim(); g.small_bevel = .00095      # W1: sub-mm bevels single-chamfer (SKW html / gzip caps)
     materials(g, V)
     Y = .075            # bore axis height
 
