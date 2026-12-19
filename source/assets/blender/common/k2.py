@@ -761,7 +761,7 @@ def build(V=None):
                                             [0, 0, .004, .004, .003, .003, .002]), .0098, 'anodized', bevel=.0008)
         g.cut(ch, g.prism('cut', fillet([(.012, .1245), (.088, .1245), (.084, .1665), (.016, .1665)], .005), 0, 'anodized', xs=(-.02, .02)))   # hand hole
         g.cut(ch, g.box('cut', (0, .1765, .05), (.0018, .0012, .042), 'anodized'))                        # mount groove on top
-        g.cut(ch, g.box('cut', (0, .157, -.022), (.0062, .0085, .014), 'anodized'))                       # rear-sight window
+        g.cut(ch, g.box('cut', (0, .163, -.021), (.0058, .0105, .0135), 'anodized'))                      # rear-sight slot open on top: the two protective ears
         g.lathe('rs_aperture', [(-.0011, .0012), (-.0011, .0052), (.0011, .0052), (.0011, .0012)], 'parker', segs=20, c=(0, .157), closed=True, bevel=.0002)
         g.box('rs_leaf', (0, .1505, -.022), (.0055, .0018, .0011), 'parker', bevel=.0002)
         g.cyl('rs_windage', (-.0098, .158, -.022), (-.0168, .158, -.022), .0064, 'grip', segs=20, bevel=.0004)
