@@ -1457,7 +1457,7 @@ def drape_garment(X, F, Wv, parts_spec, it=4):
     return laplace(X, F, movable=mv, it=it, lam=.5, mu=-.53)
 
 
-def ring_band(Q, levels, off, center, mat, P, W, name='band', tilt=0.0, nth=48, thick=.004, flare=None, dk=.008, sel=None):
+def ring_band(Q, levels, off, center, mat, P, W, name='band', tilt=0.0, nth=48, thick=.004, flare=None, dk=.008, sel=None, mono=False):
     """clean closed band around a body part (belt, collar, cuff): for each level k (y − tilt·z) the outermost radius of the
     surface points Q per direction + off (+ flare[i]); top and bottom lips turned in by `thick`. center = (x, z)."""
     Q = Q if sel is None else Q[sel]
@@ -1486,6 +1486,8 @@ def ring_band(Q, levels, off, center, mat, P, W, name='band', tilt=0.0, nth=48, 
         rows.append(r)
     rows = np.array(rows)
     rows = np.maximum(rows, rows.mean(0) * 0 + rows)  # (kept explicit: no inward kinks)
+    if mono:  # C1: a hanging skirt never narrows below its widest level (levels top → down)
+        rows = np.maximum.accumulate(rows, axis=0)
     V = []
     for i, kv in enumerate(levels):
         for j, a in enumerate(A):
@@ -1567,7 +1569,12 @@ def fold_disp(X, Nx, specs):
     return X + Nx * d[:, None]
 
 
+CLOTH = None  # char_cloth (C1 folds) once a body script calls char_cloth.setup()
+
+
 def finish_parts(parts):
+    if CLOTH is not None:
+        parts = CLOTH.geo(parts)
     return compact(join(sync_hems(parts)))
 
 
@@ -1644,6 +1651,7 @@ def run_body(name, build, recipes, lod0=16000, res=None, nodes_extra=(), variant
         ob = make_obj(n, part, mats)
         bind(ob, ar)
         objs[n] = ob
+    his = {n: CLOTH.make_hi(objs[n]) for n in ('body', 'body_f') if n in objs} if CLOTH is not None and not A['nobake'] else {}  # C1: fold bake mesh
     for n, ob in objs.items():
         tgt = lod0 if n in ('body', 'body_f') else max(300, int(lod0 * .12))
         decimate(ob, tgt)
@@ -1653,12 +1661,16 @@ def run_body(name, build, recipes, lod0=16000, res=None, nodes_extra=(), variant
     if not A['nobake']:
         RD = {r['name']: r for r in recipes}
         imgs = bake_set(list(objs.values()), RD, res, name, spp=1 if A['fast'] else 4, ao_spp=4 if A['fast'] else 16)
+        for n, hi in his.items():
+            CLOTH.bake_hi(objs[n], hi, imgs, RD, res)
+            bpy.data.objects.remove(hi)
         for vr, ov in (variants or {}).items():  # look variants (P.vr): same geometry and ORM / normal, own base colour
             RV = {k: dict(r, **ov.get(k, {})) for k, r in RD.items()}
             vimgs[vr] = bake_set([objs[n] for n in bodies], RV, res, '%s_v%d' % (name, vr), passes=('base',), ao=imgs['ao'], spp=1 if A['fast'] else 4)
         if res >= 1024:  # AO / roughness / normal detail of cloth reads the same from half-res maps at game distance (base colour stays full) → ~200 KB less
             imgs['normal'].scale(res // 2, res // 2); imgs['normal'].name = name + '_nrm_half'
-            imgs['orm'].scale(res // 2, res // 2); imgs['orm'].name = name + '_orm_half'
+            q = 4 if CLOTH is not None else 2  # C1: AO / roughness are low-frequency (the fold cavities are also in the 1k base) → quarter res pays for the fold normal map
+            imgs['orm'].scale(res // q, res // q); imgs['orm'].name = name + ('_orm_q' if q == 4 else '_orm_half')
         assign_finals(list(objs.values()), RD, imgs)
     for n in bodies:
         l1 = dup(objs[n], n + '_lod1')
@@ -1673,12 +1685,13 @@ def run_body(name, build, recipes, lod0=16000, res=None, nodes_extra=(), variant
             if n not in objs:
                 continue
             nv = n.replace('body', 'body_v%d' % vr) if n.startswith('body') else 'arms_fp_v%d' % vr
-            o2 = dup(objs[n], nv)
+            o2 = objs[n].copy(); o2.name = nv  # C1: linked duplicate (shares the mesh → the exporter splits it identically → gltf-transform dedups every accessor), materials on the object
+            bpy.context.scene.collection.objects.link(o2)
             for slot in o2.material_slots:
                 m0 = slot.material
                 mn = m0.name + '_v%d' % vr
                 mv = bpy.data.materials.get(mn) or final_material(mn, dict(base=vi['base'], orm=imgs['orm'], normal=imgs['normal']))
-                slot.material = mv
+                slot.link = 'OBJECT'; slot.material = mv
             objs[nv] = o2
     for ob in objs.values():
         ob.parent = ar

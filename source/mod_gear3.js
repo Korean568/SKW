@@ -14,6 +14,7 @@
  const KEYS = 'name color map roughness metalness roughnessMap metalnessMap normalMap normalMapType normalScale aoMap aoMapIntensity emissive emissiveMap emissiveIntensity alphaMap alphaTest transparent opacity side envMapIntensity vertexColors depthWrite depthTest'.split(' ');
  const PHYS = 'clearcoat clearcoatMap clearcoatRoughness clearcoatRoughnessMap clearcoatNormalMap clearcoatNormalScale ior specularIntensity specularIntensityMap specularColor specularColorMap sheen sheenColor sheenColorMap sheenRoughness sheenRoughnessMap'.split(' ');
  const DX = {}, MOD = {}, CV = [new Map(), new Map()], H = [], GQ = [], AT = [], FPO = { glb: 1, fill: 1.6, nvg: -1 }, S = {}, gxW = new WeakMap(); // MOD asset → model · CV material caches (third person / viewmodel) · H holders per people mesh set (ms) · GQ gear choice per ms · AT attach list · FPO setFp options · S per-frame part state · gxW loft geometry → [x0, x1]
+ let HM = null, BI = null, MGM = null, TG = null, RX = null; // G4 handMag temporaries
  let rend = null, fc = 0, K = 0, grp = null, UF = null, GLM = null, ld = null, nDraw = 0, nGear = 0, TM = null, DM = null, BM = null, AM = null, V = null, FPB = null;
  const nm = o => o.userData && o.userData.name || o.name;
  const assetOf = id => { const g = G.gunModels && G.gunModels[id]; return g && g.glb || DEF[id] || null; }; // G.gunModels[id].glb (mod_guns) or the default
@@ -39,7 +40,14 @@
    (lod ? p1 : p0).push({ geo: o.geometry, src: o.material, mat: null, mf: null, steps, tag, small, isMag, lod });
   });
   const emp = {}; for (const k in g.empties) emp[k] = g.empties[k].p;
-  return { name, ok: 1, parts0: p0, parts1: p1.length ? p1 : p0, emp, ej: ejOf(g, 'pt_ej'), bx: null, src: g, gun: 0, rk: 0 };
+  return { name, ok: 1, parts0: p0, parts1: p1.length ? p1 : p0, emp, ej: ejOf(g, 'pt_ej'), bx: null, src: g, gun: 0, rk: 0, rig: rigOf(sc) };
+ };
+ const rigOf = sc => { // G4: control / mag / slide pivots in the gun frame (first-person reload choreography: mod_people fpose puts the support hand on them) → {n {name: [x, y, z]}, mag [x0 y0 z0 x1 y1 z1] box, slide box, magM / magMi (mag pivot frame ↔ gun frame), rkM / rkMi (rpg7 rocket empty, combine)}
+  const r = { n: {}, mag: null, slide: null, magM: null, magMi: null, rkM: null, rkMi: null }, I = new T3.Matrix4().copy(sc.matrixWorld).invert(), M = new T3.Matrix4(), b = new T3.Box3(), q = new T3.Box3();
+  sc.traverse(o => { const k = nm(o); if (r.n[k] || !(ANIM.has(k) || k === 'rocket')) return; M.multiplyMatrices(I, o.matrixWorld); const e = M.elements; r.n[k] = [e[12], e[13], e[14]];
+   if (k === 'mag' || k === 'slide') { b.makeEmpty(); o.traverse(m => { if (m.isMesh) { if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); b.union(q.copy(m.geometry.boundingBox).applyMatrix4(M.multiplyMatrices(I, m.matrixWorld))); } }); if (!b.isEmpty()) r[k] = [b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z];
+    if (k === 'mag') { M.multiplyMatrices(I, o.matrixWorld); r.magM = M.clone(); r.magMi = M.clone().invert(); } } });
+  return r;
  };
  const ejOf = (g, k, dp, dd, dv, ds) => { // ejection socket (P11b): position + ROTATION (local +Z = ejection direction, A3 / P04b) + glTF extras {case, v, spin, rate} → {p, q (Quaternion), c (casing type or −1), v, spin, rate} | null
   const e = g && g.empties && g.empties[k]; if (!e && !dp) return null;
@@ -59,7 +67,8 @@
   const a = MOD[assetOf('rpg7')], b = MOD[assetOf('rpg7r')]; if (!a || !a.ok || !b || !b.ok || a.rk) return;
   let e = null; a.src.scene.traverse(x => { if (!e && nm(x) === 'rocket') e = x; }); if (!e) return;
   const em = new T3.Matrix4(); for (let p = e; p && p !== a.src.scene; p = p.parent) { p.updateMatrix(); em.premultiply(p.matrix); }
-  for (const p of b.parts0) if (p.tag !== 'fins') { const q = { ...p, tag: 'rocket', steps: [{ m: em, a: null }, ...p.steps] }; a.parts0.push(q); if (a.parts1 !== a.parts0) a.parts1.push(q); }
+  a.rig.rkM = em.clone(); a.rig.rkMi = em.clone().invert(); // G4: the rocket rides the support hand during the reload (step 'rocket' → delta)
+  for (const p of b.parts0) if (p.tag !== 'fins') { const q = { ...p, tag: 'rocket', steps: [{ m: em, a: 'rocket' }, ...p.steps] }; a.parts0.push(q); if (a.parts1 !== a.parts0) a.parts1.push(q); }
   a.rk = 1;
  };
  const grow = () => { // holders: K meshes + 1 glint sprite per people mesh set (128) · only when a model arrives (init / segment start), never per frame
@@ -92,7 +101,7 @@
   switch (a) {
    case 'bolt': return S.lift ? out.makeRotationZ(-1.05 * S.lift).setPosition(0, 0, -S.bolt) : out.makeTranslation(0, 0, -S.bolt);
    case 'slide': return out.makeTranslation(0, 0, -S.slide);
-   case 'mag': return S.rock ? out.makeRotationX(-.35 * S.rock).setPosition(0, -S.mag, .02 * S.rock) : out.makeTranslation(0, -S.mag, 0);
+   case 'mag': if (S.hd) return out.copy(MGM); return S.rock ? out.makeRotationX(-.35 * S.rock).setPosition(0, -S.mag, .02 * S.rock) : out.makeTranslation(0, -S.mag, 0);
    case 'stock': return out.makeRotationY(S.sg * S.fold * Math.PI);
    case 'trigger': return out.makeRotationX(.3 * S.trig);
    case 'hammer': return out.makeRotationX(S.ham);
@@ -109,11 +118,12 @@
    case 'selector': return out.makeRotationX(S.sel);
    case 'safety': return c.saf && !c.saf[0] ? out.makeTranslation(S.saf, 0, 0) : out.makeRotationX(S.saf);
    case 'slide_stop': return out.makeRotationX(S.ss);
+   case 'rocket': return S.hd ? out.copy(MGM) : out.identity(); // G4: PG-7 in the support hand (first-person RPG reload)
    case 'fwd_assist': return out.makeTranslation(0, 0, .006 * S.fa); // 노리쇠 전진기: plunger tap along its axis (no current glb has one — K2 / K2C1 / AKM have none in the real world)
   }
   return out.identity(); // charging_handle: nested under bolt on k2 / k2c1 / akm (rides with the carrier: identity)
  };
- const vis = p => p.tag === 'nvg' ? S.nvg >= 0 : p.tag === 'rocket' ? S.rkt : p.tag === 'peaked' ? S.cap === 1 : p.tag === 'soft' ? S.cap === 2 : true;
+ const vis = p => p.tag === 'nvg' ? S.nvg >= 0 : p.tag === 'rocket' ? (S.rkv >= 0 ? S.rkv : S.rkt) : p.tag === 'peaked' ? S.cap === 1 : p.tag === 'soft' ? S.cap === 2 : true;
  const put = (h, k, p, base, fp, sh) => { // one part → holder mesh k (matrix = base · steps) → k + 1
   const o = h.m[k]; if (!o) return k; TM.copy(base);
   const st = p.steps; for (let i = 0; i < st.length; i++) { const s = st[i]; TM.multiply(s.m); if (s.a) TM.multiply(delta(s.a, DM)); } // indexed loops in the per-frame path (no iterator objects)
@@ -128,7 +138,7 @@
  const gunState = (r, id) => { // moving parts from the person / prop / fp fields (same sources as mod_people gpar + mod_arms outView) + P11b controls (fp: FC from fpTick · people: _g3t / _g3d set by the muzzle-burst match · props: empty → held open)
   const F = G.people.fp, fp = r.fp, Q = fp ? F : r.P, pr = r.kind === 'prop', c = CT[id] || NOC, sl = SEL[c.sel];
   S.id = id; S.fp = !!fp; S.r = r; S.lift = 0; S.bolt = 0; S.slide = 0; S.mag = 0; S.magOut = 0; S.trig = 0; S.bip = +(Q.bip || 0); S.spin = +(Q.spin || 0); S.nvg = -1; S.cap = 0;
-  S.bc = 0; S.dc = 0; S.mr = 0; S.sel = 0; S.saf = 0; S.ss = 0; S.ham = 0; S.fa = 0; S.rock = 0;
+  S.bc = 0; S.dc = 0; S.mr = 0; S.sel = 0; S.saf = 0; S.ss = 0; S.ham = 0; S.fa = 0; S.rock = 0; S.hd = 0; S.rkv = -1;
   S.fold = Q.fold != null ? +Q.fold : pr && FOLD[id] ? 1 : 0; S.sg = SGN[id] || -1; S.rkt = !(Q.loaded === 0 || Q.loaded === false);
   S.plg = S.rkt ? 0 : .09; S.liq = S.rkt ? 1 : .02;
   if (id === 'k14') { const c = +(Q.cyc || 0); S.lift = sst(0, .22, c) * (1 - sst(.78, 1, c)); S.bolt = .08 * sst(.22, .4, c) * (1 - sst(.6, .78, c)); } // mod_people gx 36 (bolt-action cycle)
@@ -146,6 +156,8 @@
   if (FC.snap) { FC.sel = sl ? sl[FC.md] != null ? sl[FC.md] : sl.semi : 0; FC.snap = 0; } else if (sl) { const g = sl[FC.md] != null ? sl[FC.md] : sl.semi; FC.sel += (g - FC.sel) * Math.min(1, (G.dt || 0) * 22); }
   S.sel = FC.sel; S.dc = FC.dt0 >= 0 && c.dc ? c.dc * dust(t - FC.dt0) : 0;
   if (id === 'rpg7' && rl > 0) S.ham = c.ham * sst(.88, .95, rl);
+  const R = G.people && G.people.rl; // G4: the reload choreography (mod_people fpose) carries the mag / rocket in the support hand → handMag (drawGun) · magOut = hidden (off screen) · mag = how far it is from home (drawGun)
+  if (R && R.w > 0 && R.id === id) { S.hd = 1; S.rock = 0; S.magOut = R.hide; if (id === 'rpg7') S.rkv = R.hide ? 0 : 1; if (R.cyc >= 0 && id === 'k14') { const c2 = R.cyc; S.lift = sst(0, .22, c2) * (1 - sst(.78, 1, c2)); S.bolt = .08 * sst(.22, .4, c2) * (1 - sst(.6, .78, c2)); } }
   KS.b = b; KS.lk = lk; KS.prs = prs;
  };
  const npcCtl = (c, P, sl) => { // NPC / online player: shot time from the muzzle burst
@@ -172,9 +184,17 @@
   const sp = h.gl; if (!sp) return; const o = (s * 20 + 19) * 16, P = rend.pal, g = P[o + 6]; if (!(g > .01) || !r.P._arms) { sp.visible = false; return; }
   V.set(0, P[o + 7], P[o + 8]).applyMatrix4(BM); sp.matrixWorld.makeScale(.07, .07, .07).setPosition(V); sp.userData.g = g; sp.visible = true;
  };
+ const handMag = (md, id, s) => { // G4: mag (rocket) pose from the support hand: fist centre (bone 7 − .075 Y) in the gun frame · carry c blends rest → hand · rot about gun X / rz about Z at the grip point · drop (free fall / unlatch) along −Y · Δ = pivot⁻¹ · T · pivot (no allocation)
+  const R = G.people.rl, rg = md.rig, rk = id === 'rpg7', M0 = rk ? rg.rkM : rg.magM, Mi = rk ? rg.rkMi : rg.magMi, g = R.g;
+  if (!M0) { S.hd = 0; return; }
+  bw(s, 7, HM); const e = HM.elements; V.set(e[12] - .075 * e[4], e[13] - .075 * e[5], e[14] - .075 * e[6]).applyMatrix4(BI.copy(BM).invert()); R.fist[0] = V.x; R.fist[1] = V.y; R.fist[2] = V.z;
+  const c = R.c, dx = c * (V.x + R.o[0] - g[0]), dy = c * (V.y + R.o[1] - g[1]) - (1 - c) * R.drop, dz = c * (V.z + R.o[2] - g[2]) + (1 - c) * R.dz;
+  TG.makeTranslation(-g[0], -g[1], -g[2]).premultiply(RX.makeRotationX(R.rot)).premultiply(RX.makeRotationZ(R.rz)).premultiply(RX.makeTranslation(g[0] + dx, g[1] + dy, g[2] + dz));
+  MGM.multiplyMatrices(TG, M0).premultiply(Mi); R.mag = Math.sqrt(dx * dx + dy * dy + dz * dz); R.at[0] = g[0] + dx; R.at[1] = g[1] + dy; R.at[2] = g[2] + dz; FC.o.mag = R.mag; FC.o.magOut = S.magOut;
+ };
  const drawGun = (h, k, r, s, md, id) => {
   const fp = !!r.fp, Q = G.Q || {}, lv = Q.level != null ? Q.level : 1, pr = r.kind === 'prop', P = r.P;
-  gunState(r, id); bw(s, 17, BM); if (pr) lift(r, id, md, BM); if (fp && FPB) FPB.copy(BM);
+  gunState(r, id); bw(s, 17, BM); if (pr) lift(r, id, md, BM); if (fp && FPB) FPB.copy(BM); if (fp && S.hd) handMag(md, id, s);
   const l1 = !fp && (r.lod === 1 || (pr && P.lod != null ? !!P.lod : r.d > (lv >= 1 ? 25 : 6))), sh = !fp && r.d < (Q.peopleShadowM || 0);
   k = parts(h, k, md, BM, fp, l1, r.d < 6, sh); if (h.gl) { if (pr) glint(h, r, s); else h.gl.visible = false; } nDraw++;
   if (fp) { const e = BM.elements, dt = G.dt || 0; if (FC.hp && dt > 0) { FC.vx = clv((e[12] - FC.px) / dt, 12); FC.vy = clv((e[13] - FC.py) / dt, 12); FC.vz = clv((e[14] - FC.pz) / dt, 12); } FC.px = e[12]; FC.py = e[13]; FC.pz = e[14]; FC.hp = 1; // viewmodel velocity (casings inherit it)
@@ -190,7 +210,7 @@
  };
  const drawGear = (h, k, r, s, g) => {
   const Q = G.Q || {}, lv = Q.level != null ? Q.level : 1, l1 = r.d > (lv >= 1 ? 25 : 8), sh = r.d < (Q.peopleShadowM || 0), night = !!(G.env && G.env.sunEl < -2 && !G.env.indoor);
-  S.nvg = -1; S.cap = 0; S.rkt = 0; S.magOut = 0;
+  S.nvg = -1; S.cap = 0; S.rkt = 0; S.magOut = 0; S.hd = 0; S.rkv = -1;
   if (g & 15) { bw(s, 4, BM); const md = MOD[GEAR[g & 1 ? 'hc' : g & 2 ? 'steel' : 'cap']]; if (g & 1) S.nvg = FPO.nvg >= 0 ? FPO.nvg : night ? 0 : -1; S.cap = g & 4 ? 1 : g & 8 ? 2 : 0; k = parts(h, k, md, BM, false, l1, r.d < 6, sh); }
   if (g & 16) { bw(s, 2, BM); k = parts(h, k, MOD[GEAR.plate], BM, false, l1, r.d < 6, sh); }
   nGear++; return k;
@@ -314,6 +334,7 @@
    obj.matrixAutoUpdate = false; obj.matrixWorldAutoUpdate = false; obj.updateMatrix(); if (!obj.parent && grp) grp.add(obj); obj.visible = false; AT.push(a); return a;
   },
   setFp(o) { if (o) { if (o.glb != null) FPO.glb = o.glb ? 1 : 0; if (o.fill != null) { FPO.fill = +o.fill; if (UF) UF.value = FPO.fill; } if (o.nvg != null) FPO.nvg = +o.nvg; } return { ...FPO }; }, // viewmodel options: glb (Blender gun in first person, default 1) · fill (ambient ×, default 1.6) · nvg (hc helmets: −1 auto = stowed at night, hidden by day · 0 stowed · 1 flipped down)
+  rig: id => { const m = modelOf(id); return m && m.rig || null; }, // G4: gun-frame pivots / mag & slide boxes (mod_people reload choreography)
   models: MOD, assetOf, modelOf, gunFn, maskFn, dx: DX, // dx[nodeName] = (S, out Matrix4) → out: per-node animation hook (P11b · node pivot frame · called inside prepare, no allocation)
   get loading() { return ld; }, get fpBase() { return FPB; }, // fpBase = the weapon frame the viewmodel glb was drawn on last (test hook: ADS check vs G.people.rend.bone(fp, 17))
   ctl: () => ({ ...FC.o, arms: FC.id, rl: FC.rl, emp: FC.emp, mode: FC.md, shots: FC.shots }), // P11b test hook: first-person control state last drawn (bolt slide bc dc mr sel saf ss ham fa mag magOut trig lk prs id)
@@ -325,7 +346,7 @@
  G.register('gear3', {
   init() {
    rend = G.people && G.people.rend || null; if (!T3 || !rend || !G.scene) return; // renderer-free run: nothing to do (mod_people keeps its CPU half)
-   TM = new T3.Matrix4(); DM = new T3.Matrix4(); BM = new T3.Matrix4(); AM = new T3.Matrix4(); V = new T3.Vector3(); FPB = new T3.Matrix4();
+   TM = new T3.Matrix4(); DM = new T3.Matrix4(); HM = new T3.Matrix4(); BI = new T3.Matrix4(); MGM = new T3.Matrix4(); TG = new T3.Matrix4(); RX = new T3.Matrix4(); BM = new T3.Matrix4(); AM = new T3.Matrix4(); V = new T3.Vector3(); FPB = new T3.Matrix4();
    C1 = new T3.Vector3(); C2 = new T3.Vector3(); C3 = new T3.Vector3(); C4 = new T3.Vector3(); CQa = new T3.Quaternion(); CQb = new T3.Quaternion(); CMx = new T3.Matrix4(); capOf(); // P11b casing temporaries
    grp = new T3.Group(); grp.name = 'gear3'; grp.matrixAutoUpdate = false; G.scene.add(grp); UF = T3.TSL.uniform(FPO.fill);
    { const { uv, vec3, exp, abs, length, max, uniform } = T3.TSL, gu = uniform(0).onObjectUpdate(({ object }) => object.userData.g || 0), p = uv().sub(.5).mul(2), ax = abs(p.x), ay = abs(p.y); // glint: 4-point star + soft core

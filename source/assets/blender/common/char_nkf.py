@@ -15,5 +15,7 @@ BLACK = (.045, .046, .054)  # mod_pmat3 nkf vr 2
 RECIPES = NKO.recipes() + [dict(name='stockings', out='cloth_stockings', kind='cloth', col=(.06, .045, .038), rough=.5, var=.1, fold=.05, dirt=.05, dust=0)]
 
 if __name__ == '__main__':
+    import char_cloth as CC
+    CC.setup(RECIPES, dict(tunic=dict(type='top', belt=1.045, below=True, s=.75, layers=[('skirt', .82, 1.0, .006, True)]), trousers=dict(type='skirt', parts=('skirt',), s=.8)))
     C.run_body('char_nkf', lambda: NK.build(RECIPES, female=True, boot_top=.34, pouches=False, skirt=True, epaulets=True, tight=.012), RECIPES, lod0=12500, arms=False,
                variants={2: dict(tunic=dict(col=BLACK), trousers=dict(col=BLACK), collar=dict(col=BLACK))})

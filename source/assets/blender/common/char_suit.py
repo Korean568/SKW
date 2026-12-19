@@ -30,4 +30,6 @@ RECIPES = [
 ]
 
 if __name__ == '__main__':
-    C.run_body('char_suit', lambda: NK.build(RECIPES, boot_top=.13, pouches=False, belt=False, strap=False, tuck=False, tight=.004), RECIPES, lod0=12500, arms=False)
+    import char_cloth as CC
+    CC.setup(RECIPES, dict(tunic=dict(type='top', below=True, s=.75, layers=[('trousers', .8, 1.0, .007, True)]), trousers=dict(type='legs', suit=True, s=.75, drape=(.003, .5), layers=[('boots', .06, .16, .004, True), ('boots_shaft', .06, .16, .004, True)])))
+    C.run_body('char_suit', lambda: NK.build(RECIPES, boot_top=.13, pouches=False, belt=False, strap=False, tuck=False, tight=.004, leg_hang=.025), RECIPES, lod0=12500, arms=False)
