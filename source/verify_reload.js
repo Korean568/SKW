@@ -105,6 +105,46 @@ const { chromium } = require('playwright'), { FLAGS, warnOK } = require('./flags
     try { execFileSync('montage', [...files.flatMap(([f, s]) => ['-label', `u ${s.u}${s.hide ? ' (hidden)' : ''}`, f + '[' + cr + ']']), '-tile', arg('--tile', '5x'), '-geometry', '+4+4', '-pointsize', '18', '-quality', '82', sheet]); say(true, `sheet ${id} ${mode === 2 ? 'empty' : 'tactical'} ${files.length} frames → ${sheet}`); }
     catch (e) { say(false, `montage ${sheet}: ${e.message.slice(0, 200)}`); }
   }
+  // 5) G5: hip view (no reload) per gun of --shots → hip_<id>_<tag>.png (full frame) + ads_<id>_<tag>.png
+  const TAG = arg('--tag', 'now');
+  for (const [vi, VAR] of arg('--fp', '').split('|').entries()) {
+  for (const q of VAR.split(';').filter(Boolean)) await p.evaluate(([id, v]) => { const f = G.gunModels[id].fp, n = v.split(',').map(Number); f.hip = n.slice(0, 3); if (n.length > 3) f.dir = n.slice(3, 5); if (n.length > 5) f.bl = n[5]; if (n.length > 6) f.bd = n[6]; if (n.length > 7) f.roll = n[7]; }, q.split('=')); // tuning: --fp "k2=x,y,z,dx,dy;akm=..." overrides fp.hip / dir in the page
+  for (const [id] of ONLY.includes('hip') ? (arg('--hipguns') ? arg('--hipguns').split(',').map(g => [g]) : SHOTS) : []) {
+    const e0 = await p.evaluate(async ([id, PIT, YAW]) => { const e = __setup(id, 1); if (e) return e; const A = G.arms, pl = G.fps.pl; A.bot = false; window.__y0 = window.__y0 ?? pl.yaw + YAW; pl.yaw = __y0; for (const q of G.people.list) q.vis = false; for (const el of document.querySelectorAll('body *')) el.style.visibility = el.tagName === 'CANVAS' ? 'visible' : 'hidden'; for (let i = 0; i < 90; i++) { pl.pit = PIT; pl.yaw = __y0; __st(1); } await G.test.run(2, 1e-4); return ''; }, [id, PIT, YAW]);
+    if (e0) { say(false, `hip ${id}: ${e0}`); continue; }
+    const f = path.join(OUT, `hip_${id}_${TAG}${vi || arg('--fp', '').includes('|') ? vi : ''}.png`); await p.screenshot({ path: f });
+    await p.evaluate(async PIT => { const pl = G.fps.pl; G.arms.bot = true; for (let i = 0; i < 60; i++) { G.arms.inp.ads = 1; pl.pit = PIT; pl.yaw = __y0; __st(1); } await G.test.run(2, 1e-4); }, PIT);
+    const f2 = path.join(OUT, `ads_${id}_${TAG}.png`); if (!process.argv.includes('--noads')) await p.screenshot({ path: f2 });
+    await p.evaluate(() => { __hold(); __st(60); });
+    if (process.argv.includes('--probe')) console.log('probe ' + id + ' ' + await p.evaluate(() => { const S = G.people.rend.slots; let r = null; for (const x of S) if (x && x.fp && x.vis) r = x; const P = G.people.rend.pal, J = G.people.rend.J, cam = G.camera || G.cam, V = new THREE3.Vector3(), out = [];
+      const bp = b => { const o = (r.slot * 20 + b) * 16, e = P.subarray(o, o + 16); V.set(e[12] + e[0] * J[b * 3] + e[4] * J[b * 3 + 1] + e[8] * J[b * 3 + 2], e[13] + e[1] * J[b * 3] + e[5] * J[b * 3 + 1] + e[9] * J[b * 3 + 2], e[14] + e[2] * J[b * 3] + e[6] * J[b * 3 + 1] + e[10] * J[b * 3 + 2]); return V; };
+      cam.updateMatrixWorld(); for (const b of [5, 6, 7, 8, 9, 10]) { const v = bp(b).applyMatrix4(cam.matrixWorldInverse); out.push(b + ':' + [v.x, v.y, v.z].map(x => x.toFixed(3)).join(',')); }
+      const M = G.gunModels[G.people.fp.gun], gp = q => { const w = G.people.fpAt(q); V.set(w[0], w[1], w[2]).applyMatrix4(cam.matrixWorldInverse); return [V.x, V.y, V.z].map(x => x.toFixed(3)).join(','); };
+      out.push('ads:' + G.arms.st.ads.toFixed(2) + ' aim:' + (G.people.fp.aim || 0).toFixed(2) + ' fovK:' + G.arms.view.fovK.toFixed(2) + ' zoom:' + G.arms.view.zoom, 'mz:' + gp(M.pt.mz), 'butt:' + gp([0, 0, M.pt.butt || -.3]), 'fov:' + cam.fov + ' near:' + cam.near); return out.join(' '); }));
+    say(true, `hip ${id} → ${f} · ${f2}`);
+  }
+  }
+  // 6) G5: reload clips (deterministic: 2 sim steps of 1/60 per frame = 30 fps) → video/<id>_<tac|empty>.mp4
+  if (ONLY.includes('video') && process.argv.includes('--side')) await p.evaluate(() => { // G6: side camera (90°, right of the shooter) — the fp rig is posed from G.cam as usual, only the render camera moves
+    const c = G.camera, lk = c.lookAt.bind(c), V = new THREE3.Vector3(), Fw = new THREE3.Vector3(), Rt = new THREE3.Vector3();
+    c.lookAt = (x, y, z) => { lk(x, y, z); if (!window.__side) return; V.copy(c.position); c.getWorldDirection(Fw); Fw.y = 0; Fw.normalize(); Rt.set(-Fw.z, 0, Fw.x); c.position.copy(V).addScaledVector(Rt, -.95).addScaledVector(Fw, .32).y -= .12; lk(V.x + Fw.x * .32, V.y - .14, V.z + Fw.z * .32); c.updateMatrixWorld(); }; });
+  for (const [id, mode] of ONLY.includes('video') ? SHOTS : []) for (const sd of process.argv.includes('--side') ? (arg('--sideonly') ? [1] : [0, 1]) : [0]) {
+    await p.evaluate(sd => { window.__side = sd; }, sd);
+    const nm = `${id}_${mode === 2 ? 'empty' : 'tac'}${sd ? '_side' : ''}`, dir = path.join(OUT, 'video', nm); fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true });
+    const e0 = await p.evaluate(([id, mode, PIT, YAW]) => { const e = __setup(id, mode); if (e) return e; const A = G.arms, pl = G.fps.pl; A.bot = false; window.__y0 = window.__y0 ?? pl.yaw + YAW; pl.yaw = __y0; for (const q of G.people.list) q.vis = false; for (const el of document.querySelectorAll('body *')) el.style.visibility = el.tagName === 'CANVAS' ? 'visible' : 'hidden'; for (let i = 0; i < 60; i++) { pl.pit = PIT; pl.yaw = __y0; __st(1); } window.__ph = 0; window.__ft = 0; return ''; }, [id, mode, PIT, YAW]);
+    if (e0) { say(false, `video ${id}: ${e0}`); continue; }
+    let n = 0;
+    for (; n < 600; n++) {
+      const d = await p.evaluate(async PIT => { const R = G.people.rl, pl = G.fps.pl, A = G.arms; // phase 0 lead-in .6 s · 1 reload · 2 tail .7 s
+        if (__ph === 0 && __ft >= 18) { G.keys.KeyR = 1; __ph = 1; __ft = 0; } else if (__ph === 1) { G.keys.KeyR = 0; if (__ft > 6 && !(A.st.rl > 0) && !(R.w > 0)) { __ph = 2; __ft = 0; } } else if (__ph === 2 && __ft >= 21) return 1;
+        for (let i = 0; i < 2; i++) { pl.pit = PIT; pl.yaw = __y0; __st(1); } __ft++; for (const q of G.people.list) q.vis = false; await G.test.run(1, 1e-4); return 0; }, PIT);
+      if (d) break; await p.screenshot({ path: path.join(dir, `f${String(n).padStart(4, '0')}.jpg`), type: 'jpeg', quality: 95 });
+    }
+    await p.evaluate(() => { G.keys.KeyR = 0; __hold(); __st(120); });
+    const mp4 = path.join(OUT, 'video', nm + '.mp4');
+    try { execFileSync('/usr/bin/ffmpeg', ['-y', '-loglevel', 'error', '-framerate', '30', '-i', path.join(dir, 'f%04d.jpg'), ...(arg('--vs') ? ['-vf', `scale=${arg('--vs')}:flags=lanczos`] : []), '-c:v', 'libx264', '-preset', 'slow', '-crf', '20', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', '-r', '30', mp4]); say(true, `video ${nm} ${n} frames (${(n / 30).toFixed(1)} s) → ${mp4} ${(fs.statSync(mp4).size / 1e6).toFixed(1)} MB`); }
+    catch (e) { say(false, `ffmpeg ${nm}: ${e.message.slice(0, 200)}`); }
+  }
   const er = await p.evaluate(() => G.errors.slice(0, 5)); say(!er.length && !logs.length, `errors: ${JSON.stringify(er)} ${JSON.stringify(logs.slice(0, 4))}`);
   console.log(bad ? `=== RELOAD FAIL (${bad}) ===` : '=== RELOAD ALL PASS ==='); await b.close(); process.exit(bad ? 1 : 0);
 })().catch(e => { console.log('FAIL ' + e.stack); process.exit(1); });

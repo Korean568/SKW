@@ -1,0 +1,80 @@
+{
+ "name": "common/k2c",
+ "games": [
+  "skw"
+ ],
+ "sha256": "40f44c8d24fe028c42df21a87204c764a5bec90ac0b768c1dd42845707845ddb",
+ "bytes": 364028,
+ "tris": 17228,
+ "tris_lod1": 1441,
+ "zero_tris_dropped": 778,
+ "maps": 768,
+ "res": 768,
+ "budget": {
+  "tris": 30000,
+  "mb": 0.5
+ },
+ "empties": {
+  "pt_butt": [0, 0.05, -0.29],
+  "pt_ej": [-0.0215, 0.0935, 0.053],
+  "pt_eye_front": [0, 0.155, 0.1],
+  "pt_eye_rear": [0, 0.155, 0],
+  "pt_gl": [0, 0.12, 0.06],
+  "pt_h2": [0, -0.005, 0.29],
+  "pt_mount": [0, 0.175, 0.07],
+  "pt_mz": [0, 0.075, 0.54]
+ },
+ "pivots": {
+  "charging_handle": [-0.0262, 0.1003, 0.12],
+  "bolt": [-0.0215, 0.1003, 0.12],
+  "bolt_catch": [0.0247, 0.0605, 0.0635],
+  "dust_cover": [-0.0226, 0.0838, 0.0535],
+  "mag": [0, 0.035, 0.105],
+  "mag_release": [-0.025, 0.0505, 0.0675],
+  "selector": [0.0235, 0.061, 0.008],
+  "stock": [-0.0245, 0.075, -0.058],
+  "trigger": [0, 0.04, 0.036]
+ },
+ "nodes": [
+  "body",
+  "bolt",
+  "bolt_catch",
+  "bolt_catch_mesh",
+  "bolt_mesh",
+  "charging_handle",
+  "charging_handle_mesh",
+  "dust_cover",
+  "dust_cover_mesh",
+  "k2c",
+  "k2c_lod0",
+  "k2c_lod1",
+  "mag",
+  "mag_mesh",
+  "mag_release",
+  "mag_release_mesh",
+  "pt_butt",
+  "pt_ej",
+  "pt_eye_front",
+  "pt_eye_rear",
+  "pt_gl",
+  "pt_h2",
+  "pt_mount",
+  "pt_mz",
+  "selector",
+  "selector_mesh",
+  "stock",
+  "stock_mesh",
+  "trigger",
+  "trigger_mesh"
+ ],
+ "bbox": {
+  "min": [-0.0447, -0.1062, -0.29],
+  "max": [0.0312, 0.17751, 0.54]
+ },
+ "src": "source/assets/blender/common/k2c.py",
+ "tools": {
+  "blender": "4.0.2",
+  "gltf-transform": "4.5.1",
+  "skw3": 1
+ }
+}
