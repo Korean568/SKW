@@ -1,0 +1,86 @@
+{
+ "note": "W1: G.gunModels.k2a.pt: eye [sightY, zRear, zFront] -> pt_eye_rear/front (0, y, z); butt = z only; r / spin skipped · nodes = G4 reload contract",
+ "code": {
+  "src": "source/mod_guns.js:99",
+  "find": "R.k2a = D("
+ },
+ "nodes": [
+  "body",
+  "bolt",
+  "bolt_catch",
+  "bolt_catch_mesh",
+  "bolt_mesh",
+  "charging_handle",
+  "charging_handle_mesh",
+  "dust_cover",
+  "dust_cover_mesh",
+  "k2a",
+  "k2a_lod0",
+  "k2a_lod1",
+  "mag",
+  "mag_mesh",
+  "mag_release",
+  "mag_release_mesh",
+  "selector",
+  "selector_mesh",
+  "stock",
+  "stock_mesh",
+  "trigger",
+  "trigger_mesh"
+ ],
+ "empties": {
+  "pt_butt": {
+   "z": -0.31
+  },
+  "pt_ej": {
+   "v": [
+    -0.0215,
+    0.0935,
+    0.053
+   ],
+   "src": "W1 (QUALITY §8): ejection-port centre, local +Z = ejection direction; extras dir/case/v/spin"
+  },
+  "pt_eye_front": {
+   "v": [
+    0,
+    0.143,
+    0.48
+   ]
+  },
+  "pt_eye_rear": {
+   "v": [
+    0,
+    0.143,
+    0
+   ]
+  },
+  "pt_gl": {
+   "v": [
+    0,
+    0.12,
+    0.06
+   ]
+  },
+  "pt_h2": {
+   "v": [
+    0,
+    -0.005,
+    0.3
+   ]
+  },
+  "pt_mount": {
+   "v": [
+    0,
+    0.175,
+    0.07
+   ]
+  },
+  "pt_mz": {
+   "v": [
+    0,
+    0.075,
+    0.67
+   ]
+  }
+ }
+}

@@ -1,0 +1,86 @@
+{
+ "note": "W1: G.gunModels.m16.pt: eye [sightY, zRear, zFront] -> pt_eye_rear/front (0, y, z); butt = z only; r / spin skipped · nodes = G4 reload contract",
+ "code": {
+  "src": "source/mod_guns.js:199",
+  "find": "R.m16 = D("
+ },
+ "nodes": [
+  "body",
+  "bolt",
+  "bolt_catch",
+  "bolt_catch_mesh",
+  "bolt_mesh",
+  "charging_handle",
+  "charging_handle_mesh",
+  "dust_cover",
+  "dust_cover_mesh",
+  "fwd_assist",
+  "fwd_assist_mesh",
+  "m16",
+  "m16_lod0",
+  "m16_lod1",
+  "mag",
+  "mag_mesh",
+  "mag_release",
+  "mag_release_mesh",
+  "selector",
+  "selector_mesh",
+  "trigger",
+  "trigger_mesh"
+ ],
+ "empties": {
+  "pt_butt": {
+   "z": -0.295
+  },
+  "pt_ej": {
+   "v": [
+    -0.0215,
+    0.0935,
+    0.053
+   ],
+   "src": "W1 (QUALITY §8): ejection-port centre, local +Z = ejection direction; extras dir/case/v/spin"
+  },
+  "pt_eye_front": {
+   "v": [
+    0,
+    0.157,
+    0.55
+   ]
+  },
+  "pt_eye_rear": {
+   "v": [
+    0,
+    0.157,
+    0
+   ]
+  },
+  "pt_gl": {
+   "v": [
+    0,
+    0.17,
+    0.05
+   ]
+  },
+  "pt_h2": {
+   "v": [
+    0,
+    -0.012,
+    0.33
+   ]
+  },
+  "pt_mount": {
+   "v": [
+    0,
+    0.21,
+    0.07
+   ]
+  },
+  "pt_mz": {
+   "v": [
+    0,
+    0.075,
+    0.71
+   ]
+  }
+ }
+}

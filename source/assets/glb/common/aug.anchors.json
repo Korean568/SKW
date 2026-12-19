@@ -1,0 +1,73 @@
+{
+ "note": "W1: G.gunModels.aug.pt: eye [sightY, zRear, zFront] -> pt_eye_rear/front (0, y, z); butt = z only; r / spin skipped · nodes = G4 reload contract",
+ "code": {
+  "src": "source/mod_guns.js:215",
+  "find": "R.aug = D("
+ },
+ "nodes": [
+  "aug",
+  "aug_lod0",
+  "aug_lod1",
+  "body",
+  "bolt",
+  "bolt_mesh",
+  "charging_handle",
+  "charging_handle_mesh",
+  "mag",
+  "mag_mesh",
+  "mag_release",
+  "mag_release_mesh",
+  "safety",
+  "safety_mesh",
+  "trigger",
+  "trigger_mesh"
+ ],
+ "empties": {
+  "pt_butt": {
+   "z": -0.365
+  },
+  "pt_ej": {
+   "v": [
+    -0.026,
+    0.08,
+    -0.165
+   ],
+   "src": "W1 (QUALITY §8): ejection-port centre, local +Z = ejection direction; extras dir/case/v/spin"
+  },
+  "pt_eye_front": {
+   "v": [
+    0,
+    0.145,
+    0.1
+   ]
+  },
+  "pt_eye_rear": {
+   "v": [
+    0,
+    0.145,
+    -0.1
+   ]
+  },
+  "pt_gl": {
+   "v": [
+    0,
+    0.165,
+    0.03
+   ]
+  },
+  "pt_h2": {
+   "v": [
+    0,
+    -0.015,
+    0.16
+   ]
+  },
+  "pt_mz": {
+   "v": [
+    0,
+    0.08,
+    0.43
+   ]
+  }
+ }
+}

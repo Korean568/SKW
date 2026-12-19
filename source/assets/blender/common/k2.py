@@ -418,22 +418,80 @@ def shots_render(kit, prefix, size=512, spp=None, views=None, light=1.0):
     return out
 
 
-def materials(g):
+# ======================================================================= W1 variants (same parts, same node names / pivots as the K2)
+# k2a / k2c / m16 scripts call build(VAR[...]); dF moves the front sight + handguard end, dM the muzzle (m, + = forward).
+VAR = {
+    'k2':  dict(name='k2', detail=1.0, dF=0.0, dM=0.0, m16=False, rail=False, hgrail=False, dot=False, stock='k2', pad=0.0, lod=1800, soft=2,
+                pt=dict(mz=(0, .075, .66), h2=(0, -.005, .27), eye=(.143, 0, .5), mount=(0, .175, .07), gl=(0, .118, .06), butt=-.3)),
+    # K2A (2010s ROK upgrade): flat-top Picatinny receiver rail ahead of the K2 rear sight, clamp-on rails on the handguard, thicker pad
+    'k2a': dict(name='k2a', detail=.62, dF=-.02, dM=.01, rail=True, hgrail=True, pad=.01, lod=1500, soft=3,
+                pt=dict(mz=(0, .075, .67), h2=(0, -.005, .3), eye=(.143, 0, .48), mount=(0, .175, .07), gl=(0, .12, .06), butt=-.31)),
+    # K2C carbine: 310 mm barrel, short handguard, full-length top rail with a tube red-dot, collapsible skeleton stock on a buffer tube
+    'k2c': dict(name='k2c', detail=.62, dF=-.06, dM=-.12, rail=True, dot=True, stock='tele', lod=1500, soft=3,
+                pt=dict(mz=(0, .075, .54), h2=(0, -.005, .29), eye=(.155, 0, .1), mount=(0, .175, .07), gl=(0, .12, .06), butt=-.29)),
+    # M16A2: 20 in barrel, A-frame front sight, carry handle with the A2 rear sight, T charging handle, forward assist, brass deflector,
+    # fixed A2 stock with trapdoor buttplate (lower / grip / STANAG / bolt catch are the same AR pattern as the K2)
+    'm16': dict(name='m16', detail=.62, dF=.05, dM=.05, m16=True, stock='a2', lod=1500, soft=3,
+                pt=dict(mz=(0, .075, .71), h2=(0, -.012, .33), eye=(.157, 0, .55), mount=(0, .21, .07), gl=(0, .17, .05), butt=-.295)),
+}
+
+
+def _export_nt(kit, path, skins=False, anim=False):
+    """skw3.export minus TANGENT (three derives the frame from the UV derivatives) — W1 SKW guns (html / gzip caps)"""
+    import bpy
+    for o in kit.scene.objects: o.select_set(False)
+    bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', use_selection=False, export_apply=True, export_yup=True,
+                              export_tangents=False, export_image_format='AUTO', export_cameras=False, export_lights=False,
+                              export_extras=True, export_animations=False)
+    return path
+
+
+def slim():
+    """W1: smaller glb for the SKW-only guns (no tangent stream; same look in three r187)"""
+    K.export = _export_nt
+
+
+def pic_rail(g, z0, z1, r, ang=0.0, Y=.075, node='body', mat='anodized'):
+    """MIL-STD-1913 rail along Z, base at distance r from the bore (0, Y), facing ang (deg: 0 up, 90 right (-X), -90 left, 180 down)"""
+    a = math.radians(ang); ca, sa = math.cos(a), math.sin(a)
+    loc = [(-.008, 0), (.008, 0), (.008, .0012), (.0106, .0026), (.0106, .0036), (.0094, .0048), (-.0094, .0048), (-.0106, .0036), (-.0106, .0026), (-.008, .0012)]
+    def T(px, py): return (-(px * ca - (py + r) * sa), Y + px * sa + (py + r) * ca)
+    sec = [T(px, py) for px, py in loc]
+    rl = g.loft('pic_rail', [(z0, sec), (z1, sec)], mat, node=node, bevel=0, segs=1)
+    cuts, z = [], z0 + .006
+    while z < z1 - .004:
+        px, py = T(0, .0048)
+        cuts.append(g.box('cut', (px, py, z), (.012, .0022, .00265), mat, rz=-ang))
+        z += .01
+    g.cut_many(rl, cuts)
+    return rl
+
+
+def materials(g, V=None):
     """K2 finishes: black-grey anodised aluminium receivers (worn to bare alloy), parkerised steel, flat black polymer"""
-    g.define('anodized', 'anodized', c=(.021, .022, .025), r=.4, m=0.0, wc=(.56, .56, .58), wr=.3, wm=1.0, wa=.85, g=.6, mb=.08,
+    g.define('anodized', 'anodized', c=(.021, .022, .025), r=.4, m=0.0, wc=(.44, .44, .46), wr=.3, wm=1.0, wa=.5, g=.6, mb=.08,
              kind='brushed', pc=(.07, .071, .075), pr=.42, dust=.32)
-    g.define('parker', 'parker', c=(.04, .042, .039), r=.56, m=0.0, wc=(.42, .42, .43), wr=.3, wm=1.0, wa=.8, g=.65, mb=.12,
+    g.define('parker', 'parker', c=(.04, .042, .039), r=.56, m=0.0, wc=(.38, .38, .39), wr=.3, wm=1.0, wa=.55, g=.65, mb=.12,
              kind='blast', pc=(.085, .085, .08), pr=.5, oil=.5)
     g.define('polymer', 'polymer', c=(.024, .024, .025), r=.62, m=0.0, wc=(.085, .084, .08), wr=.8, wm=0.0, wa=.55, g=.6, mb=.15,
              kind='stipple_fine', fade=.45, pp=.5, sc=.8, dust=.4)
     g.define('grip', 'grip', c=(.026, .026, .027), r=.72, m=0.0, wc=(.07, .07, .068), wr=.55, wm=0.0, wa=.4, kind='stipple', pp=.6, fade=.3)
     g.define('steel', 'steel', c=(.16, .16, .165), r=.38, m=1.0, wc=(.55, .55, .56), wr=.25, wm=1.0, wa=.6, g=.55, kind='brushed', oil=.6)
-    g.define('mag', 'mag', c=(.03, .031, .034), r=.5, m=0.0, wc=(.6, .6, .62), wr=.3, wm=1.0, wa=.9, pc=(.075, .076, .08), pr=.45, kind='blast')
+    g.define('mag', 'mag', c=(.03, .031, .034), r=.5, m=0.0, wc=(.46, .46, .48), wr=.3, wm=1.0, wa=.55, pc=(.075, .076, .08), pr=.45, kind='blast')
     g.define('rubber', 'rubber', c=(.02, .02, .02), r=.86, pol=0, sc=.2)
+    if V and V['m16']:   # M16A2: greyer Colt anodising (A2 "grey" upper / lower), parkerised barrel, glossier A2 furniture
+        g.define('anodized', 'anodized', c=(.034, .035, .038), r=.44, m=0.0, wc=(.46, .46, .48), wr=.3, wm=1.0, wa=.6, g=.65, mb=.1,
+                 kind='brushed', pc=(.085, .086, .09), pr=.46, dust=.4)
+        g.define('polymer', 'polymer', c=(.02, .02, .021), r=.5, m=0.0, wc=(.09, .09, .088), wr=.7, wm=0.0, wa=.6, g=.6, mb=.12,
+                 kind='stipple_fine', fade=.5, pp=.45, sc=1.0, dust=.45)
+    if V and V['dot']:
+        g.define('scope', 'scope', c=(.02, .021, .023), r=.42)
+        g.define('lens', 'lens', c=(.04, .02, .012))
 
 
-def realism(g):
+def realism(g, V=None):
     """K2: handled spots, fouling, markings, review cameras"""
+    V = V or VAR['k2']; F, M = V['dF'], V['dM']
     setup(g, fp=dict(eye=(.085, .19, -.14), at=(-.012, .085, .5), fov=64.7), dust=.45,
               closeups=[dict(eye=(.17, .085, .07), at=(.022, .062, .07), fov=28, w=640, h=480),
                         dict(eye=(.13, .16, .76), at=(0, .095, .56), fov=32, w=640, h=480),
@@ -443,16 +501,17 @@ def realism(g):
     polish((.028, .064, .02), (.028, .064, .02), .016, 1.0)        # selector lever
     polish((-.025, .0505, .0675), (-.025, .0505, .0675), .011, .9) # mag release
     polish((.025, .066, .0635), (.025, .066, .0635), .009, .9)     # bolt-catch release pad
-    polish((0, .045, .215), (0, .045, .34), .032, .7)              # handguard underside (support hand)
+    polish((0, .045, .215), (0, .045, .34 + F), .032, .7)              # handguard underside (support hand)
     polish((0, -.004, .11), (0, -.004, .11), .03, .55)             # magwell mouth (mag changes)
     polish((0, .015, .036), (0, .015, .036), .01, .8)              # trigger face
     polish((0, .1, -.12), (0, .1, -.25), .025, .45)                # cheek weld on the stock comb
     polish((0, -.07, .12), (0, -.1, .14), .02, .5)                 # magazine floor / lower body (handling)
-    carbon((0, .075, .6), (0, .075, .664), .03, 1.0)               # flash hider (soot blown out of the slots)
-    carbon((0, .103, .535), (0, .103, .545), .013, .7)             # gas regulator
+    carbon((0, .075, .6 + M), (0, .075, .664 + M), .03, 1.0)               # flash hider (soot blown out of the slots)
+    carbon((0, .103, .535 + F), (0, .103, .545 + F), .013, .7)             # gas regulator
     carbon((-.016, .0935, .045), (-.016, .0935, .075), .014, .8)   # ejection port + bolt face (inside the port)
     carbon((-.0232, .0931, .068), (-.0232, .0931, .08), .01, .45)  # dust cover front edge (brass / gas flash)
     W, RED = (.62, .62, .58), (.45, .05, .03)
+    if V['name'] != 'k2': return realism_var(g, V, W, RED)
     for (txt, a, c) in (('안', 15, W), ('단', -10, W), ('점', -35, W), ('연', -60, RED)):   # selector: safe / semi / 3-burst / auto
         r = math.radians(a)
         decal(txt, (.0237, .061 + .026 * math.sin(r), .008 + .026 * math.cos(r)), (1, 0, 0), (0, 1, 0), .0038, 'fill', c, mats=['anodized'], font='ko')
@@ -463,58 +522,191 @@ def realism(g):
     decal('K2', (.0215, .082, -.2), (1, 0, 0), (0, 1, 0), .006, 'raised', (.04, .04, .04), mats=['polymer'], font='sans', band=.008)
 
 
-def build():
-    g = K.Kit('k2', detail=1.0)
-    materials(g)
+def realism_var(g, V, W, RED):
+    """W1: markings of the variants (K2A / K2C: K2 Hangul selector + their model stamp · M16A2: Colt roll marks, SAFE SEMI BURST)"""
+    n = V['name']
+    if n == 'm16':
+        for (txt, a) in (('SAFE', 15), ('SEMI', -30), ('BURST', -75)):
+            r = math.radians(a)
+            decal(txt, (.0237, .061 + .03 * math.sin(r), .008 + .03 * math.cos(r)), (1, 0, 0), (0, 1, 0), .0026, 'fill', W, mats=['anodized'], font='sans', band=.004)
+        decal('COLT\nM16A2\nCAL 5.56MM', (.0172, .0195, .109), (1, 0, 0), (0, 1, 0), .0028, 'engrave', mats=['anodized'], font='sans', band=.011)
+        decal('9014283', (.0217, .0485, .14), (1, 0, 0), (0, 1, 0), .0022, 'engrave', mats=['anodized'], font='mono')
+        decal('5.56MM  30RD', (.0116, -.0325, .118), (1, 0, 0), (0, -.297, -.955), .0034, 'engrave', mats=['mag'], font='sans', band=.003)
+        polish((0, .112, -.05), (0, .112, -.05), .012, 1.0)       # T charging handle
+        polish((-.03, .098, -.03), (-.03, .098, -.03), .01, 1.0)   # forward assist knob
+        polish((0, .176, .02), (0, .176, .09), .016, .7)           # carry handle top (carried by it)
+        return
+    for (txt, a, c) in (('안', 15, W), ('단', -10, W), ('점', -35, W), ('연', -60, RED)):
+        r = math.radians(a)
+        decal(txt, (.0237, .061 + .026 * math.sin(r), .008 + .026 * math.cos(r)), (1, 0, 0), (0, 1, 0), .0038, 'fill', c, mats=['anodized'], font='ko')
+    m = 'K2A' if n == 'k2a' else 'K2C'
+    decal(m + ' 소총   5.56mm\n제조번호 ' + ('14-' if n == 'k2a' else '09-') + '102877', (.0172, .0195, .109), (1, 0, 0), (0, 1, 0), .0029, 'fill', (.3, .3, .29), mats=['anodized'], font='ko', band=.006)
+    decal('대한민국', (.0217, .0955, .094 if not V['rail'] else .02), (1, 0, 0), (0, 1, 0), .0026, 'engrave', mats=['anodized'], font='ko')
+    decal('5.56MM  30RD', (.0116, -.0325, .118), (1, 0, 0), (0, -.297, -.955), .0034, 'engrave', mats=['mag'], font='sans', band=.003)
+    if V['stock'] == 'k2': decal(m, (.0215, .082, -.2), (1, 0, 0), (0, 1, 0), .006, 'raised', (.04, .04, .04), mats=['polymer'], font='sans', band=.008)
+    polish((0, .12, .03), (0, .12, .16), .012, .5)                 # rail edges (optics on / off)
+
+
+def stock_k2(g, P=0.0):
+    """K2 folding stock (solid polymer, folds right) — stock · P = extra recoil-pad thickness (K2A)"""
+    HP = (-.0245, .075, -.048)            # hinge axis (vertical) on the right side
+    g.pivot('stock', HP)
+    for (y0, y1, node) in ((.051, .066, 'body'), (.068, .086, 'stock'), (.088, .101, 'body')):
+        g.cyl('hinge_knuckle', (HP[0], y0, HP[2]), (HP[0], y1, HP[2]), .0056, 'parker', segs=18, node=node, bevel=.0005)
+    g.cyl('hinge_pin', (HP[0], .1005, HP[2]), (HP[0], .1035, HP[2]), .0032, 'steel', segs=14)
+    g.box('hinge_plate', (-.0213, .076, -.0465), (.0012, .022, .0055), 'parker', bevel=.0004)
+    stock_prof = fillet([(-.0475, .1045), (-.27, .1088), (-.2895, .1118), (-.2895, -.0118), (-.24, -.0002), (-.18, .0158), (-.12, .0302), (-.07, .0382), (-.0475, .0418)],
+                        [.003, .02, .008, .008, .03, .03, .03, .02, .003], 3)
+    def st_taper(z, y): return 1.0 + min(1, max(0, (-z - .05) / .24)) * .12
+    stk = g.prism('stock', stock_prof, .019, 'polymer', node='stock', bevel=.0018, segs=2, taper=st_taper)
+    pocket = fillet([(-.088, .0965), (-.252, .0995), (-.252, .0125), (-.2, .0228), (-.13, .0362), (-.088, .0418)], [.006, .006, .006, .02, .02, .006], 3)
+    g.cut(stk, g.prism('cut', pocket, 0, 'polymer', xs=(.0183, .05)))
+    g.cut(stk, g.prism('cut', pocket, 0, 'polymer', xs=(-.05, -.0183)))
+    pad = g.prism('buttpad', fillet([(-.2885, .1135), (-.3028 - P, .1135), (-.3028 - P, -.0135), (-.2885, -.0135)], [0, .006, .006, 0]), .0218, 'rubber',
+                  node='stock', bevel=.0012, segs=2)
+    for i in range(5):
+        yy = .012 + i * .02
+        g.cut(pad, g.box('cut', (0, yy, -.3032 - P), (.03, .0008, .0014), 'rubber'))
+    g.screw('pad_screw', (0, .095, -.3029 - P), (0, 0, -1), .0024, 'steel', node='stock')
+    g.screw('pad_screw2', (0, .006, -.3029 - P), (0, 0, -1), .0024, 'steel', node='stock')
+    g.ring('swivel_r', (0, -.0045, -.255), 'x', .0072, .0013, 'parker', node='stock')
+    g.box('swivel_r_base', (0, .0045, -.255), (.004, .003, .006), 'parker', node='stock', bevel=.0004)
+    g.box('stock_latch', (.0205, .08, -.062), (.0022, .008, .006), 'parker', node='stock', bevel=.0005)
+    g.box('rx_buffer_plate', (0, .0755, -.0468), (.0236, .03, .0012), 'parker', bevel=.0004)
+
+
+def stock_tele(g):
+    """K2C: hinge + buffer tube + collapsible skeleton stock (as the K2C1's), folds right — stock"""
+    HP = (-.0245, .075, -.058)
+    g.pivot('stock', HP)
+    g.prism('hinge_block', fillet([(-.0525, .052), (-.0465, .052), (-.0465, .1), (-.0525, .1)], 0), .0235, 'parker', bevel=.0006)
+    for (y0, y1, node) in ((.051, .066, 'body'), (.068, .086, 'stock'), (.088, .101, 'body')):
+        g.cyl('hinge_knuckle', (HP[0], y0, HP[2]), (HP[0], y1, HP[2]), .0056, 'parker', segs=18, node=node, bevel=.0005)
+    g.cyl('hinge_pin', (HP[0], .1005, HP[2]), (HP[0], .1035, HP[2]), .0032, 'steel', segs=14)
+    g.prism('hinge_rear', fillet([(-.067, .053), (-.053, .053), (-.053, .1), (-.067, .1)], .003), .0235, 'parker', node='stock', bevel=.0007)
+    g.lathe('castle_nut', [(-.075, .0162), (-.0745, .0178), (-.0665, .0178), (-.066, .0162)], 'parker', segs=24, c=(0, .07), node='stock', bevel=.0004)
+    for i in range(6):
+        a = i * PI / 3
+        g.box('castle_notch', (math.cos(a) * .0178, .07 + math.sin(a) * .0178, -.0705), (.0012, .0012, .003), 'blackened', node='stock', bevel=0)
+    g.lathe('buffer_tube', [(-.067, .0145), (-.162, .0145), (-.165, .0132), (-.165, 0)], 'anodized', segs=28, c=(0, .07), node='stock', bevel=.0005)
+    for z in [-.1 - .011 * i for i in range(6)]:                                                   # position holes along the tube bottom
+        g.box('tube_hole', (0, .0556, z), (.0022, .0008, .0022), 'blackened', node='stock', bevel=0)
+    outer = fillet([(-.145, .093), (-.272, .0955), (-.272, -.0275), (-.255, -.0305), (-.15, .0215), (-.145, .03)], [.004, .006, .004, .01, .006, .004], 3)
+    stk = g.prism('stockbody', outer, .0175, 'polymer', node='stock', bevel=.0014, segs=2, taper=lambda z, y: 1.0 + min(1, max(0, (-z - .15) / .12)) * .08)
+    g.cut(stk, g.prism('cut', fillet([(-.207, .0665), (-.254, .0665), (-.254, -.0055), (-.207, .0142)], .006, 3), 0, 'polymer', xs=(-.05, .05)))
+    g.cut(stk, g.prism('cut', fillet([(-.166, .051), (-.197, .051), (-.197, .0065), (-.166, .0215)], .005, 3), 0, 'polymer', xs=(-.05, .05)))
+    g.cut(stk, g.cyl('cut', (0, .07, -.14), (0, .07, -.2), .0149, 'polymer', segs=24))
+    g.cut_many(stk, [g.box('cut', (s * .0182, .0815, -.21), (.0012, .006, .044), 'polymer') for s in (1, -1)])
+    g.box('adj_lever', (0, .0505, -.172), (.0045, .0052, .016), 'parker', node='stock', bevel=.0005)
+    g.ring('sling_r', (-.0186, .0, -.262), 'x', .0065, .0013, 'parker', node='stock')
+    pad = g.prism('buttpad', fillet([(-.2715, .0905), (-.29, .0905), (-.29, -.0415), (-.2715, -.0415)], [0, .006, .006, 0]), .0205, 'rubber',
+                  node='stock', bevel=.0012, segs=1)
+    g.cut_many(pad, [g.box('cut', (0, -.025 + i * .02, -.2903), (.03, .0008, .0014), 'rubber') for i in range(6)])
+
+
+def stock_a2(g):
+    """M16A2 fixed stock (body): solid A2 butt, receiver-extension cap, checkered buttplate with the trapdoor, rear swivel"""
+    prof = fillet([(-.046, .1035), (-.27, .1085), (-.283, .1105), (-.283, -.0145), (-.235, -.0035), (-.16, .0225), (-.1, .0395), (-.06, .0475), (-.046, .052)],
+                  [.002, .02, .006, .006, .03, .03, .03, .015, .002], 3)
+    g.prism('stock', prof, .0205, 'polymer', bevel=.0018, segs=2, taper=lambda z, y: 1.0 + min(1, max(0, (-z - .06) / .2)) * .1)
+    g.box('stock_seam', (0, .046, -.17), (.0232, .0004, .11), 'blackened', bevel=0)              # moulding parting line (both halves)
+    g.screw('stock_screw', (0, .095, -.2875), (0, 0, -1), .003, 'steel')
+    bp = g.prism('buttplate', fillet([(-.283, .1125), (-.296, .1125), (-.296, -.0165), (-.283, -.0165)], [0, .007, .007, 0]), .0232, 'polymer',
+                 bevel=.0012, segs=2)
+    cuts = [g.box('cut', (0, .01 + i * .0045, -.2965), (.025, .0007, .0012), 'polymer', rx=0) for i in range(0, 20, 2)]
+    g.cut_many(bp, cuts)                                                                            # A2 checkering (horizontal grooves)
+    g.prism('trapdoor', fillet([(-.2958, .062), (-.2972, .062), (-.2972, .028), (-.2958, .028)], 0), .011, 'polymer', bevel=.0003)
+    g.cyl('trapdoor_hinge', (-.0105, .066, -.296), (.0105, .066, -.296), .0018, 'steel', segs=10)
+    g.ring('swivel_r', (0, -.019, -.255), 'x', .0072, .0013, 'parker')
+    g.box('swivel_r_base', (0, -.009, -.255), (.004, .004, .006), 'parker', bevel=.0004)
+
+
+def bolt_k2_handle(g):
+    """K2 charging handle: fixed to the carrier (reciprocates, AK-style) — nested under bolt, no own motion"""
+    g.pivot('charging_handle', (-.0262, .1003, .12))
+    g.nest('charging_handle', 'bolt')
+    g.box('ch_stem', (-.0262, .1003, .12), (.0058, .0022, .0036), 'steel', node='charging_handle', bevel=.0004)
+    g.cyl('ch_knob', (-.0305, .1003, .12), (-.0447, .1003, .12), .0054, 'grip', segs=24, node='charging_handle', bevel=.0008, bsegs=3)
+    for i in range(6):                                                                     # grip grooves around the knob
+        a = i * PI / 3
+        g.box('ch_knob_groove', (-.0385, .1003 + .0055 * math.sin(a), .12 + .0055 * math.cos(a)), (.0048, .0004, .0004), 'grip', node='charging_handle', bevel=0)
+
+
+def build(V=None):
+    V = dict(VAR['k2'], **(V or {}))
+    F, M, m16 = V['dF'], V['dM'], V['m16']
+    g = K.Kit(V['name'], detail=V['detail'])
+    if V['name'] != 'k2': slim(); g.small_bevel = .00095      # W1: sub-mm bevels single-chamfer (SKW html / gzip caps)
+    materials(g, V)
     Y = .075            # bore axis height
 
     # ======================================================================= barrel group (parkerized)
-    g.lathe('barrel', [(.17, .0118), (.386, .0118), (.388, .0104), (.47, .0101), (.53, .0097), (.6, .0090), (.607, .0084), (.616, .0084), (.616, 0)],
+    g.lathe('barrel', [(.17, .0118), (.386 + F, .0118), (.388 + F, .0104), (.47 + F, .0101 + .0008 * m16), (.53 + F, .0097 + .0008 * m16), (.6 + M, .0090), (.607 + M, .0084), (.616 + M, .0084), (.616 + M, 0)],
             'parker', segs=24, c=(0, Y))
     # K2 muzzle device: hollow cylinder with compensator slots on the upper half, closed bottom
-    fh = g.lathe('flash_hider', [(.607, .0096), (.6085, .0115), (.6575, .0115), (.66, .0104), (.66, .0056), (.6585, .0050), (.622, .0050), (.622, 0)],
+    fh = g.lathe('flash_hider', [(z + M, r) for z, r in [(.607, .0096), (.6085, .0115), (.6575, .0115), (.66, .0104), (.66, .0056), (.6585, .0050), (.622, .0050), (.622, 0)]],
                  'parker', segs=24, c=(0, Y), bevel=.0004)
     for th in (90, 45, 135, 8, 172):
         a = math.radians(th)
-        c = g.box('cut', (math.cos(a) * .0112, Y + math.sin(a) * .0112, .6355), (.0013, .004, .0145), 'parker', rz=th - 90)
+        c = g.box('cut', (math.cos(a) * .0112, Y + math.sin(a) * .0112, .6355 + M), (.0013, .004, .0145), 'parker', rz=th - 90)
         g.cut(fh, c)
     # front sight / gas block: barrel collar, tower, protective ears, post, bayonet lug, sling swivel
-    g.lathe('fs_collar', [(.474, .0128), (.4745, .0138), (.5255, .0138), (.526, .0128)], 'parker', segs=28, c=(0, Y), cap=True)
-    g.prism('fs_tower', fillet([(.476, .074), (.524, .074), (.524, .1), (.517, .1105), (.483, .1105), (.476, .1)], [0, 0, .003, .002, .002, .003]),
-            .0122, 'parker', bevel=.0007)
-    g.lathe('gas_housing', [(.468, .0072), (.47, .0086), (.53, .0086), (.532, .0072)], 'parker', segs=24, c=(0, .103))
-    for s in (1, -1):
-        ear = fillet([(.486, .104), (.514, .104), (.5115, .1465), (.506, .1475), (.494, .1475), (.4885, .1465)], [0, 0, .0015, .001, .001, .0015])
-        g.prism('fs_ear', ear, .0013, 'parker', x=s * .0108, bevel=.0004)
-    g.box('fs_post', (0, .1238, .5), (.00105, .0192, .00105), 'parker', bevel=.0002)
-    g.cyl('fs_post_base', (0, .108, .5), (0, .113, .5), .0028, 'parker', segs=12)
-    g.box('bayonet_lug', (0, .0575, .507), (.0045, .0055, .0175), 'parker', bevel=.0005)
-    g.ring('swivel_f', (0, .047, .489), 'x', .0075, .0012, 'parker')
-    g.cyl('swivel_f_pin', (-.005, .0545, .489), (.005, .0545, .489), .0018, 'parker', segs=10)
-    # gas cylinder above the barrel + front regulator
-    g.lathe('gas_cyl', [(.37, .0058), (.372, .0064), (.47, .0064), (.472, .006)], 'parker', segs=20, c=(0, .103))
-    g.lathe('gas_reg', [(.531, .0058), (.533, .006), (.541, .006), (.543, .0045), (.543, 0)], 'parker', segs=20, c=(0, .103))
-    g.box('gas_reg_lever', (.0, .108, .538), (.0012, .0045, .0025), 'parker', bevel=.0002)
-    g.cyl('fs_crosspin', (-.0125, .088, .51), (.0125, .088, .51), .0016, 'steel', segs=10)
-    g.cyl('fs_crosspin2', (-.0125, .088, .49), (.0125, .088, .49), .0016, 'steel', segs=10)
+    Z = .5 + F                                          # front sight centre
+    g.lathe('fs_collar', [(z + F, r) for z, r in [(.474, .0128), (.4745, .0138), (.5255, .0138), (.526, .0128)]], 'parker', segs=28, c=(0, Y), cap=True)
+    if m16:   # M16A2 front sight base: A-frame (triangle from the side), protective wings with the square post between them
+        tri = g.prism('fs_tower', fillet([(Z - .026, .074), (Z + .024, .074), (Z + .024, .094), (Z + .0045, .1505), (Z - .0045, .1505), (Z - .026, .1)],
+                                         [0, 0, .004, .002, .002, .005]), .0122, 'parker', bevel=.0008,
+                      taper=lambda z, y: 1.0 - .42 * min(1, max(0, (y - .092) / .058)))
+        g.cut(tri, g.box('cut', (0, .148, Z), (.0046, .012, .02), 'parker'))                    # slot between the wings
+        g.cut(tri, g.prism('cut', fillet([(Z - .012, .106), (Z + .009, .106), (Z + .002, .127), (Z - .006, .127)], .002), 0, 'parker', xs=(-.02, .02)))   # lightening window
+        g.box('fs_post', (0, .1505, Z), (.0011, .0068, .0011), 'parker', bevel=.0002)
+        g.cyl('fs_detent', (0, .137, Z - .0015), (0, .144, Z - .0015), .0024, 'steel', segs=12)
+        g.cyl('gas_tube', (0, .0975, .3 + F), (0, .0975, Z - .024), .0024, 'steel', segs=10)
+    else:
+        g.prism('fs_tower', fillet([(.476 + F, .074), (.524 + F, .074), (.524 + F, .1), (.517 + F, .1105), (.483 + F, .1105), (.476 + F, .1)], [0, 0, .003, .002, .002, .003]),
+                .0122, 'parker', bevel=.0007)
+        g.lathe('gas_housing', [(z + F, r) for z, r in [(.468, .0072), (.47, .0086), (.53, .0086), (.532, .0072)]], 'parker', segs=24, c=(0, .103))
+        for s in (1, -1):
+            ear = fillet([(.486 + F, .104), (.514 + F, .104), (.5115 + F, .1465), (.506 + F, .1475), (.494 + F, .1475), (.4885 + F, .1465)], [0, 0, .0015, .001, .001, .0015])
+            g.prism('fs_ear', ear, .0013, 'parker', x=s * .0108, bevel=.0004)
+        g.box('fs_post', (0, .1238, Z), (.00105, .0192, .00105), 'parker', bevel=.0002)
+        g.cyl('fs_post_base', (0, .108, Z), (0, .113, Z), .0028, 'parker', segs=12)
+        # gas cylinder above the barrel + front regulator
+        g.lathe('gas_cyl', [(z + F, r) for z, r in [(.37, .0058), (.372, .0064), (.47, .0064), (.472, .006)]], 'parker', segs=20, c=(0, .103))
+        g.lathe('gas_reg', [(z + F, r) for z, r in [(.531, .0058), (.533, .006), (.541, .006), (.543, .0045), (.543, 0)]], 'parker', segs=20, c=(0, .103))
+        g.box('gas_reg_lever', (.0, .108, .538 + F), (.0012, .0045, .0025), 'parker', bevel=.0002)
+    g.box('bayonet_lug', (0, .0575, .507 + F), (.0045, .0055, .0175), 'parker', bevel=.0005)
+    g.ring('swivel_f', (0, .047, .489 + F), 'x', .0075, .0012, 'parker')
+    g.cyl('swivel_f_pin', (-.005, .0545, .489 + F), (.005, .0545, .489 + F), .0018, 'parker', segs=10)
+    g.cyl('fs_crosspin', (-.0125, .088, .51 + F), (.0125, .088, .51 + F), .0016, 'steel', segs=10)
+    g.cyl('fs_crosspin2', (-.0125, .088, .49 + F), (.0125, .088, .49 + F), .0016, 'steel', segs=10)
 
     # ======================================================================= handguard (ribbed round polymer) + rings
     RIB = 18
+    HS = (.188 + F) / .188
+    def hz(z): return .184 + (z - .184) * HS
     def ribs(th, z):
-        if .199 <= z <= .348:
+        if hz(.199) <= z <= hz(.348):
             f = math.cos(RIB * th)
             return 1 + .042 * max(-1, min(1, f * 2.4))
         return 1.0
     cv = []
-    hg = g.lathe('handguard', [(.184, .0215), (.187, .0284), (.192, .0291), (.199, .0288), (.205, .0288), (.342, .0288), (.348, .0288),
-                          (.356, .0291), (.366, .0286), (.372, .0225)], 'polymer', segs=RIB * 4, c=(0, Y), rmod=ribs, bevel=0, a0=PI / RIB / 4)
+    hg = g.lathe('handguard', [(hz(z), r) for z, r in [(.184, .0215), (.187, .0284), (.192, .0291), (.199, .0288), (.205, .0288), (.342, .0288), (.348, .0288),
+                          (.356, .0291), (.366, .0286), (.372, .0225)]], 'polymer', segs=RIB * 4, c=(0, Y), rmod=ribs, bevel=0, a0=PI / RIB / 4)
     for th in (52, 128):                                  # vent pockets in two rows on the upper sides
-        for z in (.226, .252, .278, .304, .330):
+        for z in [hz(z) for z in (.226, .252, .278, .304, .330)]:
             a = math.radians(th)
             cv.append(g.box('cut', (math.cos(a) * .0292, Y + math.sin(a) * .0292, z), (.0017, .0042, .0072), 'polymer', rz=th - 90, bevel=0))
     g.cut_many(hg, cv)
     g.lathe('slip_ring', [(.174, .0262), (.1755, .0312), (.1865, .0312), (.188, .0262)], 'anodized', segs=32, c=(0, Y), bevel=.0006)
-    g.lathe('hg_cap', [(.37, .0235), (.3715, .0286), (.378, .0286), (.386, .0205), (.386, .0)], 'parker', segs=28, c=(0, Y), bevel=.0005)
+    g.lathe('hg_cap', [(z + F, r) for z, r in [(.37, .0235), (.3715, .0286), (.378, .0286), (.386, .0205), (.386, .0)]], 'parker', segs=28, c=(0, Y), bevel=.0005)
+    if m16:   # delta ring: tapered weld ring + spring cover in front of the receiver
+        g.lathe('delta_ring', [(.17, .0225), (.171, .0302), (.18, .0322), (.186, .0322), (.187, .029)], 'anodized', segs=32, c=(0, Y), bevel=.0006)
+    if V['hgrail']:   # clamp-on rail sections on the ribbed handguard (top, both sides) + clamp bands
+        for ang, z0, z1 in ((0, hz(.21), hz(.34)), (90, hz(.25), hz(.33)), (-90, hz(.25), hz(.33))):
+            pic_rail(g, z0, z1, .0286, ang)
+        for z in (hz(.215), hz(.335)):
+            g.lathe('rail_clamp', [(z - .003, .0291), (z - .0025, .0302), (z + .0025, .0302), (z + .003, .0291)], 'parker', segs=32, c=(0, Y), bevel=.0003)
 
     # ======================================================================= upper receiver (anodized aluminium)
     side = fillet([(-.046, .074), (.176, .074), (.176, .1115), (.169, .1157), (-.031, .1157), (-.046, .1075)], [0, 0, .003, .004, .006, .002])
@@ -522,7 +714,8 @@ def build():
     sect = rrect(.0215, .068, .12, rt=.0095, rb=.0006, n=5)
     g.intersect(up, g.loft('upper_x', [(-.06, sect), (.19, sect)], 'anodized'))
     g.cut(up, g.box('cut', (-.0185, .0935, .053), (.0085, .0082, .0235), 'anodized'))      # ejection port (right), 8.5 mm deep pocket
-    g.cut(up, g.box('cut', (-.0225, .1003, .131), (.0032, .0026, .041), 'anodized'))       # charging-handle slot (right)
+    if not m16: g.cut(up, g.box('cut', (-.0225, .1003, .131), (.0032, .0026, .041), 'anodized'))       # charging-handle slot (right)
+    else: g.cut(up, g.box('cut', (0, .1125, -.03), (.0052, .0042, .022), 'anodized'))                  # M16: T-handle channel in the receiver top
     g.cyl('port_hinge', (-.0226, .0838, .0262), (-.0226, .0838, .0808), .0010, 'steel', segs=10)                # dust-cover hinge rod (spring inside)
     for z in (.0258, .0812):
         g.box('port_hinge_lug', (-.0222, .0836, z), (.0012, .0018, .0012), 'anodized', bevel=.0003)
@@ -534,18 +727,58 @@ def build():
     g.box('dust_cover_detent', (-.0221, .1003, .0712), (.0006, .0012, .0015), 'steel', node='dust_cover', bevel=.0002)
     for z in (.0285, .0395, .0505, .0615, .0725):                                                                               # rolled hinge knuckles
         g.cyl('dust_cover_knuckle', (-.0226, .0838, z - .0045), (-.0226, .0838, z + .0045), .0016, 'anodized', segs=12, node='dust_cover', bevel=.0002)
-    # scope mount base on the receiver top (the T-scope clamps here; its plate bottom is at y .119)
-    g.prism('scope_base', fillet([(.03, .1150), (.122, .1150), (.122, .1172), (.118, .1192), (.034, .1192), (.03, .1172)], .001), .0095, 'anodized', bevel=.0004)
-    for z in (.045, .107):
-        g.screw('scope_base_screw', (0, .1192, z), (0, 1, 0), .0022, 'steel', h=.0004)
-    # rear sight: base, protective ears, peep aperture on a stem, windage drum
-    g.prism('rs_base', fillet([(-.036, .1135), (.024, .1135), (.019, .1225), (-.031, .1225)], .002), .0125, 'anodized', bevel=.0006)
-    for s in (1, -1):
-        g.prism('rs_ear', fillet([(-.027, .12), (.013, .12), (.007, .1515), (-.019, .1515)], [0, 0, .004, .003]), .0013, 'anodized', x=s * .0106, bevel=.0004)
-    g.lathe('rs_aperture', [(-.0011, .0013), (-.0011, .0049), (.0011, .0049), (.0011, .0013)], 'parker', segs=20, c=(0, .143), closed=True, bevel=.0002)
-    g.box('rs_stem', (0, .1312, 0), (.0034, .0076, .0011), 'parker', bevel=.0002)
-    g.cyl('rs_drum', (-.0092, .1265, -.0145), (.0092, .1265, -.0145), .0058, 'grip', segs=24, bevel=.0004)
-    g.cyl('rs_drum_hub', (-.0099, .1265, -.0145), (.0099, .1265, -.0145), .0025, 'parker', segs=12)
+    if V['rail']:   # flat-top Picatinny section on the receiver top (K2A ahead of the rear sight · K2C full length with the red dot)
+        pic_rail(g, .03 if not V['dot'] else -.042, .17, .1157 - Y, 0)
+        for z in ((.05, .14) if not V['dot'] else (-.02, .06, .14)):
+            g.screw('rail_screw', (.0108, .1185, z), (1, 0, 0), .0019, 'steel', h=.0004)
+    elif not m16:
+        # scope mount base on the receiver top (the T-scope clamps here; its plate bottom is at y .119)
+        g.prism('scope_base', fillet([(.03, .1150), (.122, .1150), (.122, .1172), (.118, .1192), (.034, .1192), (.03, .1172)], .001), .0095, 'anodized', bevel=.0004)
+        for z in (.045, .107):
+            g.screw('scope_base_screw', (0, .1192, z), (0, 1, 0), .0022, 'steel', h=.0004)
+    if V['dot']:     # K2C: tube red-dot (30 mm class) on a cantilever mount — eye line y .155, rear lens z .0, front .1
+        E = .155
+        g.prism('dot_mount', fillet([(.008, .1205), (.088, .1205), (.084, .1335), (.012, .1335)], .002), .0105, 'anodized', bevel=.0005)
+        for z in (.02, .07):
+            g.cyl('dot_clamp_bolt', (-.0125, .126, z), (.0125, .126, z), .0028, 'steel', segs=12)
+        g.lathe('dot_tube', [(z, r) for z, r in [(.0, .0158), (.002, .0172), (.018, .0172), (.022, .0152), (.078, .0152), (.082, .0172), (.098, .0172), (.1, .0158), (.1, .0135), (.0, .0135)]],
+                'scope', segs=32, c=(0, E), closed=True, bevel=.0005)
+        g.cyl('dot_turret', (0, E + .012, .05), (0, E + .0225, .05), .0078, 'scope', segs=20, bevel=.0005)
+        g.cyl('dot_turret_w', (-.012, E, .05), (-.0225, E, .05), .0078, 'scope', segs=20, bevel=.0005)
+        g.cyl('dot_lens_r', (0, E, .0015), (0, E, .0025), .0135, 'lens', segs=28, bevel=0)
+        g.cyl('dot_lens_f', (0, E, .0975), (0, E, .0985), .0135, 'lens', segs=28, bevel=0)
+    elif not m16:
+        # rear sight: base, protective ears, peep aperture on a stem, windage drum
+        g.prism('rs_base', fillet([(-.036, .1135), (.024, .1135), (.019, .1225), (-.031, .1225)], .002), .0125, 'anodized', bevel=.0006)
+        for s in (1, -1):
+            g.prism('rs_ear', fillet([(-.027, .12), (.013, .12), (.007, .1515), (-.019, .1515)], [0, 0, .004, .003]), .0013, 'anodized', x=s * .0106, bevel=.0004)
+        g.lathe('rs_aperture', [(-.0011, .0013), (-.0011, .0049), (.0011, .0049), (.0011, .0013)], 'parker', segs=20, c=(0, .143), closed=True, bevel=.0002)
+        g.box('rs_stem', (0, .1312, 0), (.0034, .0076, .0011), 'parker', bevel=.0002)
+        g.cyl('rs_drum', (-.0092, .1265, -.0145), (.0092, .1265, -.0145), .0058, 'grip', segs=24, bevel=.0004)
+        g.cyl('rs_drum_hub', (-.0099, .1265, -.0145), (.0099, .1265, -.0145), .0025, 'parker', segs=12)
+    if m16:          # carry handle (forged with the upper) + A2 rear sight: dual aperture, windage knob (right), elevation wheel
+        ch = g.prism('carry_handle', fillet([(-.04, .1150), (.112, .1150), (.112, .121), (.096, .1765), (-.006, .1765), (-.022, .1705), (-.04, .1705)],
+                                            [0, 0, .004, .004, .003, .003, .002]), .0098, 'anodized', bevel=.0008)
+        g.cut(ch, g.prism('cut', fillet([(.012, .1245), (.088, .1245), (.084, .1665), (.016, .1665)], .005), 0, 'anodized', xs=(-.02, .02)))   # hand hole
+        g.cut(ch, g.box('cut', (0, .1765, .05), (.0018, .0012, .042), 'anodized'))                        # mount groove on top
+        g.cut(ch, g.box('cut', (0, .163, -.021), (.0058, .0105, .0135), 'anodized'))                      # rear-sight slot open on top: the two protective ears
+        g.lathe('rs_aperture', [(-.0011, .0012), (-.0011, .0052), (.0011, .0052), (.0011, .0012)], 'parker', segs=20, c=(0, .157), closed=True, bevel=.0002)
+        g.box('rs_leaf', (0, .1505, -.022), (.0055, .0018, .0011), 'parker', bevel=.0002)
+        g.cyl('rs_windage', (-.0098, .158, -.022), (-.0168, .158, -.022), .0064, 'grip', segs=20, bevel=.0004)
+        g.cyl('rs_windage_hub', (-.0168, .158, -.022), (-.0176, .158, -.022), .0026, 'parker', segs=12)
+        g.cyl('rs_elev', (0, .1215, -.024), (0, .1345, -.024), .0118, 'grip', segs=28, bevel=.0005)
+        for i in range(14):                                                                                # knurled elevation wheel
+            a = i * 2 * PI / 14
+            g.box('rs_elev_k', (math.cos(a) * .0118, .128, -.024 + math.sin(a) * .0118), (.0007, .0058, .0007), 'grip', bevel=0)
+        g.screw('ch_screw', (0, .1765, .095), (0, 1, 0), .0034, 'steel', h=.0008)
+        # forward assist (right, behind the port) — fwd_assist: plunger tap +Z
+        g.cyl('fa_housing', (-.0195, .0955, .004), (-.027, .0975, -.026), .0072, 'anodized', segs=24, bevel=.0006)
+        g.pivot('fwd_assist', (-.027, .0975, -.026))
+        g.cyl('fa_knob', (-.027, .0975, -.026), (-.0295, .0982, -.036), .0068, 'parker', segs=24, node='fwd_assist', bevel=.0006)
+        g.cut_many(g.objs[-1][0], [g.box('cut', (-.0292 + .0069 * math.cos(i * PI / 5), .0982 + .0069 * math.sin(i * PI / 5), -.034), (.0006, .0006, .004), 'parker')
+                                   for i in range(10)])
+        # brass deflector bump behind the ejection port
+        g.prism('deflector', fillet([(.011, .0855), (.0275, .0855), (.0275, .108), (.011, .1035)], [.002, .003, .004, .002]), 0, 'anodized', xs=(-.0272, -.0205), bevel=.0006)
 
     # ======================================================================= lower receiver + magwell + guard
     low = fillet([(-.046, .0748), (.176, .0748), (.176, .059), (.165, .051), (.157, .036), (.06, .036), (.03, .0345), (-.022, .0345), (-.037, .045), (-.046, .059)],
@@ -635,61 +868,37 @@ def build():
 
     # ======================================================================= charging handle + visible bolt carrier — bolt
     g.pivot('bolt', (-.0215, .1003, .12))
-    # charging handle: fixed to the carrier on the real K2 (reciprocates, AK-style) — charging_handle is nested under bolt, no own motion
-    g.pivot('charging_handle', (-.0262, .1003, .12))
-    g.nest('charging_handle', 'bolt')
-    g.box('ch_stem', (-.0262, .1003, .12), (.0058, .0022, .0036), 'steel', node='charging_handle', bevel=.0004)
-    g.cyl('ch_knob', (-.0305, .1003, .12), (-.0447, .1003, .12), .0054, 'grip', segs=24, node='charging_handle', bevel=.0008, bsegs=3)
-    for i in range(6):                                                                     # grip grooves around the knob
-        a = i * PI / 3
-        g.box('ch_knob_groove', (-.0385, .1003 + .0055 * math.sin(a), .12 + .0055 * math.cos(a)), (.0048, .0004, .0004), 'grip', node='charging_handle', bevel=0)
+    if m16:   # AR-15 T charging handle (rear top, non-reciprocating) + latch — charging_handle: own node, pulled -Z
+        g.pivot('charging_handle', (0, .1125, -.046))
+        g.box('ch_bar', (0, .1118, -.026), (.0042, .0026, .022), 'parker', node='charging_handle', bevel=.0004)
+        g.box('ch_t', (0, .1125, -.0505), (.0168, .0032, .0032), 'anodized', node='charging_handle', bevel=.0008)
+        g.box('ch_latch', (.0118, .1135, -.047), (.0045, .0022, .0045), 'parker', node='charging_handle', bevel=.0005)
+    else:
+        bolt_k2_handle(g)
     g.cyl('carrier', (-.0098, .0935, -.002), (-.0098, .0935, .07), .0088, 'steel', segs=28, node='bolt', bevel=.0005)          # bolt carrier seen in the port
     g.box('carrier_rail', (-.0098, .0935, .03), (.0072, .0094, .03), 'steel', node='bolt', bevel=.0004)
     g.cyl('bolt_head', (-.0098, .0935, .07), (-.0098, .0935, .0835), .0062, 'steel', segs=24, node='bolt', bevel=.0004)
     g.box('extractor', (-.0158, .0935, .074), (.0009, .0024, .0075), 'steel', node='bolt', bevel=.0002)
     g.cyl('cam_pin', (-.0098, .0935, .052), (-.0192, .0935, .052), .0028, 'steel', segs=14, node='bolt', bevel=.0003)
-    g.box('ch_link', (-.0205, .1003, .1), (.0012, .0022, .024), 'steel', node='bolt', bevel=.0003)
+    if not m16: g.box('ch_link', (-.0205, .1003, .1), (.0012, .0022, .024), 'steel', node='bolt', bevel=.0003)
 
-    # ======================================================================= folding stock (solid polymer, folds right) — stock
-    HP = (-.0245, .075, -.048)            # hinge axis (vertical) on the right side
-    g.pivot('stock', HP)
-    for (y0, y1, node) in ((.051, .066, 'body'), (.068, .086, 'stock'), (.088, .101, 'body')):
-        g.cyl('hinge_knuckle', (HP[0], y0, HP[2]), (HP[0], y1, HP[2]), .0056, 'parker', segs=18, node=node, bevel=.0005)
-    g.cyl('hinge_pin', (HP[0], .1005, HP[2]), (HP[0], .1035, HP[2]), .0032, 'steel', segs=14)
-    g.box('hinge_plate', (-.0213, .076, -.0465), (.0012, .022, .0055), 'parker', bevel=.0004)
-    stock_prof = fillet([(-.0475, .1045), (-.27, .1088), (-.2895, .1118), (-.2895, -.0118), (-.24, -.0002), (-.18, .0158), (-.12, .0302), (-.07, .0382), (-.0475, .0418)],
-                        [.003, .02, .008, .008, .03, .03, .03, .02, .003], 3)
-    def st_taper(z, y): return 1.0 + min(1, max(0, (-z - .05) / .24)) * .12
-    stk = g.prism('stock', stock_prof, .019, 'polymer', node='stock', bevel=.0018, segs=2, taper=st_taper)
-    pocket = fillet([(-.088, .0965), (-.252, .0995), (-.252, .0125), (-.2, .0228), (-.13, .0362), (-.088, .0418)], [.006, .006, .006, .02, .02, .006], 3)
-    g.cut(stk, g.prism('cut', pocket, 0, 'polymer', xs=(.0183, .05)))
-    g.cut(stk, g.prism('cut', pocket, 0, 'polymer', xs=(-.05, -.0183)))
-    pad = g.prism('buttpad', fillet([(-.2885, .1135), (-.3028, .1135), (-.3028, -.0135), (-.2885, -.0135)], [0, .006, .006, 0]), .0218, 'rubber',
-                  node='stock', bevel=.0012, segs=2)
-    for i in range(5):
-        yy = .012 + i * .02
-        g.cut(pad, g.box('cut', (0, yy, -.3032), (.03, .0008, .0014), 'rubber'))
-    g.screw('pad_screw', (0, .095, -.3029), (0, 0, -1), .0024, 'steel', node='stock')
-    g.screw('pad_screw2', (0, .006, -.3029), (0, 0, -1), .0024, 'steel', node='stock')
-    g.ring('swivel_r', (0, -.0045, -.255), 'x', .0072, .0013, 'parker', node='stock')
-    g.box('swivel_r_base', (0, .0045, -.255), (.004, .003, .006), 'parker', node='stock', bevel=.0004)
-    g.box('stock_latch', (.0205, .08, -.062), (.0022, .008, .006), 'parker', node='stock', bevel=.0005)
-    g.box('rx_buffer_plate', (0, .0755, -.0468), (.0236, .03, .0012), 'parker', bevel=.0004)
+    if V['stock'] == 'k2': stock_k2(g, V['pad'])
+    elif V['stock'] == 'tele': stock_tele(g)
+    else: stock_a2(g)
 
-    # ======================================================================= anchors (same as G.gunModels.k2.pt)
-    g.anchor('mz', (0, .075, .66))
-    g.anchor('h2', (0, -.005, .27))
-    g.anchor('eye_rear', (0, .143, 0))
-    g.anchor('eye_front', (0, .143, .5))
-    g.anchor('mount', (0, .175, .07))
-    g.anchor('gl', (0, .118, .06))
-    g.anchor('butt', (0, .05, -.3))
+    # ======================================================================= anchors (same as G.gunModels.<id>.pt)
+    P = V['pt']
+    for k in ('mz', 'h2', 'mount', 'gl'):
+        g.anchor(k, P[k])
+    g.anchor('eye_rear', (0, P['eye'][0], P['eye'][1]))
+    g.anchor('eye_front', (0, P['eye'][0], P['eye'][2]))
+    g.anchor('butt', (0, .05, P['butt']))
     # casing ejection (QUALITY §8, addition): port centre on the receiver skin, right (-X), slightly up and back like the AR pattern
     eject(g, (-.0215, .0935, .053), (-1.0, .32, -.22), 'case_556', v=4.5, spin=140)
 
-    realism(g)
+    realism(g, V)
     g.finish()
-    K.run(g, bake_kw=dict(orm_soften=2), lod=dict(target=1800))      # orm_soften 2: P04 3 MiB cap · k2_lod1: one static mesh in the rest pose for NPCs / props beyond the detail range (arms.md §8.1)
+    K.run(g, bake_kw=dict(orm_soften=V['soft']), lod=dict(target=V['lod']))      # orm_soften 2: P04 3 MiB cap · k2_lod1: one static mesh in the rest pose for NPCs / props beyond the detail range (arms.md §8.1)
 
 
 if __name__ == '__main__':

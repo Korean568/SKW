@@ -1036,7 +1036,7 @@ def plain_material(m, R):
     c = R.get('c')
     if kind == 'glass':
         I['Base Color'].default_value = (*(c or (.92, .95, .96)), 1); I['Roughness'].default_value = R.get('r', .05)
-        I['Transmission Weight'].default_value = 1.0; I['IOR'].default_value = 1.5
+        I['Transmission Weight'].default_value = R.get('t', 1.0); I['IOR'].default_value = 1.5     # t < 1: smoky / translucent plastic (W1 AUG mag)
     elif kind == 'lens':
         I['Base Color'].default_value = (*(c or (.02, .035, .05)), 1); I['Roughness'].default_value = .02
         I['Coat Weight'].default_value = 1.0
