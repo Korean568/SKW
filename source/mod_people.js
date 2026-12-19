@@ -523,10 +523,11 @@
  const hslab=(I,o,m,px,py,pz,s,tx,ly,wz)=>{ // 손바닥 (바인드 중심 p, 두께 tx · 길이 ly · 너비 wz) → 축이 뼈 행렬을 따르는 납작한 캡슐
   const e=I;for(let k=0;k<3;k++){e[o+k]=PAL[m+k]*tx;e[o+4+k]=PAL[m+4+k]*ly/3;e[o+8+k]=PAL[m+8+k]*wz;e[o+12+k]=PAL[m+12+k]+PAL[m+k]*px+PAL[m+4+k]*py+PAL[m+8+k]*pz;}e[o+3]=e[o+7]=e[o+11]=0;e[o+15]=1;};
  const hwp=(m,x,y,z,out,i)=>{for(let k=0;k<3;k++)out[i+k]=PAL[m+12+k]+PAL[m+k]*x+PAL[m+4+k]*y+PAL[m+8+k]*z;}; // 바인드 점 → 월드
- let FPU=null;const fpU=()=>FPU||(T3?(FPU=T3.TSL.uniform(1.6)):null); // G6: 1인칭 (팔 · 장갑 · 총) 간접광 배율 — 실내에서 환경광이 12 % 로 줄어도 같은 밝기 (aoNode × 이 값)
+ let FPU=null;const fpU=()=>FPU||(T3?(FPU=T3.TSL.uniform(1.6)):null);let FEU=null,FPE=null;const fpE=()=>{const e=G.envNode;if(!T3||!e)return null;if(!FEU)FEU=T3.TSL.uniform(1);if(!FPE||FPE.src!==e){FPE=e.mul(FEU);FPE.src=e;}return FPE;}; // G8: 1인칭 재질 전용 환경광 (하늘 PMREM × FEU) — 실내 environmentIntensity 12 % 를 되돌림: aoNode 는 금속 반사(specular occlusion, 1 에서 잘림)를 못 올려 총이 까맣게 보였음
+ // G6: 1인칭 (팔 · 장갑 · 총) 간접광 배율 — 실내에서 환경광이 12 % 로 줄어도 같은 밝기 (aoNode × 이 값)
  const fpHands=()=>{ // sync 뒤: 1인칭 칸의 손목 뼈로 손 34 마디
-  {const ei=G.scene&&G.scene.environmentIntensity!=null?G.scene.environmentIntensity:1,ind=cl((1-ei)/.88,0,1);G.fpK=(1+.35*ind)/Math.max(.12,ei);if(FPU)FPU.value=1.6*G.fpK;}
-  const r=fpn>=0?RS[fpn]:null,on=!!(r&&r.vis&&FH.c3===fc&&!F.hide);if(!FH.m){if(!on||!T3||!rend)return;const g=new T3.CapsuleGeometry(1,1,3,8),mt=new T3.MeshStandardNodeMaterial({roughness:.62,metalness:0});mt.color.setRGB(.03,.03,.033,T3.LinearSRGBColorSpace||'srgb-linear');mt.vertexNode=fpN();mt.side=T3.DoubleSide;mt.aoNode=fpU();
+  {const ei=G.scene&&G.scene.environmentIntensity!=null?G.scene.environmentIntensity:1,ind=cl((1-ei)/.88,0,1);const k=(1+.35*ind)/Math.max(.12,ei);G.fpK=G.envNode?1:k;if(FEU)FEU.value=k;if(FPU)FPU.value=1.6*G.fpK;} // G8: 하늘 환경이 있으면 보정은 envNode 가 (확산 + 반사 모두), 없으면 예전처럼 aoNode
+  const r=fpn>=0?RS[fpn]:null,on=!!(r&&r.vis&&FH.c3===fc&&!F.hide);if(!FH.m){if(!on||!T3||!rend)return;const g=new T3.CapsuleGeometry(1,1,3,8),mt=new T3.MeshStandardNodeMaterial({roughness:.62,metalness:0});mt.color.setRGB(.03,.03,.033,T3.LinearSRGBColorSpace||'srgb-linear');mt.vertexNode=fpN();mt.side=T3.DoubleSide;mt.aoNode=fpU();mt.envNode=fpE();
    FH.m=new T3.InstancedMesh(g,mt,FH.n);FH.m.name='people:fphands';FH.m.frustumCulled=false;FH.m.matrixAutoUpdate=false;FH.m.matrixWorldAutoUpdate=false;FH.m.castShadow=false;FH.m.receiveShadow=true;rend.group.add(FH.m);}
   FH.m.visible=on;if(!on)return;const I=FH.m.instanceMatrix.array;let o=0;
   for(let h=0;h<2;h++){const b=h?10:7,s=h?-1:1,m=(fpn*NB+b)*16,wx=s*.172,wy=.87,P=h*6;
@@ -771,7 +772,7 @@
  const mat=(k,fp,lo)=>{ // 재질 (종류 · 1인칭 · 먼 LOD): G.pmat3.make 가 있으면 그것, 없으면 fb3. 위치 노드 · 1인칭 깊이 노드는 여기서 붙임. 새 재질은 warm3 (init · onQuality) 에서만 생김
   if(KIND[k]==null&&k!=='prop')k='rok';const key=k+fp+lo;let m=MC[key];if(m)return m;
   m=G.pmat3&&G.pmat3.make&&G.pmat3.make(k,{fp,lod:lo})||fb3(k,fp);if(fp&&MC[k+0+lo]===m)m=m.clone();
-  m.positionNode=G.people.posNode(k);if(fp){if(!m.vertexNode)m.vertexNode=fpN();m.side=T3.DoubleSide;if(!m.aoNode)m.aoNode=fpU();}return MC[key]=m;
+  m.positionNode=G.people.posNode(k);if(fp){if(!m.vertexNode)m.vertexNode=fpN();m.side=T3.DoubleSide;if(!m.aoNode)m.aoNode=fpU();if(!m.envNode)m.envNode=fpE();}return MC[key]=m;
  };
  const ud=()=>({mask:65535,only:0,kd:0,X:new T3.Matrix4(),gx:new T3.Matrix4(),pal17:new T3.Matrix4(),head:new T3.Matrix4(),P:null,slot:-1}); // 사람 · 무기 메시의 userData (프레임마다 값만 바꿈)
  const warm3=()=>{ // 미리 컴파일할 숨은 한 벌 (G.warm): 종류 × 1인칭 × LOD 의 재질마다 (같은 재질이면 하나) — 모프 · 스킨 · 그림자 포함
@@ -858,7 +859,7 @@
   return out.length?out:null;};
  const c3mat=()=>{ // 부품 재질 (불러온 뒤 · onQuality: pmat3 가 늦게 오거나 바뀌면) + 재질마다 숨은 예열 메시 한 벌 (G.warm) · 위치 노드 = 사람 posNode (선택 부품 비트 숨김)
   const pg=G.pmat3&&G.pmat3.glb,CF=c3mat.cf||(c3mat.cf=new Map()),pn=G.people.posNode('rok');
-  const mk=(p,fp)=>{let m=pg&&pg(p.src,{fp,u:1,a:p.al,h:p.hd})||null;if(!m){const k=p.src.uuid+fp+p.al;m=CF.get(k);if(!m){m=cv3(p.src,fp);if(p.al)m.alphaTest=.5;CF.set(k,m);}}m.positionNode=pn;if(fp&&!m.vertexNode){m.vertexNode=fpN();m.side=T3.DoubleSide;if(!m.aoNode)m.aoNode=fpU();}return m;};
+  const mk=(p,fp)=>{let m=pg&&pg(p.src,{fp,u:1,a:p.al,h:p.hd})||null;if(!m){const k=p.src.uuid+fp+p.al;m=CF.get(k);if(!m){m=cv3(p.src,fp);if(p.al)m.alphaTest=.5;CF.set(k,m);}}m.positionNode=pn;if(fp&&!m.vertexNode){m.vertexNode=fpN();m.side=T3.DoubleSide;if(!m.aoNode)m.aoNode=fpU();if(!m.envNode)m.envNode=fpE();}return m;};
   for(const p of C3.parts){p.mt=p.fp?null:mk(p,0);if(p.fp)p.mf=mk(p,1);
    for(const[m,fp]of[[p.mt,0],[p.mf,1]]){if(!m||C3.W.has(m))continue;const w=new T3.SkinnedMesh(p.g,m);w.bindMode='detached';w.bind(WSK,new T3.Matrix4());if(p.nmc)w.morphTargetInfluences[0]=.01;w.frustumCulled=false;w.receiveShadow=true;w.castShadow=!fp&&p.cs;w.userData=ud();w.name='people:c3warm:'+p.nm+(fp?':fp':'');C3.W.set(m,w);if(G.warm)G.warm(w);}}
  };
@@ -920,7 +921,7 @@
   c.on=1;c3h(q,n);return 1;
  };
  G.people.posNode=k=>{tsl();return k==='prop'?PNW:PNH;}; // material.positionNode (mod_pmat3 · mod_gear3 가 씀): 'prop' = 무기 (gx 포함) · 그 밖 = 사람
- Object.defineProperty(G.people,'fpNode',{get:fpN,configurable:true});Object.defineProperty(G.people,'fpFill',{get:fpU,configurable:true}); // 1인칭 재질의 vertexNode (깊이 압축)
+ Object.defineProperty(G.people,'fpNode',{get:fpN,configurable:true});Object.defineProperty(G.people,'fpFill',{get:fpU,configurable:true});Object.defineProperty(G.people,'fpEnv',{get:fpE,configurable:true}); // 1인칭 재질의 vertexNode (깊이 압축)
  G.people.data3=()=>({V,I,J,C3,MR,HD,GI,GX,PG,WG,PAL,RS,MS,OWN,WM,WF,n,MORPH,PART,CK,wpj,inf,msk,smw,mtg,pbit,build:lv=>{lod=-1;return build(lv);},sync}); // 시험용 (verify_people3)
  G.register('people',{
   init(){
