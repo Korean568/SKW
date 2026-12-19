@@ -1,0 +1,68 @@
+{
+ "note": "W1: G.gunModels.m134.pt: eye [sightY, zRear, zFront] -> pt_eye_rear/front (0, y, z); butt = z only; r / spin skipped · nodes = G4 reload contract",
+ "code": {
+  "src": "source/mod_guns.js:231",
+  "find": "R.m134 = D("
+ },
+ "nodes": [
+  "barrels",
+  "barrels_mesh",
+  "belt_box",
+  "belt_box_mesh",
+  "body",
+  "feed_cover",
+  "feed_cover_mesh",
+  "m134h",
+  "m134h_lod0",
+  "m134h_lod1",
+  "trigger",
+  "trigger_mesh"
+ ],
+ "empties": {
+  "pt_butt": {
+   "z": -0.03
+  },
+  "pt_eye_front": {
+   "v": [
+    0,
+    0.2,
+    0.5
+   ]
+  },
+  "pt_eye_rear": {
+   "v": [
+    0,
+    0.2,
+    0
+   ]
+  },
+  "pt_gl": {
+   "v": [
+    0,
+    0.15,
+    0.2
+   ]
+  },
+  "pt_grip2": {
+   "v": [
+    0,
+    0.1,
+    0.26
+   ]
+  },
+  "pt_h2": {
+   "v": [
+    0,
+    0.1,
+    0.26
+   ]
+  },
+  "pt_mz": {
+   "v": [
+    0,
+    0.02,
+    0.86
+   ]
+  }
+ }
+}

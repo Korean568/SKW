@@ -1,16 +1,18 @@
 'use strict';
 { // GEAR3 (engine 3 · P11): Blender guns on bone 17 / props Q.M / the first-person rig · gear (helmets · NVG · plate · caps) rigid on bones · floor glint · G.gear3
  const T3 = typeof THREE3 !== 'undefined' ? THREE3 : null;
- const DEF = { k2: 'common/k2', k5: 'common/k5', akm: 'common/akm', syr: 'common/syr', radio: 'common/radio', k7: 'common/k7', k14: 'common/k14', k2c1: 'common/k2c1', rpg7: 'common/rpg7', rpg7r: 'common/rpg7r' }; // asset per gun id when G.gunModels[id].glb is absent (syr: mod_tkwbase · radio: not a gunModels id)
+ const DEF = { k2: 'common/k2', k5: 'common/k5', akm: 'common/akm', syr: 'common/syr', radio: 'common/radio', k7: 'common/k7', k14: 'common/k14', k2c1: 'common/k2c1', rpg7: 'common/rpg7', rpg7r: 'common/rpg7r', k2a: 'common/k2a', k2c: 'common/k2c', m16: 'common/m16', aug: 'common/aug', bds: 'common/bds', m134: 'common/m134h' }; // W1: + K2A K2C M16 AUG 백두산 M134 (hand-held) — SKW-only glbs (sidecar games skw) // asset per gun id when G.gunModels[id].glb is absent (syr: mod_tkwbase · radio: not a gunModels id)
  const GEAR = { hc: 'common/gear_helmet_hc', steel: 'common/gear_helmet_steel', plate: 'common/gear_plate', cap: 'common/gear_cap' }; // A3 gear (origin = bind joint J[i]: head 4 · chest 2)
- const AL = { ak: 'akm', rifle: 'k2c1', pistol: 'k5' }, BOLT = { k2: .09, k2c1: .09, akm: .11, k7: .06 }, FOLD = { k7: 1 }, SGN = { k7: 1 }; // NPC aliases (mod_people gid) · bolt travel m · props with a folded stock by default (loft: K7 only) · stock fold sign (k2 family −π, K7 +π: same end pose)
- const ANIM = new Set(['bolt', 'mag', 'stock', 'slide', 'trigger', 'hammer', 'bipod', 'bipod_l', 'bipod_r', 'barrels', 'plunger', 'liquid', 'nvg', 'charging_handle', 'bolt_catch', 'fwd_assist', 'mag_release', 'selector', 'dust_cover', 'slide_stop', 'safety']), TAG = new Set(['nvg', 'peaked', 'soft', 'rocket', 'fins']), SMALL = /^(trigger|selector|hammer|knob|ptt|bolt_catch|mag_release|safety|slide_stop)/; // animated nodes (QUALITY §7 controls: a pivot step each, identity until G.gear3.dx / P11b drives them — a missing node is simply absent) · visibility tags · parts skipped beyond 6 m (and never cast shadows)
+ const AL = { ak: 'akm', rifle: 'k2c1', pistol: 'k5' }, BOLT = { k2: .09, k2c1: .09, akm: .11, k7: .06, k2a: .09, k2c: .09, m16: .09, aug: .08 }, FOLD = { k7: 1 }, SGN = { k7: 1 }; // NPC aliases (mod_people gid) · bolt travel m · props with a folded stock by default (loft: K7 only) · stock fold sign (k2 family −π, K7 +π: same end pose)
+ const ANIM = new Set(['bolt', 'mag', 'stock', 'slide', 'trigger', 'hammer', 'bipod', 'bipod_l', 'bipod_r', 'barrels', 'plunger', 'liquid', 'nvg', 'charging_handle', 'bolt_catch', 'fwd_assist', 'mag_release', 'selector', 'dust_cover', 'slide_stop', 'safety', 'feed_cover', 'belt_box']), TAG = new Set(['nvg', 'peaked', 'soft', 'rocket', 'fins']), SMALL = /^(trigger|selector|hammer|knob|ptt|bolt_catch|mag_release|safety|slide_stop)/; // animated nodes (QUALITY §7 controls: a pivot step each, identity until G.gear3.dx / P11b drives them — a missing node is simply absent) · visibility tags · parts skipped beyond 6 m (and never cast shadows)
  const CT = { // P11b · QUALITY §7 controls per model (P04b / A3 notes; real-gun findings: K2/K2C1 bolt catch + hinged dust cover, no forward assist · AKM / K7 no hold-open → an empty reload ends with a charging-handle pull · K5 slide stop) — bc bolt_catch [axis 0 = X · 2 = Z, locked, pressed] · dc dust_cover open angle about +Z · mr mag_release [0 = slide X · 1 = rock about X, pressed] · sel selector table · saf safety [0 = slide X · 1 = rock about X, fire, safe] · ss slide_stop up · ham hammer cocked · hold last-round hold-open · chg charge on an empty reload · rock mag rocks out (AK front lug)
   k2: { bc: [2, -.12, .1], dc: 2.2, mr: [0, .003], sel: 'ar', hold: 1 }, k2c1: { bc: [0, -.12, .1], dc: 1.9, mr: [0, .003], sel: 'ar', hold: 1 },
   k7: { mr: [0, .003], sel: 'ar', chg: 1 }, akm: { mr: [1, -.25], sel: 'ak', chg: 1, rock: 1 },
-  k5: { mr: [0, -.0025], saf: [1, .45, 0], ss: -.1, ham: -.9, hold: 1 }, k14: { mr: [1, -.2], saf: [1, .3, 0] }, rpg7: { saf: [0, .0025, -.0025], ham: -.6 },
+  k5: { mr: [0, -.0025], saf: [1, .45, 0], ss: -.1, ham: -.9, hold: 1 }, bds: { mr: [0, -.0025], saf: [1, .45, 0], ss: -.1, ham: -.9, hold: 1 }, // W1: 백두산 = CZ 75 pattern on the K5 parts (left frame safety, slide stop, exposed hammer)
+  k2a: { bc: [2, -.12, .1], dc: 2.2, mr: [0, .003], sel: 'ar', hold: 1 }, k2c: { bc: [2, -.12, .1], dc: 2.2, mr: [0, .003], sel: 'ar', hold: 1 }, m16: { bc: [2, -.12, .1], dc: 2.2, mr: [0, .003], sel: 'ar', hold: 1 }, aug: { chg: 1, saf: [0, 0, .006] }, // W1: K2 parts (bolt catch about +Z) · M16A2 + forward assist (S.fa) · AUG A1: no hold-open (cocking-handle pull), cross-bolt safety
+ k14: { mr: [1, -.2], saf: [1, .3, 0] }, rpg7: { saf: [0, .0025, -.0025], ham: -.6 },
  }, NOC = {}, SEL = { ar: { safe: 0, semi: .44, single: .44, burst: .87, auto: 1.31, spin: 1.31 }, ak: { safe: 0, auto: .3, spin: .3, semi: .55, single: .55 } }; // selector stops about +X (k2 0 안 · .44 단 · .87 점 · 1.31 연 — K2C1 / K7 marks 25° apart, same stops · AKM 0 safe · .3 련 · .55 단)
- const CAS = { k2: [0, 4.5, 140], k2c1: [0, 4.5, 140], akm: [1, 6.5, 110], k5: [2, 3.5, 160], k7: [2, 3.8, 150], k14: [3, 2.2, 45] }, CN = ['case_556', 'case_762x39', 'case_9mm', 'case_762x51', 'link_m134'], BRASS = [1, 0, 1, 1, 0], NC = 64; // casing per gun [type, v m/s, spin rad/s] (pt_ej extras override) · casings.glb nodes · pool size (live cap by tier ≤ NC)
+ const CAS = { k2: [0, 4.5, 140], k2c1: [0, 4.5, 140], k2a: [0, 4.5, 140], k2c: [0, 4.5, 140], m16: [0, 4.5, 140], aug: [0, 4.5, 140], bds: [2, 3.5, 160], akm: [1, 6.5, 110], k5: [2, 3.5, 160], k7: [2, 3.8, 150], k14: [3, 2.2, 45] }, CN = ['case_556', 'case_762x39', 'case_9mm', 'case_762x51', 'link_m134'], BRASS = [1, 0, 1, 1, 0], NC = 64; // casing per gun [type, v m/s, spin rad/s] (pt_ej extras override) · casings.glb nodes · pool size (live cap by tier ≤ NC)
  const KEYS = 'name color map roughness metalness roughnessMap metalnessMap normalMap normalMapType normalScale aoMap aoMapIntensity emissive emissiveMap emissiveIntensity alphaMap alphaTest transparent opacity side envMapIntensity vertexColors depthWrite depthTest'.split(' ');
  const PHYS = 'clearcoat clearcoatMap clearcoatRoughness clearcoatRoughnessMap clearcoatNormalMap clearcoatNormalScale ior specularIntensity specularIntensityMap specularColor specularColorMap sheen sheenColor sheenColorMap sheenRoughness sheenRoughnessMap'.split(' ');
  const DX = {}, MOD = {}, CV = [new Map(), new Map()], H = [], GQ = [], AT = [], FPO = { glb: 1, fill: 1.6, nvg: -1 }, S = {}, gxW = new WeakMap(); // MOD asset → model · CV material caches (third person / viewmodel) · H holders per people mesh set (ms) · GQ gear choice per ms · AT attach list · FPO setFp options · S per-frame part state · gxW loft geometry → [x0, x1]
@@ -119,7 +121,8 @@
    case 'safety': return c.saf && !c.saf[0] ? out.makeTranslation(S.saf, 0, 0) : out.makeRotationX(S.saf);
    case 'slide_stop': return out.makeRotationX(S.ss);
    case 'rocket': return S.hd ? out.copy(MGM) : out.identity(); // G4: PG-7 in the support hand (first-person RPG reload)
-   case 'fwd_assist': return out.makeTranslation(0, 0, .006 * S.fa); // 노리쇠 전진기: plunger tap along its axis (no current glb has one — K2 / K2C1 / AKM have none in the real world)
+   case 'feed_cover': return out.makeRotationZ(-1.7 * S.fcv); // W1: M134 feeder cover (outer hinge, lifts up / out) during the G4 reload
+   case 'fwd_assist': return out.makeTranslation(0, 0, .006 * S.fa); // 노리쇠 전진기: plunger tap along its axis (W1: the M16A2 has one · K2 / K2C1 / AKM have none in the real world)
   }
   return out.identity(); // charging_handle: nested under bolt on k2 / k2c1 / akm (rides with the carrier: identity)
  };
@@ -138,7 +141,7 @@
  const gunState = (r, id) => { // moving parts from the person / prop / fp fields (same sources as mod_people gpar + mod_arms outView) + P11b controls (fp: FC from fpTick · people: _g3t / _g3d set by the muzzle-burst match · props: empty → held open)
   const F = G.people.fp, fp = r.fp, Q = fp ? F : r.P, pr = r.kind === 'prop', c = CT[id] || NOC, sl = SEL[c.sel];
   S.id = id; S.fp = !!fp; S.r = r; S.lift = 0; S.bolt = 0; S.slide = 0; S.mag = 0; S.magOut = 0; S.trig = 0; S.bip = +(Q.bip || 0); S.spin = +(Q.spin || 0); S.nvg = -1; S.cap = 0;
-  S.bc = 0; S.dc = 0; S.mr = 0; S.sel = 0; S.saf = 0; S.ss = 0; S.ham = 0; S.fa = 0; S.rock = 0; S.hd = 0; S.rkv = -1;
+  S.bc = 0; S.dc = 0; S.mr = 0; S.sel = 0; S.saf = 0; S.ss = 0; S.ham = 0; S.fa = 0; S.fcv = 0; S.rock = 0; S.hd = 0; S.rkv = -1;
   S.fold = Q.fold != null ? +Q.fold : pr && FOLD[id] ? 1 : 0; S.sg = SGN[id] || -1; S.rkt = !(Q.loaded === 0 || Q.loaded === false);
   S.plg = S.rkt ? 0 : .09; S.liq = S.rkt ? 1 : .02;
   if (id === 'k14') { const c = +(Q.cyc || 0); S.lift = sst(0, .22, c) * (1 - sst(.78, 1, c)); S.bolt = .08 * sst(.22, .4, c) * (1 - sst(.6, .78, c)); } // mod_people gx 36 (bolt-action cycle)
@@ -156,6 +159,7 @@
   if (FC.snap) { FC.sel = sl ? sl[FC.md] != null ? sl[FC.md] : sl.semi : 0; FC.snap = 0; } else if (sl) { const g = sl[FC.md] != null ? sl[FC.md] : sl.semi; FC.sel += (g - FC.sel) * Math.min(1, (G.dt || 0) * 22); }
   S.sel = FC.sel; S.dc = FC.dt0 >= 0 && c.dc ? c.dc * dust(t - FC.dt0) : 0;
   if (id === 'rpg7' && rl > 0) S.ham = c.ham * sst(.88, .95, rl);
+  if (id === 'm134' && rl > 0) S.fcv = sst(.08, .16, rl) * (1 - sst(.735, .77, rl)); // W1: hand lifts the feed cover · belt laid in · cover slammed at .77 (G4 timing)
   const R = G.people && G.people.rl; // G4: the reload choreography (mod_people fpose) carries the mag / rocket in the support hand → handMag (drawGun) · magOut = hidden (off screen) · mag = how far it is from home (drawGun)
   if (R && R.w > 0 && R.id === id) { S.hd = 1; S.rock = 0; S.magOut = R.hide; if (id === 'rpg7') S.rkv = R.hide ? 0 : 1; if (R.cyc >= 0 && id === 'k14') { const c2 = R.cyc; S.lift = sst(0, .22, c2) * (1 - sst(.78, 1, c2)); S.bolt = .08 * sst(.22, .4, c2) * (1 - sst(.6, .78, c2)); } }
   KS.b = b; KS.lk = lk; KS.prs = prs;
@@ -355,7 +359,7 @@
    rend.gunFn = gunFn; rend.maskFn = maskFn; load();
   },
   onQuality() { if (UF) UF.value = FPO.fill; capOf(); },
-  prepare() {
+  prepare() { if (UF) UF.value = FPO.fill * (G.fpK || 1); // G6: viewmodel fill follows the indoor compensation (mod_people fpHands → G.fpK)
    if (!rend || !grp) return; fc++; nDraw = nGear = 0;
    try {
     const RS = rend.slots; if (G.fx && G.fx.burst && !G.fx.burst._g3) hookFx(); fpTick();

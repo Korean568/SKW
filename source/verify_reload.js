@@ -125,8 +125,12 @@ const { chromium } = require('playwright'), { FLAGS, warnOK } = require('./flags
   }
   }
   // 6) G5: reload clips (deterministic: 2 sim steps of 1/60 per frame = 30 fps) → video/<id>_<tac|empty>.mp4
-  for (const [id, mode] of ONLY.includes('video') ? SHOTS : []) {
-    const nm = `${id}_${mode === 2 ? 'empty' : 'tac'}`, dir = path.join(OUT, 'video', nm); fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true });
+  if (ONLY.includes('video') && process.argv.includes('--side')) await p.evaluate(() => { // G6: side camera (90°, right of the shooter) — the fp rig is posed from G.cam as usual, only the render camera moves
+    const c = G.camera, lk = c.lookAt.bind(c), V = new THREE3.Vector3(), Fw = new THREE3.Vector3(), Rt = new THREE3.Vector3();
+    c.lookAt = (x, y, z) => { lk(x, y, z); if (!window.__side) return; V.copy(c.position); c.getWorldDirection(Fw); Fw.y = 0; Fw.normalize(); Rt.set(-Fw.z, 0, Fw.x); c.position.copy(V).addScaledVector(Rt, -.95).addScaledVector(Fw, .32).y -= .12; lk(V.x + Fw.x * .32, V.y - .14, V.z + Fw.z * .32); c.updateMatrixWorld(); }; });
+  for (const [id, mode] of ONLY.includes('video') ? SHOTS : []) for (const sd of process.argv.includes('--side') ? (arg('--sideonly') ? [1] : [0, 1]) : [0]) {
+    await p.evaluate(sd => { window.__side = sd; }, sd);
+    const nm = `${id}_${mode === 2 ? 'empty' : 'tac'}${sd ? '_side' : ''}`, dir = path.join(OUT, 'video', nm); fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true });
     const e0 = await p.evaluate(([id, mode, PIT, YAW]) => { const e = __setup(id, mode); if (e) return e; const A = G.arms, pl = G.fps.pl; A.bot = false; window.__y0 = window.__y0 ?? pl.yaw + YAW; pl.yaw = __y0; for (const q of G.people.list) q.vis = false; for (const el of document.querySelectorAll('body *')) el.style.visibility = el.tagName === 'CANVAS' ? 'visible' : 'hidden'; for (let i = 0; i < 60; i++) { pl.pit = PIT; pl.yaw = __y0; __st(1); } window.__ph = 0; window.__ft = 0; return ''; }, [id, mode, PIT, YAW]);
     if (e0) { say(false, `video ${id}: ${e0}`); continue; }
     let n = 0;
@@ -138,7 +142,7 @@ const { chromium } = require('playwright'), { FLAGS, warnOK } = require('./flags
     }
     await p.evaluate(() => { G.keys.KeyR = 0; __hold(); __st(120); });
     const mp4 = path.join(OUT, 'video', nm + '.mp4');
-    try { execFileSync('/usr/bin/ffmpeg', ['-y', '-loglevel', 'error', '-framerate', '30', '-i', path.join(dir, 'f%04d.jpg'), '-c:v', 'libx264', '-preset', 'slow', '-crf', '20', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', '-r', '30', mp4]); say(true, `video ${nm} ${n} frames (${(n / 30).toFixed(1)} s) → ${mp4} ${(fs.statSync(mp4).size / 1e6).toFixed(1)} MB`); }
+    try { execFileSync('/usr/bin/ffmpeg', ['-y', '-loglevel', 'error', '-framerate', '30', '-i', path.join(dir, 'f%04d.jpg'), ...(arg('--vs') ? ['-vf', `scale=${arg('--vs')}:flags=lanczos`] : []), '-c:v', 'libx264', '-preset', 'slow', '-crf', '20', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', '-r', '30', mp4]); say(true, `video ${nm} ${n} frames (${(n / 30).toFixed(1)} s) → ${mp4} ${(fs.statSync(mp4).size / 1e6).toFixed(1)} MB`); }
     catch (e) { say(false, `ffmpeg ${nm}: ${e.message.slice(0, 200)}`); }
   }
   const er = await p.evaluate(() => G.errors.slice(0, 5)); say(!er.length && !logs.length, `errors: ${JSON.stringify(er)} ${JSON.stringify(logs.slice(0, 4))}`);
