@@ -58,3 +58,6 @@ M3-21 9cec86d e3/V2 verification fixes (story5 endings tests, i18n load3/host li
 12-18 11:09 F1 STOPPED 8809427 (NOT merged): eye UV bake fix (dead eyes) + skin detail 71KB + char_heads_skw 8 named heads WIP; A5 4.02/3.65 over; untested. Later: cherry-pick eye-UV fix + rebuilt heads + skin shader only.
 M3-24 78d89dd e3/G4 a02792c reload choreography; gates PASS
 M3-25 ce6cd8d e3/C1 03aa625 clothing folds; gates PASS
+M3-26 d15e18e e3/W1 3f05cb9 weapon models; gates PASS
+M3-27 e8fc78a e3/G6 e8fc78a reload choreography v2 + fp indoor light; gates PASS (ff)
+12-19 REL 1.51/1.51 e734551 on main (G6 reload v2); live latest.json confirmed

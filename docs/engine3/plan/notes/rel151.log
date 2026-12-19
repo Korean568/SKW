@@ -1,0 +1,40 @@
+  빌드: 제 3차 한국전쟁 (Third Korean Wars)
+  TKW 버전: 1.51 (내부 1.5.1)
+  엔진 3: three r187 (vendor/three3.js 1341.4 KB) · 자산 60개 (glb 35 · webp 25) 14.61 MB / 한도 15.00 MB
+  WGSL 템플릿 0개 축약
+  core3    66.0 KB
+  pool     31.6 KB
+  gpu3     42.8 KB
+  sky3     35.2 KB
+  post3    20.7 KB
+  mesh3    22.3 KB
+  fx3      45.3 KB
+  audio    22.5 KB
+  i18n     9.0 KB
+  people   124.0 KB
+  pmat3    59.5 KB
+  gear3    48.8 KB
+  guns     37.4 KB
+  arms     73.5 KB
+  ruins    67.5 KB
+  net      63.5 KB
+  tkwemb   67.9 KB
+  tkw      45.7 KB
+  tkwmap   94.5 KB
+  tkwbase  79.7 KB
+  tkwair   196.4 KB
+  tkwnet   45.7 KB
+  touch    45.5 KB
+  enui     7.2 KB
+  engfx    2.0 KB
+  enarms   4.3 KB
+  entkw    7.0 KB
+  entkwair 2.7 KB
+  entkwnet 6.0 KB
+=> /home/user/wt/relmain/third/index.html  20997.6 KB (21501569 bytes) 자기해제 압축 · 풀린 JS 912.4 KB + three3 · 소스 1374.9 KB · gzip 13343.2 KB · 한도 HTML 22.00 MB · gzip 15.50 MB
+[publish-update] 제 3차 한국전쟁 · third/update/game.gz (13343 KB) · latest.json version 1.5.1 (표시 1.51) · minShell 1.0.0 · sha256 219fd37abb41…
+[build-web] 브라우저판 1.51 (내부 3.0.3) → web/dist/index.html (22149 KB · 오프닝 <script> 0줄 뺌 · 다리 스크립트 1236 B · apple-touch-icon 180x180 5.2 KB)
+[build-web] itch.io 용 zip → web/dist/second-korean-wars-web.zip (14556 KB, 안에 index.html 하나)
+[publish-update] update/game.gz (14548 KB) · latest.json version 3.0.3 (표시 1.51) · minShell 1.2.0 · sha256 556b17454fc6…
+e734551 Release SKW 1.51 / TKW 1.51: realistic reload choreography, finger poses, indoor viewmodel light
+REL151 DONE
