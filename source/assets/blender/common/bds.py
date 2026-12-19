@@ -14,7 +14,8 @@ import skw3 as K
 import k2 as RZ
 from skw3 import fillet, bez, arc, rrect, resample, PI
 
-g = K.Kit('bds', detail=.9)
+g = K.Kit('bds', detail=.75)
+RZ.slim()
 L = .008        # CZ 75: slide / dust cover / barrel this much longer than the K5's
 g.define('slide', 'slide', c=(.042, .043, .047), r=.4, m=1.0, wc=(.4, .4, .42), wr=.22, wm=1.0, wa=.55, g=.6, mb=.08, kind='brushed', pw=.22, var=.07, oil=.5)   # black oxide; holster wear stays on edges / muzzle end (no clouds)
 g.define('blued', 'blued', c=(.045, .046, .05), r=.4, m=1.0, wc=(.46, .46, .48), wr=.22, wm=1.0, wa=.5, g=.6, kind='brushed', oil=.5)

@@ -3,8 +3,8 @@
  "games": [
   "skw"
  ],
- "sha256": "762b9c550beaa21c5ac7d19c54114f0ad0206670b8fb69574c2d4b996ff477d6",
- "bytes": 306056,
+ "sha256": "bfb0a2b5e4bbcc2faaba4ff84635df15de1188ff493151f03c75302c9563eebd",
+ "bytes": 302224,
  "tris": 8580,
  "tris_lod1": 770,
  "zero_tris_dropped": 1550,

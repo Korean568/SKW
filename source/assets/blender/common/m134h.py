@@ -17,7 +17,8 @@ import skw3 as K
 import k2 as RZ
 from skw3 import fillet, PI
 
-g = K.Kit('m134h', detail=.8)
+g = K.Kit('m134h', detail=.65)
+RZ.slim()
 g.define('housing', 'parker', c=(.04, .042, .04), r=.55, m=0.0, wc=(.45, .45, .44), wr=.3, wm=1.0, wa=1.0, g=.8, mb=.14, kind='blast', oil=.6)
 g.define('barrel', 'parker', c=(.05, .05, .052), r=.48, m=0.0, wc=(.5, .5, .5), wr=.28, wm=1.0, wa=.7, g=.6, kind='blast', oil=.4)
 g.define('drive', 'paint_blk')

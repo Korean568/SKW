@@ -20,7 +20,8 @@ import skw3 as K
 import k2 as RZ
 from skw3 import fillet, superellipse, PI
 
-g = K.Kit('aug', detail=.85)
+g = K.Kit('aug', detail=.7)
+RZ.slim()
 g.define('stock', 'polymer', c=(.052, .058, .036), r=.6, m=0.0, wc=(.11, .115, .085), wr=.5, wm=0.0, wa=.6, g=.65, mb=.14,
          kind='stipple_fine', fade=.55, pp=.5, sc=.9, dust=.5)                                   # Steyr olive green polymer
 g.define('grip', 'grip', c=(.05, .056, .035), r=.7, m=0.0, wc=(.1, .1, .08), wr=.55, wm=0.0, wa=.45, kind='stipple', pp=.6, fade=.35)

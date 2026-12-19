@@ -424,16 +424,31 @@ VAR = {
     'k2':  dict(name='k2', detail=1.0, dF=0.0, dM=0.0, m16=False, rail=False, hgrail=False, dot=False, stock='k2', pad=0.0, lod=1800, soft=2,
                 pt=dict(mz=(0, .075, .66), h2=(0, -.005, .27), eye=(.143, 0, .5), mount=(0, .175, .07), gl=(0, .118, .06), butt=-.3)),
     # K2A (2010s ROK upgrade): flat-top Picatinny receiver rail ahead of the K2 rear sight, clamp-on rails on the handguard, thicker pad
-    'k2a': dict(name='k2a', detail=.8, dF=-.02, dM=.01, rail=True, hgrail=True, pad=.01, lod=1500, soft=3,
+    'k2a': dict(name='k2a', detail=.62, dF=-.02, dM=.01, rail=True, hgrail=True, pad=.01, lod=1500, soft=3,
                 pt=dict(mz=(0, .075, .67), h2=(0, -.005, .3), eye=(.143, 0, .48), mount=(0, .175, .07), gl=(0, .12, .06), butt=-.31)),
     # K2C carbine: 310 mm barrel, short handguard, full-length top rail with a tube red-dot, collapsible skeleton stock on a buffer tube
-    'k2c': dict(name='k2c', detail=.8, dF=-.06, dM=-.12, rail=True, dot=True, stock='tele', lod=1500, soft=3,
+    'k2c': dict(name='k2c', detail=.62, dF=-.06, dM=-.12, rail=True, dot=True, stock='tele', lod=1500, soft=3,
                 pt=dict(mz=(0, .075, .54), h2=(0, -.005, .29), eye=(.155, 0, .1), mount=(0, .175, .07), gl=(0, .12, .06), butt=-.29)),
     # M16A2: 20 in barrel, A-frame front sight, carry handle with the A2 rear sight, T charging handle, forward assist, brass deflector,
     # fixed A2 stock with trapdoor buttplate (lower / grip / STANAG / bolt catch are the same AR pattern as the K2)
-    'm16': dict(name='m16', detail=.8, dF=.05, dM=.05, m16=True, stock='a2', lod=1500, soft=3,
+    'm16': dict(name='m16', detail=.62, dF=.05, dM=.05, m16=True, stock='a2', lod=1500, soft=3,
                 pt=dict(mz=(0, .075, .71), h2=(0, -.012, .33), eye=(.157, 0, .55), mount=(0, .21, .07), gl=(0, .17, .05), butt=-.295)),
 }
+
+
+def _export_nt(kit, path, skins=False, anim=False):
+    """skw3.export minus TANGENT (three derives the frame from the UV derivatives) — W1 SKW guns (html / gzip caps)"""
+    import bpy
+    for o in kit.scene.objects: o.select_set(False)
+    bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', use_selection=False, export_apply=True, export_yup=True,
+                              export_tangents=False, export_image_format='AUTO', export_cameras=False, export_lights=False,
+                              export_extras=True, export_animations=False)
+    return path
+
+
+def slim():
+    """W1: smaller glb for the SKW-only guns (no tangent stream; same look in three r187)"""
+    K.export = _export_nt
 
 
 def pic_rail(g, z0, z1, r, ang=0.0, Y=.075, node='body', mat='anodized'):
@@ -621,6 +636,7 @@ def build(V=None):
     V = dict(VAR['k2'], **(V or {}))
     F, M, m16 = V['dF'], V['dM'], V['m16']
     g = K.Kit(V['name'], detail=V['detail'])
+    if V['name'] != 'k2': slim()
     materials(g, V)
     Y = .075            # bore axis height
 
