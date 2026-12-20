@@ -69,3 +69,5 @@ M3-30 8bb90a7 e3/G9 viewmodel camera fill; gates PASS
 12-19 REL 1.54/1.54 on main (G9 viewmodel fill)
 M3-31 119891d e3/G10 viewmodel fill x4; gates PASS
 12-20 REL 1.55/1.55 on main (G10 fill x4)
+M3-32 477868b e3/G11 detailed fp hands; gates PASS
+12-20 REL 2.00/2.00 on main (G11 hands)
