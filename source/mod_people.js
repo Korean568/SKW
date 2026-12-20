@@ -434,6 +434,8 @@
  const rCH=t=>({ // 빈 탄창 · 장전 손잡이 (AKM · K7 · AUG): 왼손이 총 밑으로 오른쪽 손잡이를 잡아 끝까지 당겼다 놓음 (.76–.84 당김 · .88 닫힘, gear3 chg) — t = 노리쇠 이동 m
   L:[[.58,0,4,-.01,.075,.03],[.72,0,4,-.026,.016,.004],[.76,0,4,-.03,.01,0],[.84,0,4,-.03,.01,-t],[.86,0,4,-.03,.05,-t-.01],[.97,0,0,0,-.01,-.012],[1,0,0,0,0,0]], // G6 (주인 AKM 영상): 왼손이 덮개 위로 넘어가 오른쪽 손잡이
   P:[[.58,.05,-.04,.02,.1,-.1,0,0],[.7,.05,-.05,.02,.12,-.15,-.15,-.1],[.84,.05,-.05,.03,.12,-.14,-.18,-.1],[.9,.03,-.03,.02,.06,-.06,-.08,0],[1,0,0,0,0,0,0,0]],/* 총은 몸 앞 낮게 (총구 앞 아래) */E:[[.87,.016,.04,-.03]],FL:[[.58,16],[.68,14],[.86,14],[.88,16],[.93,17],[.97,3]],FR:[[.9,2],[.98,2]]}); // G6: 두 손가락으로 손잡이를 걸어 당김
+ const rAKR={ // G12 (주인: AKM 은 오른손으로 당겨야 — 왼손이 덮개 위로 넘어가면 손이 총을 뚫음): 왼손은 덮개를 꽉 쥔 채 · 오른손이 손잡이를 떠나 오른쪽 장전 손잡이를 걸어 끝까지 당겼다 놓고 돌아옴 (mod_people fpose RK)
+  L:[[.58,0,0,.004,-.012,-.01],[.66,0,0,0,0,0],[1,0,0,0,0,0]],P:[[.58,.05,-.04,.02,.1,-.1,-.2,0],[.7,.05,-.04,.02,.12,-.12,-.3,0],[.84,.05,-.04,.03,.12,-.12,-.32,0],[.9,.03,-.03,.02,.06,-.06,-.12,0],[1,0,0,0,0,0,0,0]],E:[[.87,.016,.04,-.03]],FL:[[.58,9],[.64,3]],FR:[[.58,2],[.68,6],[.86,6],[.89,2],[.97,2]],RK:1};
  const rAUGH={...rH,P:[[0,0,0,0,0,0,0,0],[.08,.04,.06,-.08,.05,1.6,.1,.1],[.16,.05,.06,-.1,.08,2.2,.15,.1],[.3,.07,-.06,0,.3,1,.35,.15],[.4,.07,-.06,0,.32,.95,.45,.15],[.44,.07,-.06,0,.3,.9,.4,.1],[.485,.07,-.05,0,.3,.95,.37,.1],[.5,.07,-.065,0,.3,.88,.41,.1],[.52,.07,-.06,0,.3,.9,.4,.1]]}; // G6 AUG (주인 영상): 가슴 앞에서 거의 세움 → 대각선 (총구 위 · 바깥) → 손잡이 뒤 탄창 구멍에 조끼의 새 탄창
  const rAUGC={L:[[.58,0,4,.03,.06,.03],[.72,0,4,.01,.012,.004],[.76,0,4,.01,.006,0],[.84,0,4,.01,.006,-.08],[.86,0,4,.03,.04,-.09],[.97,0,0,0,-.01,-.012],[1,0,0,0,0,0]],P:[[.58,.04,0,.04,.1,.3,.25,.1],[.66,.03,0,.06,.05,.05,.2,.05],[.84,.03,0,.05,.05,.05,.2,.05],[.9,.02,0,.03,.03,.03,.1,0],[1,0,0,0,0,0,0,0]],E:[[.87,.016,.04,-.03]],FL:[[.58,16],[.68,14],[.86,14],[.88,16],[.93,17],[.97,3]],FR:[[.9,2],[.98,2]]}; // 수평으로 · 왼손이 위로 넘어가 앞쪽 왼편 장전 손잡이를 끝까지 당겼다 놓음
  const DGP=[[0,0,0,0,0,0,0,0],[.1,.03,.06,-.02,.05,.9,.15,.1],[.2,.08,-.08,.02,.3,1.1,.35,.15],[.4,.08,-.08,.02,.32,1.05,.45,.15],[.44,.08,-.08,.02,.3,1,.4,.1],[.485,.08,-.068,.02,.3,1.06,.37,.1],[.5,.08,-.086,.02,.3,.98,.41,.1],[.52,.08,-.08,.02,.3,1,.4,.1]],rK14H={...rH,P:DGP},rK7H={...rH,P:DGP}; // G6 K14 (주인 영상): 어깨에서 내려 들어 올림 → 몸 앞 대각선 (총구 위 · 바깥) → 그 밑에서 탄창 교체
@@ -459,8 +461,8 @@
   L:[[0,0,0,0,0,0],[.04,0,7,.02,.06,0],[.07,0,7,.02,.1,-.02],[.12,0,7,.06,.03,0],[.22,1,0,.02,-.38,.15],[.42,1,0,.02,-.4,.14],[.46,1,0,.02,-.36,.16],[.5,0,7,.08,.03,-.05],[.54,0,7,.02,.02,.05],[.58,0,7,.06,.02,-.03],[.62,0,7,.02,.015,.04],[.66,0,7,.03,0,0],[.72,0,7,.02,.1,-.02],[.77,0,7,.02,.035,0],[.8,0,7,.03,.06,0],[.92,0,0,0,0,0],[1,0,0,0,0,0]],
   P:[[0,0,0,0,0,0,0,0],[.08,.03,.01,0,.5,.03,.1,0],[.2,.12,.02,-.05,3,.05,.15,0],[.74,.12,.02,-.05,3,.05,.15,0],[.77,.12,.035,-.05,3,.09,.14,0],[.81,.12,.02,-.05,3,.05,.15,0],[.89,.03,.01,0,.4,.02,.05,0],[.95,0,0,0,0,0,0,0],[1,0,0,0,0,0,0,0]],E:[[.43,.004,.01,.01],[.77,.015,.03,.02]],/* G6 (주인 미니건 영상): 총을 90° 돌려 배 앞에 가로로 (총열은 왼쪽) → 위 · 뒤 송탄부에서 탄띠를 빼고 새 탄띠를 깔고 여러 번 눌러 맞춤 → 덮개 쾅 → 다시 앞으로 */
   FL:[[0,0],[.04,16],[.07,8],[.12,4],[.46,4],[.5,16],[.58,8],[.72,9],[.77,7],[.82,16],[.88,17],[.92,0]]};
- const cat=(a,b)=>({L:a.L.concat(b.L),P:a.P.concat(b.P),M:a.M,H:a.H,E:(a.E||[]).concat(b.E||[]),X:b.X||a.X||null,FL:a.FL&&b.FL?a.FL.concat(b.FL):a.FL||b.FL||null,FR:a.FR&&b.FR?a.FR.concat(b.FR):a.FR||b.FR||null});
- const RLD={'rifle:1':cat(rH,{...rT,P:[[.62,.035,.045,.03,.05,.1,.2,.05],[.8,0,0,0,0,0,0,0],[1,0,0,0,0,0,0,0]]}),'rifle:2':cat(rH,rBC),'ak:1':cat(rAK,rT),'ak:2':cat(rAK,rCH(.11)),'smg:1':cat(pH,pT),'smg:2':cat(pH,{...pE,L:pE.L.map(k=>k[2]===5?[k[0],k[1],4,k[3],k[4],k[5]]:k)}),/* G6: 주인 — K7 · 백두산 = K5 와 같은 장전 (K7 은 슬라이드 대신 장전 손잡이 기준점 4) */'aug:2':cat(rAUGH,rAUGC),'aug:1':cat(rAUGH,{...rT,P:[[.6,.07,-.06,0,.3,.9,.35,.1],[.75,.03,-.02,0,.1,.3,.1,0],[.88,0,0,0,0,0,0,0],[1,0,0,0,0,0,0,0]]}),'k14:2':cat(rK14H,{...rT,...rK14}),'k14:1':cat(rK14H,{...rT,P:[[.6,.08,-.08,.02,.3,1,.35,.1],[.75,.03,-.02,0,.1,.3,.1,0],[.88,0,0,0,0,0,0,0],[1,0,0,0,0,0,0,0]]}),
+ const cat=(a,b)=>({L:a.L.concat(b.L),P:a.P.concat(b.P),M:a.M,H:a.H,E:(a.E||[]).concat(b.E||[]),X:b.X||a.X||null,RK:b.RK||a.RK||0,FL:a.FL&&b.FL?a.FL.concat(b.FL):a.FL||b.FL||null,FR:a.FR&&b.FR?a.FR.concat(b.FR):a.FR||b.FR||null});
+ const RLD={'rifle:1':cat(rH,{...rT,P:[[.62,.035,.045,.03,.05,.1,.2,.05],[.8,0,0,0,0,0,0,0],[1,0,0,0,0,0,0,0]]}),'rifle:2':cat(rH,rBC),'ak:1':cat(rAK,rT),'ak:2':cat(rAK,rAKR),'smg:1':cat(pH,pT),'smg:2':cat(pH,{...pE,L:pE.L.map(k=>k[2]===5?[k[0],k[1],4,k[3],k[4],k[5]]:k)}),/* G6: 주인 — K7 · 백두산 = K5 와 같은 장전 (K7 은 슬라이드 대신 장전 손잡이 기준점 4) */'aug:2':cat(rAUGH,rAUGC),'aug:1':cat(rAUGH,{...rT,P:[[.6,.07,-.06,0,.3,.9,.35,.1],[.75,.03,-.02,0,.1,.3,.1,0],[.88,0,0,0,0,0,0,0],[1,0,0,0,0,0,0,0]]}),'k14:2':cat(rK14H,{...rT,...rK14}),'k14:1':cat(rK14H,{...rT,P:[[.6,.08,-.08,.02,.3,1,.35,.1],[.75,.03,-.02,0,.1,.3,.1,0],[.88,0,0,0,0,0,0,0],[1,0,0,0,0,0,0,0]]}),
   'pistol:1':cat(pH,pT),'pistol:2':cat(pH,pE),'rpg:1':RPG,'rpg:2':RPG,'m134:1':M134,'m134:2':M134};
  
  const rlKey=(g,M,m)=>{const c=M?M.cls:g==='pistol'?'pistol':'rifle',k=g==='akm'||g==='ak'?'ak':g==='k14'?'k14':g==='rpg7'?'rpg':g==='m134'?'m134':c==='pistol'?'pistol':c==='smg'?'smg':c==='bullpup'?'aug':'rifle';return k+':'+(m>1?2:1);};
@@ -469,14 +471,14 @@
   const L=D.L,n=L.length,nb=(k,b)=>{if(k>0&&!L[k-1][1]===!b)return k-1;if(k<n-1&&!L[k+1][1]===!b)return k+1;for(let d=1;d<n;d++){if(k-d>=0&&!L[k-d][1]===!b)return k-d;if(k+d<n&&!L[k+d][1]===!b)return k+d;}return -1;};
   const G=trk(L,3,(K,k,c)=>{const j=K[k][1]?nb(k,0):k;return j<0?0:K[j][3+c];}),B=trk(L,3,(K,k,c)=>{const j=K[k][1]?k:nb(k,1);return j<0?[-.2,-.2,.3][c]:K[j][3+c];}),W=trk(L,1,(K,k)=>K[k][1]?0:1);
   G.AI=new Int8Array(n);for(let k=0;k<n;k++){const j=L[k][1]?nb(k,0):k;G.AI[k]=j<0?0:L[j][2];}
-  return{G,B,W,P:trk(D.P,8),M:D.M?trk(D.M,8):null,H:D.H?trk(D.H,1):null,E:D.E?trk(D.E,3):null,X:D.X?trk(D.X,1):null,FL:D.FL||null,FR:D.FR||null};
+  return{G,B,W,P:trk(D.P,8),M:D.M?trk(D.M,8):null,H:D.H?trk(D.H,1):null,E:D.E?trk(D.E,3):null,X:D.X?trk(D.X,1):null,FL:D.FL||null,FR:D.FR||null,RK:D.RK||0};
  };
  const rv=(T,k,c,A)=>T.O[k*T.s+c]+(T.AI&&A?A[T.AI[k]*3+c]:0);
  const rtg=(T,k,c,A)=>{if(k<=0||k>=T.n-1)return 0;const U=T.U,a=rv(T,k-1,c,A),b=rv(T,k,c,A),e=rv(T,k+1,c,A),s0=(b-a)/(U[k]-U[k-1]),s1=(e-b)/(U[k+1]-U[k]);if(s0*s1<=0)return 0;const m=(s0+s1)*.5,q=3*Math.min(abs(s0),abs(s1));return m>q?q:m<-q?-q:m;};
  const rev=(T,c,u,A)=>{const U=T.U,n=T.n;if(u<=U[0])return rv(T,0,c,A);if(u>=U[n-1])return rv(T,n-1,c,A);let k=0;while(k<n-2&&u>=U[k+1])k++; // 단조 3차 에르미트
   const d=U[k+1]-U[k],t=(u-U[k])/d,t2=t*t,t3=t2*t;return(2*t3-3*t2+1)*rv(T,k,c,A)+(t3-2*t2+t)*rtg(T,k,c,A)*d+(3*t2-2*t3)*rv(T,k+1,c,A)+(t3-t2)*rtg(T,k+1,c,A)*d;};
  const rst=(T,u)=>{let v=0;for(let k=0;k<T.n&&T.U[k]<=u;k++)v=T.O[k];return v;}; // 계단 (숨김)
- const RLC={},RLN={},PR={w:0,id:'',u:0,m:0,c:0,rot:0,rz:0,drop:0,dz:0,hide:0,cyc:-1,mag:0,g:new Float32Array(3),o:new Float32Array(3),fist:new Float32Array(3),at:new Float32Array(3),hit:new Float32Array(3),bs:new Float32Array(4),key:'',t:-9,glb:0};
+ const RLC={},RLN={},PR={w:0,id:'',u:0,m:0,c:0,rot:0,rz:0,drop:0,dz:0,hide:0,cyc:-1,mag:0,g:new Float32Array(3),o:new Float32Array(3),fist:new Float32Array(3),at:new Float32Array(3),hit:new Float32Array(3),bs:new Float32Array(4),key:'',t:-9,glb:0,a4:null};
  const rlAnc=(g,M,c)=>{ // 기준점 (총 좌표, 총마다 한 번): 반을 기본값으로 · gear3 rig (Blender 노드 · 탄창 / 슬라이드 상자) 가 있으면 그것 · h2 = 총의 pt.h2
   const r=G.gear3&&G.gear3.rig?G.gear3.rig(g):null;let A=RLN[g];if(A&&(A.glb||!r))return A;
   A=RLN[g]=new Float32Array(24);A.set(RLA[c]||RLA.rifle,3);A.glb=r?1:0;const h=M&&M.pt&&M.pt.h2;if(h)A.set(h,0);
@@ -495,7 +497,7 @@
   else if(PR.w>0)PR.w=Math.max(0,PR.w-(G.dt||0)/.2);
   PR.on=on?1:0;return PR.w>0;};
  const rlPose=(a,M)=>{ // fpose 위에 더함 (무게 w): 총 자세 · 왼손 (총 좌표 a[51..54] / 몸 a[12..14] / 무게 a[27]) · 탄창 상태 → PR (gear3)
-  const T=PR.T,u=PR.u,w=PR.w,c0=PR.cls,A=rlAnc(PR.id,M,c0==='rifle'||c0==='smg'||c0==='pistol'||c0==='bullpup'||c0==='shoulder'||c0==='hip'?c0:'rifle'),P=T.P;
+  const T=PR.T,u=PR.u,w=PR.w,c0=PR.cls,A=rlAnc(PR.id,M,c0==='rifle'||c0==='smg'||c0==='pistol'||c0==='bullpup'||c0==='shoulder'||c0==='hip'?c0:'rifle'),P=T.P;PR.a4=A;
   a[15]+=w*rev(P,0,u);a[16]+=w*rev(P,1,u);a[17]+=w*rev(P,2,u);a[24]+=w*rev(P,3,u);a[25]+=w*rev(P,4,u);const r5=rev(P,5,u),e=w*cl(abs(r5)/.25,0,1);a[43]+=w*r5-e*FB0[2];a[24]+=e*FB0[0]*.6;a[25]-=e*FB0[1]; // G5: 장전 자세가 클수록 허리 사격 기본 들림 · 롤을 뺌 (G4 의 장전 각도) · 안쪽 돌림은 더 (총 옆면 → 탄창 멈치가 오른 주먹에 안 가림 · 개머리판은 오른쪽 밖으로)
   a[28]+=w*rev(P,6,u);a[55]=w*rev(P,7,u);
   const lw=rev(T.W,0,u);a[27]=L(a[27],lw,w);for(let c=0;c<3;c++){a[12+c]=L(a[12+c],rev(T.B,c,u),w);a[52+c]=rev(T.G,c,u,A);}a[51]=w;
@@ -544,7 +546,7 @@
  let FPU=null;const fpU=()=>FPU||(T3?(FPU=T3.TSL.uniform(1.6)):null);let FCU=null;const fpC=()=>FCU||(T3?(FCU=T3.TSL.uniform(0)):null);let FEU=null,FPE=null;const fpE=()=>{const e=G.envNode;if(!T3||!e)return null;if(!FEU)FEU=T3.TSL.uniform(1);if(!FPE||FPE.src!==e){FPE=e.mul(FEU);FPE.src=e;}return FPE;}; // G8: 1인칭 재질 전용 환경광 (하늘 PMREM × FEU) — 실내 environmentIntensity 12 % 를 되돌림: aoNode 는 금속 반사(specular occlusion, 1 에서 잘림)를 못 올려 총이 까맣게 보였음
  // G6: 1인칭 (팔 · 장갑 · 총) 간접광 배율 — 실내에서 환경광이 12 % 로 줄어도 같은 밝기 (aoNode × 이 값)
  const fpHands=()=>{ // sync 뒤: 1인칭 칸의 손목 뼈로 손 34 마디
-  {const ei=G.scene&&G.scene.environmentIntensity!=null?G.scene.environmentIntensity:1,ind=cl((1-ei)/.88,0,1);const k=(1+.35*ind)/Math.max(.12,ei);G.fpK=G.envNode?1:k;if(FEU)FEU.value=k;if(FCU)FCU.value=(G.fpCamK??4)*(.4+.6*ind);if(FPU)FPU.value=1.6*G.fpK;} // G8: 하늘 환경이 있으면 보정은 envNode 가 (확산 + 반사 모두), 없으면 예전처럼 aoNode
+  {const ei=G.scene&&G.scene.environmentIntensity!=null?G.scene.environmentIntensity:1,ind=cl((1-ei)/.88,0,1);const k=(1+.35*ind)/Math.max(.12,ei);G.fpK=G.envNode?1:k;if(FEU)FEU.value=k;if(FCU)FCU.value=(G.fpCamK??2.5)*ind*ind;/* G12: 바깥에서는 0 (주인: 너무 밝음) — 실내만 */if(FPU)FPU.value=1.6*G.fpK;} // G8: 하늘 환경이 있으면 보정은 envNode 가 (확산 + 반사 모두), 없으면 예전처럼 aoNode
   const r=fpn>=0?RS[fpn]:null,on=!!(r&&r.vis&&FH.c3===fc&&!F.hide);if(!FH.m){if(!on||!T3||!rend)return;const g=new T3.CapsuleGeometry(1,1,4,10),mt=new T3.MeshStandardNodeMaterial({roughness:.62,metalness:0});mt.color.setRGB(.03,.03,.033,T3.LinearSRGBColorSpace||'srgb-linear');mt.vertexNode=fpN();mt.side=T3.DoubleSide;mt.aoNode=fpU();mt.envNode=fpE();mt.emissiveNode=T3.TSL.vec3(.03,.03,.033).mul(T3.TSL.dot(T3.TSL.normalView,T3.TSL.vec3(0,.35,.94)).mul(.5).add(.5)).mul(fpC());
    FH.m=new T3.InstancedMesh(g,mt,FH.n);FH.m.name='people:fphands';FH.m.frustumCulled=false;FH.m.matrixAutoUpdate=false;FH.m.matrixWorldAutoUpdate=false;FH.m.castShadow=false;FH.m.receiveShadow=true;rend.group.add(FH.m);}
   FH.m.visible=on;if(!on)return;const I=FH.m.instanceMatrix.array;let o=0;
@@ -579,7 +581,7 @@
   if(rlTick()&&PR.T)rlPose(a,M); // G4 재장전 안무
   hpose(M,cl0); // G6 손가락
   {const B=PR.bs,dt=Math.min(G.dt||0,.05);for(let i=0;i<4;i+=2){B[i+1]+=(-300*B[i]-12*B[i+1])*dt;B[i]+=B[i+1]*dt;}a[6]+=B[0];a[7]+=B[2];} // G6: 치기 · 끼움 충격 → 몸 흔들림 (감쇠 스프링 3 Hz) — 어깨가 따라가니 총 · 두 손도 같이
-  const cy=PR.w>0&&PR.cyc>=0?PR.cyc:F.cyc||0;if(cy>0&&F.gun==='k14'){const w=sin(PI*ss(0,.9,cy));a[49]=w;S3(a,46,-.055,.06,.03);a[29]=.4*w;} // K14 노리쇠: 오른손이 손잡이로
+  const cy=PR.w>0&&PR.cyc>=0?PR.cyc:F.cyc||0;if(cy>0&&F.gun==='k14'){const w=sin(PI*ss(0,.9,cy));a[49]=w;S3(a,46,-.055,.06,.03);a[29]=.4*w;}else if(PR.w>0&&PR.T&&PR.T.RK&&PR.a4){const u=PR.u,w=ss(.58,.7,u)*(1-ss(.88,.97,u)),d=.11*ss(.74,.84,u)*(1-ss(.855,.875,u)),A=PR.a4;a[49]=w*PR.w;S3(a,46,A[15]-.035,A[16]+.01,A[17]-d);a[29]=.35*w;} // G12 AKM: 오른손이 오른쪽 장전 손잡이로 (기준점 4 · 바깥 4 cm) → 끝까지 당김 (.74–.84) → 놓음 // K14 노리쇠: 오른손이 손잡이로
   if(F.gun==='knife'){ // 단검: 오른손 낮게 앞으로 (날이 보이게) · kick = 찌르기 · throw = 머리 위로 던짐(0.5 에서 놓음)
    const th=F.throw||0,st=kk>0?sin(PI*(1-kk))**.7:0,k1=ss(0,.34,th),k2=ss(.34,.5,th),k3=ss(.5,.85,th),w=th>0?1-ss(.85,1,th):0;
    let h=[.06+cos(bb*.5)*.005+.05*st+sw[0]*.05,.01+sin(bb)*.007+.04*st+sw[1]*.05,.36+.18*st],d=[.2-.1*st,.36-.22*st,1];
