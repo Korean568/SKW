@@ -71,3 +71,5 @@ M3-31 119891d e3/G10 viewmodel fill x4; gates PASS
 12-20 REL 1.55/1.55 on main (G10 fill x4)
 M3-32 477868b e3/G11 detailed fp hands; gates PASS
 12-20 REL 2.00/2.00 on main (G11 hands)
+M3-33 80411d9 e3/G12 AKM right-hand rack, lens, brightness; gates PASS
+12-20 REL 2.00 (3.1.1/2.0.1) on main (G12)
