@@ -384,7 +384,7 @@
   // 콘크리트 방호벽 10
   bat(()=>surf(10,8,(u,v)=>{ const x=L(-1,1,v),k=(1-abs(x)**14)**.08,t=u*2*PI,h=.41+.41*sp(sin(t),6),w=.32*(1-.6*sm(.12,.75,h/.82)); return [x*.995,h,sp(cos(t),6)*w*k]; },CON,7),JB.map(j=>ins([j[0],0,j[1]],j[2])));
   // 생울타리
-  bat(()=>{ surf(2,10,(u,v)=>{ const a=v*PI,k=sin(a); return [u-.5,.9*k**.4,-.4*cos(a)]; },[.04,.06,.03],11); for (const e of [-.5,.5]) surf(8,1,(u,v)=>{ const a=u*PI,k=sin(a); return [e,.9*k**.4*v,-.4*cos(a)*v]; },[.04,.06,.03],11); },HEDGE.map(h=>insM(trsS([(h[0]+h[2])/2,0,(h[1]+h[3])/2],h[0]==h[2]?PI/2:0,hypot(h[2]-h[0],h[3]-h[1]),1,1))));
+  bat(()=>{ surf(2,10,(u,v)=>{ const a=v*PI,k=sin(a); return [u-.5,.9*k**.4,-.4*cos(a)]; },[.04,.06,.03],11); for (const e of [-.5,.5]) surf(8,1,(u,v)=>{ const a=u*PI,k=sin(a); return [e,.9*k**.4*v,-.4*cos(a)*v]; },[.04,.06,.03],11); },HEDGE.map(h=>insM(trsS([(h[0]+h[2])/2,0,(h[1]+h[3])/2],h[0]==h[2]?PI/2:0,hypot(h[2]-h[0],h[3]-h[1]),1,1)))).hedge=1;// .hedge: E2 생울타리 glb (skw/hedge) 가 오면 숨김 (충돌 상자는 RB 그대로)
   // 담장: 8 m 칸 (판 · 갓돌 · 기둥)
   const WS=[]; const run=(ax,c,a0,a1,yaw)=>{ const n=max(1,round((a1-a0)/8)),w=(a1-a0)/n; for (let i=0; i<n; i++) { const a=a0+i*w; WS.push(insM(trsS(ax?[c,0,a]:[a,0,c],yaw,w/8,1,1))); } };
   run(0,WL.z0,WL.x0,3.4,0); run(0,WL.z0,18.6,WL.x1,0); run(0,WL.z1,WL.x0,WL.x1,0); run(1,WL.x0,WL.z0,WL.z1,-PI/2); run(1,WL.x1,WL.z0,WL.z1,-PI/2);
@@ -880,6 +880,47 @@
   const grp=new TH.Group(); grp.name='grounds.pine'; grp.matrixAutoUpdate=false; for (const im of [...lods[0],...lods[1]]) grp.add(im); R3.root.add(grp);
   R3.pine={ grp,lods }; G.warm(grp); setLod();
  };
+ const HEDGEN='skw/hedge';// E2 생울타리 모듈 (2 m)
+ const mkHedge=g=>{ // E2 생울타리: HEDGE 구간마다 2 m 모듈을 늘어놓음 (구간 길이에 맞춰 x 배율 · 번갈아 뒤집음 — 난수 없음) · 몸통 (그림자) + 잎 카드 (잎 무늬 = 카드 UV 의 TSL · 알파 버림)
+  if (!g||!g.scene||!R3.ready) return; const nd=g.nodes.get('hedge_a'); if (!nd) return;
+  g.scene.updateMatrixWorld(true);
+  const S3=TH.TSL,{ Fn,float,vec2,vec3,vec4,attribute,varying,mix,fract,dot,length,normalize,step,uv,Discard,positionWorld,positionGeometry,normalViewGeometry,normalWorldGeometry }=S3,tfl=S3.floor,tsin=S3.sin,tcos=S3.cos;// (Math sin · max · round 는 아래 배치 계산용)
+  const ms=[],I=nd.matrixWorld.clone().invert(); nd.traverse(o=>{ if (o.isMesh&&o.geometry) ms.push(o); }); if (!ms.length) return;
+  const IM=[]; let k=0;
+  for (const h of HEDGE) { const dx=h[2]-h[0],dz=h[3]-h[1],L=hypot(dx,dz),n=max(1,round(L/2)),yaw=h[0]==h[2]?PI/2:0;
+   for (let i=0; i<n; i++,k++) { const t=(i+.5)/n,f=(k*5+i*3)%7<3,m=trsS([h[0]+dx*t,0,h[1]+dz*t],yaw+(f?PI:0),L/n/2,1+.04*sin(k*2.3),1+.03*sin(k*1.7+1)); IM.push(m); } }
+  const h21=p=>{ const q=fract(p.mul(vec2(123.34,456.21))),r=q.add(dot(q,q.add(45.32))); return fract(r.x.mul(r.y)); };
+  const vn=p=>{ const i=tfl(p),f=fract(p),u=f.mul(f).mul(f.mul(-2).add(3)); return mix(mix(h21(i),h21(i.add(vec2(1,0))),u.x),mix(h21(i.add(vec2(0,1))),h21(i.add(vec2(1,1))),u.x),u.y); };
+  const big=P=>vn(P.xz.mul(.35).add(P.yy.mul(.2))).mul(.6).add(vn(P.xz.mul(1.3)).mul(.4));// 몇 m 크기 얼룩 (덜 자란 · 시든 곳)
+  const leaf=new TH.MeshStandardNodeMaterial({ roughness: .55,metalness: 0 }); leaf.name='grounds.hedge.leaf'; leaf.side=TH.DoubleSide;
+  const body=new TH.MeshStandardNodeMaterial({ roughness: .95,metalness: 0 }); body.name='grounds.hedge.body';
+  const cC=varying(attribute('color','vec4'),'vHgC'),u0=varying(uv(),'vHgUv');
+  const cell=()=>{ const q=u0.mul(4.5),id=tfl(q),f=fract(q).sub(.5),r=cC.x.mul(37.1); return { id: id.add(r),f }; };
+  const TL=G.tsl||null,ambAt=TL?TL.ambAt:N=>vec3(.35,.38,.42).mul(N.y.mul(.35).add(.65)),fill=(c,ao)=>{ const am=ambAt(normalWorldGeometry); return c.mul(mix(am,vec3(dot(am,vec3(.3,.4,.3))),.55)).mul(ao).mul(.9); };// 바깥 재질과 같은 저녁 하늘빛 채움
+  const LF=(()=>{ // 잎 하나 (카드 UV 4.5 칸): 돌린 타원 · 칸마다 색 · 카드 가장자리는 듬성듬성
+   const { id,f }=cell(),h1=h21(id),h2=h21(id.add(7.3)),h3=h21(id.add(3.1)),a=h1.mul(6.283),cs=tcos(a),sn=tsin(a);
+   const p=vec2(f.x.mul(cs).sub(f.y.mul(sn)),f.x.mul(sn).add(f.y.mul(cs))).sub(vec2(h2.sub(.5).mul(.12),h3.sub(.5).mul(.12)));
+   const e=p.x.div(.43).mul(p.x.div(.43)).add(p.y.div(.21).mul(p.y.div(.21))),edge=length(u0.sub(.5)).add(h2.mul(.16));
+   const P=positionWorld,b=big(P),top=positionGeometry.y.sub(.55).mul(2.5).clamp(0,1);
+   let c=mix(vec3(.06,.1,.03),vec3(.11,.155,.045),h2).mul(mix(float(.8),float(1.2),cC.x)).mul(float(1).sub(cC.y.mul(.35)));
+   c=mix(c,c.mul(vec3(1.35,1.25,.8)),top.mul(h1).mul(.7));// 새순 (위쪽 연두)
+   c=mix(c,vec3(.075,.07,.03),ss(.62,.8,b).mul(.6));// 시든 곳 (누렇게)
+   c=c.mul(float(1).sub(ss(.35,.12,b).mul(.25))).mul(float(1).sub(p.y.abs().mul(.5)));// 진한 곳 · 잎맥 쪽 어둡게
+   return { c,cut: e.greaterThan(1).or(edge.greaterThan(.5)).or(h3.lessThan(.1)),ao: float(1).sub(cC.y.mul(.3)).mul(mix(float(.7),float(1),ss(0,.7,positionGeometry.y))) };
+  })();
+  leaf.colorNode=Fn(()=>{ Discard(LF.cut); return vec4(LF.c,1); })();
+  leaf.emissiveNode=fill(LF.c,LF.ao);
+  leaf.normalNode=Fn(()=>{ const { id }=cell(),r=vec3(h21(id.add(1.7)),h21(id.add(5.9)),h21(id.add(9.3))).sub(.5); return normalize(normalViewGeometry.add(r.mul(.6))); })();// 잎마다 기울기 (반짝임 흩어짐)
+  leaf.aoNode=LF.ao;
+  const BC=mix(vec3(.025,.04,.016),vec3(.05,.07,.025),vn(positionWorld.xz.mul(6).add(positionWorld.yy.mul(5)))).mul(mix(float(.6),float(1),ss(0,.8,positionGeometry.y)));
+  body.colorNode=vec4(BC,1); body.aoNode=float(.6); body.emissiveNode=fill(BC,float(.6));
+  function ss(a,b,x){ const t=x.sub(a).div(b-a).clamp(0,1); return t.mul(t).mul(t.mul(-2).add(3)); }
+  const out=[],W=new TH.Matrix4(),Mx=new TH.Matrix4();
+  for (const o of ms) { const isLeaf=/leaf/i.test(o.material&&o.material.name||''),rel=new TH.Matrix4().multiplyMatrices(I,o.matrixWorld),m=new TH.InstancedMesh(o.geometry,isLeaf?leaf:body,IM.length);
+   IM.forEach((q,i)=>{ Mx.fromArray(q); W.multiplyMatrices(Mx,rel); m.setMatrixAt(i,W); });
+   m.castShadow=!isLeaf; m.receiveShadow=true; m.matrixAutoUpdate=false; m.name='grounds.hedge.'+(isLeaf?'leaf':'body'); m.userData.leaf=isLeaf; m.computeBoundingSphere(); R3.root.add(m); out.push(m); G.warm(m); }
+  R3.hedge=out; setLod();
+ };
  const useTex=(k,t)=>{ // 타일 텍스처: 반복 · 평균 색 (선형, 8×8 축소) → 세부 무늬 = 텍스처 / 평균
   if (t.wrapS!==TH.RepeatWrapping||t.wrapT!==TH.RepeatWrapping) { t.wrapS=t.wrapT=TH.RepeatWrapping; t.needsUpdate=true; }
   const m=[.5,.5,.5]; try { const c=document.createElement('canvas'); c.width=c.height=8; const x=c.getContext('2d'); x.drawImage(t.image,0,0,8,8); const d=x.getImageData(0,0,8,8).data,lin=v=>((v/255+.055)/1.055)**2.4; for (let j=0; j<3; j++) { let a=0; for (let i=0; i<256; i+=4) a+=lin(d[i+j]); m[j]=max(.02,a/64); } } catch (e) {}
@@ -890,6 +931,8 @@
  const setLod=()=>{ // 품질: LOW 절반 · fl 4/32 · 소나무 lod0 은 t ≥ 4 (없으면 lod1)
   if (!R3.ready) return; const Q=G.Q||{},lo=!Q.level,t=Q.tier|0;
   for (const b of R3.stat) { if (b.flag) { b.m3.visible=!(lo&&b.fl&4)&&!(!lo&&b.fl&32); continue; } b.m3.count=lo&&b.fl&8?b.c>>1:b.c; b.m3.visible=!(lo&&b.fl&4)&&!(!lo&&b.fl&32); }
+  const HG=R3.hedge; if (HG) for (const b of R3.stat) if (b.hedge) b.m3.visible=false;
+  if (HG) for (const m of HG) m.visible=!(lo&&m.userData.leaf);// LOW: 잎 카드 없이 몸통만
   const P=R3.pine; if (P) { R3.trees.m3.visible=false; const near=t>=4&&P.lods[0].length; for (const im of P.lods[0]) { im.visible=!!near; im.count=lo?im.userData.n>>1:im.userData.n; } for (const im of P.lods[1]) { im.visible=!near; im.count=lo?im.userData.n>>1:im.userData.n; } }
  };
  const sync3=()=>{ // prepare: CPU 상태 (UB · PB · DY) → Three (새 객체 없음 · 렌더러 호출 없음)
@@ -979,6 +1022,7 @@
    if (built&&TH&&G.scene) {
     try { writeDyn(); mk3(); IN0=Float32Array.from(IN); setLod(); } catch (e) { G.err('[3D] grounds '+(e.stack||e)); }
     if (R3.ready&&G.assets&&G.assets.has) { const tn=Object.keys(TXN).filter(k=>G.assets.has(TXN[k])); if (tn.length) try { G.assets.load(tn.map(k=>TXN[k])).then(r=>{ try { (r||[]).forEach((t,i)=>{ if (t&&t.isTexture) useTex(tn[i],t); }); } catch (e) { G.err('[3D] grounds tex '+(e.stack||e)); } }); } catch (e) { G.err('[3D] grounds tex '+e); } }// 없으면 옛 절차 무늬만
+    if (R3.ready&&G.assets&&G.assets.has&&G.assets.has(HEDGEN)) try { G.assets.load([HEDGEN]).then(r=>{ try { mkHedge(r&&r[0]); } catch (e) { G.err('[3D] grounds hedge '+(e.stack||e)); } }); } catch (e) { G.err('[3D] grounds hedge '+e); }// E2 생울타리 (없으면 절차 그대로)
     if (R3.ready&&R3.trees&&G.assets&&G.assets.has&&G.assets.has(PINE)) { R3.pineWant=1; try { G.assets.load([PINE]).then(r=>{ try { mkPine(r&&r[0]); } catch (e) { G.err('[3D] grounds pine '+(e.stack||e)); } }); } catch (e) { G.err('[3D] grounds pine '+e); } }// 없으면 절차 나무 그대로
    }
    V=X=IN=0;
