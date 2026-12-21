@@ -348,7 +348,7 @@
  const TEXN=Object.keys(TMEAN).map(k=>'common/'+k+'_c'),PINE='common/pine',KIT='skw/village_house';
  let U3=null,TX=null;
  const kit3=()=>{ // materials: village (all batches + doors), grass (scatter), smoke (chimney plumes)
-  const S=T3.TSL,{ Fn,If,float,vec2,vec3,vec4,uniform,uniformArray,attribute,varying,mix,select,max,min,abs,fract,floor,sin,cos,exp,pow,sqrt,length,normalize,dot,cross,step,fwidth,round,texture,output,positionWorld,positionGeometry,positionLocal,normalGeometry,normalViewGeometry,normalWorldGeometry,positionViewDirection,cameraPosition,cameraProjectionMatrix,cameraViewMatrix,inverseSqrt,materialColor,materialAO,materialRoughness,materialMetalness,normalMap }=S;
+  const S=T3.TSL,{ Fn,If,float,vec2,vec3,vec4,uniform,uniformArray,attribute,varying,mix,select,max,min,abs,fract,floor,sin,cos,exp,pow,sqrt,length,normalize,dot,cross,step,fwidth,round,atan,dFdx,dFdy,expression,texture,output,positionWorld,positionGeometry,positionLocal,normalGeometry,normalViewGeometry,normalWorldGeometry,positionViewDirection,cameraPosition,cameraProjectionMatrix,cameraViewMatrix,inverseSqrt,materialColor,materialAO,materialRoughness,materialMetalness,normalMap }=S;
   const GU=G.U,TL=G.tsl||null,UT=GU.time,USD=GU.sunDir,USC=GU.sunCol;
   const v4s=n=>uniformArray([...Array(n)].map(()=>new T3.Vector4()),'vec4');
   const U=U3={ d: v4s(12),f: v4s(12),s: uniform(new T3.Vector4()),ch: v4s(10),cs: uniform(new T3.Vector4(0,9,1,0)),kin: uniform(.55),gf: uniform(new T3.Vector2(55,95)),env: uniform(new T3.Vector4(.75,1.04,1,.94)),kg: uniform(.82),kp: uniform(.4),kt: uniform(1) };// per house: door · burn / roof fire xyz · strength / fire · time · LOW / chimney tops / smoke: on · rise · drift · - / interior light gain / grass fade (m) · env grey / ground gain / puddle sky gain / kit tin toning (0 = as authored)
@@ -395,15 +395,20 @@
    al.assign(mix(al,mix(cc,vec3(.2,.19,.18),ash),ch));
    em.addAssign(vec3(1,.36,.07).mul(rim.mul(2.2).add(cr.mul(hot).mul(1.9)).add(eg.mul(1.4)).add(hot.mul(.08))).mul(fl).mul(on));// rim + cracks glow · faint heat in the fresh char
   };
-  const ground=(P,N,px,wt,fq)=>{ // old ground(): plaza dirt, paths, ruts, puddles, straw, gravel, frost, dry grass, paddies, hills
+  const ground=(P,N,px,wt,fq,hb,gw)=>{ // old ground(): plaza dirt, paths, ruts, puddles, straw, gravel, frost, dry grass, paddies, hills + E1 relief: hb = height (m, screen derivatives → normal), gw = gloss (damp mud · compacted paths)
    const r=length(P.xz),a=nz(P.xz.mul(.011)),b=nz(P.xz.mul(.043).add(a.mul(.3))).mul(.6).add(nz(P.xz.mul(.13)).mul(.4)),c=nz(P.xz.mul(.41)).mul(.6).add(nz(P.xz.mul(1.1)).mul(.4)),e=nz(P.xz.mul(2.3)).mul(.5).add(nz(P.xz.mul(5.7)).mul(.5));
    const hf=mix(float(.5),c,fd(1,px)).mul(.6).add(mix(float(.5),e,fd(.12,px)).mul(.4)).toVar('viHf');
-   const dd=det('dirt',P.xz.mul(.37),.55),dg=det('dirt',P.xz.mul(.21).add(.37),.45);
+   const dd=det('dirt',P.xz.mul(.37),.55).toVar('viDd'),dg=det('dirt',P.xz.mul(.21).add(.37),.45);
+   const fh=ss(150,25,length(P.sub(cameraPosition))).toVar('viFh'),hfi=dd.sub(1).mul(.008).add(e.sub(.5).mul(.02).mul(fd(.1,px))).add(c.sub(.5).mul(.04)).mul(fh).toVar('viHfi');// clods · crumbs (fine) — flattened under water, faded far away
+   const hm=float(0).toVar('viHm');// macro relief (ruts, berms, stones) — stays under the puddles
    const dirt=mix(vec3(.33,.29,.24),vec3(.43,.37,.3),b).mul(hf.mul(.4).add(.8)).mul(dd).toVar('viDirt');
    dirt.assign(mix(dirt,vec3(.25,.21,.17),ss(.62,.8,nz(P.xz.mul(.09).add(4))).mul(.7)));
    dirt.mulAssign(float(1).sub(ss(.7,.9,nz(P.xz.mul(.8).add(2))).mul(.18).mul(fd(.3,px))));
+   dirt.mulAssign(float(1).sub(ss(.003,-.01,hfi).mul(.18)).add(ss(.003,.012,hfi).mul(.1)));// hollows hold darker, damper soil · dry crumbs on top are paler
    const rx=P.x.sub(sin(P.z.mul(.02)).mul(3)),rd=ss(3.2,2.2,abs(rx)).mul(ss(-10,-15,P.z)).toVar('viRd');
-   dirt.mulAssign(float(1).sub(ln(abs(rx).sub(.8),.18,px.mul(2)).mul(rd).mul(.25)));
+   const rut=u=>ss(.24,0,abs(u)).mul(-.07).add(ss(.18,.3,abs(u)).mul(ss(.5,.3,abs(u))).mul(.025));// tyre / cart rut cross-section (m): trough · pushed-up berms
+   const ru=abs(rx).sub(.8); hm.addAssign(rut(ru).mul(rd)); dirt.mulAssign(float(1).sub(ln(ru,.18,px.mul(2)).mul(rd).mul(.25)));
+   dirt.mulAssign(float(1).sub(ss(.3,.15,abs(ru)).mul(rd).mul(.1)));// ruts: compacted, darker
    If(r.lessThan(36),()=>{
     const sq=float(1).sub(ss(19,27,r)),wv=[-9.6,9.4],pa=float(0).toVar('viPa'),dr=float(0).toVar('viDr'),sh=float(0).toVar('viSh');
     for (let k=0; k<10; k++) { const h=HS[k],Lh=Math.hypot(h[0],h[1]),dx=h[0]/Lh,dz=h[1]/Lh;
@@ -414,23 +419,44 @@
      sh.assign(max(sh,ss(-3,-4,q.y).mul(ss(-9,-5.5,q.y)).mul(ss(6.5,4.5,abs(q.x))))); }
     { const Lw=Math.hypot(wv[0],wv[1]),dx=wv[0]/Lw,dz=wv[1]/Lw,al2=P.x.mul(dx).add(P.z.mul(dz)),pp=abs(P.x.mul(dz).sub(P.z.mul(dx))).add(nz(P.xz.mul(.7).add(9)).sub(.5).mul(.3));
      pa.assign(max(pa,ss(.6,.25,pp).mul(ss(1,3,al2)).mul(ss(Lw-.6,Lw-2,al2)))); }
-    dirt.assign(mix(dirt,vec3(.47,.42,.35).mul(hf.mul(.2).add(.9)),pa.mul(.7).mul(sq)));// beaten paths
+    dirt.assign(mix(dirt,vec3(.47,.42,.35).mul(hf.mul(.2).add(.9)),pa.mul(.7).mul(sq)));// beaten paths (trodden flat, a little smoother)
+    hfi.mulAssign(float(1).sub(pa.mul(sq).mul(.6))); gw.assign(mix(gw,float(.07),pa.mul(sq)));
     const tx=P.x.sub(sin(P.z.mul(.02)).mul(3)).sub(sin(P.z.mul(.09).add(.6)).mul(1.8)),tr=ss(-18,-9,P.z).mul(ss(21.5,16,P.z)).mul(ss(3,2,abs(tx))).mul(sq);
-    const rt=ln(abs(tx).sub(.8),.16,px.mul(2)).mul(tr);
-    dirt.mulAssign(float(1).sub(ln(abs(tx).sub(.8),.45,px.mul(2)).mul(tr).mul(.14))); dirt.assign(mix(dirt,dirt.mul(.6).mul(sin(P.z.mul(26)).mul(fd(.04,px)).mul(.3).add(.85)),rt));// cart ruts
-    const dw=ss(3.6,1,length(P.xz.sub(vec2(wv[0],wv[1])))),pn=nz(P.xz.mul(.37).add(11)).mul(.65).add(nz(P.xz.mul(1.3).add(3)).mul(.35));
-    wt.assign(max(ss(.77,.8,pn).mul(sq).mul(pa.mul(-.6).add(1)),max(rt.mul(ss(.62,.68,nz(P.xz.mul(.35).add(5)))),dw.mul(ss(.6,.66,nz(P.xz.mul(.9).add(2)))))));
-    const dm=max(max(ss(.68,.75,pn).mul(sq),dw.mul(.8)),dr.mul(.9));
-    dirt.mulAssign(float(1).sub(dm.mul(.4))); dirt.assign(mix(dirt,vec3(.1,.095,.09),wt));// wet mud · puddles
+    const tu=abs(tx).sub(.8),rt=ln(tu,.16,px.mul(2)).mul(tr).toVar('viRt'); hm.addAssign(rut(tu).mul(tr));
+    dirt.mulAssign(float(1).sub(ln(tu,.45,px.mul(2)).mul(tr).mul(.14))); dirt.assign(mix(dirt,dirt.mul(.6).mul(sin(P.z.mul(26)).mul(fd(.04,px)).mul(.3).add(.85)),rt));// cart ruts
+    hm.addAssign(sin(P.z.mul(26)).mul(.004).mul(rt).mul(fd(.04,px)));// tread marks in the rut bottom
+    const dw=ss(3.6,1,length(P.xz.sub(vec2(wv[0],wv[1])))),pn=nz(P.xz.mul(.37).add(11)).mul(.65).add(nz(P.xz.mul(1.3).add(3)).mul(.35)).add(e.sub(.5).mul(.025)).toVar('viPn');
+    const nr=nz(P.xz.mul(.35).add(5)),nw=nz(P.xz.mul(.9).add(2)),wP=max(pn.sub(.775).mul(.3).sub(float(1).sub(sq.mul(pa.mul(-.6).add(1))).mul(.05)),nw.sub(.62).mul(.2).sub(float(1).sub(dw).mul(.1))),wR=nr.sub(.69).mul(.12).sub(hm).sub(.055).sub(float(1).sub(tr).mul(.1)),wd=max(wP,wR).sub(hfi).toVar('viWd');// water depth (m): level from the puddle field − the mud relief → the shore follows every clod, small pools in the hollows nearby
+    wt.assign(ss(-.0008,.0012,wd)); gw.assign(max(gw,wt.mul(select(wR.greaterThan(wP),float(.6),float(1)))));// standing water: plaza hollows · round the well · rut bottoms (muddy, churned: a softer reflection)
+    const wr=max(ss(.71,.785,pn).mul(sq).mul(pa.mul(-.5).add(1)),max(ss(.5,.68,nz(P.xz.mul(.35).add(5))).mul(ss(.4,.1,abs(tu))).mul(tr),dw.mul(ss(.5,.64,nz(P.xz.mul(.9).add(2))))));// wet ring round the water
+    const dm=max(max(ss(.68,.75,pn).mul(sq),dw.mul(.8)),dr.mul(.9)).max(wr);
+    dirt.mulAssign(float(1).sub(dm.mul(.42))); dirt.assign(mix(dirt,dirt.mul(vec3(.55,.52,.5)),wr.mul(.6)));// damp → darker, a touch cooler
+    gw.assign(max(gw,mix(float(.03),float(.42),wr).mul(ss(.004,-.006,hfi).mul(.5).add(.5)).max(dr.mul(.22)).max(rt.mul(.32))));// wet mud shines on its lows, dull on dry crumbs
+    dirt.assign(mix(dirt,mix(dirt.mul(vec3(.42,.4,.38)),vec3(.04,.036,.032),ss(.001,.008,wd)),wt));// water over mud: the bottom shows in the shallows, dark where deep (the sky comes from the reflection)
+    hm.addAssign(wt.mul(nz(P.xz.mul(5).add(vec2(UT.mul(.35),UT.mul(.2)))).sub(.5).mul(.0025).add(nz(P.xz.mul(17).sub(vec2(UT.mul(.6),UT.mul(.9)))).sub(.5).mul(.0008).mul(fd(.03,px)))));// wind ripples on the water: break the sky reflection up
+    gw.mulAssign(float(1).sub(wt.mul(ss(.55,.8,nr)).mul(.3)));// a dusty film dulls parts of the water
     const sc=floor(P.xz.div(.4)),hs=h21(sc.add(.5));// scattered straw
     If(hs.greaterThan(float(.5).sub(ss(10,20,r).mul(.25))),()=>{ const an=hs.mul(40),dv=vec2(cos(an),sin(an)),v=P.xz.sub(sc.mul(.4)).sub(vec2(h21(sc.add(7.1)),h21(sc.add(3.3))).mul(.3)).sub(.05),t=dot(v,dv).clamp(-.13,.13);
-     dirt.assign(mix(dirt,vec3(.64,.54,.3).mul(h21(sc.add(1)).mul(.4).add(.8)),ln(length(v.sub(dv.mul(t))),.007,px).mul(fd(.02,px)).mul(float(1).sub(wt)).mul(.9))); });
-    const gc=floor(P.xz.div(.09)),gh=h21(gc),gd=length(P.xz.sub(gc.mul(.09)).sub(vec2(h21(gc.add(1.7)),h21(gc.add(4.2))).mul(.05)).sub(.02));// gravel
-    dirt.assign(mix(dirt,vec3(.5,.49,.46).mul(h21(gc.add(9)).mul(.6).add(.6)),step(float(.6).sub(pa.mul(.15)),gh).mul(ln(gd,gh.mul(.012).add(.011),px)).mul(fd(.03,px)).mul(float(1).sub(wt)).mul(.85)));
-    fq.assign(sh.mul(ss(.3,.6,nz(P.xz.mul(1.1).add(6)))));
+     const sl=ln(length(v.sub(dv.mul(t))),.007,px).mul(fd(.02,px)).mul(float(1).sub(wt)); dirt.assign(mix(dirt,vec3(.64,.54,.3).mul(h21(sc.add(1)).mul(.4).add(.8)),sl.mul(.9))); hm.addAssign(sl.mul(.003)); });
+    const gc=floor(P.xz.div(.09)),gh=h21(gc),ga=gh.mul(97),go=P.xz.sub(gc.mul(.09)).sub(vec2(h21(gc.add(1.7)),h21(gc.add(4.2))).mul(.05)).sub(.02),gq=vec2(go.x.mul(cos(ga)).sub(go.y.mul(sin(ga))),go.x.mul(sin(ga)).add(go.y.mul(cos(ga))));// gravel: rotated, squashed, lumpy
+    const gr=gh.mul(.012).add(.009),gd=length(gq.div(vec2(1,h21(gc.add(2.9)).mul(.35).add(.55)))).mul(sin(atan(gq.y,gq.x).mul(3).add(gh.mul(20))).mul(.12).add(1)),gk=gd.div(gr).clamp(0,1);
+    const gm=step(float(.72).sub(pa.mul(.15)),gh).mul(fd(.06,px)).mul(float(1).sub(wt)),gi=ln(gd,gr,px).mul(gm);
+    dirt.mulAssign(float(1).sub(gm.mul(ss(gr.mul(1.8),gr,gd)).mul(float(1).sub(gi)).mul(.3)));// contact shadow round its foot
+    dirt.assign(mix(dirt,mix(dirt,vec3(.44,.42,.39),h21(gc.add(5)).mul(.6).add(.2)).mul(h21(gc.add(9)).mul(.75).add(.6)).mul(float(1).sub(gk.mul(gk)).mul(.4).add(.72)),gi.mul(.75)));// stone: lit crown, darker sides
+    hm.addAssign(gi.mul(sqrt(float(1).sub(gk.mul(gk)))).mul(gr).mul(.5));
+    const kc=floor(P.xz.div(.7)),kh=h21(kc.add(2.2));// stones (fist-sized, few)
+    If(kh.greaterThan(float(.9).add(pa.mul(.05))),()=>{ const kr=h21(kc.add(5.1)).mul(.05).add(.03),ko=P.xz.sub(kc.mul(.7)).sub(vec2(h21(kc.add(1.3)),h21(kc.add(6.6))).mul(.5)).sub(.1),an=kh.mul(53),
+     kq=vec2(ko.x.mul(cos(an)).sub(ko.y.mul(sin(an))),ko.x.mul(sin(an)).add(ko.y.mul(cos(an)))).div(vec2(kr,kr.mul(.7))),kd=length(kq).add(nz(P.xz.mul(31)).sub(.5).mul(.25)),km=ss(1,.85,kd).mul(fd(.2,px));
+     dirt.mulAssign(float(1).sub(ss(1.35,1,kd).mul(float(1).sub(km)).mul(.4).mul(fd(.2,px))));// mud pressed round its foot
+     dirt.assign(mix(dirt,vec3(.36,.34,.31).mul(h21(kc.add(8.8)).mul(.5).add(.6)).mul(nz(P.xz.mul(23)).mul(.4).add(.8)),km.mul(float(1).sub(wt.mul(.7)))));
+     hm.addAssign(km.mul(sqrt(float(1).sub(kd.mul(kd)).max(0))).mul(kr).mul(.55)); gw.assign(mix(gw,float(.18),km)); });
+    fq.assign(sh.mul(ss(.3,.6,nz(P.xz.mul(1.1).add(6)))).mul(ss(-.005,.006,hfi).mul(.6).add(.4)));// frost in the house shade: on the crumbs first, the hollows stay dark
    });
+   hb.assign(hm.mul(fh).add(hfi.mul(float(1).sub(wt))).sub(wt.mul(.004)));// the water surface is flat
    const grass=mix(vec3(.3,.25,.13),vec3(.4,.33,.18),c).mul(hf.mul(.5).add(.75)).mul(dg);
-   const al=mix(dirt,grass,ss(.45,.75,b.mul(.6).add(ss(14,24,r).mul(.6))).mul(float(1).sub(rd)).mul(float(1).sub(wt))).toVar('viGAl');
+   const gk=ss(.45,.75,b.mul(.6).add(ss(14,24,r).mul(.6))).mul(float(1).sub(rd)).mul(float(1).sub(wt));
+   hb.addAssign(gk.mul(e.sub(.5)).mul(.02).mul(fh)); gw.assign(mix(gw,float(.03),gk));// dry grass: tufty, dull
+   const al=mix(dirt,grass,gk).toVar('viGAl');
    const fz=ss(42,60,r).mul(float(1).sub(ss(260,420,r))).mul(float(1).sub(rd));// paddies: stubble rows + bund grid (south)
    If(fz.greaterThan(0),()=>{
     const q=vec2(P.x.add(P.z.mul(.3)),P.z.sub(P.x.mul(.3))),cell=fract(q.div(vec2(18,11)));
@@ -438,19 +464,20 @@
     const fl=mix(vec3(.36,.29,.17),vec3(.25,.19,.12),ss(.4,.7,nz(q.mul(.05)))).mul(rows.mul(.25).add(.85)).mul(dd).toVar('viFl');
     fl.assign(mix(fl,vec3(.2,.17,.12),ss(.55,.75,nz(q.mul(.02).add(5))).mul(.6)));
     al.assign(mix(al,mix(fl,grass.mul(.9),float(1).sub(bd)),fz));
+    hb.addAssign(rows.sub(.5).mul(.03).add(max(ss(.44,.47,abs(cell.x.sub(.5))),ss(.43,.46,abs(cell.y.sub(.5)))).mul(.08)).mul(fz).mul(fh));// furrows · raised bunds (soft shoulders)
    });
    const hz=ss(150,400,r),rock=ss(.85,.7,N.y);// hills: dry grass · rock · far blue
    return mix(al,mix(mix(vec3(.27,.22,.13),vec3(.18,.17,.11),a).mul(dg),vec3(.3,.29,.27).mul(c.mul(.4).add(.7)).mul(det('plaster',P.xz.mul(.07),.6)),rock),hz);
   };
-  const V={ al: vec3(.5).toVar('viAl'),gl: float(.03).toVar('viGl'),ao: float(1).toVar('viAo'),em: vec3(0).toVar('viEm') };// material outputs (written once at the end of colorNode, read by the other slots)
+  const V={ al: vec3(.5).toVar('viAl'),gl: float(.03).toVar('viGl'),ao: float(1).toVar('viAo'),em: vec3(0).toVar('viEm'),nv: vec3(0,0,1).toVar('viNv') };// material outputs (written once at the end of colorNode, read by the other slots)
   const col=Fn(()=>{ // old fs, m 0–17 (model space o, house space for parts 1/2)
    const P=positionWorld,o=positionGeometry,m=mR,t=tA,pt=round(t.x),px=length(fwidth(P)).add(1e-4).toVar('viPx'),E=normalize(cameraPosition.sub(P));
    const N0=normalWorldGeometry,bk=dot(N0,E).lessThan(0),N=select(bk,N0.negate(),N0).toVar('viN'),qn=normalGeometry;
    const hk=round(t.z).toInt(),Dh=U.d.element(hk),burn=select(pt.equal(1),Dh.y,float(0));
-   const al=vec3(cA).toVar('viAl0'),gl=float(.03).toVar('viGl0'),em=vec3(0).toVar('viEm0'),ao=float(1).toVar('viAo0'),wt=float(0).toVar('viWt'),fz=float(0).toVar('viFz');
+   const al=vec3(cA).toVar('viAl0'),gl=float(.03).toVar('viGl0'),em=vec3(0).toVar('viEm0'),ao=float(1).toVar('viAo0'),wt=float(0).toVar('viWt'),fz=float(0).toVar('viFz'),hb=float(0).toVar('viHb'),gw=float(.03).toVar('viGw');
    const inn=pt.equal(1).and(abs(o.x).lessThan(HW-.07)).and(abs(o.z).lessThan(HD-.07)).and(o.y.lessThan(2.41)).and(o.y.greaterThan(.25));
    const tq=vec2(o.x.add(o.z.mul(.83)),o.y);
-   If(m.lessThan(.5),()=>{ al.assign(ground(P,N,px,wt,fz));
+   If(m.lessThan(.5),()=>{ al.assign(ground(P,N,px,wt,fz,hb,gw));
    }).ElseIf(m.equal(1),()=>{ // plaster outside / wallpaper inside
     const n=nz(tq.mul(.37)).mul(.45).add(nz(tq.mul(1.3)).mul(.35)).add(nz(tq.mul(4.1)).mul(.2).mul(fd(.25,px)));
     If(inn,()=>{ // wallpaper: seams · small pattern · stains · skirting
@@ -536,8 +563,15 @@
     const cd=select(abs(qn.z).greaterThan(.5),min(min(float(HW-.13).sub(abs(o.x)),abs(o.x.add(1.4)).sub(.13)),abs(o.x.sub(1.8)).sub(.13)),min(float(HD-.13).sub(abs(o.z)),abs(o.z.add(.6)).sub(.13)));
     ao.mulAssign(mix(float(.7),float(1),ss(0,.55,cd)));
    });
-   If(m.lessThan(.5),()=>{ const fr=fz.clamp(0,1).mul(float(1).sub(wt)); al.assign(mix(al.mul(U.kg),vec3(.58,.6,.62),fr.mul(.5))); gl.assign(max(gl,max(wt,fr.mul(.25))));// frost in the shade · puddle gloss
-    If(wt.greaterThan(.001),()=>{ const Rf=S.reflect(E.negate(),N),sk=skyBase(vec3(Rf.x,abs(Rf.y),Rf.z)),nv=max(dot(N,E),0); em.addAssign(mix(sk,vec3(dot(sk,vec3(.3,.5,.2))),.8).mul(.62).mul(wt).mul(pow(float(1).sub(nv),3).mul(.45).add(.45)).mul(GU.indoor.mul(-.88).add(1)).mul(U.kp)); });// puddles mirror the grey sky (old shader)
+   { // E1 ground relief → normal: height hb (screen derivatives solved on world xz, weak at grazing angles by itself) · derivatives at the top level
+    const dpx=dFdx(P),dpy=dFdy(P),dhx=dFdx(hb),dhy=dFdy(hb),dt=dpx.x.mul(dpy.z).sub(dpx.z.mul(dpy.x)),p2=px.mul(px);
+    const gs=vec2(dpy.z.mul(dhx).sub(dpx.z.mul(dhy)),dpx.x.mul(dhy).sub(dpy.x.mul(dhx))).mul(dt.div(dt.mul(dt).add(p2.mul(p2).mul(.02)))).clamp(-1.5,1.5);
+    If(m.lessThan(.5),()=>{ const Nw=normalize(N.div(max(N.y,.2)).sub(vec3(gs.x,0,gs.y))).toVar(); V.nv.assign(normalize(cameraViewMatrix.mul(vec4(Nw,0)).xyz)); N.assign(Nw); });
+   }
+   If(m.lessThan(.5),()=>{ const fr=fz.clamp(0,1).mul(float(1).sub(wt)),sp=step(.93,h21(floor(P.xz.mul(160)))).mul(fd(.006,px)).mul(fr);// frost: blue-white rime · a few glints
+    al.assign(mix(al.mul(U.kg),vec3(.6,.63,.68),fr.mul(.6))); gl.assign(max(gw,fr.mul(.2).add(sp.mul(.5))));// frost in the shade · puddle gloss
+    If(gl.greaterThan(.2),()=>{ const Rf=S.reflect(E.negate(),N); ao.mulAssign(mix(float(1),ss(0,.35,Rf.y).mul(.5).add(.5),ss(.2,.8,gl))); });// wet ground / water: a grazing reflection meets the houses and hills, not the open sky (the env map has only the sky) → specular horizon occlusion · SSR adds the real ones
+    If(wt.greaterThan(.001),()=>{ const Rf=S.reflect(E.negate(),N),sk=skyBase(vec3(Rf.x,abs(Rf.y),Rf.z)),nv=max(dot(N,E),0); em.addAssign(mix(sk,vec3(dot(sk,vec3(.3,.5,.2))),.8).mul(.62).mul(wt).mul(pow(float(1).sub(nv),4).mul(.12).add(.02)).mul(GU.indoor.mul(-.88).add(1)).mul(U.kp)); });// puddles mirror the grey sky (old shader)
    });
    If(inn,()=>{ // interior: daylight through the door and windows (house space) — the old main light inside, now an emissive fill; ambient env light is cut by the AO
     const e=inDay(o,select(bk,qn.negate(),qn),Dh.x);
@@ -551,7 +585,7 @@
    return vec4(fogAt(mix(output.rgb,vec3(.09,.06,.05),sm.mul(.55)),P),output.a);
   })();
   const main=new T3.MeshStandardNodeMaterial({ roughness: .9,metalness: 0 }); main.name='village'; main.side=T3.DoubleSide;
-  main.colorNode=col; main.roughnessNode=rough(V.gl); main.metalnessNode=float(0); main.aoNode=V.ao; main.emissiveNode=V.em; main.normalNode=NF;
+  main.colorNode=col; main.roughnessNode=rough(V.gl); main.metalnessNode=float(0); main.aoNode=V.ao; main.emissiveNode=V.em; main.normalNode=select(mR.lessThan(.5),expression('viNv','vec3'),NF);// ground: relief normal (E1) — read by name: the normal is built in its own sub-build, where the var node would become a new variable
   if (TL) { main.fog=false; main.outputNode=haze; }
   const grass=new T3.MeshStandardNodeMaterial({ roughness: .92,metalness: 0 }); grass.name='village.grass'; grass.side=T3.DoubleSide;
   { const gt=attribute('gt','float'),hy=positionGeometry.y,vG=varying(vec2(gt,hy),'vViGt');
@@ -686,8 +720,8 @@
   let s=a.seed>>>0; const R=()=>{ s=s+0x6D2B79F5|0; let t=Math.imul(s^s>>>15,1|s); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; };
   const hg=a.h,nx=a.nx,x0=a.x0,d=a.dx,ht=(x,z)=>{ const fx=Math.min(Math.max((x-x0)/d,0),nx-1.001),fz=Math.min(Math.max((z-x0)/d,0),nx-1.001),i=fx|0,j=fz|0,u=fx-i,v=fz-j,k=j*nx+i; return (hg[k]*(1-u)+hg[k+1]*u)*(1-v)+(hg[k+nx]*(1-u)+hg[k+nx+1]*u)*v; };
   const vh=(x,y)=>{ const i=Math.floor(x),j=Math.floor(y),f=x-i,g=y-j,hh=(p,q)=>{ let h=Math.imul(p,374761393)+Math.imul(q,668265263)|0; h=Math.imul(h^h>>>13,1274126177); return ((h^h>>>16)>>>0)/4294967296; },u=f*f*(3-2*f),w=g*g*(3-2*g); return (hh(i,j)*(1-u)+hh(i+1,j)*u)*(1-w)+(hh(i,j+1)*(1-u)+hh(i+1,j+1)*u)*w; };
-  const rr=a.rr,ci=a.circ,pa=a.paths,out=[],tr=[];
-  const bad=(x,z,r)=>{ for (let k=0; k<rr.length; k+=6) { const dx=x-rr[k],dz=z-rr[k+1],qx=dx*rr[k+2]-dz*rr[k+3],qz=dx*rr[k+3]+dz*rr[k+2]; if (Math.abs(qx)<rr[k+4]&&Math.abs(qz)<rr[k+5]) return 1; }
+  const rr=a.rr,ci=a.circ,pa=a.paths,wl=a.walls||[],out=[],tr=[];
+  const bad=(x,z,r,k0=0)=>{ for (let k=k0; k<rr.length; k+=6) { const dx=x-rr[k],dz=z-rr[k+1],qx=dx*rr[k+2]-dz*rr[k+3],qz=dx*rr[k+3]+dz*rr[k+2]; if (Math.abs(qx)<rr[k+4]&&Math.abs(qz)<rr[k+5]) return 1; }
    for (let k=0; k<ci.length; k+=3) { const dx=x-ci[k],dz=z-ci[k+1]; if (dx*dx+dz*dz<ci[k+2]*ci[k+2]) return 1; }
    if (Math.abs(x-3*Math.sin(z*.02))<3.4&&z<-9) return 1;
    if (z>-18&&z<21.5&&Math.abs(x-3*Math.sin(z*.02)-1.8*Math.sin(z*.09+.6))<2.2&&r<27) return 1;
@@ -697,11 +731,14 @@
    const m=new Float32Array(K.n*16),t=new Float32Array(K.n); let n=0;
    for (let tries=0; n<K.n&&tries<K.n*30; tries++) {
     const r=Math.sqrt(K.r0*K.r0+(K.r1*K.r1-K.r0*K.r0)*R()),an=R()*6.2832; let x=Math.sin(an)*r,z=Math.cos(an)*r;
-    if (K.rows) { const qx=x+z*.3,qy=z-x*.3,cx=((qx/18)%1+1)%1,cy=((qy/11)%1+1)%1; if (Math.abs(cx-.5)>.44||Math.abs(cy-.5)>.43) continue; const sx=Math.round(qx/.299)*.299+(R()-.5)*.04; x=(sx-.3*qy)/1.09; z=(qy+.3*sx)/1.09; }
+    if (K.wall) { // weeds at the wall foot (E1): a house, a wall (by length), out from it — denser close in · not in front of the door
+     const k=Math.floor(R()*wl.length/5)*5,o=.04+.6*R()*R(),u=R()*2-1,lg=R()<.61,sd=R()<.5?-1:1,lx=lg?u*(4.33+o):sd*(4.33+o),lz=lg?sd*(2.73+o):u*(2.73+o);
+     if (lz>0&&lx>-.7&&lx<1.9) continue; x=wl[k]+(lx*wl[k+2]+lz*wl[k+3])*wl[k+4]; z=wl[k+1]+(-lx*wl[k+3]+lz*wl[k+2])*wl[k+4]; if (bad(x,z,r,a.nh*6)) continue; }
+    else if (K.rows) { const qx=x+z*.3,qy=z-x*.3,cx=((qx/18)%1+1)%1,cy=((qy/11)%1+1)%1; if (Math.abs(cx-.5)>.44||Math.abs(cy-.5)>.43) continue; const sx=Math.round(qx/.299)*.299+(R()-.5)*.04; x=(sx-.3*qy)/1.09; z=(qy+.3*sx)/1.09; }
     else { const c=vh(x*.12+3.1,z*.12+7.7)*.7+vh(x*.5,z*.5)*.3; if (c<K.c0+R()*.25) continue; }
-    if (bad(x,z,r)) continue;
+    if (!K.wall&&bad(x,z,r)) continue;
     const gx=ht(x+.5,z)-ht(x-.5,z),gz=ht(x,z+.5)-ht(x,z-.5); if (gx*gx+gz*gz>K.slope*K.slope) continue;
-    if (!K.rows&&r<16&&R()*7<16-r) continue;
+    if (!K.rows&&!K.wall&&r<16&&R()*7<16-r) continue;
     const y=ht(x,z)-.02,ya=R()*6.2832,sc=K.s0+(K.s1-K.s0)*R(),sy=sc*(.75+.5*R()),c=Math.cos(ya),sn=Math.sin(ya),o=n*16;
     m[o]=c*sc; m[o+2]=-sn*sc; m[o+5]=sy; m[o+8]=sn*sc; m[o+10]=c*sc; m[o+12]=x; m[o+13]=y; m[o+14]=z; m[o+15]=1;
     t[n]=(K.rows?2:0)+R()*.999; n++;
@@ -716,7 +753,8 @@
   for (const b of RECT) rr.push(b[0],b[1],cos(b[2]),sin(b[2]),b[3]+.25,b[4]+.25);
   const ci=[]; for (const c of ROUND) ci.push(c[0],c[1],c[2]+.2);
   const pa=[]; for (const q of [...H.slice(0,10).map(h=>[h.c[0],h.c[2]]),[-9.6,9.4]]) { const L0=Math.hypot(q[0],q[1]); pa.push(q[0]/L0,q[1]/L0,L0); }
-  return { seed: 2311,h,nx,x0,dx: 1,rr: new Float32Array(rr),circ: new Float32Array(ci),paths: new Float32Array(pa),kinds: [{ n: 26000,r0: 9,r1: 46,s0: .7,s1: 1.35,c0: .28,slope: .4 },{ n: 22000,r0: 50,r1: 112,s0: .8,s1: 1.2,rows: 1,slope: .12 }] };
+  const wl=[]; for (const q of H) wl.push(q.c[0],q.c[2],q.cs,q.sn,q.s);// house walls for the wall-foot weeds
+  return { seed: 2311,h,nx,x0,dx: 1,rr: new Float32Array(rr),circ: new Float32Array(ci),paths: new Float32Array(pa),walls: new Float32Array(wl),nh: H.length,kinds: [{ n: 26000,r0: 9,r1: 46,s0: .7,s1: 1.35,c0: .28,slope: .4 },{ n: 22000,r0: 50,r1: 112,s0: .8,s1: 1.2,rows: 1,slope: .12 },{ n: 3600,r0: 0,r1: 40,s0: .55,s1: 1.15,wall: 1,slope: .5 }] };
  };
  const mkScatter=res=>{ // two InstancedMeshes (grass · stubble) of one tuft geometry
   if (!res||!res.kinds||!R3.ready||R3.grass) return;
@@ -725,7 +763,7 @@
    P.push(-s*w,0,c*w, s*w,0,-c*w, c*lean*.45-s*w*.6,hh*.55,s*lean*.45+c*w*.6, c*lean*.45+s*w*.6,hh*.55,s*lean*.45-c*w*.6, c*lean,hh,s*lean);
    for (let i=0; i<5; i++) Nn.push(c*.35,1,s*.35); I.push(b,b+1,b+2, b+1,b+3,b+2, b+2,b+3,b+4); }
   const g=new T3.BufferGeometry(); g.setAttribute('position',new T3.Float32BufferAttribute(P,3)); g.setAttribute('normal',new T3.Float32BufferAttribute(Nn,3)); g.setIndex(I);
-  const L=res.kinds.map((K,i)=>{ const gg=i?g.clone():g; gg.setAttribute('gt',new T3.InstancedBufferAttribute(K.t,1)); const m=new T3.InstancedMesh(gg,R3.mats.grass,max(K.n,1)); m.instanceMatrix=new T3.InstancedBufferAttribute(K.m,16); m.count=K.n; m.frustumCulled=false; m.castShadow=false; m.receiveShadow=true; m.matrixAutoUpdate=false; m.name='village.'+(i?'stubble':'grass'); m.userData.n=K.n; R3.root.add(m); G.warm(m); return m; });
+  const L=res.kinds.map((K,i)=>{ const gg=i?g.clone():g; gg.setAttribute('gt',new T3.InstancedBufferAttribute(K.t,1)); const m=new T3.InstancedMesh(gg,R3.mats.grass,max(K.n,1)); m.instanceMatrix=new T3.InstancedBufferAttribute(K.m,16); m.count=K.n; m.frustumCulled=false; m.castShadow=false; m.receiveShadow=true; m.matrixAutoUpdate=false; m.name='village.'+['grass','stubble','weeds'][i]; m.userData.n=K.n; R3.root.add(m); G.warm(m); return m; });
   R3.grass=L; R3.scat=L.map(m=>m.userData.n); qual(G.Q);
  };
  const scatter=()=>{ // once, when the tier first wants vegetation (t1 under webdriver: none)
