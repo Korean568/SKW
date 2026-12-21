@@ -602,7 +602,7 @@
  let U3=null;// TSL 유니폼
  const TXN={ grass: 'common/grass_c',conc: 'common/concrete_c',plas: 'common/plaster_c',asph: 'common/asphalt_c' },TXS={},KFILL=.9;// 타일 텍스처 (P04 공용) · 옛 하늘빛 채움 세기
  const kit3=()=>{ // 재질 3 종: 바깥 (InstancedMesh · 칸 iext) · 소품 (Mesh · 물체별 ext, 낙하산 펼침 · 깃발 물결) · 연기 기둥
-  const S3=TH.TSL,{ Fn,If,float,vec2,vec3,vec4,uniform,uniformArray,attribute,varying,mix,select,max,min,abs,fract,floor,sin,cos,exp,pow,sqrt,length,normalize,dot,cross,step,fwidth,atan,round,sign,texture,positionWorld,positionGeometry,normalViewGeometry,normalWorldGeometry,positionViewDirection,cameraPosition,cameraProjectionMatrix,cameraViewMatrix,transformNormalToView }=S3;
+  const S3=TH.TSL,{ Fn,If,float,vec2,vec3,vec4,uniform,uniformArray,attribute,varying,mix,select,max,min,abs,fract,floor,sin,cos,exp,pow,sqrt,length,normalize,dot,cross,step,fwidth,atan,round,sign,dFdx,dFdy,expression,texture,positionWorld,positionGeometry,normalViewGeometry,normalWorldGeometry,positionViewDirection,cameraPosition,cameraProjectionMatrix,cameraViewMatrix,transformNormalToView }=S3;
   const GU=G.U||{},TL=G.tsl||null,UT=GU.time||uniform(0),ULV=GU.level||uniform(1),USD=GU.sunDir||uniform(new TH.Vector3(0,1,0)),USC=GU.sunCol||uniform(new TH.Vector3(1,1,1));
   const U=U3={ st: uniformArray(ST.map(()=>new TH.Vector4()),'vec4'),ht: uniformArray(ST.map(()=>0),'float'),h: uniform(new TH.Vector4()),
    pp: uniformArray(Array.from({ length: 8 },()=>new TH.Vector4()),'vec4'),pq: uniformArray(Array.from({ length: 8 },()=>new TH.Vector4()),'vec4') };// 구조물 (x,z,반경,파괴) · 불씨 · 지붕 구멍 (x,z,r,켬) · 연기 기둥 8 (바닥 xyz 높이 / 폭 개수 주기 불빛)
@@ -626,42 +626,83 @@
   const NF=select(dot(normalViewGeometry,positionViewDirection).lessThan(0),normalViewGeometry.negate(),normalViewGeometry);// 옛 셰이더처럼 법선은 늘 카메라 쪽 (양면)
   const mA=attribute('mat','float'),mR=round(varying(mA,'vGrMat')),cA=varying(attribute('color','vec3'),'vGrCol');
   const lampPool=P=>{ const k=round(float(-26).sub(P.z).div(11)).clamp(0,11),z=float(-26).sub(k.mul(11)),d=min(length(vec2(P.x,P.z.sub(z))),length(vec2(P.x.sub(22),P.z.sub(z)))); return exp(d.mul(d).mul(-.045)); };
-  const groundC=(P,px,c,gl)=>{ // 땅 알베도 + 광택 (옛 ground())
-   const x=P.x,z=P.z,a=nz(P.xz.mul(.05)),b=nz(P.xz.mul(.37)).mul(.6).add(nz(P.xz.mul(1.7)).mul(.4));
+  const lum=v=>dot(v,vec3(.2126,.7152,.0722));
+  const jd=(q,s)=>{ const f=float(.5).sub(abs(fract(q).sub(.5))).mul(s); return min(f.x,f.y); };// 가장 가까운 판 이음까지 (m)
+  const groove=(q,s,w,dep,px)=>{ const f=fract(q).sub(.5),t=float(.5).sub(abs(f)).mul(s).div(w).clamp(0,1),d=t.mul(float(1).sub(t)).mul(6*dep/w).mul(fd(w*4,px)); return vec2(sign(f.x).negate().mul(d.x),sign(f.y).negate().mul(d.y)); };// 이음 홈 (모서리 둥글림 w · 깊이 dep) → 해석적 높이 기울기 (dh/dx, dh/dz)
+  const tilt=(id,k)=>vec2(h21(id.add(3.1)).sub(.5),h21(id.add(8.7)).sub(.5)).mul(k);// 판마다 살짝 기욺 (가라앉음)
+  const kerb=(e,lo,hi,w,hgt)=>ss(lo,lo+w,e).mul(ss(hi,hi-w,e)).mul(hgt);// 경계석 단면 높이 (e = 가장자리까지)
+  const kerbD=(e,lo,hi,w,hgt)=>{ const t0=e.sub(lo).div(w).clamp(0,1),t1=float(hi).sub(e).div(w).clamp(0,1); return t0.mul(float(1).sub(t0)).mul(6*hgt/w).sub(t1.mul(float(1).sub(t1)).mul(6*hgt/w)); };// d(높이)/de (둥근 모서리 두 개)
+  const groundC=(P,px,c,gl,hb,ga,ao,E)=>{ // 땅 알베도 + 광택 (옛 ground()) + 미세 기복: hb = 높이 (m, 화면 미분 → 법선) · ga = 해석적 기울기 (이음 홈 · 판 기욺 · 경계석)
+   const x=P.x,z=P.z,a=nz(P.xz.mul(.05)).toVar('grNa'),b=nz(P.xz.mul(.37)).mul(.6).add(nz(P.xz.mul(1.7)).mul(.4)).toVar('grNb'),fq=fade(P).toVar('grFq');
    If(x.greaterThan(-89.4).and(x.lessThan(111.4)).and(z.greaterThan(-149.4)).and(z.lessThan(99.4)),()=>{
-    const q=P.xz.div(3),id=floor(q);
-    c.assign(vec3(.33,.325,.31).mul(h21(id).mul(.24).add(.84)).mul(b.mul(.2).add(.86).add(a.mul(.08)))); c.mulAssign(float(1).sub(jt(q,.006,px.div(3)).mul(fd(.05,px)).mul(.5))); c.mulAssign(det('conc',P.xz.div(2.6),.6,P)); gl.assign(.12);
-    If(x.greaterThan(1).and(x.lessThan(21)).and(z.lessThan(-22)),()=>{ // 대로: 붉은 화강암 (어긋난 판)
-     const r=floor(z.div(1.25)),q2=vec2(x.sub(1).div(2.5).add(fract(r.mul(.5))),z.div(1.25));
-     c.assign(vec3(.2,.125,.095).mul(h21(floor(q2).add(7)).mul(.3).add(.8)).mul(b.mul(.25).add(.85))); c.mulAssign(float(1).sub(jt(q2,.008,px.div(1.25)).mul(fd(.04,px)).mul(.5))); gl.assign(.16);
-     const e=min(x.sub(1),float(21).sub(x)); If(e.lessThan(.6),()=>{ c.assign(vec3(.42,.41,.39).mul(b.mul(.2).add(.85))); }); c.mulAssign(float(1).sub(ln(e.sub(.6),.01,px).mul(fd(.04,px)).mul(.6)));
+    const q=P.xz.div(3),id=floor(q),n2=nz(P.xz.mul(2.3).add(id.mul(7))).toVar('grN2'),st=ss(.6,.8,nz(P.xz.mul(.11).add(13))).mul(n2.mul(.6).add(.4));// 얼룩 (기름 · 물 자국)
+    const gr=ss(.16,.01,jd(q,3)).mul(n2.mul(.7).add(.3));// 이음에 낀 때
+    c.assign(vec3(.33,.325,.31).mul(h21(id).mul(.24).add(.84)).mul(b.mul(.2).add(.86).add(a.mul(.08)))); c.assign(mix(c,c.mul(vec3(.74,.73,.7)),st.mul(.7))); c.mulAssign(float(1).sub(gr.mul(.28)));
+    c.mulAssign(float(1).sub(jt(q,.006,px.div(3)).mul(fd(.05,px)).mul(.55))); const dc=det('conc',P.xz.div(2.6),.6,P).toVar('grDc'); c.mulAssign(dc);
+    gl.assign(mix(float(.1),float(.22),st).mul(h21(id.add(5)).mul(.5).add(.75)).mul(float(1).sub(gr.mul(.7))));
+    hb.assign(lum(dc).sub(1).mul(.002).add(b.mul(.01)).mul(fq)); ga.assign(groove(q,3,.012,.007,px).add(tilt(id,.012)));
+    const eB=max(float(1).sub(x),x.sub(21)); If(z.lessThan(-22).and(eB.greaterThan(0)).and(eB.lessThan(.08)),()=>{ const k=ss(.07,0,eB); ao.mulAssign(float(1).sub(k.mul(.55))); c.mulAssign(float(1).sub(k.mul(.3))); });// 대로 경계석 그늘 줄
+    If(x.greaterThan(1).and(x.lessThan(21)).and(z.lessThan(-22)),()=>{ // 대로: 붉은 화강암 (어긋난 판, 버너 마감 결정 · 판마다 광택 다름 · 가운데 발길에 닳아 매끈)
+     const r=floor(z.div(1.25)),q2=vec2(x.sub(1).div(2.5).add(fract(r.mul(.5))),z.div(1.25)),i2=floor(q2).add(7),sp=nz(P.xz.mul(41).add(i2.mul(3))),fs=fd(.05,px);
+     const g2=ss(.1,.008,jd(q2,vec2(2.5,1.25))).mul(n2.mul(.7).add(.3));
+     c.assign(vec3(.2,.125,.095).mul(h21(i2).mul(.3).add(.8)).mul(b.mul(.25).add(.85))); c.mulAssign(mix(float(1),sp.mul(.55).add(.72),fs)); c.mulAssign(float(1).sub(g2.mul(.3)));
+     c.mulAssign(float(1).sub(jt(q2,.008,px.div(1.25)).mul(fd(.04,px)).mul(.55)));
+     gl.assign(h21(i2.add(2)).mul(.16).add(.12).add(ss(6,1,abs(x.sub(11))).mul(.1)).mul(float(1).sub(g2.mul(.7))).mul(mix(float(1),sp.mul(.6).add(.7),fs)));
+     hb.assign(sp.sub(.5).mul(.0012).mul(fs).add(b.mul(.003)).mul(fq)); ga.assign(groove(q2,vec2(2.5,1.25),.008,.006,px).add(tilt(i2,.008)));
+     const e=min(x.sub(1),float(21).sub(x)).toVar('grEb'),se=select(x.lessThan(11),float(1),float(-1));
+     If(e.lessThan(.6),()=>{ // 경계석 (화강암 연회색 · 1 m 마다 이음 · 둥근 두 모서리 · 아래 그늘)
+      const qk=vec2(e.div(.6),z),kj=float(.5).sub(abs(fract(z).sub(.5)));
+      c.assign(vec3(.42,.41,.39).mul(b.mul(.2).add(.85)).mul(dc).mul(h21(vec2(floor(z),se)).mul(.14).add(.9))); c.mulAssign(float(1).sub(ln(kj,.004,px).mul(fd(.04,px)).mul(.5)));
+      gl.assign(.1); hb.assign(lum(dc).sub(1).mul(.002).mul(fq)); ga.assign(vec2(se.mul(kerbD(e,0,.6,.035,.03)),sign(fract(z).sub(.5)).negate().mul(ss(.012,0,kj).mul(.6)).mul(fd(.05,px))));
+      c.mulAssign(float(1).sub(ss(.035,0,e).mul(.25))); });
+     If(e.greaterThan(.6).and(e.lessThan(.68)),()=>{ const k=ss(.68,.6,e); ao.mulAssign(float(1).sub(k.mul(.5))); c.mulAssign(float(1).sub(k.mul(.28))); });// 경계석 옆 그늘 줄
     });
-    If(x.greaterThan(1).and(x.lessThan(21)).and(z.greaterThanEqual(-22)),()=>{ const q3=P.xz.div(1.5); c.assign(vec3(.44,.42,.39).mul(h21(floor(q3)).mul(.16).add(.88)).mul(b.mul(.15).add(.9))); c.mulAssign(float(1).sub(jt(q3,.005,px.div(1.5)).mul(fd(.04,px)).mul(.4))); gl.assign(.45); });
-    for (const [x0,x1,z0,z1] of LAWN) If(x.greaterThan(x0).and(x.lessThan(x1)).and(z.greaterThan(z0)).and(z.lessThan(z1)),()=>{ // 잔디밭
-     const e=min(min(x.sub(x0),float(x1).sub(x)),min(z.sub(z0),float(z1).sub(z)));
-     const gg=mix(vec3(.07,.095,.035),vec3(.12,.135,.055),b).mul(a.mul(.5).add(.75)).mul(step(.5,fract(x.sub(x0).div(8))).mul(.14).add(.88)).toVar();
-     gg.assign(mix(gg,vec3(.07,.06,.045),ss(.6,.8,nz(P.xz.mul(.6))).mul(.35))); gg.mulAssign(det('grass',P.xz.div(2.2),.85,P));
-     c.assign(select(e.lessThan(.45),vec3(.4,.39,.37).mul(b.mul(.2).add(.85)),gg)); gl.assign(select(e.lessThan(.45),float(.12),float(.03))); c.mulAssign(M(.55,1,ss(.45,1.6,e)));
+    If(x.greaterThan(1).and(x.lessThan(21)).and(z.greaterThanEqual(-22)),()=>{ // 정면 광장: 밝은 갈아 낸 돌 (광택 · 판마다 기욺 · 발길 흐림)
+     const q3=P.xz.div(1.5),i3=floor(q3),g3=ss(.08,.006,jd(q3,1.5)).mul(n2.mul(.7).add(.3));
+     c.assign(vec3(.44,.42,.39).mul(h21(i3).mul(.16).add(.88)).mul(b.mul(.15).add(.9))); c.mulAssign(float(1).sub(jt(q3,.005,px.div(1.5)).mul(fd(.04,px)).mul(.45))); c.mulAssign(float(1).sub(g3.mul(.22))); c.mulAssign(dc);
+     gl.assign(h21(i3.add(4)).mul(.2).add(.38).sub(ss(.55,.75,nz(P.xz.mul(.3).add(21))).mul(.18)).mul(float(1).sub(g3.mul(.6))));
+     hb.assign(lum(dc).sub(1).mul(.0015).add(b.mul(.006)).mul(fq)); ga.assign(groove(q3,1.5,.006,.004,px).add(tilt(i3,.006))); });
+    for (const [x0,x1,z0,z1] of LAWN) If(x.greaterThan(x0).and(x.lessThan(x1)).and(z.greaterThan(z0)).and(z.lessThan(z1)),()=>{ // 잔디밭 (깎은 줄 · 보는 방향에 따라 밝기가 바뀜 · 누런 반점 · 이끼 · 가장자리 축축)
+     const ex0=x.sub(x0),ex1=float(x1).sub(x),ez0=z.sub(z0),ez1=float(z1).sub(z),exm=min(ex0,ex1).toVar(),ezm=min(ez0,ez1).toVar(),e=min(exm,ezm).toVar();
+     const ge=select(exm.lessThan(ezm),vec2(select(ex0.lessThan(ex1),float(1),float(-1)),0),vec2(0,select(ez0.lessThan(ez1),float(1),float(-1)))).toVar();// de/d(x,z)
+     If(e.lessThan(.45),()=>{ // 경계석 (콘크리트 · 1 m 이음 · 둥근 모서리)
+      const al=select(exm.lessThan(ezm),z,x),kj=float(.5).sub(abs(fract(al).sub(.5)));
+      c.assign(vec3(.4,.39,.37).mul(b.mul(.2).add(.85)).mul(dc).mul(h21(vec2(floor(al),x0)).mul(.14).add(.9))); c.mulAssign(float(1).sub(ln(kj,.004,px).mul(fd(.04,px)).mul(.5)));
+      c.mulAssign(float(1).sub(ss(.035,0,e).mul(.25))); gl.assign(.1); hb.assign(lum(dc).sub(1).mul(.002).mul(fq)); ga.assign(ge.mul(kerbD(e,0,.45,.03,.03)));
+     }).Else(()=>{
+      const el=e.sub(.45),band=fract(x.sub(x0).add(sin(z.mul(.045).add(x0)).mul(.25)).add(a.sub(.5).mul(.3)).div(8)),sw=ss(.47,.53,band).mul(ss(1,.94,band)).add(ss(.06,0,band)).clamp(0,1),dir=sw.mul(2).sub(1);// 깎은 줄 (4 m, 반대 방향 · 가장자리 살짝 흐림)
+      const Ev=normalize(E.xz.add(vec2(1e-4,0))),sh=dot(Ev,vec2(0,dir)),nv=E.y.clamp(0,1);// 풀잎이 보는 쪽으로 누우면 어둡고 반대면 밝음
+      const n3=nz(P.xz.mul(.07).add(31)).mul(.7).add(nz(P.xz.mul(.19).add(9)).mul(.3)),n4=nz(P.xz.mul(3.1).add(17));
+      const gg=mix(vec3(.065,.09,.032),vec3(.12,.135,.05),b).mul(a.mul(.5).add(.75)).toVar();
+      gg.assign(mix(gg,vec3(.13,.13,.06),ss(.5,.8,n3).mul(.4))); gg.assign(mix(gg,vec3(.05,.072,.03),ss(.55,.8,b).mul(.3)));// 누렇게 바랜 넓은 자리 · 짙고 무성한 자리 (몇 m 크기, 부드럽게)
+      gg.mulAssign(n4.mul(.22).add(.89)); gg.mulAssign(sh.mul(.32).mul(float(1).sub(nv.mul(.4))).add(sw.mul(.06)).add(.97)); gg.mulAssign(pow(float(1).sub(nv),3).mul(.25).add(1));// 줄 (보는 방향) · 스치듯 보면 잎 옆면이 밝게
+      const dg=det('grass',P.xz.div(2.2),.6,P); gg.mulAssign(dg);
+      const wet=ss(.95,0,el.add(n4.sub(.5).mul(.5))).clamp(0,1);// 경계석 옆: 축축하고 짙음 (그늘 · 물 고임)
+      gg.mulAssign(float(1).sub(wet.mul(.4))); gg.mulAssign(float(1).sub(ss(.06,0,el).mul(.45)));
+      c.assign(gg); gl.assign(mix(float(.03),float(.14),wet)); ao.mulAssign(float(1).sub(ss(.07,0,el).mul(.6)));
+      hb.assign(lum(dg).sub(1).mul(.003).add(n4.mul(.004)).add(b.mul(.03)).mul(fq)); ga.assign(vec2(0,dir.mul(.012)).add(ge.mul(ss(.06,0,el).mul(-.4)).mul(fd(.1,px))));// 풀잎 누운 쪽 · 경계석 아래로 처진 잔디 가장자리
+     });
     });
     const dw=min(min(x.add(89.4),float(111.4).sub(x)),min(z.add(149.4),float(99.4).sub(z))); c.mulAssign(M(.55,1,ss(0,2.5,dw)));
     const qx=max(max(float(-16).sub(x),x.sub(38)),0),qz=max(max(float(-15).sub(z),z.sub(76)),0); c.mulAssign(M(.5,1,ss(0,2.6,length(vec2(qx,qz)))));
-    If(x.greaterThan(-16).and(x.lessThan(38)).and(z.greaterThan(-15)).and(z.lessThan(76)),()=>{ c.assign(vec3(.012,.011,.01)); gl.assign(0); });
+    If(x.greaterThan(-16).and(x.lessThan(38)).and(z.greaterThan(-15)).and(z.lessThan(76)),()=>{ c.assign(vec3(.012,.011,.01)); gl.assign(0); hb.assign(0); ga.assign(vec2(0)); });
    }).Else(()=>{ // 담장 밖: 순환 도로 (아스팔트) · 거친 풀밭
     const dx=max(max(float(-89.4).sub(x),x.sub(111.4)),0),dz=max(max(float(-149.4).sub(z),z.sub(99.4)),0),dd=max(dx,dz);
     c.assign(mix(vec3(.07,.072,.05),vec3(.11,.1,.08),b).mul(a.mul(.5).add(.7)));
-    const road=min(step(dd,14).add(step(abs(x.sub(11)),10).mul(step(z,-149))),1);
-    c.assign(mix(c,vec3(.075,.075,.075).mul(b.mul(.3).add(.8)).mul(det('asph',P.xz.div(4),.8,P)),road)); gl.assign(M(.03,.12,road));
+    const road=min(step(dd,14).add(step(abs(x.sub(11)),10).mul(step(z,-149))),1),da=det('asph',P.xz.div(4),.8,P);
+    c.assign(mix(c,vec3(.075,.075,.075).mul(b.mul(.3).add(.8)).mul(da),road)); gl.assign(M(.03,.12,road).mul(b.mul(.6).add(.7)));
     c.assign(mix(c,vec3(.4,.38,.3),ln(dd.sub(7),.08,px).mul(step(fract(x.add(z).div(9)),.5)).mul(step(dd,14)).mul(.7)));
     c.assign(mix(c,c.mul(.6),ss(1,0,dd)));
+    hb.assign(mix(b.mul(.05),lum(da).sub(1).mul(.0015),road).mul(fq));
    });
   };
   const bagPat=(c,px)=>{ const row=floor(c.y.div(.25)),q=vec2(c.x.div(.55).add(row.mul(.5)),c.y.div(.25)),f=float(.5).sub(abs(fract(q).sub(.5))); return ln(min(f.x.mul(.55),f.y.mul(.25)),.015,px).mul(fd(.03,px)); };
-  const vars=k=>({ al: vec3(.5).toVar(k+'Al'),gl: float(.05).toVar(k+'Gl'),ao: float(1).toVar(k+'Ao'),em: vec3(0).toVar(k+'Em'),met: float(0).toVar(k+'Mt') });// 재질 출력 (색 Fn 에서 씀 → 다른 칸이 읽음)
+  const vars=k=>({ al: vec3(.5).toVar(k+'Al'),gl: float(.05).toVar(k+'Gl'),ao: float(1).toVar(k+'Ao'),em: vec3(0).toVar(k+'Em'),met: float(0).toVar(k+'Mt'),nv: vec3(0,0,1).toVar(k+'Nv'),nvN: k+'Nv' });// nv = 땅의 기복 법선 (뷰 공간)// 재질 출력 (색 Fn 에서 씀 → 다른 칸이 읽음)
   const col=(V,t,k)=>Fn(()=>{ // 옛 fs (m 0~44) · t = 인스턴스 [불씨, 난수, 그을음, w]
    const P=positionWorld,o=positionGeometry,m=mR,px=length(fwidth(P)).add(1e-4).toVar(k+'Px'),E=normalize(cameraPosition.sub(P)),N0=normalize(normalWorldGeometry),bk=dot(N0,E).lessThan(0),N=select(bk,N0.negate(),N0).toVar(k+'N');
-   const al=vec3(cA).toVar(k+'A0'),gl=float(.05).toVar(k+'G0'),em=vec3(0).toVar(k+'E0'),ao=float(1).toVar(k+'O0'),met=float(0).toVar(k+'M0'),kin=float(0).toVar(k+'K0');
+   const al=vec3(cA).toVar(k+'A0'),gl=float(.05).toVar(k+'G0'),em=vec3(0).toVar(k+'E0'),ao=float(1).toVar(k+'O0'),met=float(0).toVar(k+'M0'),kin=float(0).toVar(k+'K0'),hb=float(0).toVar(k+'Hb'),ga=vec2(0).toVar(k+'Ga');
    const hz=select(abs(N.x).greaterThan(abs(N.z)),P.z,P.x);
-   If(m.lessThan(.5),()=>{ groundC(P,px,al,gl); em.addAssign(al.mul(vec3(1,.6,.28)).mul(1.3).mul(lampPool(P)));
+   If(m.lessThan(.5),()=>{ groundC(P,px,al,gl,hb,ga,ao,E); em.addAssign(al.mul(vec3(1,.6,.28)).mul(1.3).mul(lampPool(P)));
     ST.forEach((s,i)=>{ if (inFoot(s.p[0],s.p[2])) return; const S4=U.st.element(i),d=length(P.xz.sub(S4.xy)),rr=d.div(S4.z.mul(1.5)).add(nz(P.xz.mul(1.3).add(i*7)).sub(.5).mul(.5)),on=step(.001,S4.z),dead=step(1e-6,S4.w).mul(on);
      al.mulAssign(float(1).sub(ss(1,.25,rr).mul(S4.w).mul(.85).mul(dead))); em.addAssign(vec3(1,.3,.05).mul(ss(.6,.2,rr)).mul(step(.86,nz(P.xz.mul(9)))).mul(U.ht.element(i)).mul(.6).mul(dead));
      ao.mulAssign(float(1).sub(ss(S4.z.mul(1.1),S4.z.mul(.35),d).mul(.35).mul(on.sub(dead)))); });
@@ -741,6 +782,11 @@
     em.addAssign(vec3(1,.32,.06).mul(t.x).mul(ss(.62,.85,n)).mul(sin(UT.mul(7).add(n.mul(30))).mul(.6).add(1)).mul(2.5)); });
    If(m.equal(1).or(m.equal(2)).or(m.equal(7)).or(m.equal(8)).or(m.equal(13)).or(m.equal(14)).or(m.equal(16)).or(m.equal(17)).or(m.equal(6)),()=>{ // 지면 접지 AO
     const roof=P.y.greaterThan(12.45).and(P.x.greaterThan(-16)).and(P.x.lessThan(38)).and(P.z.greaterThan(-15)).and(P.z.lessThan(76)); ao.mulAssign(M(.6,1,ss(0,.9,P.y.sub(select(roof,float(12.5),float(0)))))); });
+   { // 땅 미세 기복 → 법선: 해석적 기울기 ga + 높이 hb 의 화면 미분 (세계 xz 로 풀기, 비스듬하면 저절로 약해짐) · 미분은 맨 위 단계에서
+    const dpx=dFdx(P),dpy=dFdy(P),dhx=dFdx(hb),dhy=dFdy(hb),dt=dpx.x.mul(dpy.z).sub(dpx.z.mul(dpy.x)),p2=px.mul(px);
+    const gs=vec2(dpy.z.mul(dhx).sub(dpx.z.mul(dhy)),dpx.x.mul(dhy).sub(dpy.x.mul(dhx))).mul(dt.div(dt.mul(dt).add(p2.mul(p2).mul(.02)))).clamp(-1.5,1.5);
+    If(m.lessThan(.5),()=>{ const g=ga.add(gs),Nw=normalize(N.div(max(N.y,.2)).sub(vec3(g.x,0,g.y))).toVar(); V.nv.assign(normalize(cameraViewMatrix.mul(vec4(Nw,0)).xyz)); N.assign(Nw); });
+   }
    If(kin.greaterThan(.5),()=>{ ao.mulAssign(.6); }).Else(()=>{ const am=ambAt(N); em.addAssign(al.mul(mix(am,vec3(dot(am,vec3(.3,.4,.3))),.55)).mul(ao).mul(KFILL)); });// 옛 저녁 하늘빛 채움 (긴 그림자 속도 읽히게 · PMREM 위에 더함)// 객실 안: 하늘빛 줄임 (해는 동체 그림자가 막음)
    V.al.assign(al); V.gl.assign(gl); V.ao.assign(ao); V.em.assign(em); V.met.assign(met);
    return vec4(al,1);
@@ -759,7 +805,7 @@
   const flute=Fn(()=>{ const P=positionWorld,o=positionGeometry,E=normalize(cameraPosition.sub(P)),N0=normalize(normalWorldGeometry),N=select(dot(N0,E).lessThan(0),N0.negate(),N0),px=length(fwidth(P)).add(1e-4),a=atan(o.z,o.x),f=sin(a.mul(16));
    return normalize(cameraViewMatrix.mul(vec4(normalize(N.add(vec3(sin(a).negate(),0,cos(a)).mul(f).mul(.35).mul(fd(.02,px)))),0)).xyz); })();// 기둥 세로 홈 (m 33) 법선
   const pbr=(name,V,t,k)=>{ const mt=new TH.MeshStandardNodeMaterial({ roughness: .9,metalness: 0 }); mt.name=name; mt.side=TH.DoubleSide; mt.colorNode=col(V,t,k); mt.roughnessNode=rough(V.gl); mt.metalnessNode=V.met; mt.aoNode=V.ao; mt.emissiveNode=V.em;
-   mt.normalNode=select(mR.equal(33),flute,NF); mt.maskNode=mask(t); return mt; };
+   mt.normalNode=select(mR.lessThan(.5),expression(V.nvN,'vec3'),select(mR.equal(33),flute,NF)); mt.maskNode=mask(t); return mt; };// 땅 기복 법선: 색 단계의 변수를 이름으로 읽음 (법선은 따로 짓는 단계라 변수 노드를 넘기면 새 변수가 생김)
   const tI=varying(attribute('iext','vec4'),'vGrExt'),uExt=uniform(new TH.Vector4()).onObjectUpdate(({ object })=>object.userData.ext||ZV);
   const Vs=vars('grVs'),Vk=vars('grVk'),st=pbr('grounds',Vs,tI,'grS'),kt=pbr('grounds.kit',Vk,uExt,'grK');
   { // 소품: 낙하산 펼침 (m 27 덮개 · 28 줄) · 깃발 물결 (m 18) — 꼭짓점 단계 (그림자 패스도 같은 positionNode)
@@ -772,7 +818,7 @@
    const fx=max(p.x,0),ph=fx.mul(2.1).sub(t.mul(5.3)),ph2=fx.mul(4.7).sub(t.mul(8.1)).add(p.y.mul(1.3)),pf=vec3(p.x,p.y.sub(fx.mul(fx).mul(.012)),p.z.add(fx.mul(sin(ph).mul(.16).add(sin(ph2).mul(.06)))));
    kt.positionNode=select(m.equal(27),chuteP(p),select(m.equal(28),pl,select(m.equal(18),pf,p)));
    const dzx=sin(ph).mul(.16).add(sin(ph2).mul(.06)).add(fx.mul(cos(ph).mul(.336).add(cos(ph2).mul(.282)))),fn=transformNormalToView(normalize(vec3(dzx.negate(),fx.mul(-.078).mul(cos(ph2)),1))),vF=varying(fn,'vGrFlag');
-   kt.normalNode=select(mR.equal(18),select(dot(vF,positionViewDirection).lessThan(0),vF.negate(),vF).normalize(),select(mR.equal(33),flute,NF));
+   kt.normalNode=select(mR.equal(18),select(dot(vF,positionViewDirection).lessThan(0),vF.negate(),vF).normalize(),select(mR.equal(33),flute,NF));// 소품에는 땅 (m 0) 이 없음
   }
   const premul=m=>{ m.blending=TH.CustomBlending; m.blendEquation=m.blendEquationAlpha=TH.AddEquation; m.blendSrc=m.blendSrcAlpha=TH.OneFactor; m.blendDst=m.blendDstAlpha=TH.OneMinusSrcAlphaFactor; m.premultipliedAlpha=false; m.transparent=true; m.depthWrite=false; m.fog=false; m.lights=false; m.side=TH.DoubleSide; };
   const plume=new TH.MeshBasicNodeMaterial(); plume.name='grounds.plume'; premul(plume);
