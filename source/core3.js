@@ -125,11 +125,11 @@ G.fatal = (title, html, detail) => { // fatal screen: title + tips (HTML) + Relo
 };
 G.gpuTips = () => { // tips when neither WebGPU nor WebGL2 works: this device first (bold), the others below (short)
   const L = G.L, os = G.os;
-  if (window.skwDesktop && window.skwDesktop.platform === 'ios') return `<p>${L('이 게임은 <b>WebGPU</b> 또는 <b>WebGL2</b> 가 필요합니다.', 'This game needs <b>WebGPU</b> or <b>WebGL2</b>.')}</p><ul>`
-    + L('<li><b>iPhone · iPad</b>: iOS / iPadOS 를 최신 버전으로 업데이트해 주세요 (설정 › 일반 › 소프트웨어 업데이트)</li>'
+  if (window.skwDesktop && window.skwDesktop.platform === 'ios') return `<p>${L('이 게임은 <b>WebGPU</b> 가 필요합니다.', 'This game needs <b>WebGPU</b>.')}</p><ul>`
+    + L('<li><b>iPhone · iPad</b>: iOS / iPadOS <b>26 이상</b>이 필요합니다 (설정 › 일반 › 소프트웨어 업데이트)</li>'
       + '<li>차단 모드(Lockdown Mode)를 켰다면 이 앱을 예외로 두세요 (설정 › 개인정보 보호 및 보안 › 차단 모드 › 웹 브라우징 구성). 저전력 모드에서는 느려질 수 있습니다</li>'
       + '<li>다른 앱을 닫고 아래 <b>다시 시작</b>을 눌러 보세요. 그래도 안 되면 이 기기에서는 게임을 실행할 수 없습니다</li>',
-      '<li><b>iPhone · iPad</b>: update iOS / iPadOS to the latest version (Settings › General › Software Update)</li>'
+      '<li><b>iPhone · iPad</b>: needs iOS / iPadOS <b>26 or later</b> (Settings › General › Software Update)</li>'
       + '<li>If Lockdown Mode is on, exclude this app (Settings › Privacy &amp; Security › Lockdown Mode › Configure Web Browsing). Low Power Mode may slow the game down</li>'
       + '<li>Close other apps and tap <b>Reload</b> below. If it still does not work, this device cannot run the game</li>') + '</ul>';
   const T = {
@@ -716,6 +716,8 @@ G.boot = async () => {
     G.setEnv();
     let A = null;
     if (!forceGL && navigator.gpu) try { A = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance', featureLevel: 'compatibility' }); } catch (e) { A = null; }
+    if (!A && window.skwDesktop && window.skwDesktop.platform === 'ios') // iOS app: iOS 26+ only, so every real device has WebGPU — no WebGL2 fallback (the Simulator's WebGL2 loses its context at the first cube render)
+      return G.fatal(G.L('WebGPU 를 사용할 수 없습니다', 'WebGPU not available'), tip, navigator.gpu ? 'requestAdapter() → null' : 'navigator.gpu 없음');
     let R;
     try { R = await mkRenderer(G.canvas, A, glp); }
     catch (e) {
