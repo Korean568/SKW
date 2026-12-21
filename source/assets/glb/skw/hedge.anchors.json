@@ -1,0 +1,9 @@
+{
+ "note": "SKW story 5 palace-grounds hedge module (mod_grounds.js HEDGE runs tiled with 2 m modules; collision boxes stay in the code)",
+ "nodes": [
+  "hedge",
+  "hedge_a",
+  "hedge_a_mesh"
+ ],
+ "empties": {}
+}
