@@ -1,0 +1,40 @@
+{
+ "name": "skw/village_wall",
+ "games": [
+  "skw"
+ ],
+ "sha256": "a4a3a3959d838b4995b990564fcdb897c786826b5847add7fa2cd79e92307122",
+ "bytes": 19120,
+ "tris": 1230,
+ "maps": 512,
+ "res": 512,
+ "budget": {
+  "tris": 1800,
+  "mb": 0.02
+ },
+ "empties": {},
+ "pivots": {
+  "stone_a": [0, 0, 0],
+  "wall_a": [0, 0, 0],
+  "wall_b": [0, 0, 0]
+ },
+ "nodes": [
+  "stone_a",
+  "stone_a_mesh",
+  "village_wall",
+  "wall_a",
+  "wall_a_mesh",
+  "wall_b",
+  "wall_b_mesh"
+ ],
+ "bbox": {
+  "min": [-1.10601, -0.3, -0.29187],
+  "max": [1.10845, 2.72, 0.28994]
+ },
+ "src": "source/assets/blender/skw/village_wall.py",
+ "tools": {
+  "blender": "4.0.2",
+  "gltf-transform": "4.5.1",
+  "skw3": 1
+ }
+}

@@ -1,0 +1,438 @@
+# wrecks.py — SKW story 4 burnt-out cars and bus (mod_ruins.js CARS / BUS: same instance matrices, collision boxes stay in the code).
+# Geometry only: no bake, no UVs, no images. One glTF material 'wrecks'; COLOR_0 per corner = R heat (0 paint left .. 1 burnt out),
+# G surface kind / 15, B per-piece random.  Kinds (shared with skw/ruins_kit in mod_ruins kitCol):
+#   10 body sheet steel (paint -> blistered -> ash-grey / rust / char by R)   11 bare steel (rims, beams, frames)
+#   12 charred interior / engine bay   13 ash (floor piles)   14 spring wire   7 dark cavity (light sockets)
+# (the scorch patch on the road and the tyre-ash rings are drawn by the road shader in mod_ruins, not here)
+# games: skw
+# budget: 5000 0.045
+# maps: 512
+# Nodes (EMPTY at the code's local origin + '<node>_mesh'); engine frame: +X left, +Y up, +Z forward.
+#   car_a  sedan, origin = the procedural car's origin (code ins([x,-.05,z]) -> the road is at local y +.05): body on bare rims, so it
+#          sits low (sill ~.2 above the road); roof sagged, empty window frames, bonnet warped, plastic bumpers burnt off (crash bars),
+#          interior burnt to the floor pan (shared node 'cabin').  Length 4.4 (z +-2.2),
+#          half width .86, top ~1.36 (inside the code box 2.2 x .9 x 1.4).  Rims and front seats are separate instanced nodes.
+#   car_b  second sedan: bonnet sprung open over a burnt engine bay, front-left door hanging open, roof caved in deeper.
+#   bus    city bus, origin = the procedural bus's origin (ins([x,-.02,z])): 11 m (z +-5.5), half width 1.25, top ~3.0; window pillars,
+#          sagging / holed roof, empty windscreen; rims and seats are instanced (code: rim x1.45, seat rows).
+#   cabin  the burnt interior shared by car_a / car_b (same frame): tunnel, dash beam, column + bare steering ring, rear bench springs, ash.
+#   rim    bare steel wheel for the LEFT side (face +X), centre = axle: barrel, vented disc, hub, brake disc, tyre bead wire (road at y -.2).  The code puts it at the 4 axles (right side turned 180 deg about Y).
+#   seat   front seat frame burnt to the wire, centre of the seat pan footprint at the floor (y 0): rails, pan frame + zigzag springs,
+#          back frame (reclined) + springs, headrest posts.
+import os, sys, math, random
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'lib'))
+import skw3 as K
+import bpy, bmesh
+from mathutils import Vector, Matrix, noise
+
+KIND = {'body': 10, 'steel': 11, 'char': 12, 'ash': 13, 'wire': 14, 'dark': 7}
+KN = 15.0
+L = lambda a, b, t: a + (b - a) * t
+GY = .05                     # road height in the car frame (code y -.05)
+AXY = GY + .2                # axle height (rim radius .2 on the road)
+WB, TRK = 1.33, .73          # half wheelbase, half track
+
+
+def sm(a, b, x):
+    t = max(0.0, min(1.0, (x - a) / (b - a))); return t * t * (3 - 2 * t)
+
+
+def interp(tab, z):
+    """piecewise linear table [(z, v)...] (z ascending)"""
+    if z <= tab[0][0]: return tab[0][1]
+    for (z0, v0), (z1, v1) in zip(tab, tab[1:]):
+        if z <= z1: return L(v0, v1, (z - z0) / (z1 - z0))
+    return tab[-1][1]
+
+
+# ──────────────────────────────────────────── primitives (engine frame) ────────────────────────────────────────────
+def bm_mk(g, name, V, F, mat, node, smooth=True, angle=35):
+    bm = bmesh.new()
+    vv = [bm.verts.new(K.g2b(p)) for p in V]
+    for f in F:
+        try: bm.faces.new([vv[i] for i in f])
+        except ValueError: pass
+    return g._mk(name, bm, mat, node, 0.0, 1, smooth=smooth, angle=angle)
+
+
+def loft(g, name, rows, mat, node, smooth=True, angle=35, caps=True):
+    """closed loft through rows (each a closed loop of engine points, same count)"""
+    n = len(rows[0]); V = [p for r in rows for p in r]; F = []
+    for i in range(len(rows) - 1):
+        for k in range(n):
+            a = i * n + k; b = i * n + (k + 1) % n
+            F.append((a, b, b + n, a + n))
+    if caps:
+        F.append(tuple(reversed(range(n)))); F.append(tuple(range((len(rows) - 1) * n, len(rows) * n)))
+    return bm_mk(g, name, V, F, mat, node, smooth, angle)
+
+
+def box(g, x0, y0, z0, x1, y1, z1, mat, node, rx=0.0, ry=0.0, rz=0.0, piv=None):
+    ob = g.box('b', ((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), ((x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2), mat, node=node, bevel=0.0, segs=1)
+    ob.data.polygons.foreach_set('use_smooth', [False] * len(ob.data.polygons))
+    return ob
+
+
+def rod(g, pts, r, node, mat='steel'):
+    """4-sided tube, shaded smooth all round (reads round, shares its vertices: half the glb bytes of a faceted one)"""
+    ob = g.tube('r', pts, r, mat, node=node, res=4)
+    ob.data.polygons.foreach_set('use_smooth', [True] * len(ob.data.polygons)); ob.data.auto_smooth_angle = math.radians(120)
+    return ob
+
+
+def sheet(g, name, P, nu, nv, th, mat, node, smooth=True):
+    """thin plate: P(u, v) -> engine point (u, v 0..1), nu x nv quads, thickness th along the local normal (closed solid)"""
+    top = [[Vector(P(i / nu, j / nv)) for i in range(nu + 1)] for j in range(nv + 1)]
+    nrm = []
+    for j in range(nv + 1):
+        row = []
+        for i in range(nu + 1):
+            du = top[j][min(i + 1, nu)] - top[j][max(i - 1, 0)]
+            dv = top[min(j + 1, nv)][i] - top[max(j - 1, 0)][i]
+            row.append(du.cross(dv).normalized())
+        nrm.append(row)
+    V = []; W = nu + 1
+    for j in range(nv + 1):
+        for i in range(W): V.append(tuple(top[j][i]))
+    for j in range(nv + 1):
+        for i in range(W): V.append(tuple(top[j][i] - nrm[j][i] * th))
+    o = (nv + 1) * W; F = []
+    for j in range(nv):
+        for i in range(nu):
+            a = j * W + i
+            F.append((a, a + 1, a + 1 + W, a + W)); F.append((o + a, o + a + W, o + a + 1 + W, o + a + 1))
+    ring = [j * W for j in range(nv + 1)] + [nv * W + i for i in range(1, W)] + [j * W + nu for j in range(nv - 1, -1, -1)] + [i for i in range(nu - 1, 0, -1)]
+    for k in range(len(ring)):
+        a, b = ring[k], ring[(k + 1) % len(ring)]
+        F.append((a, b, o + b, o + a))
+    return bm_mk(g, name, V, F, mat, node, smooth, 100)
+
+
+def lump(g, c, r, seed, node, mat='ash', sub=1, amp=.35):
+    bm = bmesh.new(); bmesh.ops.create_icosphere(bm, subdivisions=sub, radius=1.0)
+    off = Vector((seed * 3.17, seed * 1.93, seed * 2.71))
+    for v in bm.verts:
+        d = v.co.normalized(); k = 1 + amp * noise.noise(d * 1.8 + off)
+        v.co = K.g2b((c[0] + d.x * r[0] * k, c[1] + d.z * r[1] * k, c[2] - d.y * r[2] * k))
+    return g._mk('l', bm, mat, node, 0.0, 1, smooth=False)
+
+
+def pile(g, c, r, h, seed, node, n=7):
+    """low ash heap on a floor: apex + noisy ring (open bottom)"""
+    rng = random.Random(seed); V = [(c[0] + rng.uniform(-.05, .05), c[1] + h, c[2] + rng.uniform(-.05, .05))]; F = []
+    for k in range(n):
+        a = 2 * math.pi * k / n; rr = r * rng.uniform(.7, 1.15)
+        V.append((c[0] + rr * math.cos(a), c[1] - .005, c[2] + rr * math.sin(a) * 1.2))
+    for k in range(n): F.append((0, 1 + (k + 1) % n, 1 + k))
+    return bm_mk(g, 'pile', V, F, 'ash', node, smooth=True, angle=70)
+
+
+def zig(g, x0, x1, y0, y1, z0, z1, n, node, r=.0045, amp=.035, axis='x'):
+    """zigzag spring wire from (x0,y0,z0) to (x1,y1,z1) with n bends, amplitude amp across the run (in the seat plane)"""
+    pts = []
+    for k in range(n + 1):
+        t = k / n; s = amp * (1 if k % 2 else -1) * (0 if k in (0, n) else 1)
+        p = [L(x0, x1, t), L(y0, y1, t), L(z0, z1, t)]
+        if axis == 'x': p[2] += s
+        else: p[0] += s
+        pts.append(tuple(p))
+    return rod(g, pts, r, node, 'wire')
+
+
+# ──────────────────────────────────────────── sedan (a, b) ────────────────────────────────────────────
+def car(g, node, var):
+    rng = random.Random(11 + var)
+    # body tub: sections across X along Z; y0 sill/bumper bottom, y1 deck / beltline, hw half width (plan rounding at the ends)
+    ZS = [-2.2, -2.13, -1.95, -1.55, -1.05, -.2, .9, 1.4, 1.9, 2.12, 2.2]
+    Y0 = [(-2.2, .4), (-2.14, .33), (-2.0, .29), (-1.7, .27), (1.7, .27), (2.0, .29), (2.14, .33), (2.2, .4)]
+    if var == 0: Y1 = [(-2.2, .86), (-2.14, .93), (-2.0, .97), (-1.75, .99), (-1.35, .99), (-1.05, .96), (.9, .95), (1.3, .91), (1.75, .87), (2.0, .83), (2.14, .79), (2.2, .72)]
+    else:        Y1 = [(-2.2, .9), (-2.14, .96), (-2.0, .98), (-1.75, .98), (-1.35, .97), (-1.05, .96), (.9, .95), (1.3, .92), (1.75, .88), (2.0, .84), (2.14, .8), (2.2, .73)]
+    HW = [(-2.2, .7), (-2.14, .79), (-2.0, .84), (-1.75, .86), (1.75, .86), (2.0, .83), (2.14, .77), (2.2, .68)]
+    rows = []
+    for z in ZS:
+        y0, y1, hw = interp(Y0, z), interp(Y1, z), interp(HW, z)
+        ym = y0 + (y1 - y0) * .55
+        sec = [(hw * .9, y0), (hw, y0 + .09), (hw * 1.0, ym), (hw * .985, y1 - .08), (hw * .9, y1), (0, y1 + .018)]
+        sec = sec + [(-x, y) for (x, y) in reversed(sec[:-1])] + [(0, y0 - .01)]
+        rows.append([(x, y, z) for (x, y) in sec])
+    tub = loft(g, 'tub', rows, 'body', node, smooth=True, angle=38)
+    # cut: cabin (burnt out, open above the beltline), wheel wells, light sockets, (b) engine bay + open door
+    cut = []
+    cut.append(box(g, -.79, .36, -1.06, .79, 2.0, .86, 'char', node))
+    for s in (1, -1):
+        for zc in (WB, -WB):
+            c = g.cyl('w', (s * .5, AXY + .02, zc), (s * 1.2, AXY + .02, zc), .335, 'char', segs=8, node=node, bevel=0.0)
+            cut.append(c)
+        cut.append(box(g, s * .4, .56, 2.08, s * .7, .7, 2.4, 'dark', node))       # headlight sockets (lenses burnt out)
+        cut.append(box(g, s * .45, .7, -2.4, s * .72, .84, -2.1, 'dark', node))     # tail-light sockets
+    if var == 1:
+        cut.append(box(g, -.72, .62, 1.02, .72, 2.0, 2.05, 'char', node))           # engine bay (bonnet sprung open)
+        cut.append(box(g, .77, .3, -.04, 1.2, 1.2, .86, 'char', node))              # front-left door gone from the opening
+    for c in cut:
+        m = tub.modifiers.new('b', 'BOOLEAN'); m.operation = 'DIFFERENCE'; m.solver = 'EXACT'; m.object = c; m.material_mode = 'TRANSFER'
+        with bpy.context.temp_override(object=tub, active_object=tub):
+            bpy.ops.object.modifier_apply(modifier='b')
+        g.drop(c)
+    # wheel well liners gone: dark arch inner faces come from the cutters (material transfer: 'char')
+    # crash bars (bumper covers burnt off), radiator support, number-plate bracket
+    box(g, -.66, .38, 2.16, .66, .5, 2.27, 'steel', node)
+    box(g, -.66, .4, -2.27, .66, .51, -2.15, 'steel', node)
+    for s in (1, -1):
+        box(g, s * .5, .4, 2.0, s * .56, .48, 2.18, 'steel', node)
+        box(g, s * .5, .41, -2.18, s * .56, .49, -2.0, 'steel', node)
+    # greenhouse: A / B / C pillars, roof rails, door window frames (glass and seals gone), cowl + headers
+    RY = 1.34 if var == 0 else 1.32
+    for s in (1, -1):
+        rod(g, [(s * .8, .95, .86), (s * .73, 1.12, .56), (s * .66, RY - .02, .22)], .028, node, 'body')               # A
+        rod(g, [(s * .83, .93, -.04), (s * .77, 1.15, -.08), (s * .68, RY - .01, -.13)], .03, node, 'body')            # B
+        rod(g, [(s * .81, .98, -1.22), (s * .74, 1.16, -.98), (s * .66, RY - .02, -.74)], .034, node, 'body')                # C
+        rod(g, [(s * .66, RY - .02, .22), (s * .675, RY - .01, -.4), (s * .66, RY - .02, -.74)], .022, node, 'body')         # roof rail
+        if not (var == 1 and s > 0):
+            rod(g, [(s * .83, .965, .8), (s * .78, 1.14, .5), (s * .7, 1.3, .2), (s * .71, 1.3, -.06), (s * .83, .96, -.06)], .011, node, 'steel')   # front door frame
+        rod(g, [(s * .83, .965, -.1), (s * .71, 1.3, -.12), (s * .705, 1.31, -.7), (s * .8, 1.0, -1.0), (s * .83, .965, -1.0)], .011, node, 'steel')     # rear door frame
+    rod(g, [(-.8, .95, .87), (0, .975, .9), (.8, .95, .87)], .03, node, 'body')                                             # cowl
+    rod(g, [(-.66, RY - .02, .22), (0, RY + .005, .24), (.66, RY - .02, .22)], .025, node, 'body')                        # windscreen header
+    zr = -.74
+    rod(g, [(-.66, RY - .02, zr), (0, RY, zr - .02), (.66, RY - .02, zr)], .025, node, 'body')                             # rear header
+    rod(g, [(-.8, .99, -1.24), (0, 1.01, -1.27), (.8, .99, -1.24)], .025, node, 'body')                                    # rear screen base
+    # roof skin: crowned, sagged by the heat (deeper on b), wrinkled
+    sag = .09 if var == 0 else .2
+    def roof(u, v):
+        x = L(.655, -.655, u); z = L(.21, zr + .01, v)
+        cr = .025 * (1 - (x / .66) ** 2)
+        s = sag * math.sin(math.pi * u) ** 1.3 * math.sin(math.pi * v) ** 1.1
+        w = .012 * math.sin(u * 17 + v * 5 + var) * math.sin(math.pi * u) * math.sin(math.pi * v)
+        return (x, RY + cr - s + w, z)
+    sheet(g, 'roof', roof, 5, 4, .008, 'body', node)
+    # bonnet: a separate warped panel (a: shut, buckled up at the rear; b: sprung open ~24 deg about its hinge at the cowl)
+    def bonnet(u, v):
+        x = L(.73, -.73, u); z = L(1.0, 2.08, v)
+        y = interp(Y1, z) + .012 + .02 * (1 - (x / .75) ** 2) + .03 * math.sin(math.pi * u) * math.sin(math.pi * v * .8) ** 2 * (1 if var == 0 else 1.6)
+        y += .006 * math.sin(u * 13 + v * 9)
+        if var == 1:
+            a = math.radians(24); dy, dz = y - .95, z - 1.0
+            y, z = .95 + dy * math.cos(a) + dz * math.sin(a), 1.0 + dz * math.cos(a) - dy * math.sin(a)
+        return (x, y, z)
+    sheet(g, 'bon', bonnet, 4, 3, .008, 'body', node)               # a: sits on the tub (the warped gap reads at the edges)
+    if var == 1:
+        # engine bay: block, head, radiator core, battery tray (all charred)
+        box(g, -.3, .42, 1.25, .3, .82, 1.75, 'char', node)
+        box(g, -.33, .82, 1.3, .33, .92, 1.7, 'char', node)
+        box(g, -.6, .4, 1.92, .6, .88, 1.98, 'steel', node)
+        box(g, .38, .5, 1.25, .66, .72, 1.6, 'char', node)
+        box(g, -.66, .5, 1.3, -.4, .66, 1.75, 'char', node)
+        rod(g, [(-.2, .88, 1.3), (-.45, .9, 1.15), (-.6, .85, 1.1)], .025, node, 'steel')
+        # front-left door hanging open ~38 deg about the front hinge (x .86, z .86): skin + inner frame + window frame
+        a = math.radians(38)
+        def dr(p):
+            x, y, z = p; dx, dz = x - .86, z - .86
+            return (.86 + dx * math.cos(a) - dz * math.sin(a), y, .86 + dx * math.sin(a) + dz * math.cos(a))
+        def door(u, v):
+            z = L(.84, -.03, u); y = L(.3, .95, v)
+            x = .86 - .03 * (1 - v) ** 2 + .006 * math.sin(u * 9 + v * 7)
+            return dr((x, y, z))
+        sheet(g, 'door', door, 3, 2, .045, 'body', node)
+        rod(g, [dr((.83, .965, .8)), dr((.78, 1.14, .5)), dr((.7, 1.3, .2)), dr((.71, 1.3, -.02)), dr((.83, .96, -.02))], .011, node, 'steel')
+        rod(g, [dr((.8, .45, .7)), dr((.8, .85, .1))], .012, node, 'steel')                                           # window regulator arm
+    return tub
+
+
+def cabin(g, node='cabin'):
+    """car interior burnt to the floor pan (shared by car_a / car_b, same frame): tunnel, cross-car beam (dash plastic gone), steering
+    column + bare ring, rear bench springs, ash piles"""
+    box(g, -.13, .36, -.95, .13, .5, .86, 'char', node)
+    rod(g, [(-.78, .78, .7), (0, .8, .72), (.78, .78, .7)], .032, node, 'steel')                                             # cross-car beam
+    for s in (1, -1): rod(g, [(s * .25, .78, .7), (s * .25, .45, .78)], .015, node, 'steel')
+    rod(g, [(.36, .8, .66), (.36, .93, .4)], .02, node, 'steel')                                                             # column (LHD: driver at +x)
+    g.ring('sw', (.36, .95, .37), 'z', .17, .009, 'steel', node=node, segs=9, rsegs=4)
+    ob = g.objs[-1][0]
+    g.deform(ob, lambda p: (p[0], .95 + (p[1] - .95) * .9, .37 + (p[1] - .95) * .45))
+    for k in range(2):                                                                                                      # rear bench: base springs
+        zig(g, -.68, .68, .52, .52, -.68 + k * .16, -.68 + k * .16, 5, node, amp=.05)
+    rod(g, [(-.7, .5, -.95), (-.7, .52, -.4), (.7, .52, -.4), (.7, .5, -.95)], .009, node, 'wire')
+    for k in range(2):                                                                                                      # rear back springs
+        y = .66 + k * .2
+        zig(g, -.68, .68, y, y, -.98 - (y - .6) * .28, -.98 - (y - .6) * .28, 5, node, amp=.05)
+    for k, (x, z, r, h) in enumerate(((.42, .25, .3, .06), (-.42, -.7, .32, .05), (-.35, .3, .26, .045), (.3, -.62, .28, .04))):
+        pile(g, (x, .36, z), r, h, 40 + k, node)
+
+
+# ──────────────────────────────────────────── bus ────────────────────────────────────────────
+def bus(g, node='bus'):
+    rng = random.Random(31)
+    BY = .02           # road at local y +.02 (code -.02)
+    ZS = [-5.5, -5.46, -5.3, 5.3, 5.46, 5.5]
+    rows = []
+    for z in ZS:
+        e = max(0.0, abs(z) - 5.3) / .2
+        hw = 1.25 - .06 * e ** 2; y0 = .38 + .04 * e; y1 = 1.32 - .02 * e
+        sec = [(hw * .97, y0), (hw, y0 + .08), (hw, y1 - .04), (hw * .98, y1), (-hw * .98, y1), (-hw, y1 - .04), (-hw, y0 + .08), (-hw * .97, y0)]
+        rows.append([(x, y, z) for (x, y) in sec])
+    tub = loft(g, 'btub', rows, 'body', node, smooth=True, angle=30)
+    cut = [box(g, -1.19, .5, -5.4, 1.19, 3.0, 5.42, 'char', node)]
+    for s in (1, -1):
+        for zc in (3.5, -3.5):
+            cut.append(box(g, s * .85, BY + .05, zc - .62, s * 1.5, BY + .86, zc + .62, 'char', node))
+    cut.append(box(g, -1.4, .5, 4.1, -1.15, 1.6, 5.0, 'char', node))                                                        # front door (right side)
+    for c in cut:
+        m = tub.modifiers.new('b', 'BOOLEAN'); m.operation = 'DIFFERENCE'; m.solver = 'EXACT'; m.object = c; m.material_mode = 'TRANSFER'
+        with bpy.context.temp_override(object=tub, active_object=tub):
+            bpy.ops.object.modifier_apply(modifier='b')
+        g.drop(c)
+    # window pillars (every ~1.2 m), sill + header rails, corner posts
+    zs = [-5.42 + k * 1.355 for k in range(9)]
+    for s in (1, -1):
+        for k, z in enumerate(zs):
+            lean = .02 * math.sin(k * 1.7 + s)
+            rod(g, [(s * 1.2, 1.3, z), (s * (1.2 - lean), 2.72, z)], .045, node, 'body')
+        rod(g, [(s * 1.22, 1.33, -5.45), (s * 1.22, 1.33, 5.45)], .03, node, 'body')
+        rod(g, [(s * 1.2, 2.72, -5.45), (s * 1.2, 2.74, 0), (s * 1.2, 2.72, 5.45)], .04, node, 'body')
+    for z, y0 in ((5.46, 1.3), (-5.46, 1.3)):
+        rod(g, [(-1.2, 2.72, z), (0, 2.76, z), (1.2, 2.72, z)], .045, node, 'body')
+    box(g, -1.22, 1.3, -5.5, 1.22, 1.85, -5.4, 'body', node)                                                              # rear panel below the back window
+    # roof: sagging skin with two burnt-through holes (panels missing: open lattice of roof bows there)
+    def rf(z0, z1, sg):
+        def P(u, v):
+            x = L(1.2, -1.2, u); z = L(z0, z1, v)
+            return (x, 2.74 + .1 * (1 - (x / 1.2) ** 2) - sg * math.sin(math.pi * u) * math.sin(math.pi * v) + .01 * math.sin(u * 11 + v * 7), z)
+        return P
+    for z0, z1, sg in ((5.45, 2.0, .12), (.9, -1.6, .3), (-2.9, -5.45, .16)):
+        sheet(g, 'r', rf(z0, z1, sg), 4, 3, .01, 'body', node)
+    for z in (1.45, -2.25):                                                                                                # roof bows in the holes
+        rod(g, [(-1.2, 2.72, z), (0, 2.7, z), (1.2, 2.72, z)], .025, node, 'steel')
+    box(g, -1.12, .52, -5.35, 1.12, .58, 5.3, 'ash', node)                                                                 # floor ash
+    box(g, -1.2, .4, 5.5, 1.2, .52, 5.62, 'steel', node); box(g, -1.2, .42, -5.62, 1.2, .54, -5.5, 'steel', node)          # bumpers
+    # (code: rims at (+-1.05, .3, +-3.5) x1.45, seats in rows)
+    return tub
+
+
+# ──────────────────────────────────────────── rim + seat (instanced by the code) ────────────────────────────────────────────
+def rim(g, node='rim'):
+    N = 12
+    prof = [(-.085, .207), (-.06, .178), (.06, .178), (.085, .207), (.085, .194), (.065, .168), (-.065, .168), (-.085, .194)]
+    V, F = [], []
+    for k in range(N):
+        a = 2 * math.pi * k / N
+        for (x, r) in prof: V.append((x, r * math.cos(a), r * math.sin(a)))
+    P = len(prof)
+    for k in range(N):
+        for i in range(P):
+            a = k * P + i; b = k * P + (i + 1) % P; c = ((k + 1) % N) * P + (i + 1) % P; d = ((k + 1) % N) * P + i
+            F.append((a, d, c, b))
+    bm_mk(g, 'barrel', V, F, 'steel', node, smooth=True, angle=50)
+    # disc (front face +X, dished): 3 bands, 6 vent holes in the middle band
+    M = 12; R = [.055, .095, .135, .17]; X = [.05, .046, .038, .028]
+    V, F = [], []
+    for k in range(M):
+        a = 2 * math.pi * k / M
+        for x, r in zip(X, R): V.append((x, r * math.cos(a), r * math.sin(a)))
+    for k in range(M):
+        for i in range(3):
+            if i == 1 and k % 2 == 0: continue
+            a = k * 4 + i; b = ((k + 1) % M) * 4 + i
+            F.append((a, b, b + 1, a + 1))
+    ob = bm_mk(g, 'disc', V, F, 'steel', node, smooth=True, angle=60)
+    me = ob.data
+    for p in me.polygons:                                             # face +X (outward)
+        if p.normal.dot(K.g2b((1, 0, 0)) - K.g2b((0, 0, 0))) < 0: p.flip()
+    me.update()
+    g.cyl('hub', (.03, 0, 0), (.072, 0, 0), .05, 'steel', segs=8, node=node, bevel=0.0)
+    g.cyl('brake', (-.02, 0, 0), (.005, 0, 0), .14, 'steel', segs=10, node=node, bevel=0.0)
+    # tyre gone: bead wire loops slumped round the rim, ash ring on the road
+    pts = [(.06 + .015 * math.sin(a * 3), max(.215 * math.cos(a), -.19), .26 * math.sin(a)) for a in [2 * math.pi * k / 11 for k in range(12)]]
+    rod(g, pts, .005, node, 'wire')
+
+
+def seat(g, node='seat'):
+    """front seat frame, origin = floor under the seat centre; +Z forward; pan .5 wide"""
+    w = .25
+    for s in (1, -1): box(g, s * w - .02, 0, -.3, s * w + .02, .05, .28, 'steel', node)                            # rails
+    rod(g, [(-w, .17, .26), (w, .17, .26), (w, .15, -.2), (-w, .15, -.2), (-w, .17, .26)], .011, node)               # pan frame
+    for s in (1, -1): rod(g, [(s * (w - .02), .05, .2), (s * (w - .01), .16, .24)], .012, node)
+    for k in range(2): zig(g, L(-w, w, (k + .5) / 2), L(-w, w, (k + .5) / 2), .15, .17, -.18, .24, 5, node, amp=.045, axis='z')
+    a = math.radians(22)
+    bp = lambda y, x: (x, .16 + y * math.cos(a), -.21 - y * math.sin(a))
+    rod(g, [bp(0, -w + .01), bp(.62, -w + .03), bp(.64, w - .03), bp(0, w - .01)], .012, node)                        # back frame
+    for k in range(2): zig(g, -w + .03, w - .03, bp(.2 + k * .24, 0)[1], bp(.2 + k * .24, 0)[1], bp(.2 + k * .24, 0)[2], bp(.2 + k * .24, 0)[2], 6, node, amp=.035)
+    for s in (1, -1): rod(g, [bp(.62, s * .1), bp(.75, s * .1)], .006, node)
+    rod(g, [bp(.75, -.12), bp(.82, -.1), bp(.82, .1), bp(.75, .12)], .008, node)
+    pile(g, (0, .0, .0), .24, .05, 5, node)
+
+
+# ──────────────────────────────────────────── kinds -> COLOR_0, one material ────────────────────────────────────────────
+def heat(node, p, k):
+    """R channel: 0 = paint survived .. 1 = burnt out. Cars burn from the cabin outwards: the roof, pillars and the cabin are gone
+    first, the lower doors / bumper corners keep blistered paint; the fire vents through the window openings."""
+    x, y, z = p
+    if k in (11, 12, 13, 14, 7): return 1.0
+    if node == 'bus':
+        h = .5 + .5 * sm(.7, 1.6, y) - .25 * sm(.2, -.4, -abs(z) + 5.0) * 0
+    else:
+        h = .32 + .62 * sm(.45, 1.05, y) + .18 * sm(1.2, 2.2, abs(z)) * (z > 0) - .12 * sm(1.6, 2.2, -z)
+    h += .35 * noise.noise(Vector((x * 1.3, y * 1.6, z * 1.1)) + Vector((3.3, 1.1, 7.7)))
+    return max(0.0, min(1.0, h))
+
+
+def encode(g):
+    one = bpy.data.materials.new('wrecks'); one.use_nodes = True; one.use_backface_culling = True
+    for node, ob in g.nodes.items():
+        me = ob.data
+        while me.uv_layers: me.uv_layers.remove(me.uv_layers[0])
+        names = [m.name.split('.')[0] if m else 'body' for m in me.materials]
+        ca = me.color_attributes.new('Col', 'FLOAT_COLOR', 'CORNER')
+        pid = me.attributes.get('pid')
+        for p in me.polygons:
+            nm = names[p.material_index] if p.material_index < len(names) else 'body'
+            k = KIND.get(nm, 10)
+            pv = pid.data[p.index].value if pid else 0.0
+            for li in p.loop_indices:
+                co = K.b2g(me.vertices[me.loops[li].vertex_index].co)
+                hv = heat(node, co, k)
+                ca.data[li].color = (hv, k / KN, pv, 1.0)
+        me.color_attributes.active_color = ca
+        try: me.color_attributes.render_color_index = me.color_attributes.find('Col')
+        except Exception: pass
+        if pid: me.attributes.remove(pid)
+        me.materials.clear(); me.materials.append(one)
+
+
+def build():
+    g = K.Kit('wrecks')
+    for nm, c in (('body', (.3, .2, .14)), ('steel', (.2, .12, .07)), ('char', (.05, .045, .04)), ('ash', (.4, .39, .37)), ('wire', (.2, .1, .05)),
+                  ('dark', (.02, .02, .02))):
+        m = g.mat(nm); m.diffuse_color = (*c, 1)
+        bs = m.node_tree.nodes.get('Principled BSDF')
+        if bs: bs.inputs['Base Color'].default_value = (*c, 1)
+    car(g, 'car_a', 0); car(g, 'car_b', 1); cabin(g); bus(g); rim(g); seat(g)
+    rng = random.Random(7)
+    for ob, *_ in g.objs:
+        a = ob.data.attributes.new('pid', 'FLOAT', 'FACE'); v = .1 + .8 * rng.random() if ob.name.startswith('l') else 0.0
+        for d in a.data: d.value = v
+    g.finish(angle=40)
+    for n, ob in g.nodes.items(): K.log('node', n, len(ob.data.polygons))
+    return g
+
+
+def preview(g, out):
+    """review renders (WR_PREVIEW=<dir>)"""
+    sc = g.scene; K._cycles(sc); sc.cycles.samples = 16
+    sc.render.resolution_x, sc.render.resolution_y = 1400, 700
+    for n, loc in (('car_a', (-3, 0, 0)), ('car_b', (3, 0, 0)), ('bus', (0, -9, 0)), ('rim', (-6, 3, .2)), ('seat', (-6, 5, 0))):
+        g.nodes[n].parent.location = loc
+    wd = bpy.data.worlds.new('w'); sc.world = wd; wd.use_nodes = True; wd.node_tree.nodes['Background'].inputs[0].default_value = (.5, .55, .6, 1)
+    wd.node_tree.nodes['Background'].inputs[1].default_value = .6
+    ld = bpy.data.lights.new('sun', 'SUN'); ld.energy = 4; lo = bpy.data.objects.new('sun', ld); sc.collection.objects.link(lo)
+    lo.rotation_euler = (math.radians(55), 0, math.radians(-40))
+    cd = bpy.data.cameras.new('c'); cd.lens = 30; cam = bpy.data.objects.new('c', cd); sc.collection.objects.link(cam); sc.camera = cam
+    for k, (loc, tgt) in enumerate((((6, -7, 4), (0, 0, .6)), ((-6, 6, 3.5), (0, 0, .6)), ((-3.2, -2.2, 3.2), (-3, 0, .7)), ((9, -16, 6), (0, -9, 1.5)))):
+        cam.location = loc; cam.rotation_euler = (Vector(tgt) - Vector(loc)).to_track_quat('-Z', 'Y').to_euler()
+        sc.render.filepath = os.path.join(out, 'wr_%d.png' % k); bpy.ops.render.render(write_still=True)
+
+
+if __name__ == '__main__':
+    g = build()
+    if os.environ.get('WR_PREVIEW'):
+        preview(g, os.environ['WR_PREVIEW'])
+    else:
+        encode(g)
+        K.run(g, bake_kw=False)
