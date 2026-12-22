@@ -1,0 +1,50 @@
+{
+ "name": "skw/wrecks",
+ "games": [
+  "skw"
+ ],
+ "sha256": "08240b49f197ff13a638dac205064180a2ba30f6fae81cfb8851895a584ccf6e",
+ "bytes": 42272,
+ "tris": 4537,
+ "zero_tris_dropped": 18,
+ "maps": 512,
+ "res": 512,
+ "budget": {
+  "tris": 5000,
+  "mb": 0.045
+ },
+ "empties": {},
+ "pivots": {
+  "bus": [0, 0, 0],
+  "cabin": [0, 0, 0],
+  "car_a": [0, 0, 0],
+  "car_b": [0, 0, 0],
+  "rim": [0, 0, 0],
+  "seat": [0, 0, 0]
+ },
+ "nodes": [
+  "bus",
+  "bus_mesh",
+  "cabin",
+  "cabin_mesh",
+  "car_a",
+  "car_a_mesh",
+  "car_b",
+  "car_b_mesh",
+  "rim",
+  "rim_mesh",
+  "seat",
+  "seat_mesh",
+  "wrecks"
+ ],
+ "bbox": {
+  "min": [-1.26456, -0.20702, -5.62],
+  "max": [1.40645, 2.84886, 5.62]
+ },
+ "src": "source/assets/blender/skw/wrecks.py",
+ "tools": {
+  "blender": "4.0.2",
+  "gltf-transform": "4.5.1",
+  "skw3": 1
+ }
+}
