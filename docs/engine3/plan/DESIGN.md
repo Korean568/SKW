@@ -96,12 +96,8 @@ source/mod_audio.js mod_i18n.js mod_enui.js mod_ennav.js
   - the slot `<!--__ASSETS__-->` placed **before** `<script>/*__CODE__*/</script>`.
 - Assets are embedded as one block per file, so they stay outside the eval'd JS and outside gzip (they are already compressed):
   `<script type="application/octet-stream" id="a:tkw/heli_808" data-sha="…">BASE64</script>`.
-  E4 (2026-12-22): a glb block is `base64(gzip(glb))` with `data-z="gzip"` when gzip saves > 3 % (every glb: meshopt bytes shrink ~35 %,
-  but once base64'd the outer gzip finds little of it) — HTML −3.7 MB · gzip(HTML) −0.7 MB per game. `data-sha` stays the sha256 of
-  the original file. core3 `G.assets` gunzips it with `DecompressionStream` inside `load()` (same API the unpack wrapper needs);
-  WebP blocks stay plain base64. `build.js` `block3()` is the one encoder (`tools/sizegate.js` uses it too).
 - The new unpack wrapper (story/TKW only) uses `Uint8Array.fromBase64?.(z) ?? loop` (40× faster) and the same `DecompressionStream` → `(0,eval)`. The code-0 text becomes "이 브라우저는 게임을 실행할 수 없습니다 (WebGPU 또는 WebGL2 필요)" / "needs WebGPU or WebGL2". The naval wrapper string is byte-identical to today.
-- Asset discovery needs no shared manifest: build.js embeds `source/assets/glb/<game>/*.glb` (game ∈ `tkw|skw`) plus those `source/assets/glb/common/*.glb` whose sidecar `<name>.json` lists the game (`"games":["tkw","skw"]`, written by make.js from the script header line `# games: tkw skw`). Textures in `source/assets/tex/{common,<game>}/*.webp` follow the same rule (a texture with no sidecar goes to both games; `tex/common/<name>.json` `"games": []` = embedded nowhere). Files are sorted by name, so the output is deterministic.
+- Asset discovery needs no shared manifest: build.js embeds `source/assets/glb/<game>/*.glb` (game ∈ `tkw|skw`) plus those `source/assets/glb/common/*.glb` whose sidecar `<name>.json` lists the game (`"games":["tkw","skw"]`, written by make.js from the script header line `# games: tkw skw`). Textures in `source/assets/tex/{common,<game>}/*.webp` follow the same rule. Files are sorted by name, so the output is deterministic.
 - **Size gate** (in build.js, fails the build):
   - assets raw ≤ 12.0 MB per game;
   - HTML ≤ 22 MB;
