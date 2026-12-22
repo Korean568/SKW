@@ -1,7 +1,7 @@
 'use strict';
 const fs = require('fs'), path = require('path'), zlib = require('zlib'), { execFileSync } = require('child_process'); // 엔진 3 크기 관문 (DESIGN §1.3 · §3.3) — node tools/sizegate.js --projected | --html <file> [--html <file2>]
 const REPO = path.join(__dirname, '..'), SRC = path.join(REPO, 'source');
-const { ALL3, TKW3, assets3, CAP } = require(path.join(SRC, 'build.js')); // 같은 자산 규칙 (공용 = 곁 파일 games) · 같은 한도
+const { ALL3, TKW3, assets3, block3, CAP } = require(path.join(SRC, 'build.js')); // 같은 자산 규칙 (공용 = 곁 파일 games) · 같은 한도
 const MB = 1 << 20, UPD = { html: 32 * MB, gz: 16 * MB }; // 설치된 Android · iOS 앱의 업데이트 한도 (Updater.java · Updater.swift: 16 << 20 gz · 32 << 20 HTML)
 const PKG = [ // 꾸러미별 자산 이름 (DESIGN §3.3) · 한도 MiB — 위에서부터 처음 맞는 것
   ['P04', 3.0, /^(glb\/common\/(k2|k5|akm|syr|radio|muzzle_cards|casings)|tex\/common\/(?!gear_|mi8|pine).*)$/],
@@ -44,7 +44,7 @@ function projected() { // 커밋할 자산 (디스크에 있는 것 = 빌드가 
     const core = ['core3.js', 'core.js'].find(f => fs.existsSync(path.join(SRC, f)));
     const src = [core, ...(g === 'tkw' ? TKW3 : ALL3).map(m => `mod_${m}.js`)].filter(f => f && fs.existsSync(path.join(SRC, f))).map(f => fs.readFileSync(path.join(SRC, f), 'utf8')).join('\n');
     const code = b64(zlib.gzipSync(Buffer.concat([three, Buffer.from('\n' + src)]), { level: 9 }).length) + 6000; // + 래퍼 · 템플릿
-    const A = games[g], raw = A.reduce((t, x) => t + x.bytes, 0), blocks = A.map(x => fs.readFileSync(x.file).toString('base64'));
+    const A = games[g], raw = A.reduce((t, x) => t + x.bytes, 0), blocks = A.map(x => block3(x).b64); // 빌드와 같은 블록 (glb = base64(gzip))
     const htmlN = blocks.reduce((t, s) => t + s.length + 110, 0) + code, gz = zlib.gzipSync(blocks.join(''), { level: 6 }).length + code * 1.01;
     row(raw <= CAP.assets && htmlN <= CAP.html && gz <= CAP.gz, pad(g, 4), lpad(mb(raw), 6), lpad(mb(CAP.assets), 5), lpad(mb(code), 6), lpad(mb(htmlN), 6), lpad(mb(CAP.html), 5), lpad(mb(gz), 6), lpad(mb(CAP.gz), 5));
   }

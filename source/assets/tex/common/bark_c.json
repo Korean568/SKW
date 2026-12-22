@@ -1,0 +1,7 @@
+{
+ "name": "common/bark_c",
+ "games": [
+  "tkw"
+ ],
+ "note": "E4 2026-12-22: embedded only in the games whose code loads it (build.js assets3 reads games; [] = kept as make.js output, embedded nowhere). Add a game here when its code starts loading this texture."
+}

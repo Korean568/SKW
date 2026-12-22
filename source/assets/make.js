@@ -4,6 +4,7 @@ const A = __dirname, REPO = path.join(A, '..', '..'), BL = path.join(A, 'blender
 const SHOTS = path.join(S, 'shots', 'assets'), TMP = path.join(S, 'tmp', 'make3'), PYDEPS = process.env.SKW3_PYDEPS || path.join(S, 'pydeps312');
 const FAST = path.join(TMP, 'fast'); // --fast (256² · 1–4 spp) 결과는 여기만: glb/<game>/ · tex/common/ · shots/ — 저장소 출력 · 검토 샷 ($S/shots/assets) 은 안 건드림
 const TEXQ = { c: 82, orm: 72 }; // 타일 텍스처 WebP 품질 (BaseColor · ORM)
+const ORM_HALF = 2048, ORMQ = 80; // maps ≥ 2k: 구운 ORM (<name>_orm: R 가림 · G 거칠기 · B 금속) 만 maps/2 로 (E4 2026-12-22: 거칠기 · 가림은 부드러운 신호 · 휴대폰과 t≤4 는 원래 1024 로 줄여 풂 → 한 장에 ~100–250 KB 절약) · WebP 품질
 
 function which(cmd) { for (const d of (process.env.PATH || '').split(path.delimiter)) { const f = path.join(d, cmd); if (d && fs.existsSync(f)) return f; } return null; }
 function gltfTransform() { // $GLTF_TRANSFORM → tools/node_modules/.bin → $S/node_modules/.bin → PATH (DESIGN §3.2)
@@ -117,6 +118,32 @@ async function optimize(raw, out, maps) { // ① gltf-transform optimize --compr
   return dropped;
 }
 
+function writeGlb(json, bin) { // {json, bin} → GLB (JSON 은 공백 · BIN 은 0 으로 4 바이트 맞춤)
+  const pad = (b, c) => Buffer.concat([b, Buffer.alloc((4 - b.length % 4) % 4, c)]), js = pad(Buffer.from(JSON.stringify(json), 'utf8'), 0x20), bb = bin ? pad(bin, 0) : null;
+  const ch = (t, d) => { const h = Buffer.alloc(8); h.writeUInt32LE(d.length, 0); h.writeUInt32LE(t, 4); return [h, d]; }, h = Buffer.alloc(12);
+  const parts = [...ch(0x4e4f534a, js), ...(bb ? ch(0x004e4942, bb) : [])]; h.writeUInt32LE(0x46546c67, 0); h.writeUInt32LE(2, 4); h.writeUInt32LE(12 + parts.reduce((t, b) => t + b.length, 0), 8);
+  return Buffer.concat([h, ...parts]);
+}
+async function halveOrm(file, name, maps) { // 구운 ORM <name>_orm 이 maps 크기면 maps/2 로 줄여 (lanczos3 · WebP ORMQ) 바꿔 끼움 → 줄였으면 true. 바이너리만 손봄: meshopt 바이트 · 다른 이미지 · JSON 은 그대로 (버퍼 0 을 같은 순서로 다시 깔기)
+  const sharp = require('sharp'), g = readGlb(file), j = g.json, im = (j.images || []).find(m => m.name === name + '_orm');
+  if (!im || im.bufferView === undefined) return false;
+  const bvs = j.bufferViews, v = bvs[im.bufferView], src = g.bin.subarray(v.byteOffset || 0, (v.byteOffset || 0) + v.byteLength), md = await sharp(src).metadata();
+  if (Math.max(md.width, md.height) !== maps) return false; // 이미 줄였거나 (다시 돌려도 그대로) 다른 크기
+  const img = await sharp(src).resize(Math.max(1, md.width >> 1), Math.max(1, md.height >> 1), { kernel: 'lanczos3' }).webp({ quality: ORMQ, effort: 6 }).toBuffer();
+  const chunks = []; // [자리 적기, 바이트] — 버퍼 0 에 있던 순서 그대로
+  for (const b of bvs) {
+    const e = b.extensions && b.extensions.EXT_meshopt_compression;
+    if (e && (e.buffer || 0) === 0) chunks.push([e.byteOffset || 0, o => { e.byteOffset = o; }, g.bin.subarray(e.byteOffset || 0, (e.byteOffset || 0) + e.byteLength)]);
+    else if (!e && (b.buffer || 0) === 0) chunks.push([b.byteOffset || 0, o => { b.byteOffset = o; if (b === v) b.byteLength = img.length; }, b === v ? img : g.bin.subarray(b.byteOffset || 0, (b.byteOffset || 0) + b.byteLength)]);
+  }
+  chunks.sort((a, b) => a[0] - b[0]);
+  const out = []; let off = 0;
+  for (const [, set, d] of chunks) { const p = (4 - off % 4) % 4; if (p) { out.push(Buffer.alloc(p)); off += p; } set(off); out.push(d); off += d.length; }
+  const bin = Buffer.concat(out); j.buffers[0].byteLength = bin.length;
+  fs.writeFileSync(file, writeGlb(j, bin));
+  return true;
+}
+
 function sidecar(it, hdr, st, extra, more) { // <name>.json: sha256 · tris · bytes · empties · games (build.js 가 games 를 읽음) · res = 실제 굽기 크기 (skw3 stats) · fast
   const o = { name: it.id, games: hdr.games, sha256: st.sha256, bytes: st.bytes, tris: st.tris };
   if (st.tris_lod1) o.tris_lod1 = st.tris_lod1;
@@ -133,6 +160,7 @@ async function makeOne(it, o) {
   const raw = path.join(tmp, it.name + '.glb'), dir = path.join(o.fast ? path.join(FAST, 'glb') : path.join(A, 'glb'), it.game), out = path.join(dir, it.name + '.glb');
   fs.mkdirSync(dir, { recursive: true });
   const zeroDropped = await optimize(raw, out, hdr.maps);
+  if (hdr.maps >= ORM_HALF) await halveOrm(out, it.name, hdr.maps);
   const st = glbStats(out);
   fs.writeFileSync(path.join(dir, it.name + '.json'), sidecar(it, hdr, st, r.stats, { fast: o.fast, zeroDropped }));
   console.log(`  → ${o.fast ? out : path.relative(REPO, out)}  ${st.bytes} B · ${st.tris} tris${st.tris_lod1 ? ' (+lod1 ' + st.tris_lod1 + ')' : ''}${zeroDropped ? ' · ' + zeroDropped + ' zero-area tris dropped' : ''} · ${Object.keys(st.empties).length} empties · maps ${r.stats && r.stats.res}² · blender ${r.sec.toFixed(0)} s`);
@@ -168,6 +196,17 @@ async function makeTex(o) { // 타일 텍스처: blender/lib/tileables.py (numpy
 async function main() {
   const a = process.argv.slice(2), o = { turntable: a.includes('--turntable'), fast: a.includes('--fast'), keep: a.includes('--keep') };
   const t = a.filter(x => !x.startsWith('--'));
+  if (a.includes('--orm-half')) { // 커밋된 glb 를 Blender 없이: maps ≥ 2k 의 ORM 을 maps/2 로 (makeOne 과 같은 halveOrm) + 사이드카 sha256 · bytes 만 고침
+    for (const it of t.flatMap(x => scripts(x))) {
+      const hdr = header(it.file), f = path.join(A, 'glb', it.game, it.name + '.glb'), sc = path.join(A, 'glb', it.game, it.name + '.json');
+      if (hdr.maps < ORM_HALF || !fs.existsSync(f)) continue;
+      const b0 = fs.statSync(f).size; if (!await halveOrm(f, it.name, hdr.maps)) { console.log(`  ${it.id}: ORM 이미 ${hdr.maps / 2}² (그대로)`); continue; }
+      const st = glbStats(f);
+      if (fs.existsSync(sc)) { const o = JSON.parse(fs.readFileSync(sc, 'utf8')); o.sha256 = st.sha256; o.bytes = st.bytes; fs.writeFileSync(sc, JSON.stringify(o, null, 1).replace(/\[\n\s+(-?[\d.e-]+),\n\s+(-?[\d.e-]+),\n\s+(-?[\d.e-]+)\n\s+\]/g, '[$1, $2, $3]') + '\n'); }
+      console.log(`  ${it.id}: ORM ${hdr.maps}² → ${hdr.maps / 2}²  ${b0} → ${st.bytes} B`);
+    }
+    return;
+  }
   if (!t.length) { console.log('사용: node source/assets/make.js <common/k2 | common | all | tex> [--turntable] [--fast] [--keep]'); process.exit(2); }
   let n = 0;
   for (const x of t) {
@@ -179,5 +218,5 @@ async function main() {
   console.log(o.fast ? `make: ${n}개 끝 (--fast: ${FAST} 에만 씀 · 저장소 출력은 그대로)` : `make: ${n}개 끝 · 다음: node source/assets/check.js`);
 }
 
-module.exports = { readGlb, glbStats, header, scripts, M4, gtIO, zeroTris, optimize };
+module.exports = { readGlb, glbStats, header, scripts, M4, gtIO, zeroTris, optimize, halveOrm, ORM_HALF };
 if (require.main === module) main().catch(e => { console.error(e.message); process.exit(1); });
