@@ -1,0 +1,13 @@
+{
+ "note": "SKW story 2 village walls (mod_village.js mkWall: execution wall = 4 x 1.6 m modules a, b, a 180, b 180 on the WALL instance; back stone wall = stone_a on the SW instances); geometry only, kinds in COLOR_0",
+ "nodes": [
+  "village_wall",
+  "wall_a",
+  "wall_a_mesh",
+  "wall_b",
+  "wall_b_mesh",
+  "stone_a",
+  "stone_a_mesh"
+ ],
+ "empties": {}
+}
