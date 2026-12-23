@@ -240,7 +240,6 @@
   function credits(end) {
     const c = ui.cr; showHome(0); G.sfx.init(); G.sfx.music('credits', 1.2);
     c.querySelector('.in').innerHTML = `<div class=lg><b>THIRD</b><b>KOREAN WARS</b><small>제 3차 한국전쟁</small></div>`
-      + `<section><h3>개발사</h3><p class=n>CLKKY STUDIO</p></section>`
       + `<section><h3>총괄</h3><h4>총괄 디렉터</h4><p class=n>조*준</p></section>`
       + `<section><h3>프로그래밍 · 그래픽 · 사운드</h3><p class=n>Claude Code (Anthropic)</p></section>`
       + `<section><h3>연출</h3><h4>스토리 기획</h4><p class=n>조*준</p></section>`
@@ -248,7 +247,7 @@
       + `<section><h3>등장인물</h3>${CAST.filter(([n]) => !EK(n)).map(([n, r, pl]) => `<div class=r><b>${esc(n)}</b><small>${pl ? '<em>플레이어</em>' : ''}${r ? `<span>${esc(r)}</span>` : ''}</small></div>`).join('')}${G.tkwEmb ? G.tkwEmb.row(CAST.map(c => c[0]).filter(EK)) : ''}</section>`
       + `<section><h3>등장 무기</h3><div class=w><span>K2 소총</span><span>K5 권총</span><span>주먹</span><span>청산가리 주사기</span><span>무전기</span><span>M134 미니건</span><span>플레어</span><span>핵폭탄</span></div></section>`
       + `<section><h3>만든 방법</h3><p class=m>Three.js 기반 자체 엔진 (WebGPU · WebGL2)</p><p class=m>모델은 Blender 스크립트로, 텍스처 · 음악 · 효과음은 코드로 만들었습니다</p></section>`
-      + `<div class=ty><p>플레이해 주셔서 감사합니다</p><small>© 2026 CLKKY STUDIO</small></div>`;
+      + `<div class=ty><p>플레이해 주셔서 감사합니다</p></div>`;
     c.style.display = 'block'; c.classList.remove('out'); const inr = c.querySelector('.in'); inr.style.transform = 'translateY(100vh)';
     const t0 = performance.now(); crT && cancelAnimationFrame(crT);
     const H = () => inr.scrollHeight + innerHeight * .5, dur = 52;
@@ -359,7 +358,7 @@ html.touch #ov.tkh .tk{position:absolute;right:calc(14px + var(--sr));top:calc(5
 html.touch #tkm button{min-height:44px}html.touch #ov.tkh .k{display:none}html.touch #tko{left:calc(66px + var(--sl,0px));max-width:min(400px,44vw)}body:has(#tka) #tko{max-width:max(200px,min(440px,calc(50vw - 150px)))}html.touch body:has(#tka) #tko{max-width:max(190px,min(400px,calc(50vw - 184px)))}@media(max-height:480px){#ov.tkh nav{margin-top:1em;gap:0}#ov.tkh .tg{display:none}#ov.tkh h1{font-size:clamp(30px,5vw,56px)}}`);
       // 홈 (위 CSS 끝: 하늘 구간 HUD #tka 가 있으면 목표 상자를 좁혀 가운데 위 거리 표시와 겹치지 않게)
       ui.ov = G.el('div', { id: 'ov', className: 'tkh', innerHTML:
-        `<div data-p=home><div class=tt><small data-i18n-skip>CLKKY STUDIO</small><h1 data-i18n-skip><b>THIRD</b><b>KOREAN WARS</b></h1><p class=su>제 3차 한국전쟁</p><p class=tg>통일된 한반도 · 후조선의 음모를 막아라</p></div>`
+        `<div data-p=home><div class=tt><h1 data-i18n-skip><b>THIRD</b><b>KOREAN WARS</b></h1><p class=su>제 3차 한국전쟁</p><p class=tg>통일된 한반도 · 후조선의 음모를 막아라</p></div>`
         + `<nav><button data-a=mp class=pri>멀티플레이</button><button data-a=set>설정</button><button data-a=cr>크레딧</button>${app ? '<button data-a=quit>게임 종료</button>' : ''}</nav><div class=k>↑ ↓ 고르기 · Enter 확인</div></div>`
         + `<div data-p=mp class=mp style="display:none"><div class=tt><small data-i18n-skip>THIRD KOREAN WARS</small></div><h2>멀티플레이</h2><p>친구와 함께 방을 만들거나 참가해요. 바로 진행을 누르면 혼자서 시작해요.</p>${G.tkwNet ? `<p class=mx>최대 ${G.tkwNet.MAX}명 · 모두 같은 편</p>` : ''}`
         + `<nav><button data-a=mk>방 만들기</button><button data-a=jn>방 참가</button><button data-a=go class=pri>바로 진행</button><button data-a=bk>◂ 뒤로</button></nav></div>`
