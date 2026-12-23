@@ -37,11 +37,9 @@
   const ARMS=[['k2c1','K2C1 소총'],['k2','K2 소총'],['k2a','K2A 소총'],['k2c','K2C 카빈'],['k7','K7 기관단총'],['k14','K14 저격소총'],['k5','K5 권총'],['m16','M16 소총'],['aug','AUG A1 소총'],
     ['akm','AKM 소총'],['rpg7','RPG-7'],['m134','M134 미니건']];
   // 만든 사람들 (제작자가 보내 준 크레딧 글자 그대로 — 이름의 * 도 그대로): [역할, 이름]
-  const DIRECT=[['총괄 디렉터','조*준']],PLAN=[['스토리 기획','조*준'],['더빙 대본','조*준']],GIVE=[['해킹 방지 프로그램 제공','CLKKY ADMIN STUDIO','admin'],['아이스크림 가게 로고 제공','김도윤의 구름 바라','bara']];// 제공 (2026-12-07 크레딧 글자 그대로 — 예전 '제작 지원 · 구름반' 칸은 새 크레딧에 없어 뺌): [역할, 이름, 로고(mod_brand 의 G.logo 키)]
+  const DIRECT=[['총괄 디렉터','조*준']],PLAN=[['스토리 기획','조*준'],['더빙 대본','조*준']],GIVE=[['아이스크림 가게 로고 제공','김도윤의 구름 바라','bara']];// 제공 (2026-12-07 크레딧 글자 그대로 — 예전 '제작 지원 · 구름반' 칸은 새 크레딧에 없어 뺌): [역할, 이름, 로고(mod_brand 의 G.logo 키)]
   const VOICE=[['김민철 하사','권*현'],['마스크 대령','신*우'],['박창원 / 신영호','권*민'],['김전부','김*민'],['이자용 / 고혁명','김*윤'],['리충성','조*준'],['리옥선','신*우'],
     ['뉴스 앵커','김*윤'],['고위간부들','김*윤, 신*우, 조*준'],['북한병사들','김*민']];
-  // 개발사 CLKKY STUDIO 로고: 스튜디오가 보내 준 그림 그대로 (mod_logo 의 PNG — 다시 그리거나 벡터로 옮기지 않음) · 크기 속성으로 그림이 풀리기 전에도 자리를 잡음 (스크롤 길이 측정)
-  const CK=()=>{const L=G.logo&&G.logo.clkky;return L?`<img class=ck src="${L.src}" alt="${L.alt||'CLKKY STUDIO'}" width=${L.w||800} height=${L.h||612} draggable=false>`:'<p class=n>CLKKY STUDIO</p>';};
   // 제공 로고: 보내 준 그림 그대로 (mod_brand 의 PNG) · 그림이 없으면 이름 글자
   const give=([r,n,k])=>{const L=G.logo&&G.logo[k];return `<h4>${esc(r)}</h4>`+(L?`<img class="pv ${k}" src="${L.src}" alt="${esc(L.alt||n)}" width=${L.w} height=${L.h} draggable=false>`:`<p class=n>${esc(n)}</p>`);};
   const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#' + c.charCodeAt(0) + ';');
@@ -52,7 +50,6 @@
   function html(){
     const CH=(G.story&&Array.isArray(G.story.CH)&&G.story.CH.length===5?G.story.CH.map(c=>c[0]):CH0),W=G.arms&&G.arms.W||{};
     return `<div class=lg><b>SECOND</b><b>KOREAN WARS</b><small>제 2차 한국전쟁</small></div>`
-      + `<section class=st><h3>개발사</h3>${CK()}</section>`
       + `<section><h3>총괄</h3>${role(DIRECT)}</section>`
       + `<section><h3>프로그래밍 · 그래픽 · 사운드</h3><p class=n>Claude Code (Anthropic)</p></section>`
       + `<section><h3>성우</h3>${VOICE.map(voice).join('')}</section>`
@@ -66,7 +63,7 @@
       + `<h4>플랫폼</h4><p class=m>PC (Electron) · Android (AndroidX WebKit) · iOS · 브라우저</p></section>`
       + `<section class=iw><h3>영감을 받은 작품</h3><p class=m>Call of Duty: Modern Warfare 4</p>`// 고지 문구는 제작자가 정한 글자 그대로 (영어: mod_en5 사전) — 한 글자 마디(텍스트 노드 하나)로 두어야 사전이 통째로 바꿈
       + `<p class=lc>본 게임은 〈콜 오브 듀티: 모던 워페어〉 시리즈에서 영감을 받아 제작된 비상업적 독립 창작물이며, 원작 제작사(Activision)와는 무관합니다. 언급된 모든 상표 및 저작권은 각 원저작권자에게 있습니다.</p></section>`
-      + `<div class=ty><p>플레이해 주셔서 감사합니다</p><small>© 2026 CLKKY STUDIO</small></div>`;
+      + `<div class=ty><p>플레이해 주셔서 감사합니다</p></div>`;
   }
 
   /* ── 위치 · 시간 ── */
