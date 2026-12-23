@@ -1,7 +1,5 @@
 # Second Korean Wars
 
-개발사: **CLKKY STUDIO**
-
 이 저장소에는 두 게임이 들어 있습니다. 둘 다 외부 엔진·3D 모델 없이 JavaScript + WebGPU(WGSL) + Web Audio 로 만들었고, 음악·효과음은 모두 코드로 합성합니다. 스토리 게임에 들어간 파일은 개발사 로고(스튜디오가 보내 준 PNG 그대로 — `source/mod_logo.js`)와 대사 목소리 녹음(보내 준 녹음을 줄마다 잘라 넣은 MP3 — `source/mod_voice.js`) 두 가지뿐입니다 (Ship War에는 둘 다 없음).
 
 | 게임 | 어디서 | 내용 |

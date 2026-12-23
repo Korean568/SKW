@@ -5,7 +5,7 @@
   "skwLabel": "2.00",
   "skwLock": false,
   "description": "Second Korean Wars (제 2차 한국전쟁) - PC 다운로드판 (itch.io)",
-  "author": "CLKKY STUDIO",
+  "author": "Second Korean Wars",
   "license": "UNLICENSED",
   "private": true,
   "main": "main.js",
@@ -26,7 +26,7 @@
   "build": {
     "appId": "com.secondkoreanwars.game",
     "productName": "Second Korean Wars",
-    "copyright": "© 2026 CLKKY STUDIO",
+    "copyright": "© 2026",
     "directories": {
       "output": "dist",
       "buildResources": "build"
