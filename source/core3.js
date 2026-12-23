@@ -401,13 +401,19 @@ const aTex = async (n, b) => { // WebP → ImageBitmap → Texture (downscaled t
   t.colorSpace = /_(c|col|color|albedo|basecolor|diffuse)$/i.test(n) ? T3.SRGBColorSpace : T3.NoColorSpace; t.needsUpdate = true;
   return t;
 };
+const aBytes = async n => { // bytes of a build block, gunzipped when the build packed it (data-z="gzip": glb only, base64 of meshopt bytes gzips poorly) · cached · dev → null (fetched by aJob)
+  let b = G.assets.bytes(n); if (b || DEV || noAssets) return b;
+  const el = aBlock(n); if (!el) return null;
+  b = new Uint8Array(await new Response(new Blob([b64(el.textContent)]).stream().pipeThrough(new DecompressionStream(el.dataset.z))).arrayBuffer());
+  A3.bytes.set(n, b); el.textContent = ''; el.remove(); return b;
+};
 const aJob = n => {
   if (!G.assets.has(n)) return Promise.resolve(null); // missing asset / ?noassets=1 → null: the module keeps its procedural fallback
   let j = A3.jobs.get(n); if (j) return j;
   A3.total++; loadUI();
   j = (async () => {
     try {
-      const kind = DEV ? aDevKind(n) : null; let b = G.assets.bytes(n);
+      const kind = DEV ? aDevKind(n) : null; let b = await aBytes(n);
       if (!b && DEV) { const r = await fetch(new URL(`assets/${kind}/${n}.${kind === 'tex' ? 'webp' : 'glb'}`, DEV_SRC)); if (!r.ok) throw new Error('HTTP ' + r.status); b = new Uint8Array(await r.arrayBuffer()); A3.bytes.set(n, b); }
       const glb = b[0] === 0x67 && b[1] === 0x6C && b[2] === 0x54 && b[3] === 0x46, webp = b[8] === 0x57 && b[9] === 0x45 && b[10] === 0x42 && b[11] === 0x50; // 'glTF' · 'RIFF….WEBP'
       const r = glb ? await aGltf(n, b) : webp ? await aTex(n, b) : null;
@@ -420,10 +426,10 @@ const aJob = n => {
 };
 G.assets = { // DESIGN §1.4 · names 'common/k2' · 'tkw/heli_808' · 'common/concrete_c' (glb and webp share one name space)
   has: n => !noAssets && !!(A3.bytes.has(n) || A3.res.has(n) || (DEV ? aDevKind(n) : aBlock(n))),
-  bytes(n) { // Uint8Array, sync from the embedded block (cached; block text dropped after decode) · dev: only after load() fetched it
+  bytes(n) { // Uint8Array, sync from the embedded block (cached; block text dropped after decode) · dev, and gzip blocks (data-z): only after load() decoded it
     if (noAssets) return null;
     let b = A3.bytes.get(n); if (b || DEV) return b || null;
-    const el = aBlock(n); if (!el) return null;
+    const el = aBlock(n); if (!el || el.dataset.z) return null;
     b = b64(el.textContent); el.textContent = ''; el.remove(); A3.bytes.set(n, b); return b;
   },
   load: names => G.track(Promise.all([].concat(names || []).map(aJob))), // → Promise<[gltf | Texture | null per name]> · idempotent · in G.pending (G.ready / G.test.run wait for it)

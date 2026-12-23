@@ -94,6 +94,7 @@
   { s: -1,z: -66,n: 9,f: 10,dm: .25 },{ s: -1,z: -30,n: 11,f: 10,dm: .3,cf: [9,10,10,10,10,10,10,10,10,9,8] },
   { s: -1,z: 13,n: 5,f: 6,dm: .8,cf: [3,2,1,1,2] },{ s: -1,z: 36,n: 8,f: 14,dm: .3,cf: [14,14,13,12,14,14,11,9] },{ s: -1,z: 64.5,n: 3,f: 5,dm: .4 }
  ];
+ const CARS=[[9,-6,.3,0],[-10.5,9,1.8,1],[11,40,-.4,0],[-6.5,46,2.6,0],[-11.4,-12,.1,0],[9.5,3.5,-1.25,0]],BUS=[[-9.6,56,.25]];// 불탄 차 [x,z,방위,w] · 버스 (E3: 땅 셰이더의 그을음 자리도 이 표)
  const KA=e=>e[1]>=.42,KA2=e=>e[1]<.42;// bay_a · bay_a2 (창틀 뜯긴 칸 + 실외기): 인스턴스 iext.y (이미 뽑은 rnd) 로 나눔
  const SIGN=['행복슈퍼마켓','서강약국','미소분식','한빛부동산','새마을식당','24시 편의점','서강안경원','우리세탁소','서강시청 2km','중앙치킨'];
  /* 아이스크림 가게 (제작자 요청): BLD[7] 칸 2 — 서쪽 1층 상가 (정면 x=−20, z 19.8~23.2, LZ 서쪽 약 20 m, 대로를 봄) · 스토리 5 아침 폐허에도 같은 거리로 보임.
@@ -258,10 +259,9 @@
    for (const z of [-1,1]) for (const x of [-1,1]) wheel([x*(wid-.12),.3,z*(len/2-(isBus?2:.85))],.34,.22,[.05,.045,.04],12,12);
   };
   const fract=x=>x-floor(x);
-  const CARS=[[9,-6,.3,0],[-10.5,9,1.8,1],[11,40,-.4,0],[-6.5,46,2.6,0],[-11.4,-12,.1,0],[9.5,3.5,-1.25,0]],BUS=[[-9.6,56,.25]];
-  bat(()=>car(4.5,.88,t=>.95+.48*sm(.25,.4,t)*(1-sm(.66,.82,t))-.18*sm(.85,1,t),.95,0),CARS.map(c=>ins([c[0],-.05,c[1]],c[2],1,c[3],1,(rnd()-.5)*.03,(rnd()-.5)*.05)));
+  bat(()=>car(4.5,.88,t=>.95+.48*sm(.25,.4,t)*(1-sm(.66,.82,t))-.18*sm(.85,1,t),.95,0),CARS.map(c=>ins([c[0],-.05,c[1]],c[2],1,c[3],1,(rnd()-.5)*.03,(rnd()-.5)*.05))).wr=1;// .wr: E3 불탄 차 glb (skw/wrecks) 가 오면 숨김 (충돌 상자는 RECT 그대로)
   CARS.forEach(c=>RECT.push([c[0],c[1],c[2]+PI/2,2.2,.9,1.4]));
-  bat(()=>car(11,1.25,t=>3.05,1.35,1),BUS.map(c=>ins([c[0],-.02,c[1]],c[2],1,0,1,0,.04)));
+  bat(()=>car(11,1.25,t=>3.05,1.35,1),BUS.map(c=>ins([c[0],-.02,c[1]],c[2],1,0,1,0,.04))).wr=2;
   BUS.forEach(c=>RECT.push([c[0],c[1],c[2]+PI/2,5.5,1.3,3]));
   /* 전신주 (콘크리트) · 전선 · 쓰러진 기둥 */
   const POLE=[[14.6,-46],[14.6,-16],[14.6,62],[-14.6,-40],[-14.6,-8],[-14.6,24],[-14.6,52]],FALL=[14.6,36];
@@ -363,7 +363,7 @@
  const kit3=()=>{ // 재질 4 종: 도시 (InstancedMesh · 칸 iext) · 헬기 (Mesh · 물체별 part) · 로터 원판 · 연기 기둥 — 옛 WGSL fs 를 TSL 로 (같은 색 · 잡음 · 무늬), 빛은 three PBR (해 · PMREM · 점광 · 그림자 · GTAO)
   const S=T3.TSL,{ Fn,If,float,vec2,vec3,vec4,uniform,uniformArray,attribute,varying,mix,select,max,min,abs,fract,floor,sin,cos,exp,pow,sqrt,length,normalize,dot,cross,step,fwidth,atan,round,texture,Discard,output,positionWorld,positionGeometry,positionView,normalViewGeometry,normalWorldGeometry,positionViewDirection,cameraPosition,cameraProjectionMatrix,cameraViewMatrix }=S;
   const GU=G.U||{},TL=G.tsl||null,UT=GU.time||uniform(0),USD=GU.sunDir||uniform(new T3.Vector3(0,1,0)),USC=GU.sunCol||uniform(new T3.Vector3(1,1,1));
-  const U=U3={ hk: uniform(new T3.Vector4(0,1e3,0,0)),rs: uniform(1),door: uniform(0),blink: uniform(0),cut: uniform(0),air: uniform(1),
+  const U=U3={ hk: uniform(new T3.Vector4(0,1e3,0,0)),rs: uniform(1),door: uniform(0),blink: uniform(0),cut: uniform(0),air: uniform(1),wr: uniform(0),
    pp: uniformArray(PLUME.map(()=>new T3.Vector4()),'vec4'),pq: uniformArray(PLUME.map(()=>new T3.Vector4()),'vec4') };// 헬기 x · 고도 · z · 방위 (접지 그늘) · 로터 · 문 · 충돌등 깜박 · 문 뚫기 (ext) · 먼지 공기 · 연기 기둥 (바닥 xyz 높이 / 폭 개수 주기 불빛)
   const nzd=new Uint8Array(65536),r7=G.rng(7); for (let i=0; i<262144; i++) { const v=r7()*256; if (!(i&3)) nzd[i>>2]=v; }// 옛 core.js noiseTex 와 같은 백색 잡음 (G.rng(7) 의 R 채널, 256² 반복 · 선형)
   const nt=new T3.DataTexture(nzd,256,256,T3.RedFormat,T3.UnsignedByteType); nt.wrapS=nt.wrapT=T3.RepeatWrapping; nt.magFilter=nt.minFilter=T3.LinearFilter; nt.generateMipmaps=false; nt.colorSpace=T3.NoColorSpace; nt.name='ruins.noise'; nt.needsUpdate=true;
@@ -396,6 +396,14 @@
    const du=ss(.3,.8,nz(P.xz.mul(.09)).mul(.7).add(nz(P.xz.mul(.4)).mul(.3)).add(ss(10,19,ax).mul(.5))); c=mix(c,vec3(.44,.41,.37).mul(b.mul(.4).add(.8)),du.mul(.75));
    for (const [x,z,r] of [[-5,17,3.2],[7,47,2.6],[-3,-14,2.4],[10,62,3]]) { const d=length(P.xz.sub(vec2(x,z))).div(r),rad=sin(atan(P.z.sub(z),P.x.sub(x)).mul(9).add(nz(P.xz.mul(2)).mul(3))).mul(.5).add(.5);
     c=c.mul(float(1).sub(ss(1.3,.3,d.add(rad.mul(.25))).mul(.85))); c=mix(c,vec3(.03,.03,.03),ss(.55,.2,d)); }
+   for (const [x,z,yw,bus] of [...CARS.map(q=>[q[0],q[1],q[2],0]),...BUS.map(q=>[q[0],q[1],q[2],1])]) { // E3: 불탄 차 · 버스 밑 그을음 (기름 · 고무가 탄 자국) + 재 · 바퀴 자리 타이어 재 고리 (U.wr = 불탄 차 glb 사용 중: 바퀴 테가 땅에 닿음)
+    const d=P.xz.sub(vec2(x,z)),cy=Math.cos(yw),sy=Math.sin(yw),lx=d.x.mul(cy).sub(d.y.mul(sy)),lz=d.x.mul(sy).add(d.y.mul(cy)),hx=bus?2.3:1.65,hz=bus?6.6:3.0;
+    const e=length(vec2(lx.div(hx),lz.div(hz))).add(nz(P.xz.mul(1.6).add(x*7)).sub(.5).mul(.55)).add(nz(P.xz.mul(7)).sub(.5).mul(.18));
+    c=mix(c,vec3(.025,.023,.021).mul(b.mul(.5).add(.75)),ss(1.15,.55,e).mul(.9)); c=mix(c,vec3(.02),ss(.6,.95,nz(vec2(lx.mul(1.3),lz.mul(.35)).add(x))).mul(ss(1.6,1,e)).mul(.5));// 그을음 · 흘러 번진 기름 자국
+    c=mix(c,vec3(.31,.3,.285).mul(nz(P.xz.mul(11)).mul(.45).add(.65)),ss(.8,.35,e).mul(ss(.42,.68,nz(P.xz.mul(2.2).add(z*3)))).mul(.55));
+    const wx=bus?1.05:.73,wz=bus?3.5:1.33,wr=length(vec2(abs(lx).sub(wx).mul(1.6),abs(lz).sub(wz))).add(nz(P.xz.mul(9)).sub(.5).mul(.08)),rg=bus?.42:.3;
+    c=mix(c,vec3(.36,.35,.33).mul(nz(P.xz.mul(14)).mul(.4).add(.7)),ss(rg+.1,rg-.1,wr).mul(U.wr).mul(.75)); c=mix(c,vec3(.02),ss(rg*.55,rg*.3,wr).mul(U.wr).mul(.6));
+   }
    const far=ss(60,90,max(ax,abs(P.z.sub(80)).sub(200))); return mix(c,mix(vec3(.3,.28,.25),vec3(.2,.19,.17),a),far);
   };
   const vars=k=>({ al: vec3(.5).toVar(k+'Al'),gl: float(.03).toVar(k+'Gl'),ao: float(1).toVar(k+'Ao'),em: vec3(0).toVar(k+'Em') });// 재질 출력 (색 Fn 끝에서 한 번 씀 → 다른 칸이 읽음)
@@ -557,6 +565,24 @@
     const tv=kDet('canvas',o.xz.mul(2.2).add(t.y.mul(7))); al.assign(select(k.equal(9),vec3(.25,.22,.16),vec3(.36,.33,.24).mul(mix(vec3(1),tv,.9))).mul(mix(float(.78),float(1.12),t.y)).mul(n.mul(.16).add(.92)));
     al.assign(mix(al,vec3(.16,.14,.11),ss(.0,-.07,o.y).mul(.6))); al.assign(mix(al,vec3(.42,.4,.35),up.mul(.35))); ao.mulAssign(mix(float(.55),float(1),ss(-.08,.02,o.y))); gl.assign(.03);
    }).ElseIf(k.equal(5),()=>{ al.assign(vec3(.02,.022,.025)); gl.assign(mix(float(.95),float(.45),ss(.45,.75,nz(P.xy.mul(2.3).add(P.zz))))); // 유리 (먼지 얼룩)
+   }).ElseIf(k.greaterThan(9.5),()=>{ // E3 불탄 차 · 버스 (skw/wrecks, o = 노드 좌표 m): 10 차체 강판 (R = 열: 남은 도색 → 그을린 물집 → 재 회백 · 녹 · 숯) · 11 맨 강철 · 12 숯 실내 · 13 재 · 14 스프링 철사
+    const pr=t.y,mx=o.xz.mul(4.1).add(o.yy.mul(3.3)).add(pr.mul(61)),nb=nz(mx).mul(.5).add(nz(o.xy.mul(12).add(o.zz.mul(9)).add(pr.mul(37))).mul(.32)).add(nz(o.zy.mul(29).add(o.xx.mul(17))).mul(.18)).toVar('rkWn');
+    const rust=mix(vec3(.19,.105,.06),vec3(.09,.06,.045),nz(o.zy.mul(7).add(o.xx.mul(5)).add(9))).mul(mix(vec3(1),tm,.5)).toVar('rkWr'),ash=vec3(.36,.35,.335).mul(mix(vec3(1),tr,.6)).toVar('rkWa');
+    If(k.equal(10),()=>{
+     const b=so.add(nb.sub(.5).mul(.7)).clamp(0,1),pc=select(pr.lessThan(.22),vec3(.62,.62,.6),select(pr.lessThan(.42),vec3(.3,.31,.32),select(pr.lessThan(.6),vec3(.05,.07,.12),select(pr.lessThan(.8),vec3(.24,.06,.05),vec3(.035,.035,.035)))));
+     al.assign(mix(pc,vec3(.36,.35,.33),.18).mul(n.mul(.15).add(.92)));// 남은 도색 (흐려짐)
+     al.assign(mix(al,vec3(.07,.06,.05).mul(nb.mul(.5).add(.75)),ss(.14,.34,b)));// 물집 · 그을음
+     const bl=ss(.5,.7,nz(o.xz.mul(2.2).add(o.yy.mul(1.6)).add(pr.mul(23))).mul(.7).add(up.mul(.25)).add(nb.mul(.15)));// 위 면에 재 회백 반점 (아연 · 하도가 탄 자리)
+     al.assign(mix(al,mix(mix(rust,vec3(.045,.038,.033),ss(.48,.72,nb).mul(.72)),ash,bl.mul(.7)),ss(.38,.6,b)));// 녹 갈색 바탕 · 숯 얼룩 · 재 반점
+     const vs=ss(.55,.8,nz(vec2(o.z.mul(9).add(o.x.mul(3)),o.y.mul(.8)).add(pr.mul(13)))).mul(ss(.55,.95,o.y)).mul(step(.5,abs(Nw.y).oneMinus()));// 창 위로 번진 그을음 줄
+     al.assign(mix(al,vec3(.03,.027,.024),vs.mul(.75).mul(ss(.3,.55,b))));
+     const ax=abs(o.x),sd=step(.76,ax).mul(step(.3,o.y)).mul(step(o.y,.97)).mul(step(abs(o.z),2.3)),tp=step(.78,o.y).mul(step(ax,.74));// 문 틈 · 보닛 · 트렁크 선 (승용차)
+     const gp=max(max(ln(o.z.sub(.86),.004,px),ln(o.z.add(.05),.004,px)),ln(o.z.add(1.04),.004,px)).mul(sd).add(max(ln(o.z.sub(1.0),.004,px),ln(o.z.add(1.12),.004,px)).mul(tp)).mul(step(abs(o.z),2.3));
+     al.mulAssign(float(1).sub(gp.clamp(0,1).mul(.7))); ao.mulAssign(float(1).sub(gp.clamp(0,1).mul(.4)));
+     gl.assign(mix(float(.2),float(.02),ss(.25,.5,b))); mt.assign(mix(float(0),float(.12),ss(.5,.8,b)));
+    }).ElseIf(k.equal(11).or(k.equal(14)),()=>{ al.assign(mix(rust,vec3(.07,.06,.055),nb.mul(.6)).mul(select(k.equal(14),float(.8),float(1)))); al.assign(mix(al,ash.mul(.8),up.mul(ss(.5,.75,nb)).mul(.6))); gl.assign(.1); mt.assign(.3);
+    }).ElseIf(k.equal(12),()=>{ al.assign(vec3(.045,.04,.036).mul(nb.mul(.6).add(.7))); al.assign(mix(al,rust.mul(.7),ss(.6,.8,nb).mul(.5))); al.assign(mix(al,ash.mul(.75),up.mul(ss(.35,.65,nz(o.xz.mul(6).add(pr.mul(5))))).mul(.8))); gl.assign(.02);
+    }).Else(()=>{ al.assign(ash.mul(.9).mul(nb.mul(.35).add(.8))); al.assign(mix(al,vec3(.05,.045,.04),step(.72,nz(o.xz.mul(43).add(o.yy.mul(31)))).mul(.6))); gl.assign(0); });// 13 재 (숯 알갱이)
    }).Else(()=>{ al.assign(vec3(.012,.011,.01)); gl.assign(0); });
    ao.mulAssign(mix(float(.6),float(1),ss(0,.9,P.y)));// 지면 접지 AO
    V.al.assign(al); V.gl.assign(gl); V.ao.assign(ao); V.mt.assign(mt);
@@ -565,7 +591,8 @@
   const kitNrm=Fn(()=>{ // 범프: 높이 (m) = 타일 밝기 · 종류별 세기 → 화면 미분 (Mikkelsen) — 분기 없음
    const c=attribute('color','vec4'),k=round(c.y.mul(15)),uv=kUV();
    const hc=lum(KT.concrete.sample(uv.mul(.55)).rgb),hp=lum(KT.plaster.sample(uv.mul(.7)).rgb),hr=lum(KT.rock.sample(uv.mul(1.4)).rgb);
-   const hv=lum(KT.canvas.sample(positionGeometry.xz.mul(2.2)).rgb),h=select(k.equal(8),hv.mul(.02),select(k.equal(1),hc.mul(.02).add(hr.mul(.05)),select(k.lessThan(.5).or(k.equal(6)),hp.mul(.012).add(hc.mul(.006)),select(k.equal(2),hp.mul(.008),float(0)))));
+   const hv=lum(KT.canvas.sample(positionGeometry.xz.mul(2.2)).rgb),hm=lum(KT.metal.sample(uv.mul(2)).rgb);
+   const h=select(k.equal(8),hv.mul(.02),select(k.equal(1),hc.mul(.02).add(hr.mul(.05)),select(k.lessThan(.5).or(k.equal(6)),hp.mul(.012).add(hc.mul(.006)),select(k.equal(2),hp.mul(.008),select(k.greaterThan(9.5),hm.mul(.006).add(hr.mul(.008)),float(0))))));// E3: 불탄 강판 = 녹 · 물집 결
    const p=positionView,nv=normalViewGeometry,dpx=p.dFdx(),dpy=p.dFdy(),r1=dpy.cross(nv),r2=nv.cross(dpx),det=dpx.dot(r1),dh=vec2(h.dFdx(),h.dFdy());
    return normalize(det.abs().mul(nv).sub(det.sign().mul(r1.mul(dh.x).add(r2.mul(dh.y)))));
   })();
@@ -631,6 +658,33 @@
      if (!wm) { wm=1; G.warm(m); } } }
    b.m3.visible=false; b.kit=made; nk++; }
   R3.kit=nk; if (nk&&G.Q) RU.onQ(G.Q);
+ };
+ const WRN='skw/wrecks';// E3 불탄 차 · 버스
+ const mkWreck=g=>{ // E3 (skw/wrecks): 불탄 차 (car_a · car_b 번갈아) + 실내 (cabin) + 앞좌석 2 + 바퀴 테 4 · 버스 + 테 4 (×1.45) + 좌석 줄 — 절차 차 · 버스 배치의 인스턴스 행렬 · iext 그대로 (위치 · 방위 · 충돌 상자 그대로), 절차 배치는 숨김 · 없으면 절차 그대로
+  if (!g||!g.nodes||!R3.ready||!R3.mats||!R3.mats.kit||R3.wreck) return;
+  const cb=R3.batches.find(b=>b.wr===1),bb=R3.batches.find(b=>b.wr===2); if (!cb||!bb||!['car_a','car_b','cabin','bus','rim','seat'].every(n=>g.nodes.get(n))) return;
+  g.scene.updateMatrixWorld(true);
+  const IV=new T3.Matrix4(),R=new T3.Matrix4(),W=new T3.Matrix4(),mat=R3.mats.kit,made=new Map();
+  const fgeo=nd=>{ // 노드 메시 → 노드 좌표 (m) 의 float 형상 하나 (glb 는 양자화 · 셰이더 o = 차 좌표)
+   IV.copy(nd.matrixWorld).invert(); let o=null; nd.traverse(c=>{ if (!o&&c.isMesh&&c.geometry) o=c; }); if (!o) return null;
+   const s=o.geometry,q=new T3.BufferGeometry(); for (const k of ['position','normal','color']) { const a=s.attributes[k]; if (!a) continue; const f=new Float32Array(a.count*a.itemSize); for (let i=0; i<a.count; i++) for (let c=0; c<a.itemSize; c++) f[i*a.itemSize+c]=a.getComponent(i,c); q.setAttribute(k,new T3.BufferAttribute(f,a.itemSize)); }
+   if (s.index) q.setIndex(s.index); q.applyMatrix4(R.multiplyMatrices(IV,o.matrixWorld)); return q; };
+  const LM=(p,yaw=0,s=1)=>new T3.Matrix4().fromArray(M4.trs(p,yaw,0,0,s));
+  const put=(name,b,ids,locs,shadow,tag)=>{ const q=fgeo(g.nodes.get(name)); if (!q) return; const n=ids.length*locs.length,ex=new Float32Array(n*4),src=b.m3.instanceMatrix.array,sx=b.m3.geometry.attributes.iext.array;
+   const m=new T3.InstancedMesh(q,mat,n),ia=m.instanceMatrix.array; let j=0;
+   for (const i of ids) for (const lm of locs) { W.fromArray(src,i*16).multiply(lm).toArray(ia,j*16); for (let c=0; c<4; c++) ex[j*4+c]=sx[i*4+c]; j++; }
+   q.setAttribute('iext',new T3.InstancedBufferAttribute(ex,4)); m.castShadow=shadow; m.receiveShadow=true; m.matrixAutoUpdate=false; m.name='ruins.wreck.'+name+(tag||''); m.computeBoundingSphere(); R3.city.add(m);
+   const k=made.get(b)||[]; k.push({ m,n }); made.set(b,k); G.warm(m); };
+  const all=n=>[...Array(n).keys()],one=[new T3.Matrix4()];
+  const rims=(x,y,z,s)=>[LM([x,y,z],0,s),LM([x,y,-z],0,s),LM([-x,y,z],PI,s),LM([-x,y,-z],PI,s)];// 왼쪽 (+x) 테는 그대로 · 오른쪽은 180° (바깥을 봄)
+  put('car_a',cb,all(cb.c).filter(i=>!(i&1)),one,true); put('car_b',cb,all(cb.c).filter(i=>i&1),one,true);
+  put('cabin',cb,all(cb.c),one,false); put('seat',cb,all(cb.c),[LM([.38,.36,.12]),LM([-.38,.36,.12])],false);
+  put('rim',cb,all(cb.c),rims(.73,.25,1.33,1),true);
+  put('bus',bb,all(bb.c),one,true); put('rim',bb,all(bb.c),rims(1.05,.31,3.5,1.45),true,'.bus');
+  const rows=[]; for (let r=0; r<8; r++) for (const x of [.45,.95,-.45,-.95]) if (!(x<0&&r>6)) rows.push(LM([x,.52,-4.3+r*1.02]));// 버스 좌석 (앞문 자리 비움)
+  put('seat',bb,all(bb.c),rows,false,'.bus');
+  for (const [b,k] of made) { b.m3.visible=false; b.kit=k; }
+  R3.wreck=1; U3.wr.value=1; if (G.Q) RU.onQ(G.Q);
  };
  const putN=(n,R)=>{ if (!n) return; n.o.matrix.fromArray(M4.mul(n.A,M4.mul(R,n.B))); n.o.matrixWorldNeedsUpdate=true; };
  const glbPose=()=>{ // glb 노드: 문 −Z 1.45 · 허브/깃 HUB 축 회전 · 꼬리 로터 TR 축 · 빠르면 깃 숨김 (원판)
@@ -759,6 +813,7 @@
     } catch (e) { G.err('ruins logo '+e); }
     try { mk3(); } catch (e) { G.err('[3D] ruins '+(e.stack||e)); }
     if (R3.ready&&G.assets&&G.assets.has&&G.assets.has(KITN)) try { G.assets.load([KITN]).then(r=>{ try { mkKit(r&&r[0]); } catch (e) { G.err('[3D] ruins kit '+(e.stack||e)); } }); } catch (e) { G.err('[3D] ruins kit '+e); }// E2 폐허 키트 (없으면 절차 그대로)
+    if (R3.ready&&G.assets&&G.assets.has&&G.assets.has(WRN)) try { G.assets.load([WRN]).then(r=>{ try { mkWreck(r&&r[0]); } catch (e) { G.err('[3D] ruins wrecks '+(e.stack||e)); } }); } catch (e) { G.err('[3D] ruins wrecks '+e); }// E3 불탄 차 · 버스 (없으면 절차 그대로)
     if (R3.ready&&R3.tex&&G.assets&&G.assets.load) try { G.assets.load(KTN.map(k=>'common/'+k+'_c')).then(r=>{ (r||[]).forEach((t,i)=>{ if (t&&t.isTexture) R3.tex[KTN[i]].value=t; }); }); } catch (e) { G.err('[3D] ruins tex '+e); }// 공용 타일 (없으면 평균색 자리표시)
     if (R3.ready&&G.assets&&G.assets.has&&G.assets.has(MI8)) { R3.glbWant=1; try { G.assets.load([MI8]).then(r=>{ try { mkGlb(r&&r[0]); } catch (e) { G.err('[3D] ruins mi8 '+(e.stack||e)); } }); } catch (e) { G.err('[3D] ruins mi8 '+e); } }// 없으면 절차 헬기 그대로
    }

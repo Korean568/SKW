@@ -107,7 +107,7 @@ function hideLoad3() { // 게임 코드 끝 (G.boot() 앞) 에 붙임 → 압축
   const l = document.getElementById('load3'), h = () => { if (!l.isConnected) return; if (G.ready || G.dead) l.remove(); else requestAnimationFrame(h); };
   if (l) requestAnimationFrame(h);
 }
-const MB = 1 << 20, CAP = { assets: 15.0 * MB, html: 22 * MB, gz: 15.5 * MB }; // 엔진 3 크기 한도 (MiB — 앱 업데이트 한도 16 MB gz · 32 MB HTML 과 같은 단위) · 넘으면 빌드 실패 (DESIGN §1.3)
+const MB = 1 << 20, CAP = { assets: 18.0 * MB, html: 26 * MB, gz: 15.75 * MB }; // 엔진 3 크기 한도 (2026-12-22 앱 업데이트 한도 가까이 올림 · gz 16 MB 아래 0.25 MB 여유) (MiB — 앱 업데이트 한도 16 MB gz · 32 MB HTML 과 같은 단위) · 넘으면 빌드 실패 (DESIGN §1.3)
 function assets3(game) { // 엔진 3 자산: assets/glb/{common,<game>}/*.glb + assets/tex/{common,<game>}/*.webp → [{id:'tkw/heli_808', file, bytes, kind}] (id 순서)
   const A = path.join(D, 'assets'), list = [], seen = new Map();
   for (const [kind, ext] of [['glb', '.glb'], ['tex', '.webp']]) for (const dir of ['common', game]) {
@@ -128,7 +128,12 @@ function games3(f) { // 곁 파일의 games 목록 (없으면 null = 모든 게�
   let j; try { j = JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { throw new Error(`자산 곁 파일을 읽지 못했습니다: ${path.relative(path.join(D, '..'), f)} — ${e.message}`); }
   return Array.isArray(j && j.games) ? j.games.map(String) : null;
 }
-module.exports = { ALL3, TKW3, assets3, CAP }; // tools/sizegate.js 가 같은 규칙을 씀 (require 하면 빌드는 돌지 않음)
+const ZMIN = .97; // 자산 블록 gzip: 3 % 넘게 줄 때만 (glb 의 meshopt 기하 ~35 % · WebP 는 그대로라 base64 만)
+function block3(a, d = fs.readFileSync(a.file)) { // 자산 블록 본문 {b64, z, sha}: glb = base64(gzip(glb)) + data-z="gzip" (core3 G.assets 가 DecompressionStream 으로 풂) — base64 로 바꾼 뒤엔 바깥 gzip 이 meshopt 바이트의 중복을 잘 못 찾아서, 미리 gzip 하면 HTML ~3.7 MB · gzip(HTML) ~0.7 MB 줄어듦 · sha = 원본 파일
+  const z = a.kind === 'glb' ? zlib.gzipSync(d, { level: 9 }) : null, gz = !!z && z.length < d.length * ZMIN;
+  return { b64: (gz ? z : d).toString('base64'), z: gz ? 'gzip' : '', sha: require('crypto').createHash('sha256').update(d).digest('hex') };
+}
+module.exports = { ALL3, TKW3, assets3, block3, CAP }; // tools/sizegate.js 가 같은 규칙을 씀 (require 하면 빌드는 돌지 않음)
 if (require.main !== module) return;
 
 if (E3 && !fs.existsSync(path.join(D, 'core3.js'))) { console.error('  source/core3.js 가 없습니다 (P02) — 엔진 3 빌드를 할 수 없음'); process.exit(1); }
@@ -212,7 +217,7 @@ function build3() { // 엔진 3 (--story · --tkw): payload = vendor/three3.js +
   const mb = n => (n / MB).toFixed(2) + ' MB';
   console.log(`  엔진 3: three r${(three.match(/three@0\.(\d+)\.\d+/) || [])[1] || '?'} (vendor/three3.js ${(Buffer.byteLength(three) / 1024).toFixed(1)} KB) · 자산 ${A.length}개 (glb ${A.filter(a => a.kind === 'glb').length} · webp ${A.filter(a => a.kind === 'tex').length}) ${mb(aRaw)} / 한도 ${mb(CAP.assets)}`);
   if (aRaw > CAP.assets) fail(`자산 ${mb(aRaw)} > ${mb(CAP.assets)} (${game}) — tools/sizegate.js --projected 로 꾸러미별 크기 확인`);
-  const blocks = A.map(a => { const d = fs.readFileSync(a.file); return `<script type="application/octet-stream" id="a:${a.id}" data-sha="${require('crypto').createHash('sha256').update(d).digest('hex')}">${d.toString('base64')}</script>`; }).join('');
+  const blocks = A.map(a => { const k = block3(a); return `<script type="application/octet-stream" id="a:${a.id}" data-sha="${k.sha}"${k.z ? ` data-z="${k.z}"` : ''}>${k.b64}</script>`; }).join('');
   let esbuild; try { esbuild = require('esbuild'); } catch (e) { esbuild = require(path.join(D, '..', 'tools', 'node_modules', 'esbuild')); }
   let slot = blocks;
   if (readable) { slot += '<script>' + three + '</script>'; html = html.replace('/*__CODE__*/', () => "'use strict';\n" + code); }

@@ -39,6 +39,14 @@ node source/assets/check.js common/k2      # just one
      encode. With nothing to drop the output is byte-identical to the one-shot `optimize --compress meshopt`.
 - Blender exports PNG textures; the only lossy encode is the WebP step (gltf-transform for glb textures, sharp for tileables:
   quality 82 BaseColor / 72 ORM).
+- `# maps: 2k` (≥ `ORM_HALF` = 2048): make.js then halves the baked ORM (`<name>_orm`, lanczos3, WebP q80) to 1024² — roughness / AO
+  / metal are smooth signals and phones · t ≤ 4 already decode every map at ≤ 1024 (core3 `texLim`); base and normal stay 2k. Only
+  the image bytes change (meshopt data byte-identical). `node source/assets/make.js <common/k2 | all> --orm-half` applies it to
+  committed glbs without Blender (idempotent; rewrites the sidecar sha256 / bytes); check.js expects `_orm` = maps/2 there.
+- Tileables are embedded only in the games whose code loads them: optional sidecar `tex/common/<name>.json`
+  `{"games": ["skw"]}` (same rule as glb sidecars; `[]` = embedded nowhere). E4 (2026-12-22): only cabin (`fabric grass dirt`)
+  and tkwair (`grass dirt rock`) read `_orm` tileables; `bark_c` is TKW-only, `marble_c fabric_c` SKW-only. **A module that
+  starts loading one of them must add its game to that sidecar** (otherwise `G.assets.has` is false → procedural fallback).
 - Tileables: `make.js tex` runs `blender/lib/tileables.py` (numpy; Blender is only the Python 3.12 + numpy host) and encodes
   `tex/common/<name>_{c,orm}.webp`; `--turntable` writes the 2×2-tiled contact sheet `$S/shots/assets/tex_common.png`.
 

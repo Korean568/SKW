@@ -1,0 +1,19 @@
+{
+ "note": "SKW story 4 burnt-out cars / bus (mod_ruins.js mkWreck: CARS / BUS instance matrices; car_a / car_b alternate, cabin + 2 seats + 4 rims per car, bus + 4 rims x1.45 + seat rows); geometry only, kinds in COLOR_0",
+ "nodes": [
+  "wrecks",
+  "car_a",
+  "car_a_mesh",
+  "car_b",
+  "car_b_mesh",
+  "cabin",
+  "cabin_mesh",
+  "bus",
+  "bus_mesh",
+  "rim",
+  "rim_mesh",
+  "seat",
+  "seat_mesh"
+ ],
+ "empties": {}
+}

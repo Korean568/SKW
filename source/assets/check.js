@@ -1,5 +1,5 @@
 'use strict';
-const fs = require('fs'), path = require('path'), { glbStats, header, gtIO, zeroTris } = require('./make.js'); // 엔진 3 자산 검사 (DESIGN §3.2–3.4) — node source/assets/check.js [common/k2 ...] [--quiet]
+const fs = require('fs'), path = require('path'), { glbStats, header, gtIO, zeroTris, ORM_HALF } = require('./make.js'); // 엔진 3 자산 검사 (DESIGN §3.2–3.4) — node source/assets/check.js [common/k2 ...] [--quiet]
 const A = __dirname, REPO = path.join(A, '..', '..'), MIB = 1048576, TOL = .001; // 빈 노드 허용 오차 1 mm
 const PKG = { P04: /^(glb\/common\/(k2|k5|akm|syr|radio|muzzle_cards)|tex\/common\/(?!gear_|mi8|pine).*)$/ }, CAP = { P04: 3.0 }; // tools/sizegate.js 와 같은 묶음 · MiB
 const NAME = /^[A-Za-z0-9_.-]+$/, BAD_EXT = ['KHR_draco_mesh_compression', 'KHR_texture_basisu'];
@@ -84,7 +84,11 @@ async function checkGlb(file, totals) {
       const b = st.bin.subarray(bv.byteOffset || 0, (bv.byteOffset || 0) + bv.byteLength), [w, h, k] = imgSize(b);
       if (k !== 'webp') fail(id, `이미지 ${im.name || '?'} 가 WebP 아님 (${k})`);
       if (Math.max(w, h) > hdr.maps) fail(id, `이미지 ${im.name || '?'} ${w}×${h} > maps ${hdr.maps}`);
-      else if (baked.test(im.name || '') && Math.max(w, h) < hdr.maps) fail(id, `구운 맵 ${im.name} ${w}×${h} < maps ${hdr.maps} (--fast 빌드?) — make.js 로 다시 만들 것`);
+      else if (baked.test(im.name || '')) { // maps ≥ ORM_HALF: ORM 은 maps/2 (make.js halveOrm)
+        const want = hdr.maps >= ORM_HALF && im.name === name + '_orm' ? hdr.maps / 2 : hdr.maps;
+        if (Math.max(w, h) < want) fail(id, `구운 맵 ${im.name} ${w}×${h} < ${want} (--fast 빌드?) — make.js 로 다시 만들 것`);
+        else if (Math.max(w, h) > want) warn(id, `구운 맵 ${im.name} ${w}×${h} > ${want} — node source/assets/make.js ${id} --orm-half`);
+      }
     }
   }
   const zt = await zeroCount(file);
@@ -134,6 +138,8 @@ function checkTex(file, totals) {
   if (/^tex\/common\//.test(id) && PKG.P04.test(id.replace(/\.webp$/, '')) && w !== 512) fail(id, `공용 타일 ${w}² ≠ 512²`);
   const m = /^(.*)_(c|orm|n)\.webp$/.exec(path.basename(file));
   if (m && m[2] === 'c' && !fs.existsSync(path.join(path.dirname(file), m[1] + '_orm.webp'))) warn(id, '짝 _orm 없음');
+  const sc = file.replace(/\.webp$/, '.json'); // 곁 파일 games (build.js assets3): 이 텍스처를 넣을 게임 · [] = 아무 게임에도 안 넣음 (코드가 안 읽음)
+  if (fs.existsSync(sc)) { let g; try { g = JSON.parse(fs.readFileSync(sc, 'utf8')).games; } catch (e) { return fail(id, '곁 파일 json 깨짐 ' + e.message); } if (!Array.isArray(g) || g.some(x => !['tkw', 'skw'].includes(x))) fail(id, '곁 파일 games 는 tkw · skw 중에서 (빈 배열 = 넣지 않음)'); }
 }
 
 function walk(d, ext, out = []) { if (!fs.existsSync(d)) return out; for (const f of fs.readdirSync(d).sort()) { const p = path.join(d, f); if (fs.statSync(p).isDirectory()) walk(p, ext, out); else if (f.endsWith(ext)) out.push(p); } return out; }
