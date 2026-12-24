@@ -1,0 +1,38 @@
+{
+ "name": "skw/village_props",
+ "games": [
+  "skw"
+ ],
+ "sha256": "5efd104aed601f675411993c6787ed251f19d357d272fb1a275ec6efa4ca426a",
+ "bytes": 37844,
+ "tris": 5556,
+ "zero_tris_dropped": 26,
+ "maps": 512,
+ "res": 512,
+ "budget": {
+  "tris": 9000,
+  "mb": 0.05
+ },
+ "empties": {},
+ "pivots": {
+  "pole": [0, 0, 0],
+  "well": [0, 0, 0]
+ },
+ "nodes": [
+  "pole",
+  "pole_mesh",
+  "village_props",
+  "well",
+  "well_mesh"
+ ],
+ "bbox": {
+  "min": [-1.13043, -0.31632, -2.92186],
+  "max": [1.29153, 7.45215, 1.18408]
+ },
+ "src": "source/assets/blender/skw/village_props.py",
+ "tools": {
+  "blender": "4.0.2",
+  "gltf-transform": "4.5.1",
+  "skw3": 1
+ }
+}
