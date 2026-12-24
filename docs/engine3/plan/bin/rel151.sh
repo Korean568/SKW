@@ -3,9 +3,9 @@ S=/tmp/claude-0/s/018716158753/scratchpad/three; source $S/bin/env.sh
 cd /home/user/wt/relmain
 git fetch -q origin main && git merge -q --no-edit FETCH_HEAD
 git merge -q --no-edit e3/int
-printf '{\n  "version": "2.0.4",\n  "label": "2.00"\n}\n' > source/tkw-version.json
-sed -i '4s/"3.1.3"/"3.1.4"/' desktop/package.json
-sed -i '3s/"3.1.3"/"3.1.4"/; 9s/"3.1.3"/"3.1.4"/' desktop/package-lock.json
+printf '{\n  "version": "2.0.5",\n  "label": "2.00"\n}\n' > source/tkw-version.json
+sed -i '4s/"3.1.4"/"3.1.5"/' desktop/package.json
+sed -i '3s/"3.1.4"/"3.1.5"/; 9s/"3.1.4"/"3.1.5"/' desktop/package-lock.json
 ln -sfn $S/node_modules desktop/node_modules
 ln -sfn $S/node_modules tools/node_modules
 node source/build.js --tkw
@@ -15,7 +15,7 @@ cp web/dist/index.html play/index.html
 node desktop/scripts/publish-update.js
 rm desktop/node_modules tools/node_modules
 git add -A
-git commit -q -m "Release SKW 2.00 (3.1.4) / TKW 2.00 (2.0.4): burnt cars, bus and village walls, smaller builds (gzip glb blocks, half-res ORM)
+git commit -q -m "Release SKW 2.00 (3.1.5) / TKW 2.00 (2.0.5): remove the CLKKY STUDIO and CLKKY ADMIN STUDIO logos and names
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_01F2e3iS5MaQnWFpaeCXZqHv"
