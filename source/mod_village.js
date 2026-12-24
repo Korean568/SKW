@@ -268,16 +268,17 @@
    pill([0,2.0,0],[.16,.16,.035],3,[.25,.2,.15],2,0,14,6);
    tube(v=>[.02,L(2.1,1.0,v),.0],.008,[.45,.38,.26],16,4,3);
    lathe([.02,.75,0],v=>[.13+.03*v,v*.25],[.32,.24,.14],2,12,4);
-  },[ins(wl,.4,3)]);
+  },[ins(wl,.4,3)]).wl=1;// .wl / .pl: E6 소품 glb (skw/village_props) 가 오면 숨김 (ROUND 그대로)
     /* 전봇대 · 처진 전선 · 확성기 */
   const P1=gy(9.6,10.6),P2=gy(-12.5,12.8),P3=gy(-30,-6),P4=gy(30,4);
   ROUND.push([P1[0],P1[2],.2],[P2[0],P2[2],.2]);
   const pole=[ins(P1,.3,3),ins(P2,-.2,3),ins(P3,1.3,3),ins(P4,-1.2,3)];
+  const tip=(P,yaw,o)=>V3.add(P,[o*cos(yaw)+.11*sin(yaw),7.08,-o*sin(yaw)+.11*cos(yaw)]);// 애자 (전봇대 좌표 ±.6, 7.08, .11 — E6: 전선이 기둥 방향을 따라 애자에 닿음)
   bat(()=>{
    lathe([0,-.2,0],v=>[.14-.05*v,v*7.6],[.28,.22,.16],9,10,4);
-   tube(v=>[L(-.8,.8,v),7,0],.05,WD,2,6,3);
-   for (const x of [-.6,.6]) pill([x,7.08,0],[.04,.06,.04],2,[.85,.85,.8],12,0,6,4);
-  },pole);
+   tube(v=>[L(-.8,.8,v),7,.11],.05,WD,2,6,3);
+   for (const x of [-.6,.6]) pill([x,7.08,.11],[.04,.06,.04],2,[.85,.85,.8],12,0,6,4);
+  },pole).pl=1;
   bat(()=>{ // 확성기 (P1)
    const c=[0,6.2,.2];
    surf(16,6,(u,v)=>{ const r=.05+.3*v**2.2,a=u*2*PI; return [c[0]+r*cos(a),c[1]+r*sin(a),c[2]+v*.55]; },[.45,.47,.43],12);
@@ -286,9 +287,9 @@
   const wire=(a,b,sag)=>tube(v=>[L(a[0],b[0],v),L(a[1],b[1],v)-sag*4*v*(1-v),L(a[2],b[2],v)],.012,[.05,.05,.05],12,4,16);
   bat(()=>{
    for (const o of [-.6,.6]) {
-    wire(V3.add(P1,[o,7.08,0]),V3.add(P2,[o,7.08,0]),.9); wire(V3.add(P2,[o,7.08,0]),V3.add(P3,[o,7.08,0]),1.1); wire(V3.add(P1,[o,7.08,0]),V3.add(P4,[o,7.08,0]),1.1);
+    wire(tip(P1,.3,o),tip(P2,-.2,o),.9); wire(tip(P2,-.2,o),tip(P3,1.3,o),1.1); wire(tip(P1,.3,o),tip(P4,-1.2,o),1.1);
    }
-   wire(V3.add(P1,[.6,7.08,0]),hw(H[9],[3,2.7,2.8]),.6); wire(V3.add(P2,[-.6,7.08,0]),hw(H[8],[2,2.7,2.8]),.5);
+   wire(tip(P1,.3,.6),hw(H[9],[3,2.7,2.8]),.6); wire(tip(P2,-.2,-.6),hw(H[8],[2,2.7,2.8]),.5);
   },[ins([0,0,0],0,3,0,0)],0);
     /* 장독대 (집마다 옆에 3~5개) */
   const JI=[];
@@ -635,45 +636,104 @@
    return m;
   };
   const envOf=src=>Fn(()=>{ const c=src,g=lum(c),k=U.env.x.mul(ss(.6,1.2,GU.cloud)); return mix(c,vec3(g).mul(U.env.yzw),k); })();// overcast: the sky light turns grey (old shader: ambient mixed to its grey · warm tint); the PMREM context (uv · level) passes through to the scene's pmremTexture
-  /* E3 담 (skw/village_wall): 정점색 R = 습기 · G = 종류/15 (0 시멘트 미장 · 1 블록 · 2 갓돌 · 3 기초 · 4 막돌 · 5 진흙) · B = 돌마다 난수 · o = 모듈 좌표 (m) */
-  const wC=varying(attribute('color','vec4'),'vVwC'),WV={ ao: float(1).toVar('vwAo'),gl: float(.03).toVar('vwGl') };
+  /* E3 담 (skw/village_wall) + E6 소품 (skw/village_props): 정점색 R = 습기 (8 끝면: 나이테 반지름 0 속 .. 1 껍질) · G = 종류/15 · B = 조각 난수 · A = 담: 깨진 자리 깊이 (0 겉 .. 1 = 5 cm) / 소품: 나뭇결 축 (0 x · .5 y · 1 z) · o = 모듈 / 소품 좌표 (m)
+     종류: 0 시멘트 미장 · 1 깨진 블록 · 2 갓돌 · 3 기초 · 4 막돌 · 5 진흙 · 6 다듬은 나무 · 7 전봇대 나무 · 8 나무 끝면 · 9 녹슨 쇠 · 10 줄 · 11 사기 애자 · 12 함석 · 13 석회 몰탈 · 14 우물물 · 15 새로 떨어진 미장 */
+  const wC=varying(attribute('color','vec4'),'vVwC'),WV={ ao: float(1).toVar('vwAo'),gl: float(.03).toVar('vwGl'),mt: float(0).toVar('vwMt') };
   const wUV=()=>{ const A=abs(normalWorldGeometry),P=positionWorld; return select(A.y.greaterThan(max(A.x,A.z)),P.xz,select(A.x.greaterThan(A.z),P.zy,P.xy)); };// 세계 축 투영
+  const grain=(o,ax,pr)=>{ // 나뭇결: 축 방향 좌표 al · 단면 c1 c2 → 긴 결 (g1 ≈ 7 mm · g2 넓은 띠) · 마른 갈라짐 ck (축 따라 긴 가는 금, 군데군데)
+   const al=select(ax.lessThan(.5),o.x,select(ax.lessThan(1.5),o.y,o.z)),c1=select(ax.lessThan(.5),o.y,o.x),c2=select(ax.greaterThan(1.5),o.y,o.z),gs=c1.add(c2),gd=c1.sub(c2);
+   const g1=nz(vec2(al.mul(1.3).add(pr.mul(91)),gs.mul(150))).mul(.6).add(nz(vec2(al.mul(.9).add(pr.mul(53)),gd.mul(130))).mul(.4)),g2=nz(vec2(al.mul(.7).add(pr.mul(37)),gs.mul(55)));
+   const ck=float(1).sub(ss(0,.03,abs(nz(vec2(al.mul(.42).add(pr.mul(71)),gs.mul(30).add(gd.mul(9)))).sub(.5)))).mul(ss(.4,.55,nz(vec2(al.mul(.25),gs.mul(8)).add(pr.mul(23)))));
+   return { al,c1,c2,g1,g2,ck };
+  };
+  const pockL=(uv,o,N,cs,dens,sd,rmax)=>{ // 총탄 자국 한 겹 (처형 벽 광장 쪽 .5~2.2 m 띠): 칸 (cs m) 마다 확률 · 들쭉날쭉한 테 → cr 어두운 구멍 · rg 떨어져 나간 테 (새 미장) · hz 먼지 테 · h 깊이 (m)
+   const g=uv.div(cs),cl=floor(g),hh=h21(cl.add(sd)),band=ss(.5,1,o.y).mul(ss(2.25,1.6,o.y)).mul(step(.5,N.x.negate()));
+   const on=step(float(1).sub(band.mul(dens)),hh),q=fract(g).sub(.5).sub(vec2(h21(cl.add(sd+7.1)),h21(cl.add(sd+3.3))).sub(.5).mul(.2));
+   const rr=h21(cl.add(sd+5.7)).mul(.5).add(.5).mul(rmax),a=atan(q.y,q.x),wb=sin(a.mul(3).add(hh.mul(50))).mul(.1).add(sin(a.mul(7).add(hh.mul(23))).mul(.07)).add(sin(a.mul(13).add(hh.mul(9))).mul(.05));// 들쭉날쭉 (별 모양 아님)
+   const d=length(q).div(rr),dc=d.mul(wb.mul(.5).add(1)),dr=d.mul(wb.mul(1.15).add(1));
+   return { cr: ss(.42,.2,dc).mul(on),rg: ss(1.75,1.15,dr).mul(ss(.2,.45,dc)).mul(on),hz: ss(2.2,1.4,dr).mul(on),h: ss(.48,0,dc).mul(-.012).add(ss(1.7,1.1,dr).mul(-.003)).mul(on) };
+  };
+  const pocks=(uv,o,N)=>{ const a=pockL(uv,o,N,.11,.3,0,.17),b=pockL(uv.add(.37),o,N,.27,.2,11,.17); return { cr: max(a.cr,b.cr),rg: max(a.rg,b.rg),hz: max(a.hz,b.hz),h: a.h.add(b.h) }; };
   const wall=new T3.MeshStandardNodeMaterial({ roughness: .95,metalness: 0 }); wall.name='village.wall';
   wall.colorNode=Fn(()=>{
    const P=positionWorld,o=positionGeometry,N=normalWorldGeometry,px=length(fwidth(P)).add(1e-4).toVar('vwPx'),k=round(wC.y.mul(15)).toVar('vwK'),pr=wC.z,uv=wUV().toVar('vwUv'),up=ss(.45,.9,N.y);
    const n=nz(uv.mul(.9)).mul(.5).add(nz(uv.mul(3.7)).mul(.3)).add(nz(uv.mul(11)).mul(.2).mul(fd(.1,px))).toVar('vwN');
-   const al=vec3(.5).toVar('vwAl'),ao=float(1).toVar('vwAo0'),gl=float(.03).toVar('vwGl0');
-   If(k.lessThan(.5),()=>{ // 시멘트 미장 + 오래된 석회칠: 얼룩 · 빗물 줄 · 잔금 · 총탄 자국 (처형 벽 광장 쪽 1~2 m 띠)
+   const al=vec3(.5).toVar('vwAl'),ao=float(1).toVar('vwAo0'),gl=float(.03).toVar('vwGl0'),mt=float(0).toVar('vwMt0'),cav=wC.w.clamp(0,1);
+   If(k.lessThan(.5),()=>{ // 시멘트 미장 + 오래된 석회칠: 얼룩 · 빗물 줄 · 잔금 · 총탄 자국 (처형 벽 광장 쪽 .5~2.2 m 띠)
     al.assign(vec3(.5,.49,.455).mul(det('plaster',uv.mul(.8),.75)).mul(n.mul(.2).add(.9)));// 시멘트 미장 (회색)
     const lw=ss(.47,.52,nz(uv.mul(1.3).add(3)).mul(.6).add(nz(uv.mul(4.7)).mul(.25)).add(nz(uv.mul(13)).mul(.15).mul(fd(.05,px))));// 남은 석회칠 조각 (벗겨진 가장자리는 또렷 · 잘게 부서짐)
     al.assign(mix(al,vec3(.65,.64,.6).mul(det('plaster',uv.mul(1.9),.45)),lw.mul(.7)));
     al.assign(mix(al,vec3(.25,.25,.21),ss(.5,.85,nz(vec2(uv.x.mul(2.3),o.y.mul(.07)))).mul(ss(.8,2.5,o.y)).mul(.38)));// 갓돌에서 흘러내린 빗물 · 이끼 줄
     const cr=abs(nz(uv.mul(vec2(3.1,2.2)).add(7)).sub(.5)).add(nz(uv.mul(17)).mul(.03));
     al.mulAssign(float(1).sub(ln(cr.sub(.006),.0025,px.mul(.6)).mul(ss(.55,.7,nz(uv.mul(.6).add(11)))).mul(fd(.02,px)).mul(.4)));// 잔금 (가는 실금, 군데군데)
-    const fr=step(.5,N.x.negate()),cl=floor(uv.div(.11)),hh=h21(cl),f=fract(uv.div(.11)).sub(.5),band=ss(.5,1,o.y).mul(ss(2.2,1.6,o.y)).mul(fr),pk=step(float(1).sub(band.mul(.3)),hh),d=length(f.add(h21(cl.add(7)).sub(.5).mul(.4)));
-    al.assign(mix(al,al.mul(1.15),pk.mul(ln(d.sub(.2),.05,px.div(.11))))); al.mulAssign(float(1).sub(pk.mul(.8).mul(ss(.16,.04,d)))); ao.mulAssign(float(1).sub(pk.mul(ss(.17,.05,d)).mul(.6)));
-   }).ElseIf(k.equal(1),()=>{ // 미장이 떨어진 자리: 시멘트 블록 (40 × 20 cm, 엇갈려 쌓음) · 줄눈
+    const pk=pocks(uv,o,N),fs=fd(.05,px);// E6: 동그란 점 대신 — 어두운 구멍 + 밝게 떨어져 나간 미장 테 + 먼지 테
+    al.assign(mix(al,al.mul(1.07),pk.hz.mul(.5).mul(fs)));
+    al.assign(mix(al,vec3(.68,.665,.62).mul(det('plaster',uv.mul(2.3),.7)),pk.rg.mul(.9).mul(fs)));
+    al.assign(mix(al,al.mul(.22),pk.cr.mul(.9).mul(fs))); ao.mulAssign(float(1).sub(pk.cr.mul(.5).mul(fs)));
+   }).ElseIf(k.equal(1),()=>{ // 깨진 자리: 시멘트 블록 (40 × 20 cm, 엇갈려 쌓음 · 줄눈) — 새로 깨진 면: 밝고 거친 골재 · 깊을수록 어둡게 (A)
     const bq=vec2(o.x.div(.4).add(floor(o.y.div(.2)).mul(.5)),o.y.div(.2)),jt=float(1).sub(ln(fract(bq.x).sub(.5),.47,px.div(.4)).mul(ln(fract(bq.y).sub(.5),.44,px.div(.2))));
-    al.assign(vec3(.5,.49,.46).mul(det('concrete',uv.mul(1.3),.9)).mul(h21(floor(bq)).mul(.22).add(.86)).mul(n.mul(.2).add(.9)));
-    al.assign(mix(al,vec3(.6,.58,.53).mul(det('plaster',uv.mul(2),.5)),jt.mul(fd(.05,px)).mul(.75))); ao.mulAssign(float(1).sub(jt.mul(.3)).mul(.92));
+    al.assign(vec3(.56,.545,.51).mul(det('concrete',uv.mul(1.9),1)).mul(h21(floor(bq)).mul(.16).add(.9)).mul(n.mul(.16).add(.92)));
+    al.mulAssign(float(1).sub(step(.83,nz(uv.mul(60))).mul(.35).mul(fd(.01,px))));// 굵은 골재 알갱이
+    al.assign(mix(al,vec3(.62,.6,.55).mul(det('plaster',uv.mul(2),.5)),jt.mul(fd(.05,px)).mul(.7)));
+    al.mulAssign(float(1).sub(cav.mul(.25))); ao.mulAssign(float(1).sub(jt.mul(.25)).mul(float(1).sub(cav.mul(.3))));
    }).ElseIf(k.lessThan(3.5),()=>{ // 갓돌 · 기초 콘크리트: 위 면 이끼 · 먼지
     al.assign(vec3(.47,.46,.43).mul(det('concrete',uv.mul(.9),.9)).mul(n.mul(.25).add(.85)).mul(select(k.equal(3),float(.82),float(1))));
     al.assign(mix(al,vec3(.3,.31,.25).mul(det('rock',uv.mul(2),.6)),up.mul(ss(.48,.75,nz(uv.mul(2.5).add(4)))).mul(.55)));
    }).ElseIf(k.equal(4),()=>{ // 막돌: 돌마다 화강암 회색 ~ 갈색 · 지의류 점
-    al.assign(mix(vec3(.43,.41,.38),vec3(.38,.32,.26),fract(pr.mul(7.3))).mul(mix(float(.72),float(1.12),fract(pr.mul(3.1)))).mul(det('rock',uv.mul(1.6),.95)).mul(n.mul(.2).add(.9)));
+    al.assign(mix(vec3(.43,.41,.38),vec3(.38,.32,.26),fract(pr.mul(7.3))).mul(mix(float(.72),float(1.12),fract(pr.mul(3.1)))).mul(det('rock',uv.mul(1.6),.38)).mul(det('concrete',uv.mul(2.3).add(pr.mul(7)),.5)).mul(n.mul(.24).add(.88)));
+    al.mulAssign(step(.72,nz(uv.mul(47).add(pr.mul(13)))).mul(.14).sub(step(.74,nz(uv.mul(43).add(pr.mul(29).add(5)))).mul(.16)).mul(fd(.006,px)).add(1));// E6: 화강암 알갱이 (가까이서 금 간 무늬 대신)
     al.assign(mix(al,vec3(.56,.56,.5),step(.8,nz(uv.mul(9).add(pr.mul(40)))).mul(.4)));
-   }).Else(()=>{ al.assign(vec3(.38,.3,.21).mul(det('dirt',uv.mul(.9),.85)).mul(n.mul(.3).add(.8))); ao.mulAssign(.85); });// 진흙 (줄눈 · 속)
-   const dm=wC.x.add(nz(uv.mul(2.3)).sub(.5).mul(.45)).clamp(0,1);// 습기: 바닥에서 올라온 축축한 띠 · 흙 튄 자국 · 푸른 이끼
+   }).ElseIf(k.equal(5),()=>{ al.assign(vec3(.38,.3,.21).mul(det('dirt',uv.mul(.9),.85)).mul(n.mul(.3).add(.8))); ao.mulAssign(.85);// 진흙 (줄눈 · 속)
+   }).ElseIf(k.lessThan(7.5),()=>{ // 6 다듬은 나무 (우물 틀) · 7 전봇대 (방부유로 검은 밑동 → 위로 바랜 회갈색): 결 · 마른 갈라짐 · 이끼
+    const w=grain(o,round(wC.w.mul(2)),pr),pl=k.equal(7);
+    const wx=ss(.35,.75,nz(uv.mul(.7).add(pr.mul(40)))).mul(.6).add(up.mul(.3)).add(select(pl,ss(1.5,6,o.y).mul(.5),float(0))).clamp(0,1);// 바램 (윗면 · 높이)
+    const brown=select(pl,mix(vec3(.15,.115,.085),vec3(.3,.235,.175),ss(.3,2.8,o.y)),vec3(.28,.225,.17)),grey=select(pl,vec3(.4,.37,.33),vec3(.4,.39,.36));
+    const st=nz(vec2(w.al.mul(.8).add(pr.mul(17)),w.c1.add(w.c2).mul(40)));// 축 따라 긴 비바람 얼룩
+    al.assign(mix(brown,grey,wx).mul(w.g1.sub(.5).mul(1.1).mul(fd(.012,px)).add(1)).mul(w.g2.sub(.5).mul(.5).add(1)).mul(st.sub(.5).mul(.45).add(1)).mul(pr.mul(.2).add(.9)));
+    const ck=w.ck.mul(fd(.012,px)); al.mulAssign(float(1).sub(ck.mul(.7))); ao.mulAssign(float(1).sub(ck.mul(.5)));
+    al.assign(mix(al,vec3(.2,.24,.12).mul(n.mul(.4).add(.7)),ss(.55,.8,nz(uv.mul(3).add(pr.mul(9)))).mul(up.add(ss(.6,.1,o.y)).clamp(0,1)).mul(select(pl,float(.2),float(.45)))));// 이끼 (윗면 · 밑동)
+    gl.assign(.05);
+   }).ElseIf(k.equal(8),()=>{ // 나무 끝면 (톱으로 자른 면): 나이테 (R) · 갈라짐 · 속 · 바램
+    const w=grain(o,round(wC.w.mul(2)),pr),r=wC.x,cc=vec2(w.c1,w.c2);
+    const rl=ss(.12,.04,abs(fract(r.mul(7).add(nz(cc.mul(90)).mul(.6)).add(pr.mul(3))).sub(.5))).mul(fd(.004,px));
+    al.assign(vec3(.47,.41,.32).mul(float(1).sub(rl.mul(.3))).mul(mix(float(1),float(.72),ss(.55,1,r))).mul(float(1).sub(ss(.15,0,r).mul(.25))).mul(n.mul(.15).add(.92)));
+    const ckE=float(1).sub(ss(0,.03,abs(nz(cc.mul(26).add(pr.mul(60))).sub(.5)))).mul(ss(.15,.35,r)).mul(fd(.004,px));
+    al.mulAssign(float(1).sub(ckE.mul(.75))); ao.mulAssign(float(1).sub(ckE.mul(.4)));
+    al.assign(mix(al,vec3(.34,.33,.3),ss(.4,.8,nz(uv.mul(2).add(pr.mul(20)))).mul(.5)));
+   }).ElseIf(k.equal(9),()=>{ // 녹슨 쇠 (볼트 · 띠쇠 · 고리 · 지선 · 발판)
+    const ru=ss(.4,.7,nz(uv.mul(9).add(pr.mul(30))).mul(.6).add(nz(uv.mul(31)).mul(.4)));
+    al.assign(mix(vec3(.085,.075,.068),mix(vec3(.28,.14,.065),vec3(.4,.21,.08),nz(uv.mul(23))),ru).mul(n.mul(.2).add(.9)));
+    gl.assign(mix(float(.32),float(.06),ru)); mt.assign(mix(float(.55),float(0),ru));
+   }).ElseIf(k.equal(10),()=>{ // 줄: 꼬인 가닥 (축 따라 비스듬히) · 때
+    const w=grain(o,round(wC.w.mul(2)),pr),rd=abs(fract(w.al.add(w.c1.add(w.c2).mul(.9)).div(.016)).sub(.5)).mul(2);
+    al.assign(mix(vec3(.25,.21,.15),vec3(.46,.39,.27),n).mul(mix(float(1),rd.mul(.5).add(.6),fd(.006,px)))); ao.mulAssign(mix(float(1),rd.mul(.35).add(.7),fd(.006,px)));
+   }).ElseIf(k.equal(11),()=>{ // 사기 애자: 흰 유약 · 아래쪽과 홈의 때 · 빗물 줄
+    al.assign(vec3(.7,.69,.64).mul(float(1).sub(ss(.1,-.6,N.y).mul(.45))).mul(float(1).sub(ss(.5,.8,nz(vec2(uv.x.mul(9),o.y.mul(3)))).mul(.25)))); gl.assign(.62);
+   }).ElseIf(k.equal(12),()=>{ // 함석 (두레박 · 번호판): 아연 꽃무늬 · 흰 녹 · 아래쪽 붉은 녹 (R)
+    const ru=ss(.45,.85,wC.x.add(nz(uv.mul(7)).sub(.5).mul(.6)));
+    al.assign(mix(vec3(.4,.41,.4).mul(h21(floor(uv.mul(38))).mul(.16).add(.92)),vec3(.55,.55,.52),ss(.55,.75,nz(uv.mul(4).add(pr.mul(17)))).mul(.5)));
+    al.assign(mix(al,vec3(.27,.16,.09).mul(n.mul(.4).add(.8)),ru)); gl.assign(mix(float(.35),float(.08),ru)); mt.assign(mix(float(.5),float(0),ru));
+   }).ElseIf(k.equal(13),()=>{ // 석회 몰탈 (우물 돌 사이 · 속벽)
+    al.assign(vec3(.47,.455,.415).mul(det('concrete',uv.mul(1.7),.9)).mul(n.mul(.25).add(.85))); al.mulAssign(float(1).sub(step(.82,nz(uv.mul(55))).mul(.25).mul(fd(.01,px)))); ao.mulAssign(.9);
+   }).ElseIf(k.equal(14),()=>{ al.assign(vec3(.01,.013,.013)); ao.assign(.12); gl.assign(.86);// 우물물: 깊고 어두움 (하늘만 조금 비침)
+   }).Else(()=>{ // 15 새로 떨어져 나간 미장 (총탄 · 파편 테): 석회칠 · 때 없음 · 거친 모래 · 밝은 시멘트색 · 깊을수록 어둡게 (A)
+    al.assign(vec3(.67,.65,.6).mul(det('plaster',uv.mul(2.6),.85)).mul(n.mul(.14).add(.93))); al.mulAssign(float(1).sub(step(.8,nz(uv.mul(75).add(5))).mul(.3).mul(fd(.008,px))));
+    al.mulAssign(float(1).sub(cav.mul(.25))); ao.mulAssign(float(1).sub(cav.mul(.25)));
+   });
+   const wet=select(k.equal(8).or(k.equal(14)),float(0),float(1)),dm=wC.x.add(nz(uv.mul(2.3)).sub(.5).mul(.45)).clamp(0,1).mul(wet);// 습기: 바닥에서 올라온 축축한 띠 · 흙 튄 자국 · 푸른 이끼 (끝면 · 물 빼고)
    al.mulAssign(mix(float(1),float(.52),ss(.25,.72,dm))); al.assign(mix(al,vec3(.17,.19,.13).mul(n.mul(.4).add(.7)),ss(.6,.95,dm).mul(.35)));
-   al.assign(mix(al,vec3(.27,.21,.15).mul(det('dirt',uv.mul(3),.7)),ss(.45,.05,o.y).mul(ss(.4,.7,nz(uv.mul(5)))).mul(.6)));
-   ao.mulAssign(mix(float(.55),float(1),ss(-.25,.45,o.y))); gl.assign(mix(float(.03),float(.13),ss(.45,.85,dm)));
-   WV.ao.assign(ao); WV.gl.assign(gl);
+   al.assign(mix(al,vec3(.27,.21,.15).mul(det('dirt',uv.mul(3),.7)),ss(.45,.05,o.y).mul(ss(.4,.7,nz(uv.mul(5)))).mul(.6).mul(wet)));
+   ao.mulAssign(mix(float(.55),float(1),ss(-.25,.45,o.y))); gl.assign(max(gl,mix(float(.03),float(.13),ss(.45,.85,dm))));
+   WV.ao.assign(ao); WV.gl.assign(gl); WV.mt.assign(mt);
    return vec4(al,1);
   })();
-  wall.aoNode=WV.ao; wall.roughnessNode=rough(WV.gl); wall.metalnessNode=float(0);
-  wall.normalNode=Fn(()=>{ // 범프: 타일 밝기 → 화면 미분 (분기 없음)
-   const k=round(attribute('color','vec4').y.mul(15)),uv=wUV(),hp=lum(TX.plaster.sample(uv.mul(.8)).rgb),hc=lum(TX.concrete.sample(uv.mul(1.3)).rgb),hr=lum(TX.rock.sample(uv.mul(1.6)).rgb),hd=lum(TX.dirt.sample(uv.mul(.9)).rgb);
-   const h=select(k.lessThan(.5),hp.mul(.012).add(nz(uv.mul(1.1)).mul(.018)),select(k.lessThan(3.5),hc.mul(.02),select(k.equal(4),hr.mul(.04),hd.mul(.03))));
+  wall.aoNode=WV.ao; wall.roughnessNode=rough(WV.gl); wall.metalnessNode=WV.mt;
+  wall.normalNode=Fn(()=>{ // 범프: 타일 밝기 · 총탄 구멍 · 나뭇결 · 줄 꼬임 → 화면 미분 (분기 없음)
+   const c4=attribute('color','vec4'),k=round(c4.y.mul(15)),uv=wUV(),o=positionGeometry,hp=lum(TX.plaster.sample(uv.mul(.8)).rgb),hc=lum(TX.concrete.sample(uv.mul(1.3)).rgb),hr=lum(TX.rock.sample(uv.mul(1.6)).rgb),hd=lum(TX.dirt.sample(uv.mul(.9)).rgb);
+   const pk=pocks(uv,o,normalWorldGeometry),w=grain(o,round(c4.w.mul(2)),c4.z),rd=abs(fract(w.al.add(w.c1.add(w.c2).mul(.9)).div(.016)).sub(.5));
+   const h=select(k.lessThan(.5),hp.mul(.012).add(nz(uv.mul(1.1)).mul(.018)).add(pk.h),select(k.lessThan(3.5),hc.mul(.02),select(k.equal(4),hr.mul(.04),select(k.equal(5),hd.mul(.03),
+    select(k.lessThan(7.5),w.g1.mul(.003).add(w.g2.mul(.002)).sub(w.ck.mul(.006)),select(k.equal(8),nz(vec2(w.c1,w.c2).mul(40)).mul(.003),select(k.equal(9),hr.mul(.012),select(k.equal(10),rd.mul(.006),
+    select(k.equal(13),hc.mul(.025),select(k.equal(15),hp.mul(.02).add(nz(uv.mul(30)).mul(.004)),float(0)))))))))));
    const p=S.positionView,nv=normalViewGeometry,dpx=dFdx(p),dpy=dFdy(p),r1=cross(dpy,nv),r2=cross(nv,dpx),det2=dot(dpx,r1),dh=vec2(dFdx(h),dFdy(h));
    return normalize(abs(det2).mul(nv).sub(det2.sign().mul(r1.mul(dh.x).add(r2.mul(dh.y)))));
   })();
@@ -740,22 +800,33 @@
   const pc=g.empties&&g.empties.pt_chimney; if (pc) H.forEach((h,k)=>{ const p=hw(h,pc.p); U3.ch.array[k].set(p[0],p[1],p[2],1); });// smoke from the kit's chimney top
   R3.kit=kg; if (R3.envSrc) { const e=M.envOf(R3.envSrc); for (const m of R3.kitM) m.envNode=e; } for (const m of out) G.warm(m);
  };
- const WALLN='skw/village_wall';// E3 담
+ const WALLN='skw/village_wall',PROPN='skw/village_props';// E3 담 · E6 우물 + 전봇대
+ const nodeGeo=(g,name)=>{ const nd=g.nodes.get(name); if (!nd) return null; const IV=new T3.Matrix4().copy(nd.matrixWorld).invert(); let o=null; nd.traverse(c=>{ if (!o&&c.isMesh&&c.geometry) o=c; }); if (!o) return null;// 노드 좌표 (m) float 형상 (glb 는 양자화)
+  const s=o.geometry,q=new T3.BufferGeometry(); for (const k of ['position','normal','color']) { const a=s.attributes[k]; if (!a) continue; const f=new Float32Array(a.count*a.itemSize); for (let i=0; i<a.count; i++) for (let c=0; c<a.itemSize; c++) f[i*a.itemSize+c]=a.getComponent(i,c); q.setAttribute(k,new T3.BufferAttribute(f,a.itemSize)); }
+  if (s.index) q.setIndex(s.index); q.applyMatrix4(IV.multiply(o.matrixWorld)); return q; };
+ const putGlb=(grp,g,name,b,locs,pre)=>{ const q=nodeGeo(g,name); if (!q) return; const src=b.m3.instanceMatrix.array,n=b.c*locs.length,m=new T3.InstancedMesh(q,R3.mats.wall,n),ia=m.instanceMatrix.array,W=new T3.Matrix4(); let j=0;// 절차 배치의 인스턴스 행렬 × 모듈 자리
+  for (let i=0; i<b.c; i++) for (const lm of locs) W.fromArray(src,i*16).multiply(lm).toArray(ia,j++*16);
+  m.castShadow=true; m.receiveShadow=true; m.matrixAutoUpdate=false; m.name=pre+name; m.computeBoundingSphere(); grp.add(m); };
+ const wallMat=()=>{ const mat=R3.mats.wall; if (!R3.kitM.includes(mat)) { R3.kitM.push(mat); if (R3.envSrc) { mat.envNode=R3.mats.envOf(R3.envSrc); mat.needsUpdate=true; } } };
  const mkWall=g=>{ // E3 (skw/village_wall): 처형 벽 = 1.6 m 모듈 4 (a · b · a 180° · b 180°, 기둥이 양 끝과 1.6 m 마다) · 뒤 돌담 = 2.1 m 막돌 모듈 (SW 인스턴스 그대로) — 절차 배치는 숨김 (충돌 상자 그대로) · 없으면 절차 그대로
   if (!g||!g.nodes||!R3.ready||R3.wall||!R3.mats||!R3.mats.wall) return;
   const eb=R3.batches.find(b=>b.ew),sb=R3.batches.find(b=>b.sw); if (!eb||!sb||!['wall_a','wall_b','stone_a'].every(n=>g.nodes.get(n))) return;
   g.scene.updateMatrixWorld(true);
-  const IV=new T3.Matrix4(),R=new T3.Matrix4(),W=new T3.Matrix4(),mat=R3.mats.wall,grp=new T3.Group(); grp.name='village.wall'; grp.matrixAutoUpdate=false;
-  const fgeo=nd=>{ IV.copy(nd.matrixWorld).invert(); let o=null; nd.traverse(c=>{ if (!o&&c.isMesh&&c.geometry) o=c; }); if (!o) return null;// 노드 좌표 (m) float 형상 (glb 는 양자화)
-   const s=o.geometry,q=new T3.BufferGeometry(); for (const k of ['position','normal','color']) { const a=s.attributes[k]; if (!a) continue; const f=new Float32Array(a.count*a.itemSize); for (let i=0; i<a.count; i++) for (let c=0; c<a.itemSize; c++) f[i*a.itemSize+c]=a.getComponent(i,c); q.setAttribute(k,new T3.BufferAttribute(f,a.itemSize)); }
-   if (s.index) q.setIndex(s.index); q.applyMatrix4(R.multiplyMatrices(IV,o.matrixWorld)); return q; };
-  const put=(name,b,locs)=>{ const q=fgeo(g.nodes.get(name)); if (!q) return; const src=b.m3.instanceMatrix.array,n=b.c*locs.length,m=new T3.InstancedMesh(q,mat,n),ia=m.instanceMatrix.array; let j=0;
-   for (let i=0; i<b.c; i++) for (const lm of locs) W.fromArray(src,i*16).multiply(lm).toArray(ia,j++*16);
-   m.castShadow=true; m.receiveShadow=true; m.matrixAutoUpdate=false; m.name='village.wall.'+name; m.computeBoundingSphere(); grp.add(m); };
+  const grp=new T3.Group(); grp.name='village.wall'; grp.matrixAutoUpdate=false;
   const LM=(x,yaw)=>new T3.Matrix4().fromArray(M4.trs([x,0,0],yaw));
-  put('wall_a',eb,[LM(-2.4,0),LM(.8,PI)]); put('wall_b',eb,[LM(-.8,0),LM(2.4,PI)]); put('stone_a',sb,[new T3.Matrix4()]);
+  putGlb(grp,g,'wall_a',eb,[LM(-2.4,0),LM(.8,PI)],'village.wall.'); putGlb(grp,g,'wall_b',eb,[LM(-.8,0),LM(2.4,PI)],'village.wall.'); putGlb(grp,g,'stone_a',sb,[new T3.Matrix4()],'village.wall.');
   if (grp.children.length<3) { for (const m of grp.children) m.geometry.dispose(); return; }
-  R3.root.add(grp); eb.m3.visible=sb.m3.visible=false; R3.wall=grp; R3.kitM.push(mat); if (R3.envSrc) { mat.envNode=R3.mats.envOf(R3.envSrc); mat.needsUpdate=true; }
+  R3.root.add(grp); eb.m3.visible=sb.m3.visible=false; R3.wall=grp; wallMat();
+  G.warm(grp.children[0]);
+ };
+ const mkProps=g=>{ // E6 (skw/village_props): 우물 (돌 테두리 · A자 틀 · 도르래 · 두레박 · 바닥돌) · 나무 전봇대 4 (팔목 · 애자 · 지선) — 절차 배치 (.wl · .pl) 의 인스턴스 행렬 그대로, 숨김 (ROUND 그대로) · 없으면 절차 그대로
+  if (!g||!g.nodes||!R3.ready||R3.props||!R3.mats||!R3.mats.wall) return;
+  const wb=R3.batches.find(b=>b.wl),pb=R3.batches.find(b=>b.pl); if (!wb||!pb||!['well','pole'].every(n=>g.nodes.get(n))) return;
+  g.scene.updateMatrixWorld(true);
+  const grp=new T3.Group(),I=[new T3.Matrix4()]; grp.name='village.props'; grp.matrixAutoUpdate=false;
+  putGlb(grp,g,'well',wb,I,'village.props.'); putGlb(grp,g,'pole',pb,I,'village.props.');
+  if (grp.children.length<2) { for (const m of grp.children) m.geometry.dispose(); return; }
+  R3.root.add(grp); wb.m3.visible=pb.m3.visible=false; R3.props=grp; wallMat();
   G.warm(grp.children[0]);
  };
  const mkPine=g=>{ // common/pine (A2): pine_<a|b>_<lod1|card> under the procedural pines' own matrices (foot at the node origin, 8.4 m at scale 1 ≈ the procedural 8 m) · lod1 within 300 m of the plaza, cards beyond
@@ -864,8 +935,8 @@
    if (T3&&G.scene) {
     try { mk3(); } catch (e) { G.err('[3D] village '+(e.stack||e)); }
     if (R3.ready&&G.assets&&G.assets.has) { // tileables + pine glb (missing / ?noassets=1 → procedural look, unchanged)
-     const want=[...TEXN,PINE,KIT,WALLN].filter(n=>G.assets.has(n));
-     if (want.length) try { G.assets.load(want).then(r=>{ want.forEach((n,i)=>{ const x=r&&r[i]; R3.assets[n]=!!x; if (!x) return; try { if (n===PINE) mkPine(x); else if (n===KIT) mkKit(x); else if (n===WALLN) mkWall(x); else TX[n.slice(7,-2)].value=x; } catch (e) { G.err('[3D] village '+n+' '+(e.stack||e)); } }); }); } catch (e) { G.err('[3D] village assets '+e); }
+     const want=[...TEXN,PINE,KIT,WALLN,PROPN].filter(n=>G.assets.has(n));
+     if (want.length) try { G.assets.load(want).then(r=>{ want.forEach((n,i)=>{ const x=r&&r[i]; R3.assets[n]=!!x; if (!x) return; try { if (n===PINE) mkPine(x); else if (n===KIT) mkKit(x); else if (n===WALLN) mkWall(x); else if (n===PROPN) mkProps(x); else TX[n.slice(7,-2)].value=x; } catch (e) { G.err('[3D] village '+n+' '+(e.stack||e)); } }); }); } catch (e) { G.err('[3D] village assets '+e); }
     }
    }
    V=X=IN=0;

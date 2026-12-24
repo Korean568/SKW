@@ -95,6 +95,7 @@
   { s: -1,z: 13,n: 5,f: 6,dm: .8,cf: [3,2,1,1,2] },{ s: -1,z: 36,n: 8,f: 14,dm: .3,cf: [14,14,13,12,14,14,11,9] },{ s: -1,z: 64.5,n: 3,f: 5,dm: .4 }
  ];
  const CARS=[[9,-6,.3,0],[-10.5,9,1.8,1],[11,40,-.4,0],[-6.5,46,2.6,0],[-11.4,-12,.1,0],[9.5,3.5,-1.25,0]],BUS=[[-9.6,56,.25]];// 불탄 차 [x,z,방위,w] · 버스 (E3: 땅 셰이더의 그을음 자리도 이 표)
+ const WRV=[[0,0],[1,0],[2,1],[0,2],[1,3],[1,0]];// E7 불탄 차 모양 (CARS 순서 · 난수 없음): [glb 차체 0 car_a · 1 car_b · 2 car_c, 자세 0 바로 · 1 뒤집힘 (지붕) · 2 오른쪽 주저앉음 (바퀴 빠짐) · 3 앞 주저앉음]
  const KA=e=>e[1]>=.42,KA2=e=>e[1]<.42;// bay_a · bay_a2 (창틀 뜯긴 칸 + 실외기): 인스턴스 iext.y (이미 뽑은 rnd) 로 나눔
  const SIGN=['행복슈퍼마켓','서강약국','미소분식','한빛부동산','새마을식당','24시 편의점','서강안경원','우리세탁소','서강시청 2km','중앙치킨'];
  /* 아이스크림 가게 (제작자 요청): BLD[7] 칸 2 — 서쪽 1층 상가 (정면 x=−20, z 19.8~23.2, LZ 서쪽 약 20 m, 대로를 봄) · 스토리 5 아침 폐허에도 같은 거리로 보임.
@@ -396,13 +397,17 @@
    const du=ss(.3,.8,nz(P.xz.mul(.09)).mul(.7).add(nz(P.xz.mul(.4)).mul(.3)).add(ss(10,19,ax).mul(.5))); c=mix(c,vec3(.44,.41,.37).mul(b.mul(.4).add(.8)),du.mul(.75));
    for (const [x,z,r] of [[-5,17,3.2],[7,47,2.6],[-3,-14,2.4],[10,62,3]]) { const d=length(P.xz.sub(vec2(x,z))).div(r),rad=sin(atan(P.z.sub(z),P.x.sub(x)).mul(9).add(nz(P.xz.mul(2)).mul(3))).mul(.5).add(.5);
     c=c.mul(float(1).sub(ss(1.3,.3,d.add(rad.mul(.25))).mul(.85))); c=mix(c,vec3(.03,.03,.03),ss(.55,.2,d)); }
-   for (const [x,z,yw,bus] of [...CARS.map(q=>[q[0],q[1],q[2],0]),...BUS.map(q=>[q[0],q[1],q[2],1])]) { // E3: 불탄 차 · 버스 밑 그을음 (기름 · 고무가 탄 자국) + 재 · 바퀴 자리 타이어 재 고리 (U.wr = 불탄 차 glb 사용 중: 바퀴 테가 땅에 닿음)
+   for (const [x,z,yw,bus,ci] of [...CARS.map((q,i)=>[q[0],q[1],q[2],0,i]),...BUS.map(q=>[q[0],q[1],q[2],1,-1])]) { // E3: 불탄 차 · 버스 밑 그을음 (기름 · 고무가 탄 자국) + 재 · 바퀴 자리 타이어 재 고리 (U.wr = 불탄 차 glb 사용 중: 바퀴 테가 땅에 닿음)
     const d=P.xz.sub(vec2(x,z)),cy=Math.cos(yw),sy=Math.sin(yw),lx=d.x.mul(cy).sub(d.y.mul(sy)),lz=d.x.mul(sy).add(d.y.mul(cy)),hx=bus?2.3:1.65,hz=bus?6.6:3.0;
     const e=length(vec2(lx.div(hx),lz.div(hz))).add(nz(P.xz.mul(1.6).add(x*7)).sub(.5).mul(.55)).add(nz(P.xz.mul(7)).sub(.5).mul(.18));
     c=mix(c,vec3(.025,.023,.021).mul(b.mul(.5).add(.75)),ss(1.15,.55,e).mul(.9)); c=mix(c,vec3(.02),ss(.6,.95,nz(vec2(lx.mul(1.3),lz.mul(.35)).add(x))).mul(ss(1.6,1,e)).mul(.5));// 그을음 · 흘러 번진 기름 자국
     c=mix(c,vec3(.31,.3,.285).mul(nz(P.xz.mul(11)).mul(.45).add(.65)),ss(.8,.35,e).mul(ss(.42,.68,nz(P.xz.mul(2.2).add(z*3)))).mul(.55));
-    const wx=bus?1.05:.73,wz=bus?3.5:1.33,wr=length(vec2(abs(lx).sub(wx).mul(1.6),abs(lz).sub(wz))).add(nz(P.xz.mul(9)).sub(.5).mul(.08)),rg=bus?.42:.3;
-    c=mix(c,vec3(.36,.35,.33).mul(nz(P.xz.mul(14)).mul(.4).add(.7)),ss(rg+.1,rg-.1,wr).mul(U.wr).mul(.75)); c=mix(c,vec3(.02),ss(rg*.55,rg*.3,wr).mul(U.wr).mul(.6));
+    const wx=bus?1.05:.73,wz=bus?3.5:1.33,wr=length(vec2(abs(lx).sub(wx).mul(1.6),abs(lz).sub(wz))).add(nz(P.xz.mul(9)).sub(.5).mul(.08)),rg=bus?.42:.3,on=U.wr.mul(ci>=0&&WRV[ci][1]===1?0:1);// E7: 뒤집힌 차는 바퀴가 위 (고리 없음)
+    c=mix(c,vec3(.012,.011,.01),ss(rg+.3,rg+.04,wr).mul(ss(rg-.04,rg+.06,wr)).mul(on).mul(.55));// 고무가 녹아 번진 검은 테두리
+    c=mix(c,vec3(.37,.36,.345).mul(nz(P.xz.mul(14)).mul(.45).add(.68)),ss(rg+.05,rg-.07,wr).mul(ss(.25,.5,nz(P.xz.mul(4.3).add(z)))).mul(on).mul(.9)); c=mix(c,vec3(.02),ss(rg*.55,rg*.3,wr).mul(on).mul(.6));// 타이어 재 (밝은 회백) · 가운데 테가 닿은 자리
+    c=mix(c,vec3(.13,.07,.04),ss(.03,.008,abs(wr.sub(rg*.8))).mul(ss(.35,.6,nz(P.xz.mul(5).add(x)))).mul(on).mul(.7));// 강철 벨트 철사 녹 고리
+    if (!bus) { const fl=WRV[ci][1]===1,gm=(fl?ss(1.25,.75,e):ss(2.4,1.0,abs(lx)).mul(ss(.84,.98,abs(lx))).mul(ss(1.9,1.1,abs(lz)))).mul(U.wr).mul(ss(.3,.55,nz(P.xz.mul(3.1).add(z))));// E7 유리 알갱이 (강화유리): 문 옆 · 뒤집힌 차는 둘레 전부
+     const gc=floor(P.xz.mul(55)),gs=step(.88,h21(gc)).mul(ss(.42,.12,length(fract(P.xz.mul(55)).sub(.5)))),gf=fd(.018,px); c=mix(c,vec3(.56,.62,.6),gm.mul(gs.mul(gf).add(gf.oneMinus().mul(.1))).mul(.85)); }
    }
    const far=ss(60,90,max(ax,abs(P.z.sub(80)).sub(200))); return mix(c,mix(vec3(.3,.28,.25),vec3(.2,.19,.17),a),far);
   };
@@ -571,17 +576,23 @@
     If(k.equal(10),()=>{
      const b=so.add(nb.sub(.5).mul(.7)).clamp(0,1),pc=select(pr.lessThan(.22),vec3(.62,.62,.6),select(pr.lessThan(.42),vec3(.3,.31,.32),select(pr.lessThan(.6),vec3(.05,.07,.12),select(pr.lessThan(.8),vec3(.24,.06,.05),vec3(.035,.035,.035)))));
      al.assign(mix(pc,vec3(.36,.35,.33),.18).mul(n.mul(.15).add(.92)));// 남은 도색 (흐려짐)
+     const rp=nz(vec2(o.z.add(o.x.mul(.73)),o.y.add(o.x.mul(.61))).mul(4.2));// E7: kitNrm 의 울렁임과 같은 무늬 — 골에 그을음 · 마루는 밝게 (흐린 빛에서도 읽힘)
      al.assign(mix(al,vec3(.07,.06,.05).mul(nb.mul(.5).add(.75)),ss(.14,.34,b)));// 물집 · 그을음
      const bl=ss(.5,.7,nz(o.xz.mul(2.2).add(o.yy.mul(1.6)).add(pr.mul(23))).mul(.7).add(up.mul(.25)).add(nb.mul(.15)));// 위 면에 재 회백 반점 (아연 · 하도가 탄 자리)
      al.assign(mix(al,mix(mix(rust,vec3(.045,.038,.033),ss(.48,.72,nb).mul(.72)),ash,bl.mul(.7)),ss(.38,.6,b)));// 녹 갈색 바탕 · 숯 얼룩 · 재 반점
      const vs=ss(.55,.8,nz(vec2(o.z.mul(9).add(o.x.mul(3)),o.y.mul(.8)).add(pr.mul(13)))).mul(ss(.55,.95,o.y)).mul(step(.5,abs(Nw.y).oneMinus()));// 창 위로 번진 그을음 줄
-     al.assign(mix(al,vec3(.03,.027,.024),vs.mul(.75).mul(ss(.3,.55,b))));
+     al.assign(mix(al,vec3(.03,.027,.024),vs.mul(.75).mul(ss(.3,.55,b)))); al.mulAssign(mix(float(.72),float(1.22),rp)); ao.mulAssign(mix(float(.8),float(1),rp));
      const ax=abs(o.x),sd=step(.76,ax).mul(step(.3,o.y)).mul(step(o.y,.97)).mul(step(abs(o.z),2.3)),tp=step(.78,o.y).mul(step(ax,.74));// 문 틈 · 보닛 · 트렁크 선 (승용차)
-     const gp=max(max(ln(o.z.sub(.86),.004,px),ln(o.z.add(.05),.004,px)),ln(o.z.add(1.04),.004,px)).mul(sd).add(max(ln(o.z.sub(1.0),.004,px),ln(o.z.add(1.12),.004,px)).mul(tp)).mul(step(abs(o.z),2.3));
-     al.mulAssign(float(1).sub(gp.clamp(0,1).mul(.7))); ao.mulAssign(float(1).sub(gp.clamp(0,1).mul(.4)));
+     const ib=step(.95,c.z),gp=max(max(ln(o.z.sub(.86),.004,px),ln(o.z.add(.05),.004,px)),ln(o.z.add(1.04),.004,px)).mul(sd).add(max(ln(o.z.sub(1.0),.004,px),ln(o.z.add(1.12),.004,px)).mul(tp)).mul(step(abs(o.z),2.3)).mul(ib.oneMinus());// (E7: 버스 옆판 (B .97) 은 뺌)
+     const bs=ib.mul(step(1.1,abs(o.x))).mul(step(.45,o.y)).mul(step(o.y,1.31)),bm=max(ln(fract(o.z.add(5.42).div(1.355).add(.5)).sub(.5).mul(1.355),.006,px),ln(o.y.sub(.92),.007,px)).mul(bs);// E7 버스 옆판 이음매 (기둥마다) · 허리 몰딩 선
+     al.mulAssign(float(1).sub(gp.add(bm).clamp(0,1).mul(.7))); ao.mulAssign(float(1).sub(gp.add(bm).clamp(0,1).mul(.4)));
      gl.assign(mix(float(.2),float(.02),ss(.25,.5,b))); mt.assign(mix(float(0),float(.12),ss(.5,.8,b)));
     }).ElseIf(k.equal(11).or(k.equal(14)),()=>{ al.assign(mix(rust,vec3(.07,.06,.055),nb.mul(.6)).mul(select(k.equal(14),float(.8),float(1)))); al.assign(mix(al,ash.mul(.8),up.mul(ss(.5,.75,nb)).mul(.6))); gl.assign(.1); mt.assign(.3);
     }).ElseIf(k.equal(12),()=>{ al.assign(vec3(.045,.04,.036).mul(nb.mul(.6).add(.7))); al.assign(mix(al,rust.mul(.7),ss(.6,.8,nb).mul(.5))); al.assign(mix(al,ash.mul(.75),up.mul(ss(.35,.65,nz(o.xz.mul(6).add(pr.mul(5))))).mul(.8))); gl.assign(.02);
+    }).ElseIf(k.equal(15),()=>{ const sf=so.add(nb.sub(.5).mul(.5)).clamp(0,1);// E7 녹은 유리 · 길 위 조각: 두꺼운 판 끝처럼 짙은 녹회색 · 그을음 막 (R) · 흰 실투 껍질 · 매끈해서 반짝
+     al.assign(mix(vec3(.05,.075,.066),vec3(.15,.18,.165),nb)); al.assign(mix(al,vec3(.028,.026,.024),ss(.5,.85,sf).mul(.8).mul(ss(.15,.3,P.y))));
+     al.assign(mix(al,vec3(.38,.44,.41).mul(nb.mul(.5).add(.75)),ss(.15,.06,P.y).mul(.8)));// 길 위 조각: 강화유리 알갱이처럼 밝은 녹백색
+     al.assign(mix(al,vec3(.27,.29,.27),ss(.7,.85,nz(o.xz.mul(23).add(o.yy.mul(17)))).mul(.4))); gl.assign(mix(mix(float(.95),float(.62),ss(.06,.15,P.y)),float(.3),ss(.55,.9,sf)));// (차 안 녹은 판은 덜 반짝 — 넓은 판이 해를 통째로 비추면 종이처럼 보임)
     }).Else(()=>{ al.assign(ash.mul(.9).mul(nb.mul(.35).add(.8))); al.assign(mix(al,vec3(.05,.045,.04),step(.72,nz(o.xz.mul(43).add(o.yy.mul(31)))).mul(.6))); gl.assign(0); });// 13 재 (숯 알갱이)
    }).Else(()=>{ al.assign(vec3(.012,.011,.01)); gl.assign(0); });
    ao.mulAssign(mix(float(.6),float(1),ss(0,.9,P.y)));// 지면 접지 AO
@@ -592,7 +603,9 @@
    const c=attribute('color','vec4'),k=round(c.y.mul(15)),uv=kUV();
    const hc=lum(KT.concrete.sample(uv.mul(.55)).rgb),hp=lum(KT.plaster.sample(uv.mul(.7)).rgb),hr=lum(KT.rock.sample(uv.mul(1.4)).rgb);
    const hv=lum(KT.canvas.sample(positionGeometry.xz.mul(2.2)).rgb),hm=lum(KT.metal.sample(uv.mul(2)).rgb);
-   const h=select(k.equal(8),hv.mul(.02),select(k.equal(1),hc.mul(.02).add(hr.mul(.05)),select(k.lessThan(.5).or(k.equal(6)),hp.mul(.012).add(hc.mul(.006)),select(k.equal(2),hp.mul(.008),select(k.greaterThan(9.5),hm.mul(.006).add(hr.mul(.008)),float(0))))));// E3: 불탄 강판 = 녹 · 물집 결
+   const o=positionGeometry,bq=vec2(o.z.add(o.x.mul(.73)),o.y.add(o.x.mul(.61))),oc=nz(bq.mul(4.2)).sub(.5).mul(.034).add(nz(bq.mul(10.5).add(17)).sub(.5).mul(.012)).mul(c.x.mul(.6).add(.4));// E7 열로 늘어난 강판의 울렁임 (oil-canning) · 잔 물결
+   const wk=select(k.equal(15),nz(o.xz.mul(25).add(o.yy.mul(19))).mul(.0015),hm.mul(.006).add(hr.mul(.008)).add(select(k.equal(10),oc.add(select(c.z.greaterThan(.95),nz(bq.mul(1.3).add(5)).sub(.5).mul(.035),float(0))),float(0))));// E3: 불탄 강판 = 녹 · 물집 결 · E7: + 울렁임 · 버스 옆판 큰 찌그러짐 · 유리는 매끈
+   const h=select(k.equal(8),hv.mul(.02),select(k.equal(1),hc.mul(.02).add(hr.mul(.05)),select(k.lessThan(.5).or(k.equal(6)),hp.mul(.012).add(hc.mul(.006)),select(k.equal(2),hp.mul(.008),select(k.greaterThan(9.5),wk,float(0))))));
    const p=positionView,nv=normalViewGeometry,dpx=p.dFdx(),dpy=p.dFdy(),r1=dpy.cross(nv),r2=nv.cross(dpx),det=dpx.dot(r1),dh=vec2(h.dFdx(),h.dFdy());
    return normalize(det.abs().mul(nv).sub(det.sign().mul(r1.mul(dh.x).add(r2.mul(dh.y)))));
   })();
@@ -660,9 +673,10 @@
   R3.kit=nk; if (nk&&G.Q) RU.onQ(G.Q);
  };
  const WRN='skw/wrecks';// E3 불탄 차 · 버스
- const mkWreck=g=>{ // E3 (skw/wrecks): 불탄 차 (car_a · car_b 번갈아) + 실내 (cabin) + 앞좌석 2 + 바퀴 테 4 · 버스 + 테 4 (×1.45) + 좌석 줄 — 절차 차 · 버스 배치의 인스턴스 행렬 · iext 그대로 (위치 · 방위 · 충돌 상자 그대로), 절차 배치는 숨김 · 없으면 절차 그대로
+ const mkWreck=g=>{ // E3 (skw/wrecks): 불탄 차 + 실내 · 밑바닥 (cabin) + 앞좌석 2 + 바퀴 테 · 서스펜션 4 · 버스 + 테 4 (×1.45) + 2인 좌석 줄 — 절차 차 · 버스 배치의 인스턴스 행렬 · iext 그대로 (위치 · 방위 · 충돌 상자 그대로), 절차 배치는 숨김 · 없으면 절차 그대로
+  // E7: 차마다 WRV (차체 a · b · c + 자세: 뒤집힘 · 옆 / 앞 주저앉음 — 차 좌표 행렬을 인스턴스 행렬 뒤에 곱함) · 녹은 유리 (바로 선 차) · 길 위 유리 조각 (기울기 없이 길 높이)
   if (!g||!g.nodes||!R3.ready||!R3.mats||!R3.mats.kit||R3.wreck) return;
-  const cb=R3.batches.find(b=>b.wr===1),bb=R3.batches.find(b=>b.wr===2); if (!cb||!bb||!['car_a','car_b','cabin','bus','rim','seat'].every(n=>g.nodes.get(n))) return;
+  const cb=R3.batches.find(b=>b.wr===1),bb=R3.batches.find(b=>b.wr===2); if (!cb||!bb||!['car_a','car_b','car_c','cabin','glass','shards','bus','rim','susp','seat','bseat'].every(n=>g.nodes.get(n))) return;
   g.scene.updateMatrixWorld(true);
   const IV=new T3.Matrix4(),R=new T3.Matrix4(),W=new T3.Matrix4(),mat=R3.mats.kit,made=new Map();
   const fgeo=nd=>{ // 노드 메시 → 노드 좌표 (m) 의 float 형상 하나 (glb 는 양자화 · 셰이더 o = 차 좌표)
@@ -670,19 +684,25 @@
    const s=o.geometry,q=new T3.BufferGeometry(); for (const k of ['position','normal','color']) { const a=s.attributes[k]; if (!a) continue; const f=new Float32Array(a.count*a.itemSize); for (let i=0; i<a.count; i++) for (let c=0; c<a.itemSize; c++) f[i*a.itemSize+c]=a.getComponent(i,c); q.setAttribute(k,new T3.BufferAttribute(f,a.itemSize)); }
    if (s.index) q.setIndex(s.index); q.applyMatrix4(R.multiplyMatrices(IV,o.matrixWorld)); return q; };
   const LM=(p,yaw=0,s=1)=>new T3.Matrix4().fromArray(M4.trs(p,yaw,0,0,s));
-  const put=(name,b,ids,locs,shadow,tag)=>{ const q=fgeo(g.nodes.get(name)); if (!q) return; const n=ids.length*locs.length,ex=new Float32Array(n*4),src=b.m3.instanceMatrix.array,sx=b.m3.geometry.attributes.iext.array;
+  const put=(name,b,pairs,shadow,tag)=>{ const q=fgeo(g.nodes.get(name)); if (!q||!pairs.length) return; const n=pairs.length,ex=new Float32Array(n*4),src=b.m3.instanceMatrix.array,sx=b.m3.geometry.attributes.iext.array;// pairs = [인스턴스 번호, 차 좌표 행렬 (없으면 null = 길 높이 · 기울기 없음)]
    const m=new T3.InstancedMesh(q,mat,n),ia=m.instanceMatrix.array; let j=0;
-   for (const i of ids) for (const lm of locs) { W.fromArray(src,i*16).multiply(lm).toArray(ia,j*16); for (let c=0; c<4; c++) ex[j*4+c]=sx[i*4+c]; j++; }
+   for (const [i,lm] of pairs) { (lm?W.fromArray(src,i*16).multiply(lm):W.fromArray(M4.trs([CARS[i][0],-.05,CARS[i][1]],CARS[i][2],0,0,1))).toArray(ia,j*16); for (let c=0; c<4; c++) ex[j*4+c]=sx[i*4+c]; j++; }
    q.setAttribute('iext',new T3.InstancedBufferAttribute(ex,4)); m.castShadow=shadow; m.receiveShadow=true; m.matrixAutoUpdate=false; m.name='ruins.wreck.'+name+(tag||''); m.computeBoundingSphere(); R3.city.add(m);
    const k=made.get(b)||[]; k.push({ m,n }); made.set(b,k); G.warm(m); };
-  const all=n=>[...Array(n).keys()],one=[new T3.Matrix4()];
-  const rims=(x,y,z,s)=>[LM([x,y,z],0,s),LM([x,y,-z],0,s),LM([-x,y,z],PI,s),LM([-x,y,-z],PI,s)];// 왼쪽 (+x) 테는 그대로 · 오른쪽은 180° (바깥을 봄)
-  put('car_a',cb,all(cb.c).filter(i=>!(i&1)),one,true); put('car_b',cb,all(cb.c).filter(i=>i&1),one,true);
-  put('cabin',cb,all(cb.c),one,false); put('seat',cb,all(cb.c),[LM([.38,.36,.12]),LM([-.38,.36,.12])],false);
-  put('rim',cb,all(cb.c),rims(.73,.25,1.33,1),true);
-  put('bus',bb,all(bb.c),one,true); put('rim',bb,all(bb.c),rims(1.05,.31,3.5,1.45),true,'.bus');
-  const rows=[]; for (let r=0; r<8; r++) for (const x of [.45,.95,-.45,-.95]) if (!(x<0&&r>6)) rows.push(LM([x,.52,-4.3+r*1.02]));// 버스 좌석 (앞문 자리 비움)
-  put('seat',bb,all(bb.c),rows,false,'.bus');
+  const I4=()=>new T3.Matrix4(),PO=[I4(),I4().makeRotationZ(PI).setPosition(0,1.31,0),I4().makeRotationZ(.105).setPosition(0,-.105,0),
+   I4().makeTranslation(0,.25,-1.33).multiply(I4().makeRotationX(.053)).multiply(I4().makeTranslation(0,-.25,1.33))];// 자세 (차 좌표): 바로 · 뒤집힘 (y → 1.31 − y, 찌그러진 지붕이 길에) · 오른쪽 문턱이 길에 (6°) · 앞바퀴 축이 14 cm 내려앉음
+  const cars=[...Array(cb.c).keys()],pose=i=>PO[(WRV[i]||[0,0])[1]],body=i=>(WRV[i]||[0])[0],on=(i,lm)=>[i,pose(i).clone().multiply(lm)];
+  const wl=[[.73,.25,1.33,0],[.73,.25,-1.33,0],[-.73,.25,1.33,PI],[-.73,.25,-1.33,PI]],wheel=k=>LM(wl[k].slice(0,3),wl[k][3]);// 왼쪽 (+x) 테는 그대로 · 오른쪽은 180° (바깥을 봄)
+  ['car_a','car_b','car_c'].forEach((n,v)=>put(n,cb,cars.filter(i=>body(i)===v).map(i=>[i,pose(i)]),true));
+  put('cabin',cb,cars.map(i=>[i,pose(i)]),false); put('seat',cb,cars.flatMap(i=>[on(i,LM([.38,.36,.12])),on(i,LM([-.38,.36,.12]))]),false);
+  put('glass',cb,cars.filter(i=>WRV[i]&&WRV[i][1]!==1).map(i=>[i,pose(i)]),false); put('shards',cb,cars.map(i=>[i,null]),false);
+  const P=WRV.map(w=>w[1]); // 바퀴: 앞 주저앉음 = 앞 테는 길에 그대로 (차체만 내려앉아 휠 하우스에 묻힘) · 옆 주저앉음 = 오른쪽 테 빠짐 (서스펜션만 휠 하우스에 매달림)
+  put('rim',cb,cars.flatMap(i=>[0,1,2,3].filter(k=>!(P[i]===2&&k>1)).map(k=>P[i]===3&&!(k&1)?[i,wheel(k)]:on(i,wheel(k)))),true);
+  put('susp',cb,cars.flatMap(i=>[0,1,2,3].map(k=>P[i]===3&&!(k&1)?[i,wheel(k)]:on(i,wheel(k)))),false);
+  const bus=[...Array(bb.c).keys()],bw=(x,y,z,s)=>[LM([x,y,z],0,s),LM([x,y,-z],0,s),LM([-x,y,z],PI,s),LM([-x,y,-z],PI,s)];
+  put('bus',bb,bus.map(i=>[i,I4()]),true); for (const n of ['rim','susp']) put(n,bb,bus.flatMap(i=>bw(1.05,.31,3.5,1.45).map(m=>[i,m])),n==='rim','.bus');
+  const rows=[]; for (let r=0; r<8; r++) for (const x of [.68,-.68]) if (!(x<0&&r>6)) rows.push(LM([x,.52,-4.3+r*1.02]));// 버스 2인 좌석 (앞문 자리 비움)
+  put('bseat',bb,bus.flatMap(i=>rows.map(m=>[i,m])),false,'.bus');
   for (const [b,k] of made) { b.m3.visible=false; b.kit=k; }
   R3.wreck=1; U3.wr.value=1; if (G.Q) RU.onQ(G.Q);
  };

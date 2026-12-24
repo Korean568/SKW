@@ -3,26 +3,33 @@
  "games": [
   "skw"
  ],
- "sha256": "08240b49f197ff13a638dac205064180a2ba30f6fae81cfb8851895a584ccf6e",
- "bytes": 42272,
- "tris": 4537,
- "zero_tris_dropped": 18,
+ "sha256": "fdd36dae40eb1b7d4805f1d14c4c24e1bbfb4ff296fca37220c2c58be74f6d41",
+ "bytes": 69972,
+ "tris": 7308,
+ "zero_tris_dropped": 26,
  "maps": 512,
  "res": 512,
  "budget": {
-  "tris": 5000,
-  "mb": 0.045
+  "tris": 8000,
+  "mb": 0.07
  },
  "empties": {},
  "pivots": {
+  "bseat": [0, 0, 0],
   "bus": [0, 0, 0],
   "cabin": [0, 0, 0],
   "car_a": [0, 0, 0],
   "car_b": [0, 0, 0],
+  "car_c": [0, 0, 0],
+  "glass": [0, 0, 0],
   "rim": [0, 0, 0],
-  "seat": [0, 0, 0]
+  "seat": [0, 0, 0],
+  "shards": [0, 0, 0],
+  "susp": [0, 0, 0]
  },
  "nodes": [
+  "bseat",
+  "bseat_mesh",
   "bus",
   "bus_mesh",
   "cabin",
@@ -31,15 +38,23 @@
   "car_a_mesh",
   "car_b",
   "car_b_mesh",
+  "car_c",
+  "car_c_mesh",
+  "glass",
+  "glass_mesh",
   "rim",
   "rim_mesh",
   "seat",
   "seat_mesh",
+  "shards",
+  "shards_mesh",
+  "susp",
+  "susp_mesh",
   "wrecks"
  ],
  "bbox": {
-  "min": [-1.26456, -0.20702, -5.62],
-  "max": [1.40645, 2.84886, 5.62]
+  "min": [-2.37128, -0.20702, -5.62],
+  "max": [2.0455, 2.84886, 5.62]
  },
  "src": "source/assets/blender/skw/wrecks.py",
  "tools": {

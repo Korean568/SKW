@@ -1,10 +1,13 @@
 # village_wall.py — SKW story 2 village walls (mod_village.js): the execution wall (WALL, 6.4 m) tiled with 1.6 m block-wall modules, and
 # the field-stone / mud wall round the back of the village (SW ring, 2.1 m modules).  Geometry only: no bake, no UVs, no images.
-# One glTF material 'village_wall'; COLOR_0 per corner = R damp / grime (0..1), G surface kind / 15, B per-piece random (stones).
-#   kinds: 0 cement render (lime-washed)  1 cement block (where the render fell off)  2 coping / cap concrete  3 footing concrete
-#          4 field stone  5 mud mortar
+# One glTF material 'village_wall'; COLOR_0 per corner = R damp / grime (0..1), G surface kind / 15, B per-piece random (stones),
+# A depth of a break below the original face (0 .. 1 = 5 cm; the shader darkens deep chip floors and keeps the rims light).
+#   kinds: 0 cement render (lime-washed)  1 cement block (where the render fell off, fresh break)  2 coping / cap concrete  3 footing concrete
+#          4 field stone  5 mud mortar  15 render freshly spalled off (the light rim round a chip or a bullet hole)
+# E6 (2026-12-24): chips = a wide shallow spall through the render (jagged, crumbs round the rim) + a deeper pocket into the block;
+#   bullet holes = a small spalled crater + a narrow deep core; a few crumbled bites on the coping edges.
 # games: skw
-# budget: 1800 0.02
+# budget: 9000 0.07
 # maps: 512
 # Nodes (EMPTY at the module origin + '<node>_mesh'); engine frame: +X along the wall, +Y up, +Z = the face toward the plaza (code: the
 # execution wall's local +Z faces -X world).  Origin = wall centre line at the code's ground point (gy()).
@@ -20,7 +23,7 @@ import skw3 as K
 import bpy, bmesh
 from mathutils import Vector, noise
 
-KIND = {'render': 0, 'block': 1, 'cope': 2, 'foot': 3, 'stone': 4, 'mud': 5}
+KIND = {'render': 0, 'block': 1, 'cope': 2, 'foot': 3, 'stone': 4, 'mud': 5, 'rbreak': 15}
 KN = 15.0
 L = lambda a, b, t: a + (b - a) * t
 
@@ -79,15 +82,30 @@ def wall(g, node, var):
     holes = []
     spots = ([(.05, 1.35, 1, .2, .16), (.45, 1.05, 1, .14, .2), (-.25, .55, 1, .2, .12), (.6, 2.15, 1, .16, .12), (.25, 1.75, -1, .22, .16), (-.2, 1.2, -1, .12, .1)] if var == 0 else
              [(.35, 1.4, 1, .24, .18), (-.15, 1.0, 1, .13, .15), (.55, .45, 1, .18, .12), (-.3, 1.9, 1, .12, .1), (.4, .9, -1, .2, .2), (0.0, 2.0, -1, .15, .12)])
-    for k, (x, y, s, rx, ry) in enumerate(spots):
-        holes.append(lump(g, (x, y, s * ZR), (rx, ry, .028), 300 + k + var * 20, node, 'block', sub=2 if s > 0 else 1, amp=.25, jag=.5))
+    for k, (x, y, s, rx, ry) in enumerate(spots):      # spall through the render (wide, shallow, jagged) -> deeper pocket into the block -> crumbs on the rim
+        sd = 300 + k + var * 20
+        holes.append(lump(g, (x, y, s * ZR), (rx * 1.15, ry * 1.15, .02), sd, node, 'rbreak', sub=2 if s > 0 else 1, amp=.3, jag=.75))
+        holes.append(lump(g, (x + rng.uniform(-.2, .2) * rx, y + rng.uniform(-.2, .2) * ry, s * ZR), (rx * .62, ry * .62, .06 + .02 * rng.random()), sd + 50, node, 'block',
+                          sub=2 if (s > 0 and rx > .15) else 1, amp=.32, jag=.6))
+        for j in range(2 if s > 0 else 1):
+            a = rng.uniform(0, 2 * math.pi); f = rng.uniform(1.0, 1.25)
+            holes.append(lump(g, (x + math.cos(a) * rx * f, y + math.sin(a) * ry * f, s * ZR), (rng.uniform(.018, .035), rng.uniform(.015, .03), .012), sd + 70 + j, node,
+                              'rbreak', sub=1, amp=.35, jag=.6))
+    for j in range(7):                                  # bullet holes: small spalled crater + narrow deep core (most on the +Z bullet side, chest height)
+        s = 1 if j < 5 else -1
+        x, y = rng.uniform(-.42, .72), rng.uniform(.75, 1.95)
+        r = rng.uniform(.03, .05)
+        holes.append(lump(g, (x, y, s * ZR), (r, r * rng.uniform(.8, 1.1), .011), 380 + j + var * 20, node, 'rbreak', sub=1, amp=.3, jag=.7))
+        holes.append(lump(g, (x, y, s * ZR), (.012, .012, .05), 390 + j + var * 20, node, 'block', sub=1, amp=.2))
     if var == 1:      # broken top: the last course + coping knocked off over ~.5 m (jagged stepped edge)
         holes.append(lump(g, (.15, 2.62, 0), (.32, .2, .4), 360, node, 'block', sub=2, amp=.2, jag=.6))
     cut(g, panel, holes)
     if var == 1:
         cut(g, cope, [lump(g, (.15, 2.62, 0), (.33, .2, .4), 360, node, 'block', sub=2, amp=.2, jag=.6)])
     cut(g, pier, [lump(g, (-.5, 1.25 + .5 * var, .25), (.07, .14, .07), 330 + var, node, 'block', sub=1, amp=.3, jag=.4)])
-    cut(g, cope, [lump(g, (-.1 + .5 * var, 2.58, -.225), (.12, .05, .05), 340 + var, node, 'cope', sub=1, amp=.3, jag=.4)])
+    cut(g, cope, [lump(g, (-.1 + .5 * var, 2.58, -.225), (.12, .05, .05), 340 + var, node, 'cope', sub=1, amp=.3, jag=.4),
+                  lump(g, (.55 - .9 * var, 2.5, .225), (.09, .04, .045), 344 + var, node, 'cope', sub=1, amp=.35, jag=.5),
+                  lump(g, (-.35 + .7 * var, 2.58, .225), (.06, .035, .035), 346 + var, node, 'cope', sub=1, amp=.35, jag=.5)])
     return panel
 
 
@@ -132,6 +150,19 @@ def damp(node, p, k):
     return max(0.0, min(1.0, d))
 
 
+BOXES = [((-.5, .08, -.19), (.8, 2.5, .19)), ((-.8, -.05, -.25), (-.5, 2.66, .25)), ((-.51, 2.5, -.225), (.8, 2.58, .225))]
+
+
+def cavity(node, p, kk):
+    """depth of a break face below the original module surface (inside distance to the nearest face of the box it was cut from), 0..1 = 0..5 cm"""
+    if node == 'stone_a' or kk not in (1, 15): return 0.0
+    d = 0.0
+    for lo, hi in BOXES:
+        e = min(min(p[i] - lo[i], hi[i] - p[i]) for i in range(3))
+        d = max(d, e)
+    return max(0.0, min(1.0, d / .05))
+
+
 def encode(g):
     one = bpy.data.materials.new('village_wall'); one.use_nodes = True; one.use_backface_culling = True
     for node, ob in g.nodes.items():
@@ -146,7 +177,7 @@ def encode(g):
             pv = pid.data[p.index].value if pid else 0.0
             for li in p.loop_indices:
                 co = K.b2g(me.vertices[me.loops[li].vertex_index].co)
-                ca.data[li].color = (damp(node, co, kk), kk / KN, pv, 1.0)
+                ca.data[li].color = (damp(node, co, kk), kk / KN, pv, cavity(node, co, kk))
         me.color_attributes.active_color = ca
         try: me.color_attributes.render_color_index = me.color_attributes.find('Col')
         except Exception: pass
@@ -156,7 +187,8 @@ def encode(g):
 
 def build():
     g = K.Kit('village_wall')
-    for nm, c in (('render', (.62, .6, .55)), ('block', (.45, .44, .41)), ('cope', (.5, .49, .46)), ('foot', (.4, .39, .37)), ('stone', (.42, .4, .37)), ('mud', (.36, .29, .21))):
+    for nm, c in (('render', (.62, .6, .55)), ('block', (.45, .44, .41)), ('cope', (.5, .49, .46)), ('foot', (.4, .39, .37)), ('stone', (.42, .4, .37)), ('mud', (.36, .29, .21)),
+                  ('rbreak', (.66, .64, .6))):
         m = g.mat(nm); m.diffuse_color = (*c, 1)
         bs = m.node_tree.nodes.get('Principled BSDF')
         if bs: bs.inputs['Base Color'].default_value = (*c, 1)
