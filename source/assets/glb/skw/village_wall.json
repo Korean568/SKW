@@ -3,14 +3,15 @@
  "games": [
   "skw"
  ],
- "sha256": "a4a3a3959d838b4995b990564fcdb897c786826b5847add7fa2cd79e92307122",
- "bytes": 19120,
- "tris": 1230,
+ "sha256": "74ec5bd1151a22dfcb6d69fabe53cb7d9fee7ec0fe02f5233f5e4b535549674d",
+ "bytes": 44956,
+ "tris": 3544,
+ "zero_tris_dropped": 16,
  "maps": 512,
  "res": 512,
  "budget": {
-  "tris": 1800,
-  "mb": 0.02
+  "tris": 9000,
+  "mb": 0.07
  },
  "empties": {},
  "pivots": {

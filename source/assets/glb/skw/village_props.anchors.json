@@ -1,0 +1,11 @@
+{
+ "note": "SKW story 2 village props (mod_village.js mkProps: the well on the .wl batch instance (gy(-9.6, 9.4), yaw .4), the wooden pole on the 4 .pl pole instances (P1..P4); insulator wire grooves at pole-local (+-.6, 7.08, .11) = the code's tip()); geometry only, kinds in COLOR_0",
+ "nodes": [
+  "village_props",
+  "well",
+  "well_mesh",
+  "pole",
+  "pole_mesh"
+ ],
+ "empties": {}
+}
