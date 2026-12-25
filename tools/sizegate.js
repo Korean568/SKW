@@ -7,7 +7,7 @@ const PKG = [ // 꾸러미별 자산 이름 (DESIGN §3.3) · 한도 MiB — 위
   ['P04', 3.0, /^(glb\/common\/(k2|k5|akm|syr|radio|muzzle_cards|casings)|tex\/common\/(?!gear_|mi8|pine).*)$/],
   ['A1', 4.8, /^(glb|tex)\/tkw\/(heli_808|m134|bomber|nka|cna|sam|aa_site|ordnance|cnbase_hangar|livery_|patch_)/],
   ['A2', 4.0, /^((glb|tex)\/tkw\/base_|(glb|tex)\/common\/(mi8|pine))/],
-  ['A4', 3.0, /^(glb|tex)\/skw\/(airliner_cabin|village_house|palace_set|ruins_kit|hedge|wrecks|village_wall|village_props)/], // E2 (2026-12-21): 폐허 키트 · 생울타리 (스토리 4 · 5) · E3 (2026-12-22): 불탄 차 · 마을 담 (스토리 4 · 2) · E6 (2026-12-24): 우물 · 전봇대 (스토리 2)
+  ['A4', 3.0, /^(glb|tex)\/skw\/(airliner_cabin|village_house|palace_set|ruins_kit|hedge|wrecks|village_wall|village_props|palace_trim)/], // E2 (2026-12-21): 폐허 키트 · 생울타리 (스토리 4 · 5) · E3 (2026-12-22): 불탄 차 · 마을 담 (스토리 4 · 2) · E6 (2026-12-24): 우물 · 전봇대 (스토리 2) · E8 (2026-12-25): 궁 복도 장식 (스토리 3)
   ['A5', 3.65, /^(glb|tex)\/common\/char_/], // 사실적인 사람 (PEOPLE3.md) · 2026-12-16
   ['W1', 1.85, /^(glb|tex)\/common\/(k2a|k2c|m16|aug|bds|m134h)$/], // W1 사실적인 총 (SKW 만: K2A K2C M16 AUG 백두산 손에 든 M134) · 2026-12-19 · A3 보다 먼저 (m16 · aug 이름이 겹침)
   ['A3', 3.0, /^((glb|tex)\/common\/(gear_|k14|k2c1|k7|rpg7|m16|k1|aug)|(glb|tex)\/skw\/)/], // 장비 + SKW 총 (common/ 또는 skw/) · 2026-12-16 사실감 기준으로 한도 올림
