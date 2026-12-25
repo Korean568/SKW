@@ -641,6 +641,7 @@
     fp.rlm=pres||!(st.rl>0)?0:(inv.mag[id]|0)>0?1:2; // G4 재장전 동작: 0 아님(교체 · 방탄판) · 1 전술(탄 남음) · 2 빈 탄창 → mod_people fpose 의 장전 안무
     fp.cyc=id==='k14'&&!pres?st.cyc:0;fp.spin=id==='m134'&&!pres?st.spa:0;fp.loaded=shown==='rpg7'?(inv.mag.rpg7|0)>0&&!rk.on||pres?1:0:1;
     fp.bip=id==='k14'&&(me.cr||0)>.5&&(me.mv||0)<.3?1:0;fp.dot=shown==='k2c'&&!view.scope?1:0;fp.fire=firing?1:0;fp.lower=0;
+    {const u=T-st.uT;fp.rel=!id&&!pres&&inv.cur===3&&(st.uk==='nade'||st.uk==='molo'||st.uk==='syrt')&&u>.16&&u<.45?1:0;} // E10 (보기만): 던진 직후 빈손 → 1인칭 손가락을 폄 (mod_people hpose)
   }
 
   /* ── 바닥 드랍 (§4.1) — list = 총 (스토리 봇 · 저장 · 시험이 세는 목록 그대로) · ut = 1.12 유틸리티 (수류탄 · 화염병 · 수갑, loaded = 개수) ── */

@@ -154,7 +154,7 @@
  const T3=typeof THREE3!=='undefined'?THREE3:null; // 엔진 3 렌더 (three r187 IIFE 전역 THREE3 · P10a) — 없으면 CPU 절반만 (Node 시험 · 렌더러 없는 실행)
  const MORPH=['faceW','mouthW','smile','jaw','female','bulk','quilt','curl1','curl2','curl3','curlF1','curlF2','curlF3','capM','capF','breech','breechF','flare','flareF','neck','neckF','bulkC1','bulkC2','bulkC3','bulkCF1','bulkCF2','bulkCF3'],NM=MORPH.length,CK=[.2,.6,1]; // 모프 타깃 (상대값 · 가중 1 에서 예전 WGSL wp() 공식) · CK = 손가락 말기 키 (기본 .2 · 스토리 5 결말 .6 · 총 1, 사이는 선형)
  const PART={plate:1,skirt:2,bun:4,holster:8,rocket:16,dot:64,hc:128,steel:256,cap:512,hair:1024,ears:2048,head:4096,torso:8192,legs:16384,knee:32768}; // 정점 부품 비트 (1–64 = 예전 pm 비트) · 정점은 (part & ~mask) == 0 일 때만 그림
- const pbit=(m,mx)=>(m===5?(mx>10.5&&mx<16.5?32768:1):m===15?2:m===14?4:m===16?8:m===26||m===34?16:m===38||m===39?64:m>5.5&&m<9.5?64<<(m-5):0)|(abs(m-.125)<.06?2048:0)|(m<.5?4096:0)|(mx<4.5?8192:mx>10.5&&mx<16.5?16384:0); // m 재질 · mx 바인드 최대 뼈 (원래 2가중치)
+ const pbit=(m,mx)=>(m===5?(mx>10.5&&mx<16.5?32768:1):m===15?2:m===14?4:m===16?8:m===26||m===34?16:m===38||m===39?64:m>5.5&&m<9.5?64<<(m-5):m===1&&(mx===7||mx===10)?32:0)|(abs(m-.125)<.06?2048:0)|(m<.5?4096:0)|(mx<4.5?8192:mx>10.5&&mx<16.5?16384:0); // m 재질 · mx 바인드 최대 뼈 (원래 2가중치) · E10: 32 = 로프트 손 (피부 m 1 · 손목 뼈 7/10 — 1인칭에서는 숨기고 fpHands 손가락 손이 그림)
  const wpj=(o,A,i,Q)=>{ // 예전 WGSL wp() 의 바인드 공간 변형 JS 이식 (gx · 보임 · 스키닝 제외): A[i..i+9] = 위치 · 누적 법선 · 뼈 A · B · 가중 B · 재질. Q = {k 종류 · f 여성 · w 얼굴 폭 · mw 입 너비 · sm 미소 · ja 턱 · b 체격 · c 손가락 · x 1인칭}
   let x=A[i],y=A[i+1],z=A[i+2];const m=A[i+9],mx=Math.max(A[i+6],A[i+7]),kd=Q.k;
   if(Q.x>1.5&&m<2.5&&y>1.47&&mx<4.5){x*=.6;y=1.47;z*=.6;} // 1인칭 몸통: 목을 깃 높이로
@@ -197,7 +197,7 @@
   if(kd>3.5&&kd<5.5)o[fe?14:13]=1;if(kd>3.5&&kd<4.5)o[fe?16:15]=1;if(kd>5.5)o[fe?18:17]=1;if(PAL[x+8]>1.5)o[fe?20:19]=1;return o;
  };
  const msk=s=>{ // 칸 s 의 보임 비트 (예전 WGSL hd 판정과 같음): pm 비트 · 머리쓰개 hg (1인칭 몸통이면 없음) · 귀 (여성 · 머릿수건이면 없음) · 1인칭 (몸통 깃발이면 머리 · 다리 없음, 아니면 몸통 · 머리 · 다리 없음)
-  const x=(s*NB+18)*16,hg=Math.round(PAL[x+3]),fp=PAL[x+8],fb=fp>1.5;let k=30720|PAL[x+13]&127;
+  const x=(s*NB+18)*16,hg=Math.round(PAL[x+3]),fp=PAL[x+8],fb=fp>1.5;let k=30752|PAL[x+13]&127;
   if(!fb&&hg>5&&hg<10)k|=64<<(hg-5);if(PAL[x+12]>.5||PAL[x+14]>.5)k&=~2048;if(fp>.5)k&=fb?~20480:~24576;if(k&1)k|=32768;return k;
  };
  const smw=(i0,n,t0,t1,lam,SI,SW,o)=>{ // 정점 i0.. (n 개, V) · 면 I[t0..t1) → 4가중치 (원래 높이 2가중치에 Laplacian 1회: w' = (1−λ)w + λ·이웃 평균, 큰 4개 · 합 1; 치마 15 는 그대로 — 가운데 정점이 한쪽 다리로 끌림) → SI · SW [o*4..]
@@ -511,15 +511,22 @@
  /* G11: 손가락 채널 10 (검지 · 중지 · 약지 · 새끼 굽힘 · 엄지 굽힘 · 엄지 벌림 · 갈고리 (끝마디 쪽으로) · 벌림 · 손목 굽힘 · 손목 돌림) · 손가락마다 시차 (검지 먼저 → 새끼 나중) · 채널마다 감쇠 스프링 (살짝 넘쳤다 자리 잡음)
    평소: 오른 검지는 틀 위 · 쏠 때 방아쇠에 걸고 발마다 당김 · 걸을 때 받침손이 고쳐 쥠 · 숨 · 손가락 미세 움직임 · 총 바꿀 때 손을 펴 뻗었다 쥠 */
  const NC=10,HPS=[[.95,1,1,1,.75,.25,0,0,0,0],[.42,.92,.95,.97,.7,.3,.15,0,0,0],[.04,.92,.95,.97,.68,.3,0,0,0,0],[.68,.76,.81,.86,.5,.55,.1,.1,0,0],[.14,.7,.8,.88,.55,.4,.3,0,.1,0],[.8,.85,.9,.93,.05,.1,.1,0,0,.1],[.6,.6,.96,.96,.35,.5,.8,0,0,0],[.06,.08,.1,.12,.08,.6,0,.35,-.25,0],[.55,.6,.62,.66,.55,.9,.4,.2,.15,0],[.3,.36,.42,.48,.3,.5,.1,.1,0,0],
-  [.7,.92,.95,.97,.7,.3,.35,0,0,0],[.1,.5,.6,.72,.5,.45,.7,.15,.15,0],[.45,.92,.95,.97,.12,.05,.15,0,0,.18],[.15,.8,.86,.9,.45,.5,.2,0,0,0],[.62,.62,.97,.97,.2,.95,.9,-.3,0,0],[.5,.52,.56,.6,.6,.95,.55,-.2,.2,0],[.12,.14,.17,.21,.15,.75,0,.8,-.18,0],[.45,.5,.56,.62,.35,.5,.05,.2,0,0],[.25,.92,.95,.97,.72,.3,.6,0,0,.1]];
+  [.7,.92,.95,.97,.7,.3,.35,0,0,0],[.1,.5,.6,.72,.5,.45,.7,.15,.15,0],[.45,.92,.95,.97,.12,.05,.15,0,0,.18],[.15,.8,.86,.9,.45,.5,.2,0,0,0],[.62,.62,.97,.97,.2,.95,.9,-.3,0,0],[.5,.52,.56,.6,.6,.95,.55,-.2,.2,0],[.12,.14,.17,.21,.15,.75,0,.8,-.18,0],[.45,.5,.56,.62,.35,.5,.05,.2,0,0],[.25,.92,.95,.97,.72,.3,.6,0,0,.1],
+   [.9,.95,.98,1,.82,.12,.05,0,.05,0],[.5,.66,.86,.94,.3,.6,.3,-.05,-.22,0],[.04,.06,.09,.13,.04,.8,0,.6,.32,0],[1,1.06,1.06,1.06,.9,.08,.12,0,.04,0],[.58,.63,.69,.76,.28,.72,.3,.06,.06,0]];
+ // E10: 19 단검 망치 쥠 (엄지가 검지 위로 감쌈) · 20 투척 집기 (엄지 · 굽힌 검지로 날을 잡고 손목 젖힘) · 21 놓음 (손가락 펴고 벌림 · 손목 앞으로 튕김) · 22 꽉 쥔 주먹 (엄지가 앞 마디 위) · 23 수류탄 감싸 쥠 (엄지는 안전 손잡이 위)
  // 0 주먹 · 1 방아쇠 · 2 검지 틀 위 · 3 감싸 쥠 · 4 탄창 · 5 엄지 누름 · 6 두 손가락 걸기 · 7 손바닥 치기 · 8 위에서 움켜쥠 · 9 편히 · 10 방아쇠 당김 · 11 탄창 구멍 테 더듬기 · 12 엄지로 멈치 쓸기 · 13 검지로 노리쇠 멈치 · 14 걸고 엄지 버팀 · 15 톱니 집기 · 16 펴서 뻗음 · 17 느슨히 (고쳐 쥠) · 18 검지로 멈치 누름
  const XF=0,XT=1,XI=2,XW=3,XG=10,XR=16,XS=17,HPV=new Float32Array(2*NC),HSX=new Float32Array(2*NC),HSV=new Float32Array(2*NC),HT={t:-9,b:0,wk:0,i:0},HTM=new Float32Array(NC);
  const HSG=[.12,.3,.5,.72,0,0,.25,.15,0,0],HWN=[30,22,20,18,26,26,22,22,15,15]; // 채널 시차 · 스프링 고유 진동수 (rad/s, ζ .5)
  const hkey=(K,u,o,d)=>{let a=HPS[d];if(K){let k=0;while(k<K.length-1&&u>=K[k+1][0])k++;a=HPS[K[k][1]];if(k<K.length-1){const b=HPS[K[k+1][1]],u0=K[k][0],r=(u-u0)/Math.max(1e-4,K[k+1][0]-u0);for(let c=0;c<NC;c++){let v=cl((r-HSG[c]*.3)/.7,0,1);v=v*v*(3-2*v);HPV[o+c]=L(a[c],b[c],v);}return;}}for(let c=0;c<NC;c++)HPV[o+c]=a[c];};
  const hpose=(M,cl0)=>{ // 이번 프레임 손 자세 → HPV (평소 + 재장전 키, 무게 PR.w) → 스프링 → HSX
-  const kn=F.gun==='knife'||cl0==='hip'||!M,T=PR.w>0&&PR.T?PR.T:null,w=T?PR.w:0,t=G.time||0,dt=Math.min(G.dt||0,.05),kk=F.kick||0,fi=F.fire?1:0,bb=F.bob||0;
+  const g=F.gun,ut=g==='fist'||g==='nade'||g==='molo'||g==='cuff'||g==='hook'||g==='syr',kn=g==='knife'||cl0==='hip'||!M||ut,T=PR.w>0&&PR.T?PR.T:null,w=T?PR.w:0,t=G.time||0,dt=Math.min(G.dt||0,.05),kk=F.kick||0,fi=F.fire?1:0,bb=F.bob||0;
   if(fi||kk>.6)HT.t=t;const rdy=kn?0:Math.max((F.aim||0)>.35?1:0,t-HT.t<.9?1:0),pull=kn?0:cl(Math.max(fi,kk*1.6),0,1);
-  hkey(null,0,0,kn?XF:XW);if(kn)hkey(null,0,NC,XF);else{const A=HPS[XI],B=HPS[XT],C=HPS[XG];for(let c=0;c<NC;c++)HPV[NC+c]=L(L(A[c],B[c],rdy),C[c],pull);}
+  if(kn){let pl=XF,pr=XF;const th=F.throw||0,ad=F.aim||0; // E10 맨손 · 단검 · 유틸리티: 물건마다 쥠 (왼손 · 오른손)
+   if(g==='knife'){pl=9;pr=th>0?th<.47?20:th<.86?21:19:kk>.15?22:19;} // 단검: 망치 쥠 · 찌를 때 꽉 · 던짐 = 집기 (.47 전) → 놓으며 폄 (.5 에서 날아감) → 다음 단검을 쥠 (.86)
+   else if(g==='fist'){pl=XF;pr=F.rel?21:ad>.05?22:XF;} // 주먹 (던진 직후 .16–.45 초 빈손이면 편 손)
+   else if(g==='nade'){pl=9;pr=23;}else if(g==='molo'||g==='hook'||g==='cuff'){pl=9;pr=XW;}else if(g==='syr'){pl=9;pr=5;}
+   else if(!g){pl=9;pr=9;if((F.cl||0)>0)pl=8;} // 빈손 (스토리 5 결말: 왼손이 가슴을 움켜쥠)
+   hkey(null,0,0,pl);hkey(null,0,NC,pr);}else{const A=HPS[XI],B=HPS[XT],C=HPS[XG];for(let c=0;c<NC;c++)HPV[NC+c]=L(L(A[c],B[c],rdy),C[c],pull);}
   if(w>0)for(let h=0;h<2;h++){const K=h?T.FR:T.FL;if(!K)continue;const o=h*NC;for(let c=0;c<NC;c++)HTM[c]=HPV[o+c];hkey(K,PR.u,o,0);for(let c=0;c<NC;c++)HPV[o+c]=L(HTM[c],HPV[o+c],w);}
   const sw=F.reload>0&&!(F.rlm>0)&&!F.hide?sin(PI*F.reload):0; // 총 바꿈 (교체 .4 초): 손을 펴 뻗었다 다시 쥠
   if(sw>0){const R=HPS[XR],e=Math.min(1,sw*1.3);for(let c=0;c<2*NC;c++)HPV[c]=L(HPV[c],R[c%NC],e);HPV[8]-=.25*sw;HPV[NC+8]-=.2*sw;}
@@ -531,7 +538,7 @@
   if(!(dt>0)||!HT.i){HSX.set(HPV);HSV.fill(0);HT.i=1;return;}
   const n=Math.ceil(dt/.008),h=dt/n;for(let s=0;s<n;s++)for(let c=0;c<2*NC;c++){const wn=HWN[c%NC];HSV[c]+=(wn*wn*(HPV[c]-HSX[c])-wn*HSV[c])*h;HSX[c]+=HSV[c]*h;}
  };
- const FH={m:null,c3:-1,n:36}; // 손 메시 (InstancedMesh 36 = 손마다 손목 · 손바닥 · 손가락 마디 뼈 줄 · 손가락 4×3 · 엄지 3) · c3 = 이번 프레임 glb 팔을 썼음
+ const FH={m:null,c3:-1,n:46,key:-1,sk:0,u:null}; // 손 메시 (InstancedMesh 46 = 손마다 23: 손목 · 손바닥 · 손가락 마디 뼈 줄 · 손가락 4×3 · 엄지 3 · E10 손톱 5) · c3 = 이번 프레임 glb 팔을 썼음 · key/sk/u = E10 색 (장갑 · 맨손)
  const HQ6=new Float32Array(6),HR3=new Float32Array(3),HRB=new Float32Array(9),HW={px:0,py:0,fc:1,fs:0,rc:1,rs:0},HZF=[.031,.011,-.009,-.027],HRF=[.0098,.0098,.0093,.0082],HSP=[.12,.03,-.05,-.13],HJA=[1.35,1.6,1.05],HJK=[-.7,.3,.5],HLF=[.042,.025,.021,.046,.028,.022,.043,.026,.021,.034,.02,.018],HTA=[.15,.75,.95],HLT=[.04,.032,.027],HRT=[.0125,.011,.0098]; // 손가락 z · 반지름 · 벌림 · 마디 굽힘 비율 · 갈고리 마디별 · 마디 길이 · 엄지
  const hseg=(I,o,ax,ay,az,bx,by,bz,r,rz)=>{ // 세그먼트 a→b (월드) · 반지름 r (rz: 옆 두께가 다르면) → instanceMatrix[o] (캡슐 기하 반지름 1 · 높이 3)
   let yx=bx-ax,yy=by-ay,yz=bz-az;const l=H(yx,yy,yz)||1e-6;yx/=l;yy/=l;yz/=l;let xx=-yz,xy=0,xz=yx;if(abs(yy)>.9){xx=1;xy=0;xz=0;}let q=H(xx,xy,xz);xx/=q;xy/=q;xz/=q;
@@ -543,27 +550,45 @@
   const W=HW,B=HRB;B[0]=W.fc*W.rc;B[1]=W.fs;B[2]=-W.fc*W.rs;B[3]=-W.fs*W.rc;B[4]=W.fc;B[5]=W.fs*W.rs;B[6]=W.rs;B[7]=0;B[8]=W.rc;hrot(px,py,pz);const e=I;
   for(let a=0;a<3;a++){const sc=a===0?tx:a===1?ly/3:wz;for(let k=0;k<3;k++)e[o+a*4+k]=(PAL[m+k]*B[a*3]+PAL[m+4+k]*B[a*3+1]+PAL[m+8+k]*B[a*3+2])*sc;}
   for(let k=0;k<3;k++)e[o+12+k]=PAL[m+12+k]+PAL[m+k]*HR3[0]+PAL[m+4+k]*HR3[1]+PAL[m+8+k]*HR3[2];e[o+3]=e[o+7]=e[o+11]=0;e[o+15]=1;};
+ const HN=new Float32Array(9);
+ const hnail=(I,o,m,x,y,z,dx,dy,dz,nx,ny,nz,l,rf,on)=>{ // E10 손톱: 끝마디 (바인드 시작 x y z · 방향 d · 길이 l · 손등 쪽 n) 의 손등 쪽에 납작한 캡슐 (두께 X = n · 너비 Z) — 장갑이면 크기 0
+  const e=I;if(!on){for(let k=0;k<16;k++)e[o+k]=0;e[o+15]=1;return;}
+  const a0=.3*l,a1=.95*l,h0=rf*.74,h1=rf*.56;hwr(m,x+dx*a0+nx*h0,y+dy*a0+ny*h0,z+dz*a0+nz*h0,HN,0);hwr(m,x+dx*a1+nx*h1,y+dy*a1+ny*h1,z+dz*a1+nz*h1,HN,3);hwr(m,x+dx*a0+nx*(h0+.01),y+dy*a0+ny*(h0+.01),z+dz*a0+nz*(h0+.01),HN,6);
+  let yx=HN[3]-HN[0],yy=HN[4]-HN[1],yz=HN[5]-HN[2];const ln=H(yx,yy,yz)||1e-6;yx/=ln;yy/=ln;yz/=ln;let xx=HN[6]-HN[0],xy=HN[7]-HN[1],xz=HN[8]-HN[2];const dp=xx*yx+xy*yy+xz*yz;xx-=dp*yx;xy-=dp*yy;xz-=dp*yz;const q=H(xx,xy,xz)||1e-6;xx/=q;xy/=q;xz/=q;
+  const zx=xy*yz-xz*yy,zy=xz*yx-xx*yz,zz=xx*yy-xy*yx,tk=rf*.2,wd=rf*.66,sy=(ln+wd*.5)/3;
+  e[o]=xx*tk;e[o+1]=xy*tk;e[o+2]=xz*tk;e[o+3]=0;e[o+4]=yx*sy;e[o+5]=yy*sy;e[o+6]=yz*sy;e[o+7]=0;e[o+8]=zx*wd;e[o+9]=zy*wd;e[o+10]=zz*wd;e[o+11]=0;e[o+12]=(HN[0]+HN[3])/2;e[o+13]=(HN[1]+HN[4])/2;e[o+14]=(HN[2]+HN[5])/2;e[o+15]=1;};
  let FPU=null;const fpU=()=>FPU||(T3?(FPU=T3.TSL.uniform(1.6)):null);let FCU=null;const fpC=()=>FCU||(T3?(FCU=T3.TSL.uniform(0)):null);let FEU=null,FPE=null;const fpE=()=>{const e=G.envNode;if(!T3||!e)return null;if(!FEU)FEU=T3.TSL.uniform(1);if(!FPE||FPE.src!==e){FPE=e.mul(FEU);FPE.src=e;}return FPE;}; // G8: 1인칭 재질 전용 환경광 (하늘 PMREM × FEU) — 실내 environmentIntensity 12 % 를 되돌림: aoNode 는 금속 반사(specular occlusion, 1 에서 잘림)를 못 올려 총이 까맣게 보였음
  // G6: 1인칭 (팔 · 장갑 · 총) 간접광 배율 — 실내에서 환경광이 12 % 로 줄어도 같은 밝기 (aoNode × 이 값)
  const fpHands=()=>{ // sync 뒤: 1인칭 칸의 손목 뼈로 손 34 마디
   {const ei=G.scene&&G.scene.environmentIntensity!=null?G.scene.environmentIntensity:1,ind=cl((1-ei)/.88,0,1);const k=(1+.35*ind)/Math.max(.12,ei);G.fpK=G.envNode?1:k;if(FEU)FEU.value=k;if(FCU)FCU.value=(G.fpCamK??2.5)*ind*ind;/* G12: 바깥에서는 0 (주인: 너무 밝음) — 실내만 */if(FPU)FPU.value=1.6*G.fpK;} // G8: 하늘 환경이 있으면 보정은 envNode 가 (확산 + 반사 모두), 없으면 예전처럼 aoNode
-  const r=fpn>=0?RS[fpn]:null,on=!!(r&&r.vis&&FH.c3===fc&&!F.hide);if(!FH.m){if(!on||!T3||!rend)return;const g=new T3.CapsuleGeometry(1,1,4,10),mt=new T3.MeshStandardNodeMaterial({roughness:.62,metalness:0});mt.color.setRGB(.03,.03,.033,T3.LinearSRGBColorSpace||'srgb-linear');mt.vertexNode=fpN();mt.side=T3.DoubleSide;mt.aoNode=fpU();mt.envNode=fpE();mt.emissiveNode=T3.TSL.vec3(.03,.03,.033).mul(T3.TSL.dot(T3.TSL.normalView,T3.TSL.vec3(0,.35,.94)).mul(.5).add(.5)).mul(fpC());
-   FH.m=new T3.InstancedMesh(g,mt,FH.n);FH.m.name='people:fphands';FH.m.frustumCulled=false;FH.m.matrixAutoUpdate=false;FH.m.matrixWorldAutoUpdate=false;FH.m.castShadow=false;FH.m.receiveShadow=true;rend.group.add(FH.m);}
+  const r=fpn>=0?RS[fpn]:null,gl=FH.c3===fc,on=!!(r&&r.vis&&!F.hide&&(gl||r.mesh&&r.mesh.visible)); // E10: glb 팔 (장갑) 이든 로프트 팔 (종류마다 맨손 · 장갑 — 로프트 손 정점은 sync 에서 숨김 · 비트 32) 이든 손가락 손
+  if(!FH.m){if(!on||!T3||!rend)return;const g=new T3.CapsuleGeometry(1,1,4,10),mt=new T3.MeshStandardNodeMaterial({roughness:.62,metalness:0});mt.vertexNode=fpN();mt.side=T3.DoubleSide;mt.aoNode=fpU();mt.envNode=fpE();FH.u=T3.TSL.uniform(new T3.Color(.03,.03,.033));mt.emissiveNode=FH.u.mul(T3.TSL.dot(T3.TSL.normalView,T3.TSL.vec3(0,.35,.94)).mul(.5).add(.5)).mul(fpC());
+   FH.m=new T3.InstancedMesh(g,mt,FH.n);FH.m.instanceColor=new T3.InstancedBufferAttribute(new Float32Array(FH.n*3).fill(.03),3);FH.m.name='people:fphands';FH.m.frustumCulled=false;FH.m.matrixAutoUpdate=false;FH.m.matrixWorldAutoUpdate=false;FH.m.castShadow=false;FH.m.receiveShadow=true;rend.group.add(FH.m);}
   FH.m.visible=on;if(!on)return;const I=FH.m.instanceMatrix.array;let o=0;
+  { // E10 색: glb 장갑 · 로프트 rok/mask 장갑 = 검정 · 그 밖 = 맨손 (pmat3 피부: 피부색 X[0].z · 마을 사람은 그을림 · 손등은 더 붉고 어둡게) + 손톱
+   const x=(fpn*NB+18)*16,kd=Math.round(PAL[x]),t=cl(PAL[x+2],0,1),sk=!gl&&kd>1.5?1:0,v=kd===6;let cr=.03,cg=.03,cb=.033;
+   if(sk){cr=L(.5,.38,t)*.8*(v?.92:1);cg=L(.36,.25,t)*.74*(v?.82:1);cb=L(.28,.18,t)*.7*(v?.74:1);}
+   const key=sk?1+kd*8+t:gl?0:-2;if(key!==FH.key){FH.key=key;FH.sk=sk;const C=FH.m.instanceColor.array;for(let i=0;i<FH.n;i++){const nl=sk&&(i%23)>=18;C[i*3]=nl?cr*1.3+.05:cr;C[i*3+1]=nl?cg*1.3+.035:cg;C[i*3+2]=nl?cb*1.35+.035:cb;}FH.m.instanceColor.needsUpdate=true;if(gl)FH.u.value.setRGB(cr,cg,cb);else FH.u.value.setRGB(0,0,0);FH.m.material.roughness=sk?.5:.62;}
+  }
+  const sk=FH.sk;
   for(let h=0;h<2;h++){const b=h?10:7,s=h?-1:1,m=(fpn*NB+b)*16,wx=s*.172,wy=.87,P=h*NC,X=HSX;
    {const W=HW,th=-s*cl(X[P+8],-.6,.6),ro=cl(X[P+9],-.5,.5)*s;W.px=wx;W.py=wy-.004;W.fc=cos(th);W.fs=sin(th);W.rc=cos(ro);W.rs=sin(ro);} // 손목 굽힘 (+ 손바닥 쪽) · 돌림
-   hwp(m,wx,wy+.035,0,HQ6,0);hwp(m,wx,wy-.012,0,HQ6,3);hseg(I,o,HQ6[0],HQ6[1],HQ6[2],HQ6[3],HQ6[4],HQ6[5],.0215,.027);o+=16; // 손목 (장갑 목)
-   hslab(I,o,m,wx-s*.002,wy-.044,.002,s,.017,.088,.043);o+=16; // 손바닥
-   hwr(m,wx+s*.003,wy-.081,HZF[0]+.004,HQ6,0);hwr(m,wx+s*.003,wy-.081,HZF[3]-.002,HQ6,3);hseg(I,o,HQ6[0],HQ6[1],HQ6[2],HQ6[3],HQ6[4],HQ6[5],.0118,.0118);o+=16; // G11 손가락 뿌리 마디 줄 (장갑 손등 두께)
-   const hk=cl(X[P+6],-.2,1.2),spr=X[P+7];
-   for(let f=0;f<4;f++){const c=cl(X[P+f],-.12,1.12),zf=HZF[f],rf=HRF[f],sp=HSP[f]*(1-cl(c,0,1))*(1+1.4*spr);
+   if(FHW){hwp(m,wx,wy+.012,0,HQ6,0);FHW[h].value.set(HQ6[0],HQ6[1],HQ6[2]);} // 숨긴 로프트 손 정점이 모이는 곳 (손목 안)
+   hwp(m,wx,wy+.035,0,HQ6,0);hwp(m,wx,wy-.012,0,HQ6,3);hseg(I,o,HQ6[0],HQ6[1],HQ6[2],HQ6[3],HQ6[4],HQ6[5],sk?.0195:.0215,sk?.0245:.027);o+=16; // 손목 (장갑 목 · 맨손은 조금 가늘게)
+   hslab(I,o,m,wx-s*.002,wy-.044,.002,s,sk?.0155:.017,.088,sk?.041:.043);o+=16; // 손바닥
+   hwr(m,wx+s*.003,wy-.081,HZF[0]+.004,HQ6,0);hwr(m,wx+s*.003,wy-.081,HZF[3]-.002,HQ6,3);hseg(I,o,HQ6[0],HQ6[1],HQ6[2],HQ6[3],HQ6[4],HQ6[5],sk?.0106:.0118,sk?.0106:.0118);o+=16; // G11 손가락 뿌리 마디 줄 (장갑 손등 두께)
+   const hk=cl(X[P+6],-.2,1.2),spr=X[P+7],nb=o+15*16; // nb: 손톱 5 개 (이 손의 마지막 칸들 · 손마다 23 칸)
+   for(let f=0;f<4;f++){const c=cl(X[P+f],-.12,1.12),zf=HZF[f],rf=HRF[f]*(sk?.94:1),sp=HSP[f]*(1-cl(c,0,1))*(1+1.4*spr);
     let x=wx-s*.001,y=wy-.084,z=zf,th=0;
-    for(let j=0;j<3;j++){th+=HJA[j]*c*(1+HJK[j]*hk);const dx=-s*Math.sin(th),dy=-Math.cos(th)*Math.cos(sp),dz=Math.sin(sp)*Math.cos(th),x1=x+dx*HLF[f*3+j],y1=y+dy*HLF[f*3+j],z1=z+dz*HLF[f*3+j];hwr(m,x,y,z,HQ6,0);hwr(m,x1,y1,z1,HQ6,3);hseg(I,o,HQ6[0],HQ6[1],HQ6[2],HQ6[3],HQ6[4],HQ6[5],rf*(1-.08*j));o+=16;x=x1;y=y1;z=z1;}}
+    for(let j=0;j<3;j++){th+=HJA[j]*c*(1+HJK[j]*hk);const dx=-s*Math.sin(th),dy=-Math.cos(th)*Math.cos(sp),dz=Math.sin(sp)*Math.cos(th),l=HLF[f*3+j],x1=x+dx*l,y1=y+dy*l,z1=z+dz*l;hwr(m,x,y,z,HQ6,0);hwr(m,x1,y1,z1,HQ6,3);hseg(I,o,HQ6[0],HQ6[1],HQ6[2],HQ6[3],HQ6[4],HQ6[5],rf*(1-(sk?.05:.08)*j));o+=16;
+     if(j===2)hnail(I,nb+f*16,m,x,y,z,dx,dy,dz,s*Math.cos(th),-Math.sin(th)*Math.cos(sp),Math.sin(th)*Math.sin(sp),l,rf*.84,sk);x=x1;y=y1;z=z1;}}
    { // 엄지: 손바닥 엄지 쪽 아래에서 · 벌림 ta → 앞(+Z) 으로 · 굽힘 t → 손가락 쪽(−Z · 손바닥 쪽)
     const t=cl(X[P+4],-.1,1.1),ta=cl(X[P+5],-.1,1.1);let bx=-s*L(.62,.18,ta),by=-L(.58,.45,ta),bz=L(.42,.88,ta);let q=H(bx,by,bz);bx/=q;by/=q;bz/=q;
     let nx=-s*.45,ny=0,nz=-1;const dd=nx*bx+ny*by+nz*bz;nx-=dd*bx;ny-=dd*by;nz-=dd*bz;q=H(nx,ny,nz);nx/=q;ny/=q;nz/=q;
     let x=wx-s*.012,y=wy-.022,z=.026,th=0;
-    for(let j=0;j<3;j++){th+=HTA[j]*t;const cx=Math.cos(th),sx=Math.sin(th),x1=x+(bx*cx+nx*sx)*HLT[j],y1=y+(by*cx+ny*sx)*HLT[j],z1=z+(bz*cx+nz*sx)*HLT[j];hwr(m,x,y,z,HQ6,0);hwr(m,x1,y1,z1,HQ6,3);hseg(I,o,HQ6[0],HQ6[1],HQ6[2],HQ6[3],HQ6[4],HQ6[5],HRT[j]);o+=16;x=x1;y=y1;z=z1;}}
+    for(let j=0;j<3;j++){th+=HTA[j]*t;const cx=Math.cos(th),sx=Math.sin(th),ux=bx*cx+nx*sx,uy=by*cx+ny*sx,uz=bz*cx+nz*sx,x1=x+ux*HLT[j],y1=y+uy*HLT[j],z1=z+uz*HLT[j];hwr(m,x,y,z,HQ6,0);hwr(m,x1,y1,z1,HQ6,3);hseg(I,o,HQ6[0],HQ6[1],HQ6[2],HQ6[3],HQ6[4],HQ6[5],HRT[j]*(sk?.94:1));o+=16;
+     if(j===2)hnail(I,nb+64,m,x,y,z,ux,uy,uz,bx*sx-nx*cx,by*sx-ny*cx,bz*sx-nz*cx,HLT[j],HRT[j]*.84,sk);x=x1;y=y1;z=z1;}}
+   o+=5*16;
   }
   FH.m.instanceMatrix.needsUpdate=true;
  };
@@ -584,7 +609,7 @@
   const cy=PR.w>0&&PR.cyc>=0?PR.cyc:F.cyc||0;if(cy>0&&F.gun==='k14'){const w=sin(PI*ss(0,.9,cy));a[49]=w;S3(a,46,-.055,.06,.03);a[29]=.4*w;}else if(PR.w>0&&PR.T&&PR.T.RK&&PR.a4){const u=PR.u,w=ss(.58,.7,u)*(1-ss(.88,.97,u)),d=.11*ss(.74,.84,u)*(1-ss(.855,.875,u)),A=PR.a4;a[49]=w*PR.w;S3(a,46,A[15]-.035,A[16]+.01,A[17]-d);a[29]=.35*w;} // G12 AKM: 오른손이 오른쪽 장전 손잡이로 (기준점 4 · 바깥 4 cm) → 끝까지 당김 (.74–.84) → 놓음 // K14 노리쇠: 오른손이 손잡이로
   if(F.gun==='knife'){ // 단검: 오른손 낮게 앞으로 (날이 보이게) · kick = 찌르기 · throw = 머리 위로 던짐(0.5 에서 놓음)
    const th=F.throw||0,st=kk>0?sin(PI*(1-kk))**.7:0,k1=ss(0,.34,th),k2=ss(.34,.5,th),k3=ss(.5,.85,th),w=th>0?1-ss(.85,1,th):0;
-   let h=[.06+cos(bb*.5)*.005+.05*st+sw[0]*.05,.01+sin(bb)*.007+.04*st+sw[1]*.05,.36+.18*st],d=[.2-.1*st,.36-.22*st,1];
+   let h=[.06+cos(bb*.5)*.005+.05*st+sw[0]*.05,.035+sin(bb)*.007+.03*st+sw[1]*.05,.36+.18*st],d=[.2-.1*st,.36-.22*st,1];
    const K=[[-.07,.27,-.02],[.06,.12,.42],[.2,-.24,.3]],D=[[.05,.7,-.4],[.1,.05,1]];
    if(w>0){for(let i=0;i<3;i++){h[i]=L(h[i],L(L(L(h[i],K[0][i],k1),K[1][i],k2),K[2][i],k3),w);d[i]=L(d[i],L(D[0][i],D[1][i],k2),w*(1-k3));}
     a[6]=.1*w*k2;}
@@ -634,6 +659,7 @@
    if(k){ // 무기 뼈: 원점 = 오른 주먹, Z = 포즈가 정한 방향
     wax(a);const zx=B[280],zy=B[281],zz=B[282];
     S3(B,284,B[n+12]-B[n+4]*.075,B[n+13]-B[n+5]*.075,B[n+14]-B[n+6]*.075);if(a[49]>0)S3(B,284,ox,oy,oz);
+    if(P._W&&P.gun==='knife')for(let c=0;c<3;c++)B[284+c]+=B[n+c]*.02-B[n+4+c]*.015; // E10 1인칭 단검: 손잡이를 손가락 고리 가운데로 (손바닥 쪽 2 cm · 아래 1.5 cm — 보기만)
     if(pt&&pt.mz){const m=pt.mz;for(let c=0;c<3;c++)P._mz[c]=B[284+c]+B[272+c]*m[0]+B[276+c]*m[1]+B[280+c]*m[2];} // 총구 = pt.mz
     else{const q=pst?.16:P.gun==='knife'?.2:.6;S3(P._mz,0,B[284]+B[276]*.05+zx*q,B[285]+B[277]*.05+zy*q,B[286]+B[278]*.05+zz*q);}S3(P._mz,3,zx,zy,zz);
    }
@@ -716,7 +742,7 @@
   }
  };
 
- let lod=-1,n=0,rn=0,fpn=-1,gkey='',HD=0,rend=null,PNH=null,PNW=null,FPN=null,WSK=null,PM=null,fc=0;const MR=[],GS={},GX=[],RS=[],PG=[],WG=[],MC={},FB={},WM=new Map(),WF=[],MS=[],PV=[],FL=[],OWN=new Map(); // lod 만든 등급 (Q.level) · n 이번 프레임 칸 수 · fpn 1인칭 칸 · RS 칸 기록 (칸 번호 = PAL 칸) · PG 사람 묶음 6 (머리 LOD × 남/여) · WG 무기 묶음 (MR 번호) · MC 재질 · PM MC 를 채운 pmat3.make · fc sync 횟수 · MS 메시 묶음 (주인이 그려지는 동안 고정 → TRAA 이전 행렬이 같은 사람) · PV 칸별 PAL 0..17 행 보기 · FL 빈 MS 번호 · OWN 주인 → MS 번호 · WF 남는 예열 메시
+ let lod=-1,n=0,rn=0,fpn=-1,gkey='',HD=0,rend=null,PNH=null,PNW=null,FHW=null,FPN=null,WSK=null,PM=null,fc=0;const MR=[],GS={},GX=[],RS=[],PG=[],WG=[],MC={},FB={},WM=new Map(),WF=[],MS=[],PV=[],FL=[],OWN=new Map(); // lod 만든 등급 (Q.level) · n 이번 프레임 칸 수 · fpn 1인칭 칸 · RS 칸 기록 (칸 번호 = PAL 칸) · PG 사람 묶음 6 (머리 LOD × 남/여) · WG 무기 묶음 (MR 번호) · MC 재질 · PM MC 를 채운 pmat3.make · fc sync 횟수 · MS 메시 묶음 (주인이 그려지는 동안 고정 → TRAA 이전 행렬이 같은 사람) · PV 칸별 PAL 0..17 행 보기 · FL 빈 MS 번호 · OWN 주인 → MS 번호 · WF 남는 예열 메시
  for(let s=0;s<MAXP;s++)RS.push({P:null,slot:-1,kind:'',fp:0,lod:0,hl:0,fe:0,vis:false,d:0,wb:-1,ab:-1,ms:-1,c3:0,g3:0,mesh:null,gun:null,aux:null}); // wb 무기 묶음 · ab 1인칭 조준경 묶음 (−1 없음) · d 카메라 거리 · ms 주인의 메시 묶음 (−1 빈 칸: mesh · gun · aux = null)
  const wb=(g,det)=>{if(g==='knife')return 2;if(g==='radio')return 3;const k=gid(g);return k&&GI[k]!=null?GI[k]+(det?0:1):-1;}; // 무기 묶음 번호 (상세 / LOD) — 예전 pushG
  const sr=(s,P,k,fp,d,w,a)=>{const r=RS[s];r.P=P;r.slot=s;r.kind=k;r.fp=fp;r.d=d;r.wb=w;r.ab=a;r.hl=0;return r;};
@@ -773,7 +799,8 @@
   const mu=uniform(0).onObjectUpdate(({object})=>object.userData.mask),on=uniform(0).onObjectUpdate(({object})=>object.userData.only||0),pa=attribute('part','float').toUint(); // on = 'only' (P10c): 0 = 모두 · 아니면 그 비트 (1..32768) 가진 정점만 (glb 몸 위 로프트 장비)
   const hid=pa.bitAnd(uint(65535).sub(mu.toUint())).notEqual(uint(0)).or(on.greaterThan(.5).and(pa.bitAnd(on.toUint()).equal(uint(0))));
   const gu=uniform(new T3.Matrix4()).onObjectUpdate(({object})=>object.userData.gx),st=(a,b,x)=>{const t=clamp(x.sub(a).div(b-a),0,1);return t.mul(t).mul(t.mul(-2).add(3));};
-  PNH=Fn(()=>select(hid,vec3(0,0,0),positionLocal))();
+  FHW=[uniform(new T3.Vector3()),uniform(new T3.Vector3())]; // E10: 1인칭 로프트 손 (비트 32) 은 원점 대신 가까운 손목 (세계 = 스킨 뒤 좌표, fpHands 가 프레임마다) — 원점으로 모으면 소매 끝에서 긴 띠가 생김
+  PNH=Fn(()=>select(hid,select(pa.bitAnd(uint(32)).notEqual(uint(0)),select(positionLocal.distance(FHW[0]).lessThan(positionLocal.distance(FHW[1])),FHW[0],FHW[1]),vec3(0,0,0)),positionLocal))();
   PNW=Fn(B=>{const p=positionLocal,q=normalLocal,m=attribute('mid','float'),Y0=gu.element(0),Y1=gu.element(1),Y2=gu.element(2),r=p.toVar(),rn=q.toVar(); // rn = 법선도 같은 회전 (예전 gx(m, n, Y, 0): 축 이동 없이)
    If(m.equal(31),()=>{const c=cos(Y0.x),s=sin(Y0.x),qy=p.y.sub(.02);r.assign(vec3(c.mul(p.x).sub(s.mul(qy)),s.mul(p.x).add(c.mul(qy)).add(.02),p.z));rn.assign(vec3(c.mul(q.x).sub(s.mul(q.y)),s.mul(q.x).add(c.mul(q.y)),q.z));}) // M134 총열 회전
    .ElseIf(m.equal(35),()=>{const t=Y0.z.mul(1.45),c=cos(t),s=sin(t),qx=p.y.sub(.035),qy=p.z.sub(.38),y2=c.mul(qx).sub(s.mul(qy));r.assign(vec3(p.x.add(sign(p.x).mul(max(y2.negate(),0)).mul(.36).mul(Y0.z)),y2.add(.035),s.mul(qx).add(c.mul(qy)).add(.38)));rn.assign(vec3(q.x,c.mul(q.y).sub(s.mul(q.z)),s.mul(q.y).add(c.mul(q.z))));}) // K14 양각대
@@ -824,7 +851,7 @@
    r.vis=!!r.fp||sh||(pr?cull(F,PAL[o+284],PAL[o+285],PAL[o+286],1.2):cull(F,j[0],j[1],j[2],1.6));
    const fa=t4&&r.d>40,hl=fa?0:r.hl;r.hl=hl;r.fe=+(PAL[o+300]>.5);r.lod=+(!r.fp&&fa); // lod 1 = 먼 사람 (등급 ≤ 4 에서 40 m 밖: 머리 0 · 장비 없음) — 화면 크기로 고른 머리 LOD (hl) 와 따로
    r.c3=0;if(pr)m.visible=false;else{m.visible=r.vis;if(r.vis){const u=m.userData;m.geometry=PG[hl*2+r.fe];m.material=mat(r.kind,r.fp,r.lod);inf(m.morphTargetInfluences,s);
-    const k0=msk(s);let k=k0;if(rend.maskFn)k=rend.maskFn(r.P,r,k);u.mask=k;u.only=0;u.kd=PAL[o+288];u.X.fromArray(PAL,o+288);u.gx.fromArray(PAL,o+304);u.pal17.fromArray(PAL,o+272);u.head.fromArray(PAL,o+64);u.P=r.P;u.slot=s;m.castShadow=sh;
+    const k0=msk(s);let k=k0;if(rend.maskFn)k=rend.maskFn(r.P,r,k);if(r.fp&&!F.hide)k&=~32;u.mask=k;u.only=0;u.kd=PAL[o+288];u.X.fromArray(PAL,o+288);u.gx.fromArray(PAL,o+304);u.pal17.fromArray(PAL,o+272);u.head.fromArray(PAL,o+64);u.P=r.P;u.slot=s;m.castShadow=sh;
     if(c3on)r.c3=c3p(r,s,q,o,k0,k,sh,fa);}} // glb 사람 (등급 ≥ 3): 로프트 m 은 남은 부분만 (또는 숨김)
    if(!r.c3)c3h(q,0);
    const gw=r.wb>=0?WG[r.wb]:null;g.visible=r.vis&&!!gw&&!(rend.gunFn&&rend.gunFn(r.P,r));if(g.visible)wset(g,gw,r,o,sh);
