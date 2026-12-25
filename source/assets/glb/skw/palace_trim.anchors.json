@@ -1,0 +1,17 @@
+{
+ "note": "SKW story 3 palace corridors (mod_palace.js mkTrim, E8): fluted Ionic pilaster on the PLS batch (instead of the A4 pilaster), side double-door half leaf on the door_half batch (code leaf(.55, 2.7), hinge at the origin), gilt picture frames pic_v (1.0 x 1.3 canvas) / pic_h (1.7 x 1.15) on the pic batches, marble pedestal + porcelain vase on the plinth batch; geometry only, kinds + AO + convexity in COLOR_0",
+ "nodes": [
+  "palace_trim",
+  "pilaster",
+  "pilaster_mesh",
+  "door_half",
+  "door_half_mesh",
+  "pic_v",
+  "pic_v_mesh",
+  "pic_h",
+  "pic_h_mesh",
+  "plinth",
+  "plinth_mesh"
+ ],
+ "empties": {}
+}
