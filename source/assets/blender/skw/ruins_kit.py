@@ -16,8 +16,15 @@
 #   heap   rubble heap, unit size (r 1 at the foot, 1 high), the code scales it (trsS 2.6-3.6, .9-3, 2.4-3.4)
 #   chunk0 chunk1 chunk2   loose concrete lumps about the centre, extents ~ +-.6 x +-.4 x +-.5 (code pill [.6,.4,.5]); 2 has rebar
 #   sandbag sandbag2   filled hessian bag lying along X (code pill [.28,.078,.165]: .56 x .156 x .33, centre origin), tied end at -X
+#   E9 (facade variety, same bay frame; mod_ruins picks them per building / bay / floor by a fixed hash):
+#     bay_d  balcony: cantilever slab, parapet + steel railing (one stretch bent out), sliding door, laundry, AC unit, pot
+#     bay_e  lower-floor window: welded grille, left sash boarded with plywood, curtain blown out over the sill
+#     bay_f  shell hole through the spandrel + slab edge + floor, spall ring, rebar mesh bent in, slab piece hanging, panes shattered
+#     shop2  rolling shutter down (slats in the shader), blast bulge, corner peeled up      shop3  glazed shopfront, posters, fridges, A-frame
+#     skirt  debris spill along a facade base (wall face origin, +Z out ~1.8 m)              litter kerb litter patch ~3 x 1.4 m (centre origin)
 # One glTF material 'ruins_kit'; COLOR_0 (per corner) carries R = soot (0..1), G = surface kind / 15, B = per-piece random (.1-.9, 0 = big part):
 #   0 painted render · 1 raw / broken concrete · 2 interior plaster · 3 rebar · 4 aluminium frame · 5 glass · 6 trim paint · 7 dark · 8 bag · 9 twine
+#   E9: kind 6 with B > .15 = sub-kinds (SUBB): .2 plywood · .3 laundry · .4 curtain · .5 painted steel · .6 plastic panel · .7 shutter · .8 paper
 # (mod_ruins shades the kinds with the common concrete / plaster / rock / metal tileables, triplanar in world space).
 import os, sys, math, random
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'lib'))
@@ -28,13 +35,18 @@ from mathutils import Vector, Matrix, noise
 BW, SH, DEP, WT = 3.4, 2.9, 6.6, .24
 KIND = {'paint': 0, 'conc': 1, 'inner': 2, 'rebar': 3, 'alu': 4, 'glass': 5, 'trim': 6, 'dark': 7, 'bag': 8, 'rope': 9}
 KN = 15.0                                   # G = kind / KN
+SUBB = {'wood': .2, 'cloth': .3, 'curtain': .4, 'steel': .5, 'panel': .6, 'shut': .7, 'paper': .8}   # E9: sub-kinds on kind 6 (trim) via B
 SOOT = {}                                   # node -> soot amount on the interior kinds (R channel)
 L = lambda a, b, t: a + (b - a) * t
 
 
 # ──────────────────────────────────────────── primitives (engine frame) ────────────────────────────────────────────
-def box(g, x0, y0, z0, x1, y1, z1, mat, node, bevel=0.0):
-    return g.box('b', ((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), ((x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2), mat, node=node, bevel=bevel, segs=1)
+def box(g, x0, y0, z0, x1, y1, z1, mat, node, bevel=0.0, soft=False):
+    """soft (E9) = smooth-shaded, 8 shared corners instead of 24 (small bars / frames / boxes only)"""
+    ob = g.box('b', ((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), ((x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2), mat, node=node, bevel=bevel, segs=1)
+    if soft:
+        ob.data.polygons.foreach_set('use_smooth', [True] * len(ob.data.polygons)); ob.data.auto_smooth_angle = math.radians(120)
+    return ob
 
 
 def quad(g, P, mat, node, two=False):
@@ -47,8 +59,10 @@ def quad(g, P, mat, node, two=False):
     return ob
 
 
-def rod(g, pts, r, node, mat='rebar'):
-    return g.tube('r', pts, r, mat, node=node, res=4)
+def rod(g, pts, r, node, mat='rebar', soft=False):
+    ob = g.tube('r', pts, r, mat, node=node, res=4)
+    if soft: ob.data.auto_smooth_angle = math.radians(120)          # E9: 4-sided rod shaded round (shared vertices)
+    return ob
 
 
 def _h(p):
@@ -56,7 +70,7 @@ def _h(p):
     return x - math.floor(x)
 
 
-def lump(g, c, r, seed, node, mat='conc', sub=2, amp=.32, freq=1.7, cuts=0, rot=0.0, jag=0.0, jf=4.5):
+def lump(g, c, r, seed, node, mat='conc', sub=2, amp=.32, freq=1.7, cuts=0, rot=0.0, jag=0.0, jf=4.5, soft=False):
     """angular rock / broken concrete lump: noisy icosphere (+ jag: voronoi-cell steps = chunky fracture) + flat fracture planes;
     c centre, r = (rx, ry, rz)"""
     rng = random.Random(seed)
@@ -83,7 +97,7 @@ def lump(g, c, r, seed, node, mat='conc', sub=2, amp=.32, freq=1.7, cuts=0, rot=
         x, y, z = v.co.x * r[0], v.co.y * r[1], v.co.z * r[2]
         x, z = x * ca - z * sa, x * sa + z * ca
         v.co = K.g2b((c[0] + x, c[1] + y, c[2] + z))
-    return g._mk('l', bm, mat, node, 0.0, 1, smooth=False)
+    return g._mk('l', bm, mat, node, 0.0, 1, smooth=soft, angle=120 if soft else 30)
 
 
 def bite(g, target, c, r, seed, sub=3, amp=.3, freq=1.6):
@@ -221,13 +235,13 @@ def rebar_fan(g, node, x0, x1, y, z, n, dy, dz, seed, r=.007):
         rod(g, pts, r, node)
 
 
-def debris(g, node, area, n, seed, smin=.05, smax=.16, y=.16):
+def debris(g, node, area, n, seed, smin=.05, smax=.16, y=.16, soft=False):
     """loose broken lumps lying on a floor: area = (x0, x1, z0, z1)"""
     rng = random.Random(seed)
     for k in range(n):
         s = rng.uniform(smin, smax)
         x, z = rng.uniform(area[0], area[1]), rng.uniform(area[2], area[3])
-        lump(g, (x, y + s * .35, z), (s * rng.uniform(.9, 1.6), s * rng.uniform(.45, .75), s * rng.uniform(.8, 1.3)), seed * 31 + k, node, sub=1, amp=.2, cuts=2, rot=rng.uniform(0, 6))
+        lump(g, (x, y + s * .35, z), (s * rng.uniform(.9, 1.6), s * rng.uniform(.45, .75), s * rng.uniform(.8, 1.3)), seed * 31 + k, node, sub=1, amp=.2, cuts=2, rot=rng.uniform(0, 6), soft=soft)
 
 
 def ac_unit(g, node, x, y, seed=0):
@@ -463,6 +477,223 @@ def sandbag(g, node, var=0):
     box(g, .265, -.02, -.12, .275, .02, .12, 'bag', node)          # sewn seam lip
 
 
+
+# ──────────────────────────────────────────── E9: facade variety (balcony · grille/board/curtain · shell hole · shop variants · debris) ────────────────────────────────────────────
+def sheet(g, node, f, nu, nv, mat, two=True, smooth=True):
+    """grid surface f(u, v) -> engine point (u -> +x, v -> +y seen from the front); two = also the back side"""
+    V = [f(i / nu, j / nv) for j in range(nv + 1) for i in range(nu + 1)]
+    F = [(j * (nu + 1) + i, j * (nu + 1) + i + 1, (j + 1) * (nu + 1) + i + 1, (j + 1) * (nu + 1) + i) for j in range(nv) for i in range(nu)]
+    ob = g.mesh('s', V, F, mat, node=node, smooth=smooth)
+    if two: g.mesh('s', V, [tuple(reversed(q)) for q in F], mat, node=node, smooth=smooth)
+    return ob
+
+
+def bay_d(g, node='bay_d'):
+    """balcony bay: cantilever slab with a low parapet + steel railing, full-height sliding door, laundry, AC unit, pots; one railing
+    stretch bent out"""
+    pier(g, node); band(g, node); room(g, node, back_door=False); lintel(g, node)
+    frame(g, node, y0=.19, y1=2.3, panes=(1, 2), seed=91)
+    box(g, .52, .16, -.19, BW - .03, .2, -.05, 'alu', node, soft=True)              # door threshold
+    sl = box(g, -.02, -.12, .09, BW + .02, .13, 1.12, 'trim', node)       # balcony slab (band colour)
+    box(g, -.02, .13, 1.0, BW + .02, .55, 1.12, 'paint', node)            # parapet
+    box(g, -.04, .55, .98, BW + .04, .6, 1.14, 'trim', node)              # parapet coping
+    rng = random.Random(93)
+    rod(g, [(-.02, 1.05, 1.06), (1.9, 1.05, 1.06), (2.5, 1.0, 1.2), (BW + .02, .93, 1.32)], .018, node, mat='steel', soft=True)  # top rail (bent out at +x)
+    for k in range(14):
+        x = .12 + k * .24
+        if 9 <= k <= 10: continue                                         # two balusters torn off
+        lean = max(0.0, (x - 2.0)) * .16
+        rod(g, [(x, .6, 1.06), (x, 1.05 - (.05 if x > 2.4 else 0) * (x - 2.4) / 1.0, 1.06 + lean)], .009, node, mat='steel', soft=True)
+    for sx in (-.02, BW + .02):                                           # side posts + side rails
+        rod(g, [(sx, .13, .12), (sx, 2.25, .12)], .02, node, mat='steel', soft=True)
+    rod(g, [(-.02, 2.22, .12), (-.02, 2.22, 1.0)], .012, node, mat='steel', soft=True)
+    rod(g, [(.05, 2.08, .75), (BW - .05, 2.08, .75)], .01, node, mat='steel', soft=True)   # laundry line
+    for (x0, w, h, sw) in ((.35, .55, .62, .0), (1.05, .42, .78, .02), (1.62, .34, .95, -.03)):
+        sheet(g, node, lambda u, v, x0=x0, w=w, h=h, sw=sw: (x0 + w * u + sw * (1 - v), 2.08 - h * (1 - v) + .015 * math.sin(u * 5), .75 + .05 * math.sin(u * 3.1 + v * 2) * (1 - v)), 3, 2, 'cloth')
+    sheet(g, node, lambda u, v: (.25 + 1.4 * u, 1.06 - .5 * (1 - v) + .015 * math.sin(u * 9), 1.18 - .03 * (1 - v) + (.06 if v > .95 else 0)), 4, 2, 'cloth')  # blanket hung over the rail (outer half)
+    sheet(g, node, lambda u, v: (.25 + 1.4 * u, 1.06 - .45 * v, 1.0), 4, 1, 'cloth', two=False)
+    box(g, 2.55, .13, .25, 3.25, .68, .55, 'trim', node, bevel=.008)    # outdoor AC unit on the balcony floor
+    box(g, 2.62, .2, .55, 3.18, .62, .56, 'dark', node, soft=True)
+    for k in range(4): box(g, 2.62, .23 + k * .1, .56, 3.18, .245 + k * .1, .57, 'alu', node, soft=True)
+    for x in (.55,):
+        g.cyl('pot', (x, .13, .45), (x, .38, .45), .12, 'panel', segs=7, node=node, bevel=0, r1=.15)
+    debris(g, node, (1.9, 2.5, .3, .9), 2, 94, .04, .09, .13, soft=True)
+    SOOT[node] = .15
+
+
+def bay_e(g, node='bay_e'):
+    """lower-floor window: welded security grille, left sash boarded with plywood, right pane broken with the curtain blown out over
+    the sill"""
+    pier(g, node); spandrel(g, node); lintel(g, node); band(g, node); room(g, node, back_door=False); sill(g, node)
+    frame(g, node, panes=(0, 2), seed=95)
+    pw = box(g, .58, .97, -.1, 2.0, 2.25, -.082, 'wood', node)          # plywood (slightly askew), 2 battens
+    g.deform(pw, lambda p: (p[0] + (p[1] - 1.6) * .03, p[1], p[2]))
+    for y in (1.15, 2.05): box(g, .6, y, -.082, 1.98, y + .07, -.06, 'wood', node, soft=True)
+    # curtain: hangs inside from the head, out through the broken right sash, over the sill, down the spandrel
+    def cur(u, v):
+        x = L(2.05, 3.25, u) + .03 * math.sin(v * 4 + u * 2)
+        t = v * 2.45                                                      # path length along the drape (ends ~.2 above the band)
+        if t < 1.25: y, z = 2.25 - t, -.32 + .2 * t
+        elif t < 1.6: y, z = 1.0 - (t - 1.25) * .2, -.07 + (t - 1.25) * .5
+        else: y, z = .93 - (t - 1.6) * .9, .11 + (t - 1.6) * .03
+        return (x, y, z + .035 * math.sin(u * 19) * (1 - .5 * v))
+    sheet(g, node, lambda u, v: cur(u, 1 - v), 6, 6, 'curtain')
+    for x in (.56, 1.0, 1.45, 1.9, 2.35, 2.8, 3.3):                       # grille: square bars, 2 rails, frame
+        box(g, x - .012, .95, .02, x + .012, 2.28, .044, 'steel', node, soft=True)
+    for y in (.95, 1.62, 2.28):
+        box(g, .54, y - .015, .02, BW - .01, y + .015, .05, 'steel', node, soft=True)
+    debris(g, node, (.8, 3.0, -2.0, -.6), 3, 96, soft=True)
+    SOOT[node] = .25
+
+
+def bay_f(g, node='bay_f'):
+    """shell hole: ragged hole punched through the spandrel, the slab edge and the floor, spalled crater ring, rebar mesh bent
+    inwards across the hole, a broken floor slab piece hanging into the bay below, window blown out (top shards stay)"""
+    pier(g, node); room(g, node)
+    band(g, node)
+    sp = spandrel(g, node)
+    bite(g, sp, (1.75, .47, -.1), (.64, .41, .42), 132, sub=3, amp=.22)
+    bite(g, sp, (1.75, .5, .08), (1.0, .55, .12), 133, sub=1)            # shallow spall ring round the hole
+    lintel(g, node)
+    fl = box(g, .1, -.12, -1.55, BW - .1, .16, -WT - .03, 'inner', node)  # front strip of the floor slab (room() floor stays behind)
+    bite(g, fl, (1.75, .0, -.5), (.6, .4, .75), 135, sub=2)
+    hp = box(g, -.55, -.11, -.9, .55, .11, 0, 'conc', node)               # broken slab piece hanging down from the hole edge
+    R = Matrix.Rotation(1.05, 3, 'X') @ Matrix.Rotation(.15, 3, 'Y')
+    g.deform(hp, lambda p: tuple(Vector((1.75, .02, -1.15)) + R @ Vector(p)))
+    rng = random.Random(136)
+    for k, y in enumerate((.2, .4, .6, .8)):                          # horizontal bars across the hole, sagging inwards
+        if k == 2:
+            rod(g, [(1.05, y, -.12), (1.45, y - .04, -.22), (1.6, y - .12, -.35)], .006, node, soft=True)
+            rod(g, [(2.55, y, -.12), (2.15, y + .03, -.2), (2.0, y + .1, -.3)], .006, node, soft=True)
+            continue
+        rod(g, [(1.0, y, -.12), (1.4, y - .03, -.2 - .03 * k), (1.8, y - .06, -.28 - .04 * k), (2.25, y - .02, -.2), (2.6, y, -.12)], .006, node, soft=True)
+    for k, x in enumerate((1.25, 1.55, 1.85, 2.15, 2.4)):                 # verticals, some snapped and curled
+        if k % 2:
+            rod(g, [(x, -.05, -.12), (x + .02, .3, -.25), (x + .05, .5, -.42)], .006, node, soft=True)
+            rod(g, [(x, .92, -.12), (x - .03, .72, -.2), (x - .08, .6, -.36)], .006, node, soft=True)
+        else:
+            rod(g, [(x, -.05, -.12), (x + .03, .3, -.2), (x + .02, .6, -.28), (x, .92, -.12)], .006, node, soft=True)
+    sill(g, node, .52, 1.15); sill(g, node, 2.35, BW - .03)                 # sill broken above the hole
+    frame(g, node, panes=(2, 2), seed=137)                                # window survives, panes shattered (shards in the corners)
+    debris(g, node, (.6, 3.0, -2.6, -.6), 3, 139, .05, .17, soft=True)
+    debris(g, node, (1.3, 2.4, .02, .08), 3, 140, .04, .08, .17, soft=True)          # crumbs on the slab ledge under the hole
+    SOOT[node] = 1.0
+
+
+def shop_base(g, node, floor=True):
+    box(g, -.03, .12, -WT, .42, SH - .1, 0, 'paint', node, bevel=.01)
+    box(g, .4, 2.4, -WT, BW - .02, SH - .1, 0, 'paint', node)
+    box(g, .4, 2.3, -.24, BW - .02, 2.4, -.04, 'dark', node)
+    box(g, .4, 0, -.1, BW, .12, .05, 'conc', node)
+    if floor:
+        box(g, 0, -.12, -DEP, BW, .14, -.1, 'inner', node)
+        box(g, 0, .14, -DEP - .12, BW, SH - .12, -DEP, 'inner', node)
+        box(g, -.05, .14, -DEP, .05, SH - .12, -WT, 'inner', node)
+
+
+def shop2(g, node='shop2'):
+    """shop closed by its rolling shutter (slats are shader + bump): blast bulge, bottom corner peeled up, guide rails, lock tabs"""
+    shop_base(g, node, floor=False)
+    quad(g, [(.42, .12, -1.2), (BW - .03, .12, -1.2), (BW - .03, 2.3, -1.2), (.42, 2.3, -1.2)], 'dark', node)
+    x0, x1, y0, y1 = .45, BW - .06, .14, 2.3
+    def sh(u, v):
+        x, y = L(x0, x1, u), L(y0, y1, v)
+        b = .09 * math.exp(-((x - 1.4) ** 2 / .35 + (y - 1.25) ** 2 / .45))   # bulge in from a blast
+        c = max(0.0, (u - .72) / .28) * max(0.0, (.35 - v) / .35)           # bottom right corner peeled up and out
+        return (x - .05 * c, y + .12 * c * c, -.1 - b + .32 * c * c)
+    sheet(g, node, sh, 10, 9, 'shut', two=True)
+    box(g, x0 - .03, .12, -.14, x0, 2.3, -.06, 'steel', node, soft=True); box(g, x1, .12, -.14, x1 + .03, 2.3, -.06, 'steel', node, soft=True)
+    for x in (1.2, 2.4): box(g, x - .05, .15, -.095, x + .05, .22, -.075, 'steel', node, soft=True)
+    debris(g, node, (.6, 3.0, .1, .5), 3, 141, .04, .1, .0, soft=True)
+    SOOT[node] = .35
+
+
+def shop3(g, node='shop3'):
+    """glazed shopfront: kick panel, transom, door with push bar, one big pane intact (posters stuck on it), one gone, shards;
+    inside: drinks fridges on the back wall, shelf, counter; an A-frame sign knocked over on the pavement"""
+    shop_base(g, node)
+    z = -.2
+    box(g, .42, 2.15, z - .06, BW - .03, 2.22, z, 'alu', node, soft=True)
+    for x in (1.4, 2.3): box(g, x - .03, .12, z - .06, x + .03, 2.15, z, 'alu', node, soft=True)
+    box(g, .42, .12, z - .06, 1.37, .45, z, 'panel', node)                # kick panel
+    box(g, 2.33, .12, z - .06, BW - .03, .45, z, 'panel', node)
+    quad(g, [(.45, .45, z - .03), (1.37, .45, z - .03), (1.37, 2.15, z - .03), (.45, 2.15, z - .03)], 'glass', node, two=True)
+    for (a, b, c, e) in ((.55, 1.3, .9, 1.75), (.98, 1.5, 1.3, 1.95)):    # posters on the inside of the glass
+        quad(g, [(a, b, z - .036), (c, b, z - .036), (c, e, z - .036), (a, e, z - .036)], 'paper', node)
+    shard(g, node, 2.33, .45, BW - .03, 2.15, z - .03, 1, .4, 142)
+    shard(g, node, 2.33, .45, BW - .03, 2.15, z - .03, 3, .3, 143)
+    for x in (1.45, 2.25): box(g, x, .14, z - .05, x + .04, 2.1, z - .01, 'alu', node, soft=True)   # door stiles (leaf open, glass gone)
+    box(g, 1.45, 1.0, z - .05, 2.29, 1.05, z - .01, 'alu', node, soft=True)
+    for k in range(3):                                                    # drinks fridges
+        x = .3 + k * .75
+        box(g, x, .14, -DEP + .02, x + .7, 2.0, -DEP + .7, 'dark', node, soft=True)
+        quad(g, [(x + .03, .2, -DEP + .73), (x + .67, .2, -DEP + .73), (x + .67, 1.95, -DEP + .73), (x + .03, 1.95, -DEP + .73)], 'glass', node)
+        box(g, x, 1.85, -DEP + .72, x + .7, 2.0, -DEP + .76, 'panel', node, soft=True)
+    box(g, 2.5, .14, -4.0, 3.2, 1.2, -1.5, 'dark', node, soft=True)                  # shelf + boards
+    for y in (.5, .85): box(g, 2.48, y, -4.02, 3.22, y + .03, -1.48, 'alu', node, soft=True)
+    box(g, .4, .14, -2.8, 1.4, .95, -2.2, 'trim', node)                   # counter
+    for k, s in enumerate((1, -1)):                                       # A-frame sign on its side
+        ob = box(g, -.25, -.4, -.012, .25, .4, .012, 'panel', node)
+        g.deform(ob, lambda p, s=s: (1.9 + p[0] + s * .05, .014 + p[2] + (.026 if s > 0 else 0), .75 + p[1] * .97))
+    debris(g, node, (.6, 3.0, -2.0, -.4), 4, 144, .04, .12, .14, soft=True)
+    SOOT[node] = .4
+
+
+def skirt(g, node='skirt'):
+    """debris spill along a facade base: origin = wall face at the pavement, +X along 0..BW, +Z out into the street"""
+    NU, NV = 12, 6
+    off = Vector((3.3, 1.1, 8.2))
+    def h(x, z):
+        t = z / 1.8
+        return max(0.0, .6 * (1 - t) ** 1.6 * (.75 + .25 * math.sin(x * 2.1 + 1)) + .06 * noise.noise(Vector((x * 2.3, z * 2.3, 0)) + off))
+    V, F = [], []
+    for j in range(NV + 1):
+        for i in range(NU + 1):
+            x, z = L(-.1, BW + .1, i / NU), L(-.12, 1.8 + .25 * math.sin(i * 1.3), j / NV)
+            y = h(x, max(z, 0)) if 0 < j < NV else (h(x, 0) if j == 0 else -.03)
+            V.append((x, y, z))
+    for j in range(NV):
+        for i in range(NU):
+            a = j * (NU + 1) + i
+            F.append((a, a + NU + 1, a + NU + 2, a + 1))
+    g.mesh('mound', V, F, 'conc', node=node)
+    rng = random.Random(150)
+    for k in range(8):
+        x, z = rng.uniform(.1, BW - .1), rng.uniform(.1, 1.5)
+        s = rng.uniform(.07, .2)
+        lump(g, (x, h(x, z) + s * .1, z), (s * rng.uniform(1, 1.7), s * rng.uniform(.4, .7), s * rng.uniform(.8, 1.3)), 1500 + k, node, mat='paint' if k % 3 == 0 else 'conc', sub=1, amp=.2, cuts=2, rot=rng.uniform(0, 6), soft=k % 5 != 0)
+    for k in range(3):
+        x, z = rng.uniform(.3, BW - .3), rng.uniform(.2, 1.0)
+        ob = box(g, -.25, -.03, -.18, .25, .03, .18, 'paint' if k else 'conc', node)
+        R = Matrix.Rotation(rng.uniform(-.6, .6), 3, 'X') @ Matrix.Rotation(rng.uniform(0, 6), 3, 'Y')
+        g.deform(ob, lambda p, R=R, x=x, z=z: tuple(Vector((x, h(x, z) + .04, z)) + R @ Vector(p)))
+    for k in range(3):
+        x = rng.uniform(.3, BW - .3)
+        rod(g, [(x, h(x, .3) - .05, .3), (x + .1, h(x, .3) + .25, .45), (x + .25, h(x, .3) + .35, .7)], .006, node, soft=True)
+    SOOT[node] = .12
+
+
+def litter(g, node='litter'):
+    """kerb / pavement litter patch (~3 x 1.4 m, origin at the centre on the ground): glass crumbs, paper, plank, sign piece, pipe,
+    small lumps"""
+    rng = random.Random(160)
+    for k in range(18):                                                   # glass crumbs
+        x, z = rng.gauss(0, .7), rng.gauss(0, .35); s = rng.uniform(.03, .08); a = rng.uniform(0, 6)
+        P = [(x + s * math.cos(a + t), .006 + .004 * (t % 2), z + s * math.sin(a + t)) for t in (0, 2.2, 4.1)]
+        quad(g, list(reversed(P)), 'glass', node)
+    for k in range(4):                                                    # paper sheets
+        x, z, a = rng.uniform(-1.3, 1.3), rng.uniform(-.6, .6), rng.uniform(0, 6)
+        c, s = math.cos(a), math.sin(a)
+        sheet(g, node, lambda u, v, x=x, z=z, c=c, s=s: (x + (u - .5) * .21 * c - (v - .5) * .3 * s, .008 + .02 * u * v, z + (u - .5) * .21 * s + (v - .5) * .3 * c), 1, 1, 'paper', two=False)
+    for ob, (x, z, a) in ((box(g, -.6, -.01, -.06, .6, .01, .06, 'wood', node, soft=True), (-.4, .3, .5)), (box(g, -.4, -.012, -.25, .4, .012, .25, 'panel', node, soft=True), (.8, -.2, -.4))):
+        R = Matrix.Rotation(a, 3, 'Y') @ Matrix.Rotation(.08, 3, 'Z')
+        g.deform(ob, lambda p, R=R, x=x, z=z: tuple(Vector((x, .03, z)) + R @ Vector(p)))
+    rod(g, [(-1.2, .03, -.4), (-.6, .03, -.3), (-.3, .1, -.5)], .02, node, mat='steel', soft=True)
+    for k in range(5):
+        x, z, s = rng.uniform(-1.3, 1.3), rng.uniform(-.6, .6), rng.uniform(.05, .12)
+        lump(g, (x, s * .3, z), (s * 1.3, s * .6, s), 1600 + k, node, mat='paint' if k % 2 else 'conc', sub=1, amp=.2, cuts=2, rot=rng.uniform(0, 6), soft=True)
+    SOOT[node] = .2
+
 # ──────────────────────────────────────────── kinds -> COLOR_0, one material ────────────────────────────────────────────
 def encode(g):
     one = bpy.data.materials.new('ruins_kit'); one.use_nodes = True; one.use_backface_culling = True
@@ -478,6 +709,7 @@ def encode(g):
             k = KIND.get(nm, 1)
             s = sootn if k in (1, 2, 7) else sootn * .5
             pv = pid.data[p.index].value if pid else 0.0
+            if nm in SUBB: k, pv = 6, SUBB[nm]
             for li in p.loop_indices: ca.data[li].color = (s, k / KN, pv, 1.0)
         me.color_attributes.active_color = ca
         try: me.color_attributes.render_color_index = me.color_attributes.find('Col')
@@ -489,11 +721,14 @@ def encode(g):
 def build():
     g = K.Kit('ruins_kit')
     for nm, c in (('paint', (.7, .66, .58)), ('conc', (.5, .49, .46)), ('inner', (.4, .37, .33)), ('rebar', (.25, .12, .06)), ('alu', (.55, .56, .57)),
-                  ('glass', (.05, .06, .07)), ('trim', (.78, .76, .7)), ('dark', (.03, .03, .03)), ('bag', (.37, .35, .26)), ('rope', (.3, .27, .2))):
+                  ('glass', (.05, .06, .07)), ('trim', (.78, .76, .7)), ('dark', (.03, .03, .03)), ('bag', (.37, .35, .26)), ('rope', (.3, .27, .2)),
+                  ('wood', (.5, .4, .28)), ('cloth', (.6, .5, .5)), ('curtain', (.6, .55, .45)), ('steel', (.2, .25, .22)), ('panel', (.6, .2, .2)),
+                  ('shut', (.55, .56, .55)), ('paper', (.85, .84, .8))):
         m = g.mat(nm); m.diffuse_color = (*c, 1)
         bs = m.node_tree.nodes.get('Principled BSDF')
         if bs: bs.inputs['Base Color'].default_value = (*c, 1)
     bay_a(g); bay_a2(g); bay_b(g); bay_c(g); shop(g); top_ok(g); top_broken(g); hang(g); heap(g); chunks(g)
+    bay_d(g); bay_e(g); bay_f(g); shop2(g); shop3(g); skirt(g); litter(g)
     sandbag(g, 'sandbag', 0); sandbag(g, 'sandbag2', 1)
     rng = random.Random(7)
     for ob, *_ in g.objs:                                             # per-piece random (B channel, .1-.9): colour variation of loose lumps; 0 = big parts
