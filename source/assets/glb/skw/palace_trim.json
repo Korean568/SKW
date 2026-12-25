@@ -1,0 +1,47 @@
+{
+ "name": "skw/palace_trim",
+ "games": [
+  "skw"
+ ],
+ "sha256": "26c23d86f73e8ed5de392ffacbdea68ed5bb26fcbd13d833edd297da53c37da3",
+ "bytes": 50668,
+ "tris": 5788,
+ "zero_tris_dropped": 24,
+ "maps": 512,
+ "res": 512,
+ "budget": {
+  "tris": 8000,
+  "mb": 0.05
+ },
+ "empties": {},
+ "pivots": {
+  "door_half": [0, 0, 0],
+  "pic_h": [0, 0, 0],
+  "pic_v": [0, 0, 0],
+  "pilaster": [0, 0, 0],
+  "plinth": [0, 0, 0]
+ },
+ "nodes": [
+  "door_half",
+  "door_half_mesh",
+  "palace_trim",
+  "pic_h",
+  "pic_h_mesh",
+  "pic_v",
+  "pic_v_mesh",
+  "pilaster",
+  "pilaster_mesh",
+  "plinth",
+  "plinth_mesh"
+ ],
+ "bbox": {
+  "min": [-0.9968, -0.7968, -0.10787],
+  "max": [0.9968, 5.1, 0.56998]
+ },
+ "src": "source/assets/blender/skw/palace_trim.py",
+ "tools": {
+  "blender": "4.0.2",
+  "gltf-transform": "4.5.1",
+  "skw3": 1
+ }
+}
