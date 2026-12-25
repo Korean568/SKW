@@ -122,6 +122,7 @@
  const tube=(f,r,c,m,n=6,nv=5)=>surf(n,nv,(u,v)=>{ const t=V3.norm(V3.sub(f(v+.01),f(v-.01))),a=V3.norm(V3.cross(t,abs(t[1])>.9?[1,0,0]:[0,1,0])),b=V3.cross(t,a),k=u*2*PI,rr=r.call?r(v):r; return V3.add(f(v),V3.add(V3.mul(a,rr*cos(k)),V3.mul(b,rr*sin(k)))); },c,m);
  const quad=(o,ex,ey,c,m,nu=1,nv=1)=>surf(nu,nv,(u,v)=>[o[0]+ex[0]*u+ey[0]*v,o[1]+ex[1]*u+ey[1]*v,o[2]+ex[2]*u+ey[2]*v],c,m);
  const ins=(p,yaw=0,part=3,flag=0,w=0,s=1)=>[...M4.trs(p,yaw,0,0,s),part,rnd(),flag,w];
+ const insQ=(p,yaw=0,part=3,flag=0,w=0,s=1)=>[...M4.trs(p,yaw,0,0,s),part,.5,flag,w];// E8: 난수 안 쓰는 인스턴스 (rnd() 순서 그대로)
  const bat=(fn,I,fl=1)=>{ const i0=X.length; fn(); const b={ i0,n: X.length-i0,f: IN.length/20,c: I.length,fl }; for (const q of I) IN.push(...q); B.push(b); return b; };
  const ONE=[ins([0,0,0],0,1)];
  // 색
@@ -136,17 +137,87 @@
   let s=a0; const seg=(a,b)=>{ if (b-a<.05) return; ax==='x'?blk(a,b,y0,y1,c-d*(dir<0),c+d*(dir>0),col,m,10,12,6):blk(c-d*(dir<0),c+d*(dir>0),y0,y1,a,b,col,m,10,12,6); };
   for (const [a,b,t] of holes.slice().sort((p,r)=>p[0]-r[0])) { if (t>y0) { seg(s,a); s=b; } } seg(s,a1);
  };
- // 문틀 (방 쪽 면에 금테 + 대리석 몰딩). 지역좌표: 원점 = 문 아래 중앙, +Z = 방 쪽
- const frame=(w,h,col=MB,m=1,ped)=>{
-  blk(-w/2-.3,-w/2,0,h+.3,-.05,.14,col,m,10); blk(w/2,w/2+.3,0,h+.3,-.05,.14,col,m,10);
-  blk(-w/2-.42,w/2+.42,h+.3,h+.55,-.05,.2,col,m,10); blk(-w/2-.34,w/2+.34,h+.55,h+.62,-.05,.26,GD,4,10);
-  blk(-w/2-.05,-w/2+.02,0,h,-.05,.16,GD,4,8); blk(w/2-.02,w/2+.05,0,h,-.05,.16,GD,4,8);
-  if (ped) { // 박공 머리장식
-   blk(-w/2-.55,w/2+.55,h+.62,h+.72,-.05,.3,col,m,10);
-   surf(16,1,(u,v)=>[L(-w/2-.5,w/2+.5,u),L(h+.72,h+.72+(1-abs(u*2-1))*.5,v),.24],col,m);
-   for (const s of [-1,1]) tube(v=>[s*L(w/2+.6,0,v),h+.74+v*.55,.27],.06,GD,4,6,6);
+ /* E8 몰딩: 단면 압출 · 45° 맞춤 사각 고리 · 이빨 (정점을 V/X 에 바로 · 난수 없음). 면 T = { p(a,b,d) 월드 점, n(na,nb,nd) 법선 } — a 벽 따라 · b 위 · d 벽에서 방 쪽 */
+ const PLW=(ax,c,dir)=>ax==='x'?{ p: (a,b,d)=>[a,b,c+dir*d],n: (na,nb,nd)=>[na,nb,dir*nd] }:{ p: (a,b,d)=>[c+dir*d,b,a],n: (na,nb,nd)=>[dir*nd,nb,na] };
+ const PLC=h=>({ p: (a,b,d)=>[a,h-d,b],n: (na,nb,nd)=>[na,-nd,nb] });// 천장 (a = x · b = z · d = 아래로)
+ const PLR=(ox,oy,t,mx=1)=>{ const c=cos(t),s=sin(t); return { p: (a,b,d)=>[ox+mx*(c*a-s*b),oy+s*a+c*b,d],n: (na,nb,nd)=>[mx*(c*na-s*nb),s*na+c*nb,nd] }; };// 박공 빗변 (지역 면 · t 기울기 · mx −1 = 오른쪽 거울)
+ const vx=(p,n,c,m)=>{ V.push(p[0],p[1],p[2],n[0],n[1],n[2],c[0],c[1],c[2],m); return V.length/10-1; };
+ const qd=(T,p0,p1,p2,p3,n,c,m)=>{ const N=T.n(...n),q=vx(T.p(...p0),N,c,m); vx(T.p(...p1),N,c,m); vx(T.p(...p2),N,c,m); vx(T.p(...p3),N,c,m); X.push(q,q+2,q+1,q+1,q+2,q+3); };
+ const cbox=(T,a0,a1,b0,b1,d0,d1,c,m)=>{ // 뒷면 없는 상자 (벽에 붙음)
+  qd(T,[a0,b0,d1],[a1,b0,d1],[a0,b1,d1],[a1,b1,d1],[0,0,1],c,m); qd(T,[a0,b1,d0],[a1,b1,d0],[a0,b1,d1],[a1,b1,d1],[0,1,0],c,m); qd(T,[a0,b0,d0],[a1,b0,d0],[a0,b0,d1],[a1,b0,d1],[0,-1,0],c,m);
+  qd(T,[a0,b0,d0],[a0,b1,d0],[a0,b0,d1],[a0,b1,d1],[-1,0,0],c,m); qd(T,[a1,b0,d0],[a1,b1,d0],[a1,b0,d1],[a1,b1,d1],[1,0,0],c,m);
+ };
+ const arcP=(cd,cb,r,t0,t1,n)=>{ const o=[]; for (let i=0; i<=n; i++) { const t=L(t0,t1,i/n); o.push([cd+r*cos(t),cb+r*sin(t),i>0&&i<n?1:0]); } return o; };// 단면 호 (가운데 점은 둥글게)
+ const cyma=(d0,b0,d1,b1,n=6)=>{ const o=[]; for (let i=0; i<=n; i++) { const t=i/n; o.push([L(d0,d1,.5-.5*cos(t*PI)),L(b0,b1,t),i>0&&i<n?1:0]); } return o; };// S 곡선 (사이마)
+ const sN=(P,i)=>{ const dd=P[i+1][0]-P[i][0],db=P[i+1][1]-P[i][1],l=hypot(dd,db)||1; return [db/l,-dd/l]; };// 단면 선분 법선 (nd, nb)
+ const pN=(P,k,i)=>{ if (!(P[k][2]&1)) return sN(P,i); const a=sN(P,max(k-1,0)),b=sN(P,min(k,P.length-2)),x=a[0]+b[0],y=a[1]+b[1],l=hypot(x,y)||1; return [x/l,y/l]; };
+ const ext=(T,a0,a1,P,c,m,cap=1)=>{ // 단면 P [[d,b,f]] (f&1 둥근 점) 를 a0..a1 압출 · 양끝 마개 (벽까지)
+  if (a1-a0<.02) return;
+  for (let i=0; i<P.length-1; i++) { const A=P[i],B=P[i+1]; if (abs(A[0]-B[0])+abs(A[1]-B[1])<1e-5) continue; const na=pN(P,i,i),nb=pN(P,i+1,i);
+   const q=vx(T.p(a0,A[1],A[0]),T.n(0,na[1],na[0]),c,m); vx(T.p(a1,A[1],A[0]),T.n(0,na[1],na[0]),c,m); vx(T.p(a0,B[1],B[0]),T.n(0,nb[1],nb[0]),c,m); vx(T.p(a1,B[1],B[0]),T.n(0,nb[1],nb[0]),c,m); X.push(q,q+2,q+1,q+1,q+2,q+3); }
+  if (cap) for (const [a,s] of [[a0,-1],[a1,1]]) { const N=T.n(s,0,0),c0=vx(T.p(a,(P[0][1]+P[P.length-1][1])/2,0),N,c,m); for (const p of P) vx(T.p(a,p[1],p[0]),N,c,m); for (let k=0; k<P.length-1; k++) X.push(c0,c0+1+k,c0+2+k); }
+ };
+ const ring=(T,x0,x1,y0,y1,P,c,m,cap=0,open=0)=>{ // 사각 고리: 단면 P [[w,d,f]] (w 안쪽으로 · d 방 쪽) · 모서리 45° 맞춤 · cap = 안쪽 판 · open = 아랫변 없음 (문틀 · 세로변이 바닥까지)
+  const cr=w=>[[x0+w,open?y0:y0+w],[x1-w,open?y0:y0+w],[x1-w,y1-w],[x0+w,y1-w]],sd=[[0,1,0,1],[1,2,-1,0],[2,3,0,-1],[3,0,1,0]];
+  const nn=(i)=>{ const dw=P[i+1][0]-P[i][0],dd=P[i+1][1]-P[i][1],l=hypot(dw,dd)||1; return [-dd/l,dw/l]; },kn=(k,i)=>{ if (!(P[k][2]&1)) return nn(i); const a=nn(max(k-1,0)),b=nn(min(k,P.length-2)),x=a[0]+b[0],y=a[1]+b[1],l=hypot(x,y)||1; return [x/l,y/l]; };
+  for (let i=0; i<P.length-1; i++) { const A=cr(P[i][0]),Bq=cr(P[i+1][0]),na=kn(i,i),nb=kn(i+1,i);
+   for (const [s,e,ia,ib] of sd) { if (open&&s===0) continue; const Na=T.n(ia*na[0],ib*na[0],na[1]),Nb=T.n(ia*nb[0],ib*nb[0],nb[1]);
+    const q=vx(T.p(A[s][0],A[s][1],P[i][1]),Na,c,m); vx(T.p(A[e][0],A[e][1],P[i][1]),Na,c,m); vx(T.p(Bq[s][0],Bq[s][1],P[i+1][1]),Nb,c,m); vx(T.p(Bq[e][0],Bq[e][1],P[i+1][1]),Nb,c,m); X.push(q,q+2,q+1,q+1,q+2,q+3); } }
+  if (cap) { const k=P[P.length-1],Q=cr(k[0]); qd(T,[Q[0][0],Q[0][1],k[1]],[Q[1][0],Q[1][1],k[1]],[Q[3][0],Q[3][1],k[1]],[Q[2][0],Q[2][1],k[1]],[0,0,1],c,m); }
+ };
+ const dent=(T,a0,a1,b0,b1,d0,d1,w,pt,c,m)=>{ const n=floor((a1-a0)/pt); if (n<1) return; const o=a0+(a1-a0-n*pt)/2+(pt-w)/2;// 이빨 줄 (코니스)
+  for (let k=0; k<n; k++) { const s=o+k*pt,e=s+w; qd(T,[s,b0,d1],[e,b0,d1],[s,b1,d1],[e,b1,d1],[0,0,1],c,m); qd(T,[s,b0,d0],[e,b0,d0],[s,b0,d1],[e,b0,d1],[0,-1,0],c,m); qd(T,[s,b0,d0],[s,b1,d0],[s,b0,d1],[s,b1,d1],[-1,0,0],c,m); qd(T,[e,b0,d0],[e,b1,d0],[e,b0,d1],[e,b1,d1],[1,0,0],c,m); }
+ };
+ const spans=(a0,a1,holes,ya,yb,mg)=>{ // 구멍 (문 · 창 · 벽기둥 [a,b,윗변,아랫변,여유]) 을 뺀 구간
+  const H=holes.filter(h=>ya<h[2]&&yb>(h[3]||0)).map(h=>[h[0]-(h[4]??mg),h[1]+(h[4]??mg)]).sort((p,q)=>p[0]-q[0]),o=[]; let s=a0;
+  for (const [a,b] of H) { if (a>s) o.push([s,a]); s=max(s,b); } if (a1>s) o.push([s,a1]); return o.filter(r=>r[1]-r[0]>.04);
+ };
+ const PLA=[.7,.64,.53],BRC=[.36,.16,.1],GDA=[.62,.44,.2];// 회반죽 벽 (따뜻한 미색) · 붉은 각력 대리석 (판벽 판) · 낡은 금박
+ // 단면 (d, b): 걸레받이 · 의자 높이 띠 · 판 테두리 (w, d) · 판 안 · 윗벽 액자 몰딩 · 코니스 (d, 천장에서 아래로 b)
+ const SKP=[[0,0],[.036,0],[.036,.15],[.034,.16,1],...cyma(.034,.165,.014,.215,5).slice(1),[.014,.226],[.006,.232],[.006,.25],[0,.25]];
+ const CRP=[[0,.965],[.018,.965],[.018,.985],...arcP(.02,1.012,.027,-PI/2,PI/2,7).slice(1),[.022,1.044],[.03,1.05],[.03,1.066],...cyma(.03,1.066,.008,1.1,4).slice(1),[0,1.1]];
+ const PFR=[[0,0],[0,.006],...arcP(.016,.012,.012,PI,PI*.35,4),[.034,.012],[.038,.004],[.052,.004]];
+ const PFI=[[.052,.004],[.078,.004],[.118,.017],[.12,.017]];
+ const UPF=[[0,0],[0,.006],...arcP(.012,.01,.01,PI,PI*.4,4),[.026,.014],[.032,.006],[.04,.004],[.042,0]];
+ const COR=[[0,.62],[.016,.62],[.016,.47],...arcP(.016,.45,.02,-PI/2,PI/2,5).slice(1),[.03,.43],[.03,.33],[.096,.33],...arcP(.096,.275,.055,-PI/2,0,5).slice(1),[.15,.27],[.33,.27],[.33,.26],[.336,.26],[.336,.17],[.346,.17],[.346,.15],...cyma(.346,.15,.40,.04,6).slice(1),[.40,.02],[.40,0]];
+ const trim=(ax,c,a0,a1,dir,holes,h,o={})=>{ // 복도 벽 한 면: 걸레받이 · 판벽 (테두리 + 각력 판) · 의자 높이 띠 · 윗벽 액자 몰딩 · 깊은 코니스 + 이빨 + 금 구슬
+  const T=PLW(ax,c,dir),k=o.k||1,PI_=(o.pil||[]).map(a=>[a-.47,a+.47,99,0,0]);
+  if (o.sk!==0) for (const [s,e] of spans(a0,a1,holes,0,.25,.3)) ext(T,s,e,SKP,MD,1);
+  for (const [s,e] of spans(a0,a1,holes,.96,1.1,.3)) ext(T,s,e,CRP,MB,1);
+  for (const [s,e] of spans(a0,a1,[...holes,...PI_],.3,.9,.36)) { const Ls=e-s,n=max(1,Math.round(Ls/1.3)),g=.11,pw=(Ls-(n+1)*g)/n; if (pw<.28) continue;
+   for (let j=0; j<n; j++) { const x0=s+g+j*(pw+g); ring(T,x0,x0+pw,.33,.88,PFR,MB,1); ring(T,x0,x0+pw,.33,.88,PFI,BRC,26,1); } }
+  if (o.up!==0) { const yt=h-.62*k-.34; for (const [s,e] of spans(a0,a1,[...holes.map(q=>[q[0],q[1],99,0,q[4]??.46]),...PI_],1.3,yt,.46)) { const Ls=e-s; if (Ls<.7) continue; const n=max(1,Math.round(Ls/2.6)),g=.2,pw=(Ls-(n+1)*g)/n;
+   for (let j=0; j<n; j++) { const x0=s+g+j*(pw+g); ring(T,x0,x0+pw,1.36,yt,UPF,PLA,23); } } }
+  if (o.co!==0) for (const [s,e] of spans(a0,a1,o.coh||[],h-.62*k,h,0)) {
+   const P=COR.map(([d,b,f])=>[d*k,h-b*k,f]); ext(T,s,e,P.slice(0,4),CRM,5,0); ext(T,s,e,P.slice(3,10),GDA,4,0); ext(T,s,e,P.slice(9),CRM,5,0);
+   dent(T,s,e,h-.33*k,h-.2*k,.03*k,.085*k,.048*k,.1*k,CRM,5);
   }
  };
+ const wall2=(ax,c,a0,a1,h,holes,ys=1.05)=>{ // 복도 벽: 아래 (판벽 바탕) 대리석 · 위 회반죽 (E8)
+  const q=(a,b,y0,y1)=>{ if (b-a<.01||y1-y0<.01) return; const f=(u0,u1,col,m)=>{ if (u1-u0<.01) return; surf(1,1,(u,v)=>ax==='x'?[L(a,b,u),L(u0,u1,v),c]:[c,L(u0,u1,v),L(a,b,u)],col,m); }; f(y0,min(y1,ys),MB,1); f(max(y0,ys),y1,PLA,23); };
+  let s=a0; for (const [a,b,t,y0=0] of holes.slice().sort((p,r)=>p[0]-r[0])) { q(s,a,0,h); q(a,b,t,h); q(a,b,0,y0); s=b; } q(s,a1,0,h);
+ };
+ // 문틀 (E8): 판 (문 두께 안쪽) · 3단 띠 문틀 (45° 맞춤) · 받침 · 위 띠 + 코니스 (+ 박공). 지역좌표: 원점 = 문 아래 중앙, +Z = 방 쪽
+ const frame=(w,h,col=MB,m=1,ped)=>{
+  const T=PLW('x',0,1),W2=w/2,aw=min(.32,.19+w*.04),fl=m===2?WD:col;
+  for (const s of [-1,1]) qd(T,[s*W2,0,-.16],[s*W2,0,.02],[s*W2,h,-.16],[s*W2,h,.02],[-s,0,0],fl,m);
+  qd(T,[-W2,h,-.16],[W2,h,-.16],[-W2,h,.02],[W2,h,.02],[0,-1,0],fl,m);
+  const AR=[[0,0],[0,.042],...arcP(.012,.044,.012,PI,PI*.45,4).slice(1),[.03,.05],[.034,.044],[aw*.42,.04],[aw*.42+.006,.032],[aw*.7,.029],[aw*.7+.006,.021],[aw-.022,.018],...arcP(aw-.011,.012,.009,PI*.6,0,3).slice(1),[aw,0]];
+  ring(T,-W2-aw,W2+aw,0,h+aw,AR,col,m,0,1);
+  for (const s of [-1,1]) cbox(T,s>0?W2-.01:-W2-aw-.02,s>0?W2+aw+.02:-W2+.01,0,.32,0,.056,col,m);
+  const y0=h+aw,fw=W2+aw+.05,fh=min(.36,.2+w*.06);
+  ext(T,-fw,fw,[[0,y0],[.034,y0],[.034,y0+fh],[0,y0+fh]],col,m);
+  ring(PLW('x',0,1),-fw+.12,fw-.12,y0+.06,y0+fh-.06,[[0,.034],[.01,.044,1],[.02,.04],[.026,.034]],GD,4);
+  const CN=[[0,y0+fh],[.05,y0+fh],[.05,y0+fh+.03],...arcP(.05,y0+fh+.08,.05,-PI/2,0,4).slice(1),[.1,y0+fh+.085],[.2,y0+fh+.085],[.2,y0+fh+.15],[.21,y0+fh+.15],...cyma(.21,y0+fh+.16,.24,y0+fh+.23,4),[.24,y0+fh+.24],[0,y0+fh+.24]];
+  ext(T,-fw-.1,fw+.1,CN,col,m);
+  if (ped) { const yb=y0+fh+.24,hw=fw+.1,t=Math.atan2(min(.42,hw*.28),hw),Lr=hypot(hw,hw*Math.tan(t))+.02;// 박공: 빗변 코니스 둘 + 박공벽 + 금 장식
+   const RP=[[0,0],[.06,0],[.06,.04],...arcP(.06,.085,.045,-PI/2,0,4).slice(1),[.105,.09],[.13,.09],[.13,.13],...cyma(.13,.13,.16,.19,4).slice(1),[.16,.2],[0,.2]];
+   ext(PLR(-hw,yb,t),0,Lr,RP,col,m); ext(PLR(hw,yb,t,-1),0,Lr,RP,col,m);
+   const ty=hw*Math.tan(t); qd(T,[-hw,yb,.02],[hw,yb,.02],[0,yb+ty,.02],[0,yb+ty,.02],[0,0,1],col,m);
+   const yc=yb+ty*.4; lathe([0,0,0],v=>[.1*sin(v*PI*.5)+.025*sin(v*PI*5)**2*(v<.8),.05*sin(v*PI)+.005],GD,4,16,6,q=>[q[0],yc+q[2],.02+q[1]]);
+  }
+ };
+ const SCW=[[-4,15.75,PI],[4,11.65,0],[12,15.75,PI],[-11,11.65,0],[21,11.65,0],[17.5,18.2,-PI/2],[4,34,PI/2],[17,51.5,PI/2],[21,50,-PI/2],[12,67.6,PI/2],[-6.36,-6.1,PI/2],[6.36,-6.1,-PI/2],[-6.36,6.1,PI/2],[6.36,6.1,-PI/2]];// 벽등 [x,z,yaw] (build 의 SC)
  const build=()=>{
   /* ── 방 껍데기: 바닥 · 천장 · 벽 ── */
   bat(()=>{
@@ -165,28 +236,42 @@
    for (const x of [-1.3,1.3]) quad([x,0,11],[0,0,.4],[0,4.2,0],MB,1); quad([-1.3,4.2,11],[2.6,0,0],[0,0,.4],MB,1);
    for (const x of [18,20]) quad([x,0,60],[0,0,.4],[0,3.4,0],MB,1); quad([18,3.4,60],[2,0,0],[0,0,.4],MB,1);
    // 복도 1
-   wall('x',C[2],C[0],C[1],C[4],[[-9.55,-8.45,2.7],[-1.3,1.3,4.2],[8.45,9.55,2.7],[17.45,18.55,2.7]],MB,1);
-   wall('x',C[3],C[0],C[1],C[4],[[14,17.5,4.6]],MB,1);
-   wall('z',C[0],C[2],C[3],C[4],[[13.15,14.25,2.7]],MB,1); wall('z',C[1],C[2],C[3],C[4],[[13.15,14.25,2.7]],MB,1);
+   wall2('x',C[2],C[0],C[1],C[4],[[-9.55,-8.45,2.7],[-1.3,1.3,4.2],[8.45,9.55,2.7],[17.45,18.55,2.7]]);
+   wall2('x',C[3],C[0],C[1],C[4],[[14,17.5,4.6]]);
+   wall2('z',C[0],C[2],C[3],C[4],[[13.15,14.25,2.7]]); wall2('z',C[1],C[2],C[3],C[4],[[13.15,14.25,2.7]]);
    // 옆 통로
-   wall('z',P[0],P[2],P[3],P[4],[],MB,1); wall('z',P[1],P[2],P[3],P[4],[[20.45,21.55,2.7]],MB,1);
+   wall2('z',P[0],P[2],P[3],P[4],[]); wall2('z',P[1],P[2],P[3],P[4],[[20.45,21.55,2.7]]);
    // 홀
    wall('x',H[2],H[0],H[1],H[4],[[14,17.5,4.6]],MB,1); wall('x',H[3],H[0],H[1],H[4],[[17,21,5]],MB,1);
    wall('z',H[0],H[2],H[3],H[4],[[29.45,30.55,2.7],[37.45,38.55,2.7]],MB,1); wall('z',H[1],H[2],H[3],H[4],[[33.45,34.55,6.9,ST.h]],MB,1);
    // 복도 2
-   wall('z',D[0],D[2],D[3],D[4],[[48.45,49.55,2.7]],MB,1); wall('z',D[1],D[2],D[3],D[4],[[54.45,55.55,2.7]],MB,1);
-   wall('x',D[3],D[0],D[1],D[4],[[18,20,3.4]],MB,1);
+   wall2('z',D[0],D[2],D[3],D[4],[[48.45,49.55,2.7]]); wall2('z',D[1],D[2],D[3],D[4],[[54.45,55.55,2.7]]);
+   wall2('x',D[3],D[0],D[1],D[4],[[18,20,3.4]]);
    // 집무실 (판벽)
    wall('x',O[2],O[0],O[1],O[4],[[18,20,3.4]],SILK,18); wall('x',O[3],O[0],O[1],O[4],[],SILK,18);
    wall('z',O[0],O[2],O[3],O[4],[],SILK,18); wall('z',O[1],O[2],O[3],O[4],[],SILK,18);
    // 걸레받이 (어두운 대리석) · 코니스
-   const sk=(ax,c,a0,a1,dir,holes,h,col=MD)=>{ band(ax,c,a0,a1,0,.18,.035,dir,col,1,holes); band(ax,c,a0,a1,h-.28,h,.12,dir,CRM,5,[]); band(ax,c,a0,a1,h-.36,h-.3,.05,dir,GD,4,[]); };
-   sk('x',C[2],C[0],C[1],1,[[-9.55,-8.45,2.7],[-1.3,1.3,4.2],[8.45,9.55,2.7],[17.45,18.55,2.7]],C[4]); sk('x',C[3],C[0],C[1],-1,[[14,17.5,4.6]],C[4]);
-   sk('z',C[0],C[2],C[3],1,[[13.15,14.25,2.7]],C[4]); sk('z',C[1],C[2],C[3],-1,[[13.15,14.25,2.7]],C[4]);
-   sk('z',P[0],P[2],P[3],1,[],P[4]); sk('z',P[1],P[2],P[3],-1,[[20.45,21.55,2.7]],P[4]);
-   sk('x',H[2],H[0],H[1],1,[[14,17.5,4.6]],H[4]); sk('x',H[3],H[0],H[1],-1,[[17,21,5]],H[4]);
-   sk('z',H[0],H[2],H[3],1,[[29.45,30.55,2.7],[37.45,38.55,2.7]],H[4]); sk('z',H[1],H[2],H[3],-1,[[ST.z0,ST.z1,9]],H[4]);
-   sk('z',D[0],D[2],D[3],1,[[48.45,49.55,2.7]],D[4]); sk('z',D[1],D[2],D[3],-1,[[54.45,55.55,2.7]],D[4]); sk('x',D[3],D[0],D[1],-1,[[18,20,3.4]],D[4]);
+   // E8: 복도 (c1 · 옆 통로 · c2) 벽 장식 = trim() · 홀은 옛 코니스 그대로 + 걸레받이 · 판벽 · 의자 높이 띠
+   const cw=x=>[x-.85,x+.85,4.2,.68,.36],PX=()=>[-11,-4,4,12,21];
+   trim('x',C[2],C[0],C[1],1,[[-9.55,-8.45,2.7],[-1.3,1.3,4.2],[8.45,9.55,2.7],[17.45,18.55,2.7]],C[4],{ pil: PX(0),coh: [[-1.9,1.9,99]] });
+   trim('x',C[3],C[0],C[1],-1,[[14,17.5,4.6],...[-7.5,0,8,23.5].map(cw)],C[4],{ pil: PX(0) });
+   trim('z',C[0],C[2],C[3],1,[[13.15,14.25,2.7]],C[4]); trim('z',C[1],C[2],C[3],-1,[[13.15,14.25,2.7]],C[4]);
+   trim('z',P[0],P[2],P[3],1,[],P[4],{ k: .8 }); trim('z',P[1],P[2],P[3],-1,[[20.45,21.55,2.7]],P[4],{ k: .8 });
+   trim('z',D[0],D[2],D[3],1,[[48.45,49.55,2.7]],D[4],{ k: .85,pil: [47,52.5,57] }); trim('z',D[1],D[2],D[3],-1,[[54.45,55.55,2.7]],D[4],{ k: .85,pil: [47,52.5,57] }); trim('x',D[3],D[0],D[1],-1,[[18,20,3.4]],D[4],{ k: .85,coh: [[17.6,20.4,99]] });
+   const HO={ up: 0,co: 0 };
+   trim('x',H[2],H[0],H[1],1,[[14,17.5,4.6]],H[4],HO); trim('x',H[3],H[0],H[1],-1,[[17,21,5]],H[4],HO);
+   trim('z',H[0],H[2],H[3],1,[[29.45,30.55,2.7],[37.45,38.55,2.7]],H[4],HO); trim('z',H[1],H[2],H[3],-1,[[ST.z0,ST.z1,9]],H[4],HO);
+   const skc=(ax,c,a0,a1,dir,h)=>{ band(ax,c,a0,a1,h-.28,h,.12,dir,CRM,5,[]); band(ax,c,a0,a1,h-.36,h-.3,.05,dir,GD,4,[]); };
+   skc('x',H[2],H[0],H[1],1,H[4]); skc('x',H[3],H[0],H[1],-1,H[4]); skc('z',H[0],H[2],H[3],1,H[4]); skc('z',H[1],H[2],H[3],-1,H[4]);
+   // 복도 천장: 벽기둥 위 들보 + 칸마다 회반죽 액자 몰딩 + 가운데 장미 장식 (E8)
+   const CRF=[[0,0],[0,.03],...arcP(.016,.032,.016,PI,PI*.4,4).slice(1),[.034,.04],[.042,.026],[.05,.026],[.058,.012],[.07,.004],[.072,0]];
+   const ceil=(h,ax,lo,hi,cuts,e0,e1,k)=>{ const T=PLC(h),bw=.26*k;// ax 'x': 칸이 x 로 이어짐 (가로 lo..hi = z)
+    for (const x of cuts.slice(1,-1)) ax==='x'?cbox(T,x-bw,x+bw,lo,hi,0,.16*k,CRM,5):cbox({ p: (a,b,d)=>T.p(b,a,d),n: (na,nb,nd)=>T.n(nb,na,nd) },x-bw,x+bw,lo,hi,0,.16*k,CRM,5);
+    for (let i=0; i<cuts.length-1; i++) { const a0=cuts[i]+(i?bw:0)+.34*k,a1=cuts[i+1]-(i<cuts.length-2?bw:0)-.34*k,b0=lo+.62*k,b1=hi-.62*k; if (a1-a0<.6||b1-b0<.5) continue;
+     const TT=ax==='x'?T:{ p: (a,b,d)=>T.p(b,a,d),n: (na,nb,nd)=>T.n(nb,na,nd) }; ring(TT,a0,a1,b0,b1,CRF,CRM,5); ring(TT,a0+.16,a1-.16,b0+.16,b1-.16,CRF.map(([w,d,f])=>[w*.6,d*.6,f]),GDA,4);
+     const cx=(a0+a1)/2,cz=(b0+b1)/2,R=min(.32,(b1-b0)*.22); lathe(ax==='x'?[cx,h,cz]:[cz,h,cx],v=>[R*(1-v*v)*(1+.12*sin(v*PI*6)**2),-(.025+.07*sin(v*PI*.5))],CRM,5,18,6); }
+   };
+   ceil(C[4],'x',C[2],C[3],[C[0],-11,-4,4,12,21,C[1]],0,0,1); ceil(P[4],'z',P[0],P[1],[P[2],20,P[3]],0,0,.8); ceil(D[4],'z',D[0],D[1],[D[2],47,52.5,57,D[3]],0,0,.85);
    for (const [ax,c,a0,a1,dir,ho] of [['x',M[2],M[0],M[1],1,[]],['x',M[3],M[0],M[1],-1,[[-1.3,1.3,4.2]]],['z',-6.5,M[2],M[3],1,[]],['z',6.5,M[2],M[3],-1,[]]]) { band(ax,c,a0,a1,M[4]-.45,M[4],.2,dir,CRM,5); band(ax,c,a0,a1,M[4]-.55,M[4]-.45,.08,dir,GD,4); }
    for (const [ax,c,a0,a1,dir,ho] of [['x',O[2],O[0],O[1],1,[[18,20,3.4]]],['x',O[3],O[0],O[1],-1,[]],['z',O[0],O[2],O[3],1,[]],['z',O[1],O[2],O[3],-1,[]]]) { band(ax,c,a0,a1,O[4]-.3,O[4],.14,dir,CRM,5); band(ax,c,a0,a1,0,.16,.03,dir,WD,2,ho); }
    // 회의실 판벽 (호두나무, 1.1 m) + 걸레받이
@@ -279,7 +364,7 @@
    lathe([0,-2.25,0],v=>[.09*sin(v*PI),-v*.35],[.9,.92,1],8,10,6);
   },[ins([0,7.2,-4.6],0,3),ins([0,7.2,4.6],.3,3),ins([17,10,34],0,3,0,0,1.45),ins([19,5.2,65],0,3,0,0,.72)],0).k='chandelier';
   /* ── 벽등 (지역: 벽면 = z0, +Z 방 쪽) ── */
-  const SC=[[-4,15.75,PI],[4,11.65,0],[12,15.75,PI],[-11,11.65,0],[21,11.65,0],[17.5,18.2,-PI/2],[4,34,PI/2],[17,51.5,PI/2],[21,50,-PI/2],[12,67.6,PI/2],[-6.36,-6.1,PI/2],[6.36,-6.1,-PI/2],[-6.36,6.1,PI/2],[6.36,6.1,-PI/2]];
+  const SC=SCW;// 벽등 자리 (E8: 모듈 범위 SCW — 셰이더 그을음도 씀)
   bat(()=>{
    pill([0,3,.03],[.09,.2,.03],3,GD,4,0,8,6);
    for (const s of [-1,1]) {
@@ -295,10 +380,10 @@
    blk(-.56,.56,h-.86,h-.76,-.56,.56,GD,4,10); blk(-.6,.6,h-.7,h-.45,-.6,.6,CRM,5,10); blk(-.7,.7,h-.45,h,-.7,.7,CRM,5,10);
   };
   bat(col(10),PIL.map(([x,z])=>ins([x,0,z],0,3))).k='column';
-  bat(()=>{
+  const PB=bat(()=>{
    blk(-.42,.42,0,.32,-.1,.32,MD,1,10); blk(-.35,.35,.32,4.6,-.1,.25,[.74,.7,.64],1,14);
    blk(-.38,.38,4.0,4.1,-.1,.28,GD,4,10); blk(-.44,.44,4.6,5.1,-.1,.33,CRM,5,10);
-  },PLS.map(([x,z,y])=>ins([x,0,z],y,3))).k='pilaster';
+  },PLS.map(([x,z,y])=>ins([x,0,z],y,3))); PB.k=PB.t='pilaster';// .t = E8 자산 노드 (skw/palace_trim 이 있으면 A4 노드 대신)
   /* ── 붉은 카펫 (c = 중심 가로좌표, 반폭, 축 0=x 방향 1=z 방향) ── */
   bat(()=>{
    const run=(x0,x1,z0,z1,ax)=>blk(x0,x1,-.02,.018,z0,z1,ax?[(x0+x1)/2,(x1-x0)/2,1]:[(z0+z1)/2,(z1-z0)/2,0],10,6,8,4);
@@ -308,7 +393,9 @@
    for (let i=0; i<ST.n; i++) {
     const x=ST.x0+i*(ST.x1-ST.x0)/ST.n,y=(i+1)*ST.h/ST.n;
     blk(x,34,0,y,ST.z0+.12,ST.z1-.12,MB,1,14,10,4); blk(x-.03,x+.4,y-.015,y+.02,32.4,35.6,[34,1.6,0],10,6,6,3);
+    if (i<ST.n-1) { const xr=x+(ST.x1-ST.x0)/ST.n-.025; tube(v=>[xr,y+.032,L(32.28,35.72,v)],.011,GDA,4,6,2); for (const z of [32.28,35.72]) pill([xr,y+.03,z],[.02,.022,.016],2,GDA,4,0,6,4); }// E8: 놋쇠 계단 막대 + 고리
    }
+   for (const [x0,x1,z,ax] of [[12.9,14.5,-11.6,1],[12.9,14.5,25.6,1],[15,16.5,24,0],[18.2,19.8,44,0],[18.2,19.8,59.9,0],[-1.1,1.1,10.95,0],[-1.1,1.1,7.2,0]]) tube(v=>ax?[z,.024,L(x0-.02,x1+.02,v)]:[L(x0-.02,x1+.02,v),.024,z],.016,GDA,4,6,2);// E8: 카펫 끝 · 문턱 놋쇠 막대
   },ONE);
   // 계단 난간: 손잡이 · 난간동자 · 엄지기둥
   bat(()=>{
@@ -333,7 +420,7 @@
   bat(leaf(1.3,4.2,1),L4).k='door_grand';
   bat(leaf(1,3.4,1),[ins([18,0,60.3],0,2,2,-1),ins([20,0,60.3],PI,2,3,1)]).k='door_office';
   const SDI=SD.map((d,i)=>{ const y=d[2],xa=[cos(y),0,-sin(y)],c=[d[0]+sin(y)*.04,d[3]||0,d[1]+cos(y)*.04]; return ins(V3.add(c,V3.mul(xa,-.55)),y,2,4+i,1); });
-  bat(leaf(1.1,2.7,0),SDI).k='door_side';
+  bat(leaf(.55,2.7,1),[...SDI,...SD.map((d,i)=>{ const y=d[2],xa=[cos(y),0,-sin(y)],c=[d[0]+sin(y)*.04,d[3]||0,d[1]+cos(y)*.04]; return insQ(V3.add(c,V3.mul(xa,.55)),y+PI,2,4+i,-1); })]).t='door_half';// E8: 옆문 = 양문 (반쪽 둘, 같은 경첩 각 · 거울) — 옛 한 짝 (A4 door_side) 대신
   // 문틀 (방 쪽 양면)
   bat(()=>frame(2.6,4.2,MB,1,1),[ins([0,0,11],PI),ins([0,0,11.4],0)]);
   bat(()=>frame(2,3.4,WD,2,1),[ins([19,0,60],PI),ins([19,0,60.4],0)]);
@@ -383,12 +470,24 @@
    // 깃대 (추상 붉은 기)
    for (const x of [17.2,20.8]) { lathe([x,0,71.4],v=>[.12-.08*v,v*.1],GD,4,10,2); tube(v=>[x,v*2.9,71.4],.018,GD,4,6,3); pill([x,2.95,71.4],[.04,.05,.04],2,GD,4,0,6,4); surf(8,10,(u,v)=>[x+(x<19?1:-1)*.03*sin(u*PI*4),L(2.8,1.4,v),71.4-.06+u*.12+.04*sin(v*PI*3+u)],RED,3); }
   },[ins([0,0,0],0,3)]);
+  /* ── E8: 복도 그림 (금 액자 · 흔한 풍경) · 대리석 받침 + 도자기 병 — 난수 없음 (insQ) ── */
+  const pic=(w,h,k)=>()=>{ const T=PLW('x',0,1),fw=.13;
+   ring(T,-w/2-fw,w/2+fw,-h/2-fw,h/2+fw,[[0,0],[0,.03],...arcP(.022,.034,.022,PI,PI*.3,4).slice(1),[.045,.06],[.056,.052],...arcP(.07,.055,.014,PI,0,4).slice(1),[.09,.05],[.104,.036],[.112,.022],[.12,.02],[.124,.01],[fw,.008]],GDA,4);
+   qd(T,[-w/2,-h/2,.01],[w/2,-h/2,.01],[-w/2,h/2,.01],[w/2,h/2,.01],[0,0,1],[w,h,k],24);
+  };
+  bat(pic(1,1.3,1),[[-2.55,16,PI],[2.55,16,PI],[5.46,16,PI],[10.54,16,PI],[19.37,16,PI],[17.5,23,-PI/2],[17,45.3,PI/2],[21,45.3,-PI/2],[21,58.7,-PI/2]].map(([x,z,y])=>insQ([x,2.7,z],y,3))).t='pic_v';
+  bat(pic(1.7,1.15,2),[[-6.23,11.4,0,2.75],[6.23,11.4,0,2.75],[14.73,11.4,0,2.75],[23.7,11.4,0,2.75],[14,20,PI/2,2.5],[17,54.75,PI/2,2.7]].map(([x,z,y,h])=>insQ([x,h,z],y,3))).t='pic_h';
+  bat(()=>{ const T=PLW('x',0,1),zc=.3;
+   cbox(T,-.27,.27,0,.1,zc-.27,zc+.27,MD,1);
+   cbox(T,-.24,.24,.1,.16,zc-.24,zc+.24,MB,1); cbox(T,-.19,.19,.16,.98,zc-.19,zc+.19,MB,1); cbox(T,-.23,.23,.98,1.04,zc-.23,zc+.23,MB,1); cbox(T,-.25,.25,1.04,1.08,zc-.25,zc+.25,MB,1);
+   lathe([0,1.08,zc],v=>[v<.06?.066:v>.86?.058+.08*sm(.93,1,v):.058+.098*sin(PI*((v-.06)/.8)**.85)**.9,v*.51],[.82,.84,.85],25,16,14);
+  },[-2.8,2.8].map(x=>insQ([x,0,11.4],0,3))).t='plinth';
  };
  const UB=new Float32Array(4+24+128);// 옛 유니폼 배치 그대로 (update 가 씀 → 엔진 3 prepare 가 읽음): s · 문 각 d[0..5] (d[5] = 스토리 5 천장 구멍) · 등 16 (위치·반경, rgb)
  for (let i=0; i<16; i++) { const l=LT[i],o=28+i*8; UB.set([l[0],l[1],l[2],l[3],WARM[0]*l[4]*3,WARM[1]*l[4]*3,WARM[2]*l[4]*3,0],o); }
  UB.set([1.6,1.25,.75],28+14*8+4); // 책상 램프 (초록 갓 아래 따뜻한 빛)
  const T3=typeof THREE3!=='undefined'?THREE3:null,TEXN=['marble','wood','fabric','plaster'],TMEAN={ marble: [.687,.678,.651],wood: [.17,.072,.023],fabric: [.147,.155,.173],plaster: [.534,.514,.456] };// 엔진 3 (THREE3 없으면 CPU 만) · 공용 타일 텍스처 (common/<k>_c) · 선형 평균 (세부 = tex / 평균)
- const R3={ ready: 0,root: null,batches: [],doors: [],mats: null,U: null,tex: {},spot: -1,was: 0,wins: 0,kit: 0,kmats: [] };PL.r3=R3;// 엔진 3 객체 (init 에서 한 번) · 진단 · 테스트용 (읽기 전용)
+ const R3={ ready: 0,root: null,batches: [],doors: [],mats: null,U: null,tex: {},spot: -1,was: 0,wins: 0,kit: 0,kmats: [],trim: 0 };PL.r3=R3;// 엔진 3 객체 (init 에서 한 번) · 진단 · 테스트용 (읽기 전용)
  const SUN=(()=>{ const a=205*PI/180,e=10*PI/180; return [sin(a)*cos(e),sin(e),cos(a)*cos(e)]; })(),SC=[3.4,1.62,.62];// 지는 해 (스토리 5 바깥과 같은 방위 205°, 고도 10°) → 창으로 드는 저녁 햇살 · 햇빛 색 (G.env 는 실내 밤 그대로 둠)
  const WL=[[2,4.6,1.4,-6.5,-3.2,PI/2,RM.meet],[2,4.6,1.4,-6.5,3.2,PI/2,RM.meet],[2,4.6,1.4,6.5,-3.2,-PI/2,RM.meet],[2,4.6,1.4,6.5,3.2,-PI/2,RM.meet],
   ...[-7.5,0,8,23.5].map(x=>[1.7,3.3,.9,x,16,PI,RM.c1]),...[[8,44,PI],[12.5,44,PI],[25.5,44,PI],[30,44,PI],[8,24,0],[25.5,24,0]].map(([x,z,y])=>[2.3,5.8,1.6,x,z,y,RM.hall]),
@@ -414,7 +513,10 @@
   const fd=(s,px)=>float(s*.35).div(px).sub(.5).clamp(0,1),ln=(x,w,px)=>{ const t=abs(x).sub(w).div(px).clamp(0,1); return float(1).sub(t.mul(t).mul(t.mul(-2).add(3))); };
   const h21=p=>{ const q=fract(p.mul(vec2(123.34,456.21))),r=q.add(dot(q,q.add(45.32))); return fract(r.x.mul(r.y)); };
   const vein=(q,px,k)=>{ const t=nz(q.mul(.6)).mul(1.6).add(nz(q.mul(2.1)).mul(.6)),v=abs(sn(dot(q,vec2(.55,.83)).mul(k).add(t.mul(4)))); return float(1).sub(ss(0,.07,v)).mul(fd(.04,px)).mul(.8).add(float(1).sub(ss(0,.35,v)).mul(.25)); };// 대리석 결
-  const U=R3.U={ lp: uniformArray(LT.map((l,i)=>new T3.Vector4(UB[28+i*8],UB[29+i*8],UB[30+i*8],UB[31+i*8])),'vec4'),lc: uniformArray(LT.map((l,i)=>new T3.Vector4(UB[32+i*8],UB[33+i*8],UB[34+i*8],0)),'vec4'),
+  const vein2=(q,px)=>{ const w=vec2(nz(q.mul(.31).add(7.1)),nz(q.mul(.29).add(3.3))).mul(2.2),a=nz(q.mul(.55).add(w)),b=nz(q.mul(1.7).add(w.mul(1.6)).add(11));// E8 대리석 결: 비틀린 능선 (굵기 · 세기 고르지 않게) — 옛 등고선 무늬 대신
+   const r1=pow(float(1).sub(abs(a.mul(2).sub(1))),float(14)).mul(ss(.35,.75,nz(q.mul(.13).add(2)))),r2=pow(float(1).sub(abs(b.mul(2).sub(1))),float(22)).mul(.45).mul(ss(.4,.8,nz(q.mul(.21).add(9))));
+   return r1.add(r2).mul(fd(.03,px).mul(.6).add(.4)).clamp(0,1); };
+  const U=R3.U={ lp: uniformArray(LT.map((l,i)=>new T3.Vector4(UB[28+i*8],UB[29+i*8],UB[30+i*8],UB[31+i*8])),'vec4'),lc: uniformArray(LT.map((l,i)=>new T3.Vector4(UB[32+i*8],UB[33+i*8],UB[34+i*8],l[1]>2.9&&l[1]<3.5?1:0)),'vec4'),
    ho: uniform(new T3.Vector4()),ssr: uniform(0),ao: uniform(1),sk: uniform(0),sh: uniform(1),dl: uniformArray([0,1,2,3].map(()=>new T3.Vector4(0,-1e4,0,0)),'vec4'),dc: uniformArray([0,1,2,3].map(()=>new T3.Vector4()),'vec4') };// 등 16 · 천장 구멍 · SSR 켜짐 (가짜 바닥 반사 줄임) · GTAO 켜짐 (구석 AO 줄임) · 빛기둥 산란 세기 (t ≥ 3) · 햇살 가림 계산 (t ≥ 2) · 공용 점광 4 (총구 섬광 · 불 — 옛 g.lights 처럼, 등불 복제본 제외)
   const SV=vec3(...SUN),SCv=vec3(...SC),IV=vec3(...SUN.map(v=>1/v));
   const RMS=Object.values(RM);
@@ -439,7 +541,7 @@
   const lit=(P,N,E,al,gl,met,ao,flr)=>{ // 빛 (궁 재질 · A4 자산 재질 공용): 옛 shade() 등 16 + 공용 점광 4 + 바닥 반사 (flr) + 저녁 햇살 빛 조각 · 빛기둥 산란 → 방사 휘도
    const dif=vec3(.03,.026,.021).mul(N.y.mul(.45).add(.55)).mul(ao).toVar('paDif'),spc=vec3(0).toVar('paSpc'),sp=gl.mul(gl).mul(900).add(6).toVar('paSp');// 옛 shade(): 등 16 (Blinn · (1 − d²/r²)² 감쇠)
    Loop(16,({ i })=>{ const a=U.lp.element(i),v=a.xyz.sub(P),d2=dot(v,v),r2=a.w.mul(a.w);
-    If(d2.lessThan(r2),()=>{ const Lv=v.mul(d2.inverseSqrt()),w=float(1).sub(d2.div(r2)),cc=U.lc.element(i).xyz.mul(w.mul(w).div(d2.mul(.6).add(.5)));
+    If(d2.lessThan(r2),()=>{ const Lv=v.mul(d2.inverseSqrt()),w=float(1).sub(d2.div(r2)),lw=U.lc.element(i).w,cc=U.lc.element(i).xyz.mul(w.mul(w).div(d2.mul(.6).add(.5))).mul(mix(float(1),mix(float(.42),float(1.85),ss(.32,.78,abs(Lv.y))),lw));// E8: 벽등 (w 1) = 갓 위아래로 빛 웅덩이 · 옆은 갓 천 너머 어둡게
      dif.addAssign(cc.mul(max(dot(N,Lv),0).mul(.8).add(ao.mul(.2)))); spc.addAssign(cc.mul(pow(max(dot(N,normalize(Lv.add(E))),0),sp)).mul(sp.add(8)).mul(.035)); }); });
    Loop(4,({ i })=>{ const a=U.dl.element(i),v=a.xyz.sub(P),d=length(v); If(a.w.greaterThan(0).and(d.lessThan(a.w)),()=>{ const f=float(1).sub(d.div(a.w)); dif.addAssign(U.dc.element(i).xyz.mul(f.mul(f)).mul(max(dot(N,v.div(max(d,1e-3))),0))); }); });// 공용 점광 (옛 셰이더 그대로: (1 − d/r)²)
    const nv=max(dot(N,E),0),fr=mix(float(.04),float(1),pow(float(1).sub(nv),5)),R=reflect(E.negate(),N);
@@ -448,6 +550,12 @@
    if (flr) If(flr,()=>{ // 바닥 반사: 위쪽 밝은 등의 흐릿한 상 (SSR 이 켜지면 줄임)
     const rf=vec3(0).toVar('paRf'); Loop(16,({ i })=>{ const a=U.lp.element(i),v=a.xyz.sub(P),d=length(v); If(d.lessThan(a.w.mul(1.4)),()=>{ rf.addAssign(U.lc.element(i).xyz.mul(pow(max(dot(R,v.div(d)),0),mix(float(60),float(900),gl))).mul(mix(float(.6),float(3),gl)).div(d.mul(.3).add(1))); }); });
     out.addAssign(rf.mul(mix(float(.04),float(.5),pow(float(1).sub(nv),3))).mul(gl).mul(float(1).sub(U.ssr.mul(.75))));
+    const hd=P.xz.sub(cameraPosition.xz),D=max(length(hd),.05),hx=hd.x.div(D),hz=hd.y.div(D);// E8: 벽 아랫부분 (걸레받이 · 판벽 · 의자 띠 · 회반죽) 의 흐린 바닥 반사 — 반사 광선이 방 상자 벽에 닿는 높이 (가짜 평면 반사, SSR 이 켜지면 줄임)
+    let tt=float(40); for (const r of RMS) { const In=P.x.greaterThan(r[0]).and(P.x.lessThan(r[1])).and(P.z.greaterThan(r[2])).and(P.z.lessThan(r[3]));
+     const tx=select(hx.greaterThan(0),float(r[1]).sub(P.x).div(max(hx,1e-4)),float(r[0]).sub(P.x).div(min(hx,-1e-4))),tz=select(hz.greaterThan(0),float(r[3]).sub(P.z).div(max(hz,1e-4)),float(r[2]).sub(P.z).div(min(hz,-1e-4))); tt=select(In,min(tt,min(tx,tz)),tt); }
+    const yr=tt.mul(cameraPosition.y.sub(P.y)).div(D),bw=tt.mul(.04).add(.02),wa=mix(mix(mix(vec3(.06,.055,.06),vec3(.62,.58,.5),ss(float(.25).sub(bw),float(.25).add(bw),yr)),vec3(.25,.1,.065),ss(float(.33).sub(bw),float(.33).add(bw),yr).mul(ss(float(.9).add(bw),float(.9).sub(bw),yr))),vec3(.52,.47,.38),ss(float(1.1).sub(bw),float(1.1).add(bw),yr));
+    const Fw=mix(float(.07),float(.82),pow(float(1).sub(nv),2.5)).mul(pow(gl,1.5)).mul(float(1).sub(U.ssr.mul(.75))).mul(ss(14,4,tt));// 반사 비중 (프레넬 · 광택) — 확산을 그만큼 덜어 냄 (윤나는 돌: 반사가 확산을 대신)
+    out.addAssign(mix(wa,vec3(.4,.34,.27),ss(2,9,tt)).mul(dif).mul(1.35).sub(al.mul(dif).mul(float(1).sub(met.mul(.85)))).mul(Fw));
    });
    if (SUNW.length) { const sun=float(0).toVar('paSun'),scat=float(0).toVar('paSc'),D=P.sub(cameraPosition),dist=length(D),Dn=D.div(dist),Cp=cameraPosition;// 저녁 햇살: 바닥 · 벽 빛 조각 (창살 그림자 · 가림 상자) + 카메라 → 면 사이 빛기둥 산란
     for (const W of SUNW) { const r=W.rm,s=aff(W.s,P),u=aff(W.u,P),v=aff(W.v,P);
@@ -465,7 +573,7 @@
     out.addAssign(SCv.mul(scat).mul(phs).mul(U.sk)); }
    return out;
   };
-  const mA=attribute('mat','float'),mR=round(varying(mA,'vPaMat')),cA=varying(attribute('color','vec3'),'vPaCol');
+  const mA=attribute('mat','float'),mR=round(varying(mA,'vPaMat')),cA=varying(attribute('color','vec3'),'vPaCol'),vIi=varying(S.instanceIndex.toFloat(),'vPaIi');// vIi: 인스턴스 번호 (그림마다 다른 풍경)
   const AL=vec3(.5).toVar('paAl'),GL=float(.05).toVar('paGl'),ME=float(0).toVar('paMe'),EM=vec3(0).toVar('paEm'),AO=float(1).toVar('paAo');
   const col=Fn(()=>{
    const P=positionWorld,o=positionGeometry,q=attribute('normal','vec3'),m=mR,c=cA,px=length(fwidth(P)).add(1e-4).toVar('paPx'),E=normalize(cameraPosition.sub(P)).toVar('paE');
@@ -477,13 +585,17 @@
    const al=vec3(c).toVar('paAl0'),gl=float(.05).toVar('paGl0'),met=float(0).toVar('paMe0'),em=vec3(0).toVar('paEm0'),ao=float(1).toVar('paAo0');
    If(m.lessThan(.5),()=>{ // 대리석 바닥: 큰 판석 + 마름모 상감 + 결
     const qq=P.xz.div(1.2),f=fract(qq).sub(.5),id=floor(qq);
-    al.assign(mix(vec3(.78,.74,.66),vec3(.7,.68,.64),h21(id)).mul(nz(P.xz.mul(3)).mul(.1).add(.92)).mul(dT('marble',qq.add(id.mul(.37)),.3)));
-    al.assign(mix(al,vec3(.42,.38,.33),vein(P.xz.add(id.mul(3)),px,1.3).mul(.6)));
+    al.assign(mix(vec3(.72,.68,.61),vec3(.58,.56,.52),h21(id)).mul(nz(P.xz.mul(3)).mul(.1).add(.92)).mul(dT('marble',qq.add(id.mul(.37)),.3)));
+    al.assign(mix(al,vec3(.46,.42,.36),vein2(P.xz.mul(1.1).add(id.mul(3.7)),px).mul(.85))); al.mulAssign(nz(P.xz.mul(.37).add(id)).mul(.08).add(.96));
+    const wb=wallD(P),bd=ss(.1,.11,wb).mul(float(1).sub(ss(.44,.45,wb)));// E8: 벽 따라 짙은 녹색 대리석 띠 + 미색 실선
+    const qb=P.xz.mul(2.1); al.assign(mix(al,vec3(.035,.05,.042).mul(nz(qb.mul(2)).mul(.3).add(.85)).add(vec3(.25,.28,.25).mul(vein2(qb.add(5),px).mul(.6))),bd));
+    al.assign(mix(al,vec3(.72,.66,.52),ln(wb.sub(.5),.012,px).mul(fd(.05,px))));
     const dm=abs(f.x).add(abs(f.y)); al.assign(mix(al,vec3(.12,.1,.1).mul(nz(P.xz.mul(5)).mul(.4).add(.8)),ss(.85,.86,dm).mul(fd(.1,px))));
     al.mulAssign(float(1).sub(max(ln(f.x,.006,px.div(1.2)),ln(f.y,.006,px.div(1.2))).mul(.4).mul(fd(.05,px))));
-    gl.assign(float(.85).sub(nz(P.xz.mul(1.7)).mul(.12)));
+    gl.assign(float(.88).sub(bd.mul(.22)).sub(nz(P.xz.mul(1.7)).mul(.1)).sub(ss(.5,.85,nz(P.xz.mul(.6).add(4))).mul(.18)).sub(ss(.62,.7,nz(vec2(P.x.mul(9),P.z.mul(.7)).add(13))).mul(.12)));// 광택 얼룩 · 가는 긁힘
    }).ElseIf(m.equal(1),()=>{ // 대리석 벽 · 기둥 (c = 기본색)
-    const qq=vec2(P.x.add(P.z),P.y); al.mulAssign(nz(qq.mul(2)).mul(.12).add(.9).add(nz(qq.mul(.4)).mul(.06))); al.mulAssign(dT('marble',qq.mul(.3),.12)); al.assign(mix(al,al.mul(.78),vein(qq.mul(.9),px,2.3).mul(.7))); gl.assign(float(.6).sub(nz(qq.mul(1.3)).mul(.1)));
+    const qq=vec2(P.x.add(P.z),P.y); al.mulAssign(nz(qq.mul(2)).mul(.12).add(.9).add(nz(qq.mul(.4)).mul(.06))); al.mulAssign(dT('marble',qq.mul(.3),.12)); al.assign(mix(al,al.mul(.72),vein2(qq.mul(1.3),px).mul(.75))); gl.assign(float(.62).sub(nz(qq.mul(1.3)).mul(.1)));
+    If(P.y.lessThan(1.12),()=>{ const sf=ss(.62,.8,nz(vec2(P.x.add(P.z).mul(3.1),P.y.mul(1.4)).add(21))).mul(ss(.75,.3,P.y)); al.mulAssign(float(1).sub(sf.mul(.22))); gl.assign(gl.sub(sf.mul(.25))); });// 발 높이 손때 · 구두 자국 (E8)
    }).ElseIf(m.equal(2),()=>{ // 호두나무 (광택)
     const gq=select(abs(q.y).greaterThan(.5),vec2(o.y,o.x.add(o.z)),vec2(o.x.add(o.z),o.y));
     const gr=nz(vec2(gq.x.mul(.8),gq.y.mul(14))).mul(.6).add(nz(vec2(gq.x.mul(3),gq.y.mul(40))).mul(.4).mul(fd(.02,px)));
@@ -505,12 +617,16 @@
     em.assign(sky(E.negate(),px).mul(mu)); al.assign(mix(vec3(0),vec3(.12,.09,.05),float(1).sub(mu))); gl.assign(mix(float(.95),float(.4),float(1).sub(mu))); met.assign(float(1).sub(mu));
    }).ElseIf(m.equal(10),()=>{ // 붉은 카펫 + 금 테두리
     const ac=select(c.z.lessThan(.5),P.z,P.x).sub(c.x),a2=select(c.z.lessThan(.5),P.x,P.z),e=c.y.sub(abs(ac));
-    al.assign(vec3(.46,.035,.04).mul(nz(P.xz.mul(6)).mul(.2).add(.85)).mul(dT('fabric',P.xz.mul(2.3),.45)));
+    al.assign(vec3(.4,.03,.035).mul(nz(P.xz.mul(6)).mul(.2).add(.85)).mul(dT('fabric',P.xz.mul(2.3),.45)));
     const bd=max(ss(.1,px.add(.1),e).mul(float(1).sub(ss(.2,px.add(.2),e))),ln(e.sub(.27),.012,px));
     al.assign(mix(al,vec3(.95,.68,.28),bd.mul(max(fd(.03,px),.6)))); gl.assign(bd.mul(.3).add(.02)); met.assign(bd.mul(.6));
     al.assign(mix(al,vec3(.3,.02,.03),float(1).sub(ss(.05,px.add(.05),e))));
+    const bz=ss(.105,.115,e).mul(float(1).sub(ss(.195,.205,e))),dz=abs(fract(a2.mul(6)).sub(.5)).add(abs(e.sub(.15)).mul(6)).toVar();// E8: 테두리 안 마름모 사슬 (금 · 짙은 남)
+    al.assign(mix(al,vec3(.05,.05,.14),bz.mul(.85))); al.assign(mix(al,vec3(.9,.64,.26),bz.mul(ss(.34,.3,dz)).mul(fd(.04,px).mul(.7).add(.3)))); al.assign(mix(al,vec3(.42,.03,.04),bz.mul(ss(.2,.16,dz))));
+    const wr=float(1).sub(ss(.0,c.y.mul(.62),abs(ac))).mul(nz(vec2(a2.mul(.35),3)).mul(.5).add(.5));// 걷는 길 닳음: 털 눕고 바래고 때
+    al.assign(mix(al,vec3(.36,.13,.11).mul(dT('fabric',P.xz.mul(2.3),.5)),wr.mul(.5))); al.mulAssign(float(1).sub(ss(.6,.8,nz(P.xz.mul(1.3).add(31))).mul(wr).mul(.18)));
     al.mulAssign(float(1).sub(step(.5,fract(a2.mul(1.5).add(abs(ac).mul(1.5)))).mul(.12).mul(fd(.3,px)).mul(step(.3,e))));
-    const nv=max(dot(N,E),0); al.mulAssign(pow(float(1).sub(nv),3).mul(.55).mul(float(1).sub(bd)).add(1)); // 털 결 광택 (sheen)
+    const nv=max(dot(N,E),0); al.mulAssign(pow(float(1).sub(nv),3).mul(.55).mul(float(1).sub(bd)).mul(float(1).sub(wr.mul(.6))).add(1)); // 털 결 광택 (sheen) · 닳은 곳은 덜
    }).ElseIf(m.equal(11),()=>{ al.assign(vec3(.9)); em.assign(c.mul(7)); // 전구 · 등갓
    }).ElseIf(m.equal(12),()=>{ const nv=max(dot(N,E),0); al.assign(vec3(.2,.24,.26)); gl.assign(.95); em.assign(vec3(.06,.07,.075).mul(pow(float(1).sub(nv),3).mul(2).add(.4))); // 유리 (가장자리 밝게)
    }).ElseIf(m.equal(13),()=>{ gl.assign(.55); // 검은 금속 · 베이클라이트
@@ -535,6 +651,36 @@
     gl.assign(float(.6).sub(nz(P.xz.mul(4)).mul(.12)));
    }).ElseIf(m.equal(20),()=>{ al.assign(vec3(.02,.12,.04)); gl.assign(.85); em.assign(vec3(.03,.22,.06).mul(ss(0,-.06,o.y.sub(1.2)).mul(.5).add(.5))); // 초록 램프 갓
    }).ElseIf(m.equal(21),()=>{ al.mulAssign(.5); // 전실
+   }).ElseIf(m.equal(23),()=>{ // E8 칠한 회반죽 벽: 얼룩진 칠 · 흙손 물결 · 물 얼룩 · 머리카락 금 · 벽등 위 그을음 · 아래쪽 때
+    const qq=vec2(P.x.add(P.z),P.y),mo=nz(qq.mul(.7)).mul(.55).add(nz(qq.mul(2.3)).mul(.3)).add(nz(qq.mul(9)).mul(.15));
+    al.mulAssign(mo.sub(.5).mul(.1).add(1)); al.mulAssign(dT('plaster',qq.mul(.45),.25));
+    const sn1=nz(qq.mul(vec2(.33,.2)).add(17)),st=ss(.6,.75,sn1).mul(ss(2.6,1.2,P.y).add(ss(3.2,4.6,P.y)).clamp(0,1)); al.assign(mix(al,al.mul(vec3(.84,.78,.66)),st.mul(.4)));
+    al.mulAssign(float(1).sub(ln(sn1.sub(.6),.006,px.mul(.3)).mul(st.add(.2)).mul(.12)));// 얼룩 가장자리 (물 자국 선)
+    const cr=abs(nz(qq.mul(1.7).add(vec2(nz(qq.mul(.5)),nz(qq.mul(.5).add(3))).mul(2))).sub(.5)); al.mulAssign(float(1).sub(float(1).sub(ss(0,.01,cr)).mul(.3).mul(fd(.01,px)).mul(ss(.55,.6,nz(qq.mul(.27).add(5))))));
+    let so=float(0); for (const [x,z] of SCW) { const dh=abs(P.x.sub(x)).add(abs(P.z.sub(z))),dy=P.y.sub(3.15),wv=dy.mul(.2).add(.2); so=so.add(exp(dh.mul(dh).div(wv.mul(wv)).negate()).mul(ss(-.05,.3,dy)).mul(exp(dy.mul(-.7)))); }
+    al.mulAssign(float(1).sub(so.clamp(0,1).mul(.32)));
+    al.mulAssign(mix(float(.86),float(1),ss(1.05,1.8,P.y))); gl.assign(float(.1).add(mo.mul(.06)));
+   }).ElseIf(m.equal(24),()=>{ // E8 유화 (흔한 풍경 · 사람 · 글자 없음): c = 화폭 폭 · 높이 · 갈래 · 인스턴스마다 다른 산 · 하늘 · 바니시 황변 · 균열
+    const sd=h21(vec2(vIi.mul(1.7).add(c.z.mul(5)),3.1)),uv=vec2(o.x.div(c.x).add(.5),o.y.div(c.y).add(.5)).toVar(),u=uv.x,v=uv.y,hz=sd.mul(.16).add(.36);
+    const bs=nz(vec2(u.mul(40),v.mul(14)).add(sd.mul(50))).mul(.5).add(nz(vec2(u.mul(9),v.mul(22)).add(9)).mul(.5));// 붓자국
+    let sk=mix(vec3(.86,.64,.4),vec3(.34,.44,.56),ss(hz,float(1),v)); sk=mix(sk,vec3(.92,.86,.74),ss(.55,.75,nz(vec2(u.mul(3),v.mul(5)).add(sd.mul(20)))).mul(ss(hz.add(.08),hz.add(.3),v)).mul(.6));
+    const m1=hz.add(.07).add(nz(vec2(u.mul(2.5).add(sd.mul(30)),1)).mul(.16)).add(nz(vec2(u.mul(9),2)).mul(.03)),m2=hz.add(.02).add(nz(vec2(u.mul(4).add(sd.mul(17)),5)).mul(.06));
+    let pc=select(v.greaterThan(m1),sk,mix(vec3(.3,.34,.42),vec3(.42,.44,.48),ss(m1.sub(.12),m1,v)));
+    pc=select(v.lessThan(m2),mix(vec3(.24,.26,.12),vec3(.4,.36,.18),ss(0,m2,v).mul(bs.mul(.4).add(.6))),pc);
+    const tr=ss(.6,.66,nz(vec2(u.mul(11),v.mul(4)).add(sd.mul(40)))).mul(ss(m2.add(.08),m2.sub(.02),v)).mul(ss(m2.sub(.22),m2.sub(.1),v)); pc=mix(pc,vec3(.08,.12,.06),tr.mul(.85));
+    pc=pc.mul(bs.mul(.25).add(.85)).mul(vec3(1,.9,.7));// 바니시 황변
+    const vg=ss(0,.25,min(min(u,float(1).sub(u)),min(v,float(1).sub(v)))); pc=pc.mul(vg.mul(.35).add(.65));
+    const cq=fract(uv.mul(vec2(c.x,c.y).mul(34)).add(vec2(nz(uv.mul(30)),nz(uv.mul(30).add(4))).mul(.7))),ck=float(1).sub(ss(0,.06,min(cq.x,cq.y))).mul(fd(.01,px)); pc=pc.mul(float(1).sub(ck.mul(.2)));
+    al.assign(pc); gl.assign(float(.38).sub(ck.mul(.2)));
+   }).ElseIf(m.equal(25),()=>{ // E8 도자기 (흰 유약 · 코발트 덩굴 띠 · 추상)
+    const a=atan(o.x,o.z.sub(.3)),y=o.y.sub(1.06),bn=ln(y.sub(.06),.007,px).add(ln(y.sub(.335),.006,px)).add(ln(y.sub(.355),.004,px)).add(ln(y.sub(.455),.006,px)).clamp(0,1);
+    const sc=ss(.2,.1,abs(sn(a.mul(5).add(sn(y.mul(26)).mul(1.4))).sub(sn(y.mul(19).add(a.mul(3))).mul(.6)))).mul(ss(.09,.11,y)).mul(ss(.325,.305,y)),pt=ss(.2,.1,abs(fract(a.mul(12/6.2832)).sub(.5)).sub(ss(.36,.44,y).mul(.35))).mul(ss(.36,.37,y)).mul(ss(.45,.44,y));// 덩굴 (몸통) · 연잎 띠 (어깨)
+    al.assign(mix(vec3(.8,.82,.83),vec3(.012,.025,.16).mul(nz(o.xy.mul(40)).mul(.4).add(.8)),max(bn,max(sc,pt)).mul(fd(.008,px).mul(.4).add(.6)))); gl.assign(.92);
+   }).ElseIf(m.equal(26),()=>{ // E8 붉은 각력 대리석 (판벽 판): 덩어리 · 흰 결 · 연마 광택
+    const qq=vec2(P.x.add(P.z),P.y).mul(2.6),w=vec2(nz(qq.mul(.6)),nz(qq.mul(.6).add(5))).mul(1.6),n1=nz(qq.add(w)),n2=nz(qq.mul(2.7).add(w.mul(2)).add(9));
+    al.assign(mix(c.mul(.62),c.mul(1.4),ss(.35,.7,n1)).mul(mix(float(.85),float(1.15),n2)));
+    al.assign(mix(al,vec3(.7,.6,.5),ln(n1.sub(.52),.006,px.mul(.4)).mul(.22).add(ln(n2.sub(.5),.004,px.mul(.4)).mul(.15)).clamp(0,1)));
+    al.assign(mix(al,vec3(.8,.74,.66),vein2(qq.mul(.6),px).mul(.55))); gl.assign(float(.84).sub(n2.mul(.08)));
    }).ElseIf(m.equal(22),()=>{ // 집무실 양탄자: 테두리 · 메달리온
     const qq=P.xz.sub(vec2(19,65.8)),e=min(float(3.4).sub(abs(qq.x)),float(3.8).sub(abs(qq.y))),r=length(qq.mul(vec2(1,.85)));
     al.assign(vec3(.3,.05,.05).mul(nz(P.xz.mul(7)).mul(.25).add(.85)).mul(dT('fabric',P.xz.mul(2.1),.4)));
@@ -542,7 +688,9 @@
     al.assign(mix(al,vec3(.1,.07,.14),ss(1.05,1,r).mul(.7))); al.assign(mix(al,vec3(.65,.5,.3),ln(r.sub(1.1),.025,px).add(ln(r.sub(.55),.02,px)).add(ln(abs(sn(atan(qq.y,qq.x).mul(4))).mul(r),.03,px).mul(ss(1,.6,r)).mul(.5)))); gl.assign(.02);
    });
    const wd=wallD(P);// 접지 AO: 바닥 · 천장 구석, 수직면 아랫부분 (GTAO 가 켜지면 절반)
-   If(abs(N.y).greaterThan(.9),()=>{ ao.mulAssign(mix(float(.45),float(1),ss(0,1,wd))); }).Else(()=>{ ao.mulAssign(mix(float(.6),float(1),ss(0,.7,P.y.sub(select(P.x.greaterThan(32),float(4.2),float(0)))))); });
+   If(abs(N.y).greaterThan(.9),()=>{ ao.mulAssign(mix(float(.45),float(1),ss(0,1,wd))); }).Else(()=>{ ao.mulAssign(mix(float(.6),float(1),ss(0,.7,P.y.sub(select(P.x.greaterThan(32),float(4.2),float(0))))));
+    let cd=float(9),ch=float(99); for (const r of RMS) { const In=P.x.greaterThan(r[0]-.08).and(P.x.lessThan(r[1]+.08)).and(P.z.greaterThan(r[2]-.08)).and(P.z.lessThan(r[3]+.08)); cd=select(In,min(cd,max(min(P.x.sub(r[0]),float(r[1]).sub(P.x)),min(P.z.sub(r[2]),float(r[3]).sub(P.z)))),cd); ch=select(In,min(ch,float(r[4]).sub(P.y)),ch); }
+    ao.mulAssign(mix(float(.62),float(1),ss(0,.55,cd)).mul(mix(float(.7),float(1),ss(.0,.9,ch)))); });// E8: 벽 구석 · 코니스 밑 접지 AO
    ao.assign(mix(float(1),ao,U.ao));
    const out=lit(P,N,E,al,gl,met,ao,m.lessThan(.5).or(m.equal(19)));
    AL.assign(al); GL.assign(gl); ME.assign(met); EM.assign(out.add(em)); AO.assign(ao);
@@ -607,16 +755,39 @@
   if (!g||!g.scene||!R3.ready||!R3.lit) return;
   g.scene.updateMatrixWorld(true);
   const cache=new Map(),wm=new Set(),I=new T3.Matrix4(),W=new T3.Matrix4(); let nk=0;
-  for (const b of R3.batches) { const nd=b.k&&g.nodes.get(b.k); if (!nd) continue;
+  for (const b of R3.batches) { const nd=b.k&&!b.tr&&g.nodes.get(b.k); if (!nd) continue; b.km=[];// b.tr: E8 자산이 이미 바꿈
    I.copy(nd.matrixWorld).invert(); const ms=[]; nd.traverse(o=>{ if (o.isMesh&&o.geometry) ms.push(o); }); if (!ms.length) continue;
    const dr=R3.doors.find(d=>d.m===b.m3),src=b.m3.instanceMatrix.array;
    for (const o of ms) { const rel=new T3.Matrix4().multiplyMatrices(I,o.matrixWorld),m=new T3.InstancedMesh(o.geometry,kmat(o.material,cache),b.c),ia=m.instanceMatrix.array;
     for (let k=0; k<b.c; k++) W.fromArray(src,k*16).multiply(rel).toArray(ia,k*16);
     m.castShadow=!!(b.fl&1)&&!o.material.transparent; m.receiveShadow=true; m.matrixAutoUpdate=false; m.name='palace.kit.'+b.k;
     if (dr) { m.instanceMatrix.setUsage(T3.DynamicDrawUsage); m.frustumCulled=false; dr.kit.push({ m,rel }); } else m.computeBoundingSphere();
-    R3.root.add(m); if (!wm.has(m.material)) { wm.add(m.material); G.warm(m); } }
+    R3.root.add(m); b.km.push(m); if (!wm.has(m.material)) { wm.add(m.material); G.warm(m); } }
    b.m3.visible=false; nk++; }
   R3.kit=nk; R3.kmats=[...cache.values()];// 재질마다 한 번 워밍업 (위)
+ };
+ const TRN='skw/palace_trim',TK=[[1,[.8,.77,.7]],[1,[.2,.19,.2]],[2,[.24,.12,.06]],[4,[.62,.44,.2]],[4,[.78,.58,.3]],[5,[.7,.66,.58]],[24,null],[25,[.82,.84,.85]],[26,[.36,.16,.1]],[13,[.03,.03,.03]]],CANV={ pic_v: [1,1.3,1],pic_h: [1.7,1.15,2] };// E8 자산 종류 (COLOR_0 G·15) → 궁 재질 번호 · 바탕색 (화폭 = 폭 · 높이 · 갈래)
+ const trimGeo=(g,name)=>{ // 노드 → 궁 정점 형식 (위치 · 법선 · 색 · 재질 번호, 노드 좌표 m): 색 = 바탕색 × AO (R) · 볼록함 (A: 금 · 놋쇠 모서리 닳아 밝게 · 오목한 곳 때)
+  const nd=g.nodes.get(name); if (!nd) return null; let o=null; nd.traverse(c=>{ if (!o&&c.isMesh&&c.geometry) o=c; }); if (!o) return null;
+  const s=o.geometry,pa=s.attributes.position,na=s.attributes.normal,ca=s.attributes.color; if (!pa||!na||!ca) return null;
+  const M=new T3.Matrix4().copy(nd.matrixWorld).invert().multiply(o.matrixWorld),N3=new T3.Matrix3().getNormalMatrix(M),n=pa.count,F=new Float32Array(n*10),v=new T3.Vector3();
+  for (let i=0; i<n; i++) { const j=i*10; v.fromBufferAttribute(pa,i).applyMatrix4(M); F[j]=v.x; F[j+1]=v.y; F[j+2]=v.z; v.fromBufferAttribute(na,i).applyMatrix3(N3).normalize(); F[j+3]=v.x; F[j+4]=v.y; F[j+5]=v.z;
+   const ao=ca.getComponent(i,0),kd=Math.round(ca.getComponent(i,1)*15),cv=ca.itemSize>3?ca.getComponent(i,3):.5,t=TK[kd]||TK[0];
+   if (kd===6) F.set(CANV[name]||[1,1,1],j+6); else { const f=(.34+.66*ao)*(kd===3||kd===4?.82+.5*max(cv-.45,0)-.25*max(.4-cv,0):1-.18*max(.4-cv,0)); F[j+6]=t[1][0]*f; F[j+7]=t[1][1]*f; F[j+8]=t[1][2]*f; }
+   F[j+9]=t[0]; }
+  const IB=new T3.InterleavedBuffer(F,10),q=new T3.BufferGeometry();
+  q.setAttribute('position',new T3.InterleavedBufferAttribute(IB,3,0)); q.setAttribute('normal',new T3.InterleavedBufferAttribute(IB,3,3)); q.setAttribute('color',new T3.InterleavedBufferAttribute(IB,3,6)); q.setAttribute('mat',new T3.InterleavedBufferAttribute(IB,1,9));
+  if (s.index) q.setIndex(new T3.BufferAttribute(Uint32Array.from({ length: s.index.count },(_,i)=>s.index.getX(i)),1)); q.computeBoundingBox(); q.computeBoundingSphere(); return q;
+ };
+ const mkTrim=g=>{ // E8 (skw/palace_trim): 벽기둥 (홈 · 이오니아 주두) · 옆문 반쪽 · 그림 액자 2 · 받침 + 병 — 태그 (.t) 배치의 인스턴스 행렬 그대로, 궁 재질로 (방 빛 그대로) · 절차 배치 (와 A4 벽기둥) 숨김 · 없으면 절차 그대로
+  if (!g||!g.nodes||!R3.ready||R3.trim||!R3.mats) return;
+  g.scene.updateMatrixWorld(true); let n=0;
+  for (const b of R3.batches) { if (!b.t) continue; const q=trimGeo(g,b.t); if (!q) continue;
+   const m=new T3.InstancedMesh(q,R3.mats.palace,b.c),dr=R3.doors.find(d=>d.m===b.m3); m.instanceMatrix.array.set(b.m3.instanceMatrix.array);
+   m.castShadow=!!(b.fl&1); m.receiveShadow=true; m.matrixAutoUpdate=false; m.name='palace.trim.'+b.t;
+   if (dr) { m.instanceMatrix.setUsage(T3.DynamicDrawUsage); m.frustumCulled=false; dr.kit.push({ m,rel: new T3.Matrix4() }); } else m.computeBoundingSphere();
+   R3.root.add(m); b.m3.visible=false; for (const k of b.km||[]) k.visible=false; b.tr=m; n++; }
+  R3.trim=n; if (n) G.warm(R3.batches.find(b=>b.tr).tr);
  };
  G.register('palace',{
   init() {
@@ -624,6 +795,7 @@
    if (T3&&G.scene) {
     try { mk3(); } catch (e) { G.err('[3D] palace '+(e.stack||e)); }
     if (R3.ready&&G.assets&&G.assets.has&&G.assets.has(KITN)) try { G.assets.load([KITN]).then(r=>{ try { mkKit(r&&r[0]); } catch (e) { G.err('[3D] palace kit '+(e.stack||e)); } }); } catch (e) { G.err('[3D] palace kit '+e); }// A4 궁 세트 (없으면 절차 그대로)
+    if (R3.ready&&G.assets&&G.assets.has&&G.assets.has(TRN)) try { G.assets.load([TRN]).then(r=>{ try { mkTrim(r&&r[0]); } catch (e) { G.err('[3D] palace trim '+(e.stack||e)); } }); } catch (e) { G.err('[3D] palace trim '+e); }// E8 복도 장식 (없으면 절차 그대로)
     if (R3.ready&&G.assets&&G.assets.load) try { G.assets.load(TEXN.map(k=>'common/'+k+'_c')).then(r=>{ (r||[]).forEach((t,i)=>{ if (t&&t.isTexture) R3.tex[TEXN[i]].value=t; }); }); } catch (e) { G.err('[3D] palace tex '+e); }// 공용 타일 (없으면 평균색 자리표시 그대로)
    }
    V=X=IN=0;
